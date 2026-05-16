@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Haiil Technologies | The Ultimate Ecosystem Whitepaper</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@300;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0c10;
+            --surface: rgba(20, 22, 28, 0.85);
+            --primary: #66fcf1;
+            --primary-glow: rgba(102, 252, 241, 0.3);
+            --secondary: #45a29e;
+            --text-main: #ffffff;
+            --text-muted: #a1a3a6;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --accent-red: #ff4d4d;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.8;
+            overflow-x: hidden;
+            display: flex;
+        }
+
+        h1, h2, h3, h4, h5 {
+            font-family: 'Outfit', sans-serif;
+            line-height: 1.3;
+            color: #fff;
+        }
+
+        .bg-blobs {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1;
+            background: radial-gradient(circle at 10% 40%, rgba(69, 162, 158, 0.1) 0%, transparent 40%),
+                        radial-gradient(circle at 90% 80%, rgba(102, 252, 241, 0.05) 0%, transparent 50%);
+        }
+
+        /* Sidebar UI */
+        aside {
+            width: 280px; height: 100vh; position: fixed; top: 0; left: 0;
+            background: rgba(11, 12, 16, 0.98); border-right: 1px solid var(--border-color);
+            padding: 2rem; display: flex; flex-direction: column; z-index: 100;
+            overflow-y: auto;
+        }
+        .logo { font-size: 2.2rem; font-weight: 800; color: var(--primary); text-decoration: none; margin-bottom: 2rem; text-transform: uppercase; letter-spacing: 2px;}
+        aside ul { list-style: none; display: flex; flex-direction: column; gap: 0.8rem; }
+        aside a { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; transition: color 0.3s ease; padding: 0.2rem 0;}
+        aside a:hover, aside .active { color: var(--primary); }
+        .nav-header { color: #fff; font-size: 0.8rem; text-transform: uppercase; font-family: 'Outfit'; letter-spacing: 1px; margin-top: 1.5rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 5px;}
+
+        main {
+            margin-left: 280px; padding: 4rem 5%; max-width: 1400px; flex: 1;
+        }
+
+        /* Detail Blocks */
+        .glass-card {
+            background: var(--surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px; padding: 2.5rem; margin-bottom: 2rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        section { margin-bottom: 7rem; }
+        .section-title { font-size: 3rem; margin-bottom: 1rem; border-bottom: 3px solid var(--primary); padding-bottom: 0.5rem; display: inline-block; color: #fff;}
+        .section-desc { color: var(--text-muted); font-size: 1.2rem; margin-bottom: 3rem; max-width: 900px; }
+
+        .feature-block {
+            margin-bottom: 3.5rem; border-left: 2px solid var(--border-color); padding-left: 2rem;
+        }
+        .feature-title { font-size: 1.8rem; color: var(--primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;}
+        .feature-title span { font-size: 0.9rem; background: rgba(102, 252, 241, 0.1); padding: 4px 10px; border-radius: 20px; color: var(--primary); font-family: 'Inter'; font-weight: 500;}
+        .feature-text { font-size: 1.05rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+        .deep-mechanics { background: rgba(0,0,0,0.4); padding: 1.5rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);}
+        .deep-mechanics h5 { color: #fff; font-size: 1.1rem; margin-bottom: 0.8rem; border-bottom: 1px dashed var(--border-color); padding-bottom: 0.5rem;}
+
+        /* Roadmap Grid */
+        .roadmap-grid { display: grid; grid-template-columns: 1fr; gap: 2rem; position: relative; }
+        .roadmap-phase {
+            background: linear-gradient(145deg, rgba(30,31,38,0.9) 0%, rgba(20,22,28,0.9) 100%);
+            border: 1px solid var(--primary); border-radius: 16px; padding: 2rem;
+            position: relative;
+        }
+        .roadmap-phase h3 { color: var(--primary); font-size: 1.5rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(102,252,241,0.2); padding-bottom: 1rem;}
+        .roadmap-phase ul { list-style: none; }
+        .roadmap-phase li { position: relative; padding-left: 2rem; margin-bottom: 1.2rem; color: var(--text-muted); }
+        .roadmap-phase li::before {
+            content: '▶'; position: absolute; left: 0; color: var(--secondary); font-size: 0.8rem; top: 4px;
+        }
+
+        .metric-box { background: rgba(102, 252, 241, 0.05); border: 1px dashed var(--primary); padding: 1.5rem; border-radius: 12px; text-align: center; }
+        .metric-value { font-size: 2.5rem; font-weight: 800; color: var(--primary); font-family: 'Outfit';}
+        .metric-label { color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;}
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; }
+
+        .hero h1 { font-size: 4.5rem; margin-bottom: 1rem; background: linear-gradient(135deg, #fff 0%, #a1a3a6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero p { font-size: 1.4rem; color: var(--primary); font-family: 'Outfit'; font-weight: 300; letter-spacing: 1px;}
+
+    </style>
+</head>
+<body>
+    <div class="bg-blobs"></div>
+
+    <aside>
+        <a href="#" class="logo">Haiil</a>
+        <nav>
+            <div class="nav-header">1. Market Strategy</div>
+            <ul>
+                <li><a href="#marketing">The Playbook & GTM</a></li>
+            </ul>
+            <div class="nav-header">2. Feature Deep-Dives</div>
+            <ul>
+                <li><a href="#feat-workout">The Workout App Mechanics</a></li>
+                <li><a href="#feat-nutrition">The Nutrition App Mechanics</a></li>
+                <li><a href="#feat-gym">The Gym OS B2B Module</a></li>
+                <li><a href="#feat-hardware">Hardware & E-Commerce Module</a></li>
+            </ul>
+            <div class="nav-header">3. Progressive Mastery</div>
+            <ul>
+                <li><a href="#roadmap">The Start-to-End Roadmap</a></li>
+            </ul>
+        </nav>
+    </aside>
+
+    <main>
+        <section class="hero" id="home">
+            <h1>Haiil: The Deep Architecture</h1>
+            <p>The Master Whitepaper: Mechanics, Marketing, and Timelines.</p>
+        </section>
+
+        <!-- MARKETING STRATEGY -->
+        <section id="marketing">
+            <h2 class="section-title">The Market Strategy Playbook</h2>
+            <p class="section-desc">We do not rely on hope. The Go-To-Market (GTM) strategy is an aggressive, multi-channel approach designed to capture B2B nodes first, utilizing them to farm B2C users without ad-spend.</p>
+            
+            <div class="glass-card">
+                <h3 style="color: var(--primary); font-size: 1.8rem; margin-bottom: 1.5rem;">Phase A: The 'Trojan Horse' B2B Outbound</h3>
+                <p class="feature-text"><strong>The Strategy:</strong> B2C customer acquisition costs (CAC) for fitness apps are astronomical. Meta/Google ads cost upwards of $25 per app install. We circumvent this by targeting Facility Owners. We will employ an outbound SDR (Sales Development Rep) team to target independent boutique gyms (500-1500 members).</p>
+                <div class="deep-mechanics">
+                    <h5>The Offer Mechanics</h5>
+                    <p style="color: var(--text-muted); font-size: 0.95rem;">We offer the Gym Operator the Haiil Gym OS completely free for 12 months, subsidized by our seed capital, alongside a massive reduction in payment processing fees. In exchange, the gym mandates that all their members must download the "Haiil Access Portal" (our B2C app) to enter the building. <strong>Result:</strong> By closing just 20 gym accounts, we organically force 15,000+ consumer users to install our app directly to their home screens, bypassing Apple App Store marketing wars entirely.</p>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <h3 style="color: var(--primary); font-size: 1.8rem; margin-bottom: 1.5rem;">Phase B: In-App Habit Gamification & Upselling</h3>
+                <p class="feature-text"><strong>The Strategy:</strong> Once the 15,000 users have the app merely to "open the gym door", we launch our secondary marketing loop: Extreme Gamification.</p>
+                <div class="deep-mechanics">
+                    <h5>The Funnel Mechanics</h5>
+                    <p style="color: var(--text-muted); font-size: 0.95rem;">Users receive a push notification when they enter the gym: <em>"Unlock the Neural Coach for 14 Days Free. Log your sets and win a free protein shake."</em> We convert the captive organic users into premium subscribers ($14.99/mo). If we convert 30% of the 15,000 users, we secure $67,000/month in Monthly Recurring Revenue (MRR) without spending a single dollar on consumer advertising.</p>
+                </div>
+            </div>
+
+            <div class="glass-card">
+                <h3 style="color: var(--primary); font-size: 1.8rem; margin-bottom: 1.5rem;">Phase C: The Affiliates & Franchise Expansion</h3>
+                <p class="feature-text"><strong>The Strategy:</strong> We utilize our E-commerce engine as a B2B revenue bribe. Once our in-app restaurant delivery system is live, we partner with health chains (e.g., Sweetgreen, local prep companies). We take a 15% marketplace fee from them. We then give 5% of that fee *back* to the Gym Owner where the user originated from.</p>
+                <div class="deep-mechanics">
+                    <h5>The Lock-In Mechanics</h5>
+                    <p style="color: var(--text-muted); font-size: 0.95rem;">Gym owners realize that the Haiil software isn't just saving them money—it's actively printing money for them through passive affiliate commissions. Gym owners become our biggest marketing advocates, begging other franchise owners to adopt the Haiil OS.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- DEEP DIVE: WORKOUT -->
+        <section id="feat-workout">
+            <h2 class="section-title">Deep Dig: Workout App Mechanics</h2>
+            <p class="section-desc">Exhaustive architectural breakdown of the consumer workout experience (The Neural Coach).</p>
+
+            <div class="feature-block">
+                <h3 class="feature-title">Streak Counters & Physical Reward Engine <span>Psychological Retention</span></h3>
+                <p class="feature-text">This is not a rudimentary "You logged in 3 days in a row" badge. This is a physical-to-digital reward bridge.</p>
+                <div class="deep-mechanics">
+                    <h5>Technical Flow</h5>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>Step 1 (Tracking):</strong> The B2C app logs consecutive workout completions. It checks the dataset: did the user complete 80% of the prescribed volume? If yes, `streak_count += 1`.</li>
+                        <li><strong>Step 2 (The Threshold):</strong> When `streak_count == 14`, the Neural Engine triggers a webhook.</li>
+                        <li><strong>Step 3 (The Physical Reward):</strong> The webhook pings the specific B2B Gym OS database where the user is standing. A notification is sent to the Gym Staff Dashboard: <em>"John Doe just hit a 14-day lifting streak. Give him a free Amino Energy Drink from the fridge."</em> </li>
+                        <li><strong>Step 4 (The Digital Reward):</strong> Simultaneously, the user's app presents a confetto-drop UI offering a permanent 10% discount on all E-Commerce protein purchases as long as they maintain a 10-day weekly rolling streak. This mathematically prevents churn.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="feature-block">
+                <h3 class="feature-title">Live Equipment Availability Mapping <span>IoT Integration</span></h3>
+                <p class="feature-text">Eliminates the single biggest pain point of commercial gym hours: waiting for a machine.</p>
+                <div class="deep-mechanics">
+                    <h5>Technical Flow</h5>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>Step 1 (Hardware):</strong> Small BLE (Bluetooth Low Energy) tags or retrofitted IoT pressure sensors are affixed to the weight stacks of popular gym machines (e.g., Squat Racks, Cable Towers).</li>
+                        <li><strong>Step 2 (Data Relay):</strong> When a barbell is lifted, the sensor marks the machine state as `occupied = TRUE`.</li>
+                        <li><strong>Step 3 (Consumer App Logic):</strong> User's phone fetches the real-time JSON array of machine occupancy. Before the user walks to the Cable Tower, the app UI flashes Red: <em>"Cables Occupied (Est. wait 4 mins)."</em></li>
+                        <li><strong>Step 4 (Smart Alternatives):</strong> The Neural Coach instantly calculates muscular equivalents and re-routes the user. <em>"Cables are busy. We have swapped your Cable Crossovers to Dumbbell Flyes. Bench #4 is currently available."</em></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="feature-block">
+                <h3 class="feature-title">Adaptive AI Volume & RPE Scaling <span>Algorithmic Coaching</span></h3>
+                <p class="feature-text">Static workout templates fail because human biology fluctuates daily based on sleep and stress.</p>
+                <div class="deep-mechanics">
+                    <h5>Technical Flow</h5>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>Inputs:</strong> Every morning, the app reads the user's Apple Watch/Oura Ring HRV (Heart Rate Variability), Resting Heart Rate, and Sleep stages. </li>
+                        <li><strong>Algorithm:</strong> If HRV drops 15% below the user's 30-day baseline (indicating central nervous system fatigue), the Neural Engine intercepts the day's scheduled "Heavy Leg Day".</li>
+                        <li><strong>Scaling:</strong> It automatically strips 10% off the prescribed 1-Rep Max working weight and removes 1 set from all accessory movements, pushing a notification: <em>"Recovery detected as Sub-Optimal. We have scaled today's volume to prevent injury."</em></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- DEEP DIVE: NUTRITION -->
+        <section id="feat-nutrition">
+            <h2 class="section-title">Deep Dig: Nutrition App Mechanics</h2>
+            
+            <div class="feature-block">
+                <h3 class="feature-title">NLP Voice Logging & Active Dynamic Burn <span>The Energy Engine</span></h3>
+                <p class="feature-text">Typing a bowl of oatmeal, finding the brand, and setting the grams is tedious. We remove the keyboard entirely.</p>
+                <div class="deep-mechanics">
+                    <h5>Technical Flow</h5>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>Voice Protocol:</strong> User clicks the mic: <em>"I drank 8 ounces of whole milk and ate two slices of wheat toast with peanut butter."</em></li>
+                        <li><strong>LLM Parsing:</strong> Our integrated NLP engine breaks this into an array. `[Item 1: Whole Milk, Quantity: 8 oz], [Item 2: Wheat Toast, Quantity: 2 slices], [Item 3: Peanut Butter, Quantity: ~2 tbsp (inferred default)]`.</li>
+                        <li><strong>Dynamic Deficit Adjustment:</strong> If the user's base caloric goal is 2000, but their connected Garmin smartwatch registered a 500-calorie active burn via step count at 4:00 PM, the Haiil dashboard visually adjusts their remaining limits from `500 remaining` to `1000 remaining`, telling them exactly how much they can eat to maintain their exact target composition.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="feature-block">
+                <h3 class="feature-title">Circadian Meal Phasing & Intelligent Rest <span>Biological Optimization</span></h3>
+                <p class="feature-text">Eating 100g of carbs right before bed damages insulin sensitivity. Timing is mandatory.</p>
+                <div class="deep-mechanics">
+                    <h5>Technical Flow</h5>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>The Schedule Matrix:</strong> The user establishes their average wake time (7:00 AM) and gym time (6:00 PM) in the onboarding phase.</li>
+                        <li><strong>The Allocation:</strong> The Neural Engine ringfences 60% of the daily prescribed carbohydrate allowance specifically for the 4:00 PM - 5:30 PM (Pre-workout) window, sending an alert at 4:00 PM: <em>"Load carbs now for peak training glycogen."</em></li>
+                        <li><strong>Post-Workout Phase:</strong> At 7:30 PM, it allocates 80% of specific whey/casein proteins. If the user misses the window, the E-commerce bridge triggers the delivery suggestion.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- DEEP DIVE: GYM OS & COMMERCE -->
+        <section id="feat-gym">
+            <h2 class="section-title">Deep Dig: Gym OS & E-Commerce</h2>
+            
+            <div class="feature-block">
+                <h3 class="feature-title">Zero-Click Turnstiles & The Physical Scale Gateway <span>B2B Operations</span></h3>
+                <p class="feature-text">The gym entrance becomes a clinical data collection point, fully automated.</p>
+                <div class="deep-mechanics">
+                    <h5>Technical Flow</h5>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>Entry Event:</strong> User approaches the door. They scan their Haiil App QR code or utilize Apple Wallet NFC. The Gym OS verifies Active Subscription status over API in <150ms and fires the MagLock relay to open the door.</li>
+                        <li><strong>The Weight Mat:</strong> Imbedded in the floor directly past the turnstile is an IoT commercial scale. As the user walks across it, it momentarily captures their weight (e.g., 185.4 lbs).</li>
+                        <li><strong>Data Push:</strong> Without the user ever touching a scale in the locker room, this data is routed to their app profile. Over 6 months, this creates an impenetrable graphical trend of bodyweight alterations against their caloric intake, providing perfect bio-feedback.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="feature-block">
+                <h3 class="feature-title">Precision Fuel Push-Delivery <span>Closing the eCommerce Loop</span></h3>
+                <p class="feature-text">Converting digital macro deficits into physical food on a plate.</p>
+                <div class="deep-mechanics">
+                    <h5>Technical Flow</h5>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; font-size: 0.95rem;">
+                        <li><strong>The Trigger:</strong> User scans OUT of the biometric gym door. App registers `Workout Complete`.</li>
+                        <li><strong>The Math:</strong> The Energy Engine subtracts today's Voice Logged food from their new Dynamic Targets. It determines the user needs exactly `45g Protein, 60g Carbs, 10g Fat`.</li>
+                        <li><strong>The Fulfillment:</strong> It cross-references an API menu of Partner Restaurant "A" (located 10 mins from the gym). The app pushes an alert: <em>"Perfect Match: The 'Goliath Bowl' from Partner A has exactly 48g Pro / 55g Carb. Order via Apple Pay? ETA to your house: 15 mins."</em></li>
+                        <li><strong>The Revenue:</strong> Haiil processes the transaction, taking a 20% margin, bridging software coaching into high-margin physical logistics.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- PROGRESSIVE TIMELINE (START TO END) -->
+        <section id="roadmap">
+            <h2 class="section-title">The Progressive Reveal Plan</h2>
+            <p class="section-desc">We must follow this precise sequential roll-out. Releasing all features at once burns capital and confuses the user. We systematically introduce features to drag the user deeper into the ecosystem.</p>
+
+            <div class="roadmap-grid">
+                
+                <div class="roadmap-phase">
+                    <h3><span>📅 Q1 - Q2 (Year 1)</span> <span>Phase 1: The Gateway Software</span></h3>
+                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">We build the foundation. We sell to businesses. Consumers are forced onto the platform simply to open the gym doors.</p>
+                    <ul>
+                        <li><strong>Feature Revealed:</strong> The B2B Gym OS core (CRM, Stripe Billing Gateway, User Database).</li>
+                        <li><strong>Feature Revealed:</strong> Consumer App V1.0 (Contains ONLY: QR Door Scanner, Class Timetables, Account Billing Mgmt).</li>
+                        <li><strong>Market Action:</strong> Deploy outbound sales team. Subsidize OS to capture 10 luxury gyms and their 5,000 members.</li>
+                    </ul>
+                </div>
+
+                <div class="roadmap-phase">
+                    <h3><span>📅 Q3 - Q4 (Year 1)</span> <span>Phase 2: The Data Layer & Hardware Injections</span></h3>
+                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Now that users rely on the app to enter the building, we reveal the tracking features and install the physical moats.</p>
+                    <ul>
+                        <li><strong>Feature Revealed:</strong> The Intake Weight Scale integration at partner gym turnstiles.</li>
+                        <li><strong>Feature Revealed:</strong> Consumer App V1.5 — NLP Voice Food Logging and basic Static routines.</li>
+                        <li><strong>Feature Revealed:</strong> Wearables Integration (Apple Health API ingestion for HR and HRV baseline collection).</li>
+                        <li><strong>Market Action:</strong> Let the 5,000 users act as beta testers to naturally funnel data into our AI LLM so it learns how to parse food and exercise trends perfectly.</li>
+                    </ul>
+                </div>
+
+                <div class="roadmap-phase">
+                    <h3><span>📅 Q1 - Q2 (Year 2)</span> <span>Phase 3: The Neural Awakening (Premium Upsell)</span></h3>
+                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">The AI is now trained. We turn the app from a "tracking tool" into an autonomous "Digital Coach."</p>
+                    <ul>
+                        <li><strong>Feature Revealed:</strong> The Neural Coach (Adaptive RPE Volume Scaling, Smart Alternatives logic).</li>
+                        <li><strong>Feature Revealed:</strong> Dynamic Energy Engine (Circadian Meal Phasing, shifting macros based on active burn).</li>
+                        <li><strong>Feature Revealed:</strong> Streak Tracking & Gamification Engine.</li>
+                        <li><strong>Market Action:</strong> Initiate the "14-Day Free Premium Trial" to all users. Target a 25% conversion to the $14.99/mo paid tier.</li>
+                    </ul>
+                </div>
+
+                <div class="roadmap-phase">
+                    <h3><span>📅 Q3 - Q4 (Year 2)</span> <span>Phase 4: Physical Operations & IoT Live-Load</span></h3>
+                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Bridging the digital intelligence entirely into the physical realm. The ultimate friction-killer phase.</p>
+                    <ul>
+                        <li><strong>Feature Revealed:</strong> BLE Tags installed onto gym equipment enabling "Live Capacity Floor Mapping" across all partner gyms.</li>
+                        <li><strong>Feature Revealed:</strong> The "Haiil Gym Marketplace" goes live, allowing users to buy Day-passes to other gyms seamlessly.</li>
+                        <li><strong>Market Action:</strong> Expand to 100+ partner gyms using the "Live Capacity" feature as the ultimate B2B sales differentiator.</li>
+                    </ul>
+                </div>
+
+                <div class="roadmap-phase">
+                    <h3><span>📅 Q1 - Q4 (Year 3)</span> <span>Phase 5: The E-Commerce & Precision Fuel Logistics</span></h3>
+                    <p style="color: var(--text-muted); margin-bottom: 1.5rem;">The ultimate monetization layer. We convert our massive digital trust into direct-to-consumer high-margin sales.</p>
+                    <ul>
+                        <li><strong>Feature Revealed:</strong> In-House Supplement Auto-shipping (App algorithmically detects when user is low on whey protein and re-orders).</li>
+                        <li><strong>Feature Revealed:</strong> Restaurant Fleet APIs (Push-notifications routing post-workout chicken bowls to the user's home based on macro deficiencies).</li>
+                        <li><strong>Feature Revealed:</strong> Haiil Biometric Smart-Shirts (Proprietary compression gear synced to the Neural Coach).</li>
+                        <li><strong>Market Action:</strong> Achieve Series B scaling metrics, possessing multiple untouchable moats (Hardware, AI, OS, E-Commerce).</li>
+                    </ul>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+</body>
+</html>

@@ -1,0 +1,845 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, Pressable,
+  Animated, Modal, TextInput, Platform
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Typography, Radius, Shadow, Spacing } from '../theme';
+import { useGlobalContext } from '../context/GlobalContext';
+import { HaiilButton, HaiilCard, SectionHeader, Tag, Divider } from '../components/UIComponents';
+import { FontAwesome5, Feather, Ionicons } from '@expo/vector-icons';
+import { MOCK_MEALS, MOCK_MARKETPLACE_ITEMS } from '../data/mockData';
+import { useNotification } from '../components/NotificationProvider';
+import { useDelivery } from '../components/DeliveryProvider';
+
+// ── Daily Modal ────────────────────────────────────────────────────────────
+const DailyModal = ({ visible, onClose }) => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const { showNotification } = useNotification();
+  const [form, setForm] = useState({ budget: '', meals: '', sickness: [] });
+  const [search, setSearch] = useState('');
+  const slideY = useRef(new Animated.Value(600)).current;
+
+  useEffect(() => {
+    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+    else slideY.setValue(600);
+  }, [visible]);
+
+  const sicknessOptions = ['Fever', 'Cold', 'Stomach ache', 'Headache', 'Nausea'].filter(x => x.toLowerCase().includes(search.toLowerCase()));
+
+  const toggleSickness = (val) => setForm(f => ({
+    ...f, sickness: f.sickness.includes(val) ? f.sickness.filter(x => x !== val) : [...f.sickness, val]
+  }));
+
+  if (!visible) return null;
+
+  return (
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
+      <Pressable style={st.overlay} onPress={onClose}>
+        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 40, maxHeight: '90%' }]}>
+          <Pressable>
+            <View style={st.handle} />
+            <Text style={st.sheetTitle}>Daily Setup</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              
+              <Text style={st.editLabel}>Daily Budget</Text>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+                {['Low', 'Medium', 'High'].map(opt => (
+                  <Pressable key={opt} style={[st.radio, form.budget === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, budget: opt }))}>
+                    <Text style={[st.radioText, form.budget === opt && st.radioTextActive]}>{opt}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Text style={st.editLabel}>Meals Today Override</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
+                {['2', '3', '4', '5', '6'].map(opt => (
+                  <Pressable key={opt} style={[st.radio, form.meals === opt && st.radioActive, { marginRight: Spacing.sm }]} onPress={() => setForm(f => ({ ...f, meals: opt }))}>
+                    <Text style={[st.radioText, form.meals === opt && st.radioTextActive]}>{opt}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+
+              <Text style={st.editLabel}>Current Sickness (Optional)</Text>
+              <TextInput style={st.editInput} placeholder="Search..." value={search} onChangeText={setSearch} placeholderTextColor={colors.textMuted} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.xl }}>
+                {sicknessOptions.map(opt => {
+                  const selected = form.sickness.includes(opt);
+                  return (
+                    <Pressable key={opt} style={[st.tag, selected && st.tagActive]} onPress={() => toggleSickness(opt)}>
+                      <Text style={[st.tagText, selected && st.tagTextActive]}>{opt}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <HaiilButton title="Save Daily Setup" onPress={() => {
+                showNotification('Daily Setup Saved', 'Your adjustments have been recorded.');
+                onClose();
+              }} />
+            </ScrollView>
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+};
+
+// ── Weekly Modal ───────────────────────────────────────────────────────────
+const WeeklyModal = ({ visible, onClose }) => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const { showNotification } = useNotification();
+  const [form, setForm] = useState({ hungry: '', portion: '', lowEnergy: '', discomfort: '' });
+  const slideY = useRef(new Animated.Value(600)).current;
+
+  useEffect(() => {
+    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+    else slideY.setValue(600);
+  }, [visible]);
+
+  if (!visible) return null;
+
+  return (
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
+      <Pressable style={st.overlay} onPress={onClose}>
+        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 40, maxHeight: '90%' }]}>
+          <Pressable>
+            <View style={st.handle} />
+            <Text style={st.sheetTitle}>Weekly Feedback</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              
+              <Text style={st.editLabel}>Hungry too fast between meals?</Text>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+                {['Yes', 'No'].map(opt => (
+                  <Pressable key={opt} style={[st.radio, form.hungry === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, hungry: opt }))}>
+                    <Text style={[st.radioText, form.hungry === opt && st.radioTextActive]}>{opt}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Text style={st.editLabel}>Portion Satisfaction</Text>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+                {['Too Small', 'Perfect', 'Too Large'].map(opt => (
+                  <Pressable key={opt} style={[st.radio, form.portion === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, portion: opt }))}>
+                    <Text style={[st.radioText, form.portion === opt && st.radioTextActive]}>{opt}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Text style={st.editLabel}>Low Energy?</Text>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+                {['Yes', 'No'].map(opt => (
+                  <Pressable key={opt} style={[st.radio, form.lowEnergy === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, lowEnergy: opt }))}>
+                    <Text style={[st.radioText, form.lowEnergy === opt && st.radioTextActive]}>{opt}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Text style={st.editLabel}>Stomach Discomfort / Bloating?</Text>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.xl }}>
+                {['Yes', 'No'].map(opt => (
+                  <Pressable key={opt} style={[st.radio, form.discomfort === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, discomfort: opt }))}>
+                    <Text style={[st.radioText, form.discomfort === opt && st.radioTextActive]}>{opt}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <HaiilButton title="Submit Weekly Feedback" onPress={() => {
+                showNotification('Feedback Submitted', 'AI models updated successfully.');
+                onClose();
+              }} />
+            </ScrollView>
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+};
+
+// ── Food Detail Modal ─────────────────────────────────────────────────────
+const FoodModal = ({ food, meal, visible, onClose, onLike, onDislike, onOrder }) => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const slideY = useRef(new Animated.Value(400)).current;
+
+  useEffect(() => {
+    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+    else slideY.setValue(400);
+  }, [visible]);
+
+  if (!food) return null;
+  return (
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
+      <Pressable style={st.overlay} onPress={onClose}>
+        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }] }]}>
+          <Pressable>
+            <View style={st.handle} />
+            <View style={st.foodVisual}><Text style={st.foodEmoji}>{food.emoji}</Text></View>
+            <View style={{ padding: Spacing.xl }}>
+              <Text style={st.foodName}>{food.name}</Text>
+              <Text style={st.foodPeriod}>{meal?.emoji} {meal?.period}</Text>
+
+              {/* Macro grid */}
+              <View style={st.macroGrid}>
+                {[['Calories', food.calories, 'kcal'], ['Protein', food.protein, 'g'], ['Carbs', food.carbs, 'g'], ['Fat', food.fat, 'g']].map(([k, v, u]) => (
+                  <View key={k} style={st.macroCard}>
+                    <Text style={st.macroVal}>{v}<Text style={st.macroUnit}>{u}</Text></Text>
+                    <Text style={st.macroKey}>{k}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={st.serving}>Serving size: {food.servingSize}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{food.tags.map(t => <Tag key={t} label={t} />)}</View>
+
+              <Divider />
+              <Text style={st.fbTitle}>How does this look?</Text>
+              <View style={st.fbRow}>
+                <Pressable style={[st.fbBtn, food.liked === true && st.fbLiked]} onPress={() => { onLike(food.id); onClose(); }}>
+                  <Text style={st.fbIcon}>👍</Text>
+                  <Text style={st.fbLabel}>Love it</Text>
+                </Pressable>
+                <Pressable style={[st.fbBtn, food.liked === false && st.fbDisliked]} onPress={() => { onDislike(food.id); onClose(); }}>
+                  <Text style={st.fbIcon}>👎</Text>
+                  <Text style={st.fbLabel}>Not for me</Text>
+                </Pressable>
+              </View>
+              {food.deliverable && (
+                <HaiilButton title={`Order this Meal  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
+              )}
+            </View>
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+};
+
+// ── Food Card ─────────────────────────────────────────────────────────────
+const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const scale = useRef(new Animated.Value(1)).current;
+  const spring = (v) => Animated.spring(scale, { toValue: v, tension: 300, friction: 20, useNativeDriver: true }).start();
+  return (
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable style={st.foodCard} onPress={() => onPress(food, meal)}
+        onPressIn={() => spring(0.98)} onPressOut={() => spring(1)}>
+        <View style={st.foodCardImg}><Text style={{ fontSize: 28 }}>{food.emoji}</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={st.foodCardName}>{food.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+            <Text style={st.foodCardCal}>{food.calories} kcal</Text>
+            <Text style={{ color: colors.borderStrong, fontSize: 10 }}>•</Text>
+            <Text style={st.foodMacroChip}>P {food.protein}  C {food.carbs}  F {food.fat}</Text>
+          </View>
+        </View>
+        <Pressable 
+          style={{ padding: 8, paddingRight: 0 }}
+          onPress={() => onToggleEaten(food.id)}>
+          <Feather name={food.eaten ? 'check-circle' : 'circle'} size={24} color={food.eaten ? colors.success : colors.borderStrong} />
+        </Pressable>
+      </Pressable>
+    </Animated.View>
+  );
+};
+
+// ── Hydration Tracker ─────────────────────────────────────────────────────
+const HydrationTracker = () => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const [glasses, setGlasses] = useState(3);
+  const target = 8;
+  const fillAnim = useRef(new Animated.Value(3 / 8)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const waveAnim1 = useRef(new Animated.Value(0)).current;
+  const waveAnim2 = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.loop(Animated.timing(waveAnim1, { toValue: 1, duration: 6000, useNativeDriver: false })).start();
+    Animated.loop(Animated.timing(waveAnim2, { toValue: 1, duration: 4000, useNativeDriver: false })).start();
+  }, []);
+
+  const spin1 = waveAnim1.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const spin2 = waveAnim2.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] });
+  const waveTranslateY = fillAnim.interpolate({ inputRange: [0, 1], outputRange: [220, 0] });
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, { toValue: 0.96, tension: 300, friction: 20, useNativeDriver: true }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, { toValue: 1, tension: 300, friction: 20, useNativeDriver: true }).start();
+  };
+
+  const add = () => {
+    if (glasses >= target) return;
+    const next = glasses + 1;
+    setGlasses(next);
+    Animated.spring(fillAnim, { toValue: next / target, tension: 60, friction: 10, useNativeDriver: false }).start();
+  };
+
+  const fillH = fillAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+
+  return (
+    <Animated.View style={{ flex: 1, transform: [{ scale: scaleAnim }] }}>
+      <Pressable 
+        style={{ backgroundColor: colors.white, borderRadius: Radius.xxl, padding: Spacing.lg, flex: 1, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }} 
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={add}
+      >
+        <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginBottom: Spacing.sm }}>Hydration</Text>
+        
+        {/* Background Water Wave Effect */}
+        <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 200, backgroundColor: 'transparent', zIndex: -1 }}>
+          <Animated.View style={{ 
+            position: 'absolute', bottom: -120, left: -70, width: 300, height: 300, 
+            backgroundColor: colors.info, opacity: 0.05, borderRadius: 140,
+            transform: [{ translateY: waveTranslateY }, { rotate: spin1 }]
+          }} />
+          <Animated.View style={{ 
+            position: 'absolute', bottom: -120, left: -60, width: 300, height: 300, 
+            backgroundColor: colors.info, opacity: 0.08, borderRadius: 130,
+            transform: [{ translateY: waveTranslateY }, { rotate: spin2 }]
+          }} />
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: Spacing.sm }}>
+          <Text style={{ fontSize: 36, fontWeight: '900', color: colors.black, letterSpacing: -1 }}>{glasses}</Text>
+          <Text style={{ fontSize: Typography.sm, color: colors.textMuted, fontWeight: '700', marginLeft: 4 }}>/ {target}</Text>
+        </View>
+        
+        <View style={{ height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: Spacing.md }}>
+          <Animated.View style={{ width: fillH, height: '100%', backgroundColor: colors.info, borderRadius: 3 }} />
+        </View>
+        
+        <Text style={{ fontSize: Typography.xs, color: colors.textMuted, fontWeight: '600' }}>{glasses * 250}ml consumed</Text>
+        <Text style={{ fontSize: Typography.xs, color: colors.info, fontWeight: '700', marginTop: 4 }}>+ Tap to log</Text>
+      </Pressable>
+    </Animated.View>
+  );
+};
+
+const RecoveryWidget = () => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  return (
+    <View style={{ backgroundColor: colors.charcoal, borderRadius: Radius.xxl, padding: Spacing.lg, flex: 1, overflow: 'hidden', justifyContent: 'space-between' }}>
+      <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: Spacing.sm }}>Recovery</Text>
+      <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.1)', padding: 10, borderRadius: 14, marginBottom: Spacing.sm }}>
+        <Feather name="moon" size={20} color={colors.white} />
+      </View>
+      <Text style={{ fontSize: Typography.sm, color: colors.white, fontWeight: '600', lineHeight: 20 }}>Target 8 hrs sleep for optimal synthesis.</Text>
+    </View>
+  );
+};
+
+// ── Delivery Modal ─────────────────────────────────────────────────────────
+const DeliveryModal = ({ visible, items, periodName, onClose }) => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const { showNotification } = useNotification();
+  const { startDelivery } = useDelivery();
+  const [step, setStep] = useState('cart'); // cart | location | payment | pay_details | pay_otp
+  const [locType, setLocType] = useState('gym'); // gym | custom
+  const [address, setAddress] = useState('');
+  const [method, setMethod] = useState('telebirr');
+  const [phone, setPhone] = useState('');
+  const [otp, setOtp] = useState('');
+  const slideY = useRef(new Animated.Value(700)).current;
+
+  useEffect(() => {
+    if (visible) {
+      setStep('cart');
+      Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+    } else { 
+      slideY.setValue(700); 
+    }
+  }, [visible]);
+
+  const confirmOrder = () => {
+    onClose();
+    setTimeout(() => {
+      startDelivery({ items, periodName });
+      showNotification('Order Confirmed', 'Your delivery is being tracked globally!', 'success');
+    }, 300);
+  };
+
+  if (!items || items.length === 0) return null;
+  
+  const subtotal = items.reduce((s, f) => s + f.price, 0);
+  const deliveryFee = locType === 'gym' ? 0 : 50;
+  const total = subtotal + deliveryFee;
+
+  const paymentMethods = [
+    { id: 'telebirr', label: 'Telebirr', emoji: '📱' },
+    { id: 'cbe',      label: 'CBE Birr', emoji: '🏦' },
+    { id: 'chapa',    label: 'Chapa',    emoji: '💳' },
+    { id: 'cash',     label: 'Cash',     emoji: '💵' },
+  ];
+
+  return (
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
+      <Pressable style={st.overlay} onPress={onClose}>
+        <Animated.View style={[st.deliverySheet, { transform: [{ translateY: slideY }] }]}>
+          <Pressable style={{ flex: 1 }}>
+            <View style={st.handle} />
+            <Text style={st.deliveryTitle}>
+              {step === 'cart' ? <><FontAwesome5 name="shopping-cart" size={20} /> {periodName} Order</> : 
+               step === 'location' ? <><FontAwesome5 name="map-marker-alt" size={20} /> Where to deliver?</> : 
+               step === 'payment' ? <><FontAwesome5 name="credit-card" size={20} /> Payment</> : <><FontAwesome5 name="biking" size={20} /> Live Tracking</>}
+            </Text>
+
+            {step === 'cart' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                {items.map((food, i) => (
+                  <View key={`${food.id}-${i}`} style={st.deliveryItem}>
+                    <View style={st.deliveryItemImg}><Text style={{ fontSize: 36 }}>{food.emoji}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={st.deliveryItemName}>{food.name}</Text>
+                      <Text style={st.deliveryItemSub}>{food.calories} kcal</Text>
+                    </View>
+                    <Text style={st.deliveryItemPrice}>{food.price} ETB</Text>
+                  </View>
+                ))}
+                <Divider />
+                <View style={st.summaryRows}>
+                  <View style={st.summaryRow}><Text style={st.summaryKey}>Subtotal</Text><Text style={st.summaryVal}>{subtotal} ETB</Text></View>
+                </View>
+                <HaiilButton title="Choose Delivery Location →" onPress={() => setStep('location')} style={{ marginTop: Spacing.lg, marginBottom: 40 }} />
+              </ScrollView>
+            )}
+
+            {step === 'location' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View style={st.locTabs}>
+                  <Pressable style={[st.locTab, locType === 'gym' && st.locTabActive]} onPress={() => setLocType('gym')}>
+                    <Text style={[st.locTabText, locType === 'gym' && st.locTabTextActive]}><FontAwesome5 name="dumbbell" size={14} /> To Gym</Text>
+                  </Pressable>
+                  <Pressable style={[st.locTab, locType === 'custom' && st.locTabActive]} onPress={() => setLocType('custom')}>
+                    <Text style={[st.locTabText, locType === 'custom' && st.locTabTextActive]}><FontAwesome5 name="map-marker-alt" size={14} /> Custom</Text>
+                  </Pressable>
+                </View>
+
+                {locType === 'gym' ? (
+                  <HaiilCard style={{marginTop: Spacing.sm, borderColor: colors.black, borderWidth: 1}}>
+                    <Text style={{fontWeight: 'bold'}}>Iron Wolf Fitness (Free Delivery)</Text>
+                    <Text style={{color: colors.textMuted, marginTop: 4}}>Your meal will be waiting at the reception.</Text>
+                  </HaiilCard>
+                ) : (
+                  <>
+                    <View style={st.mapSelector}>
+                      <FontAwesome5 name="map-marker-alt" size={42} color={colors.info} style={{ opacity: 0.8 }} />
+                      <Text style={{fontWeight: 'bold', marginTop: 8}}>Current GPS Location</Text>
+                      <Text style={{color: colors.textMuted, fontSize: Typography.xs, marginBottom: Spacing.sm}}>Accuracy: ±5 meters</Text>
+                      <HaiilButton title="Use GPS Location" variant="secondary" onPress={() => setAddress('Bole, Addis Ababa (via GPS)')} />
+                    </View>
+                    <TextInput style={st.addrInput} value={address} onChangeText={setAddress}
+                      placeholder="Or enter full address details manually..." placeholderTextColor={colors.textMuted} multiline />
+                  </>
+                )}
+                
+                <Divider />
+                <View style={st.summaryRows}>
+                  <View style={st.summaryRow}><Text style={st.summaryKey}>Subtotal</Text><Text style={st.summaryVal}>{subtotal} ETB</Text></View>
+                  <View style={st.summaryRow}><Text style={st.summaryKey}>Delivery Fee</Text><Text style={st.summaryVal}>{deliveryFee} ETB</Text></View>
+                  <View style={st.summaryRow}><Text style={st.summaryKeyBold}>Total</Text><Text style={st.summaryKeyBold}>{total} ETB</Text></View>
+                </View>
+
+                <HaiilButton title="Proceed to Payment →" onPress={() => setStep('payment')} style={{ marginTop: Spacing.xl, marginBottom: 40 }} />
+              </ScrollView>
+            )}
+
+            {step === 'payment' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Text style={st.payAmount}>{total} ETB</Text>
+                <View style={st.methodGrid}>
+                  {paymentMethods.map(m => (
+                    <Pressable key={m.id} style={[st.methodCard, method === m.id && st.methodActive]} onPress={() => setMethod(m.id)}>
+                      <Text style={st.methodEmoji}>{m.emoji}</Text>
+                      <Text style={[st.methodLabel, method === m.id && { color: colors.white }]}>{m.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <HaiilButton 
+                  title={`Continue with ${paymentMethods.find(m => m.id === method)?.label} →`} 
+                  onPress={() => {
+                    if (method === 'cash') confirmOrder();
+                    else setStep('pay_details');
+                  }} 
+                  style={{ marginTop: Spacing.xl, marginBottom: 40 }} 
+                />
+              </ScrollView>
+            )}
+
+            {step === 'pay_details' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View style={st.gatewayHeader}>
+                  <Text style={{ fontSize: 48, marginBottom: Spacing.sm }}>{paymentMethods.find(m => m.id === method)?.emoji}</Text>
+                  <Text style={st.gatewayTitle}>{paymentMethods.find(m => m.id === method)?.label} Gateway</Text>
+                  <Text style={st.gatewaySub}>Amount to pay: {total} ETB</Text>
+                </View>
+                <Text style={st.inputLabel}>Enter Phone Number / Account</Text>
+                <TextInput style={st.payInput} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+251 911 234 567" placeholderTextColor={colors.textMuted} />
+                
+                <HaiilButton title="Send Verification Code" onPress={() => setStep('pay_otp')} style={{ marginTop: Spacing.xl, marginBottom: 40 }} />
+              </ScrollView>
+            )}
+
+            {step === 'pay_otp' && (
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View style={st.gatewayHeader}>
+                  <Text style={st.gatewayTitle}>Verification</Text>
+                  <Text style={st.gatewaySub}>We've sent a 6-digit code to {phone || 'your phone'}</Text>
+                </View>
+                <Text style={st.inputLabel}>Enter OTP Code</Text>
+                <TextInput style={[st.payInput, { textAlign: 'center', fontSize: Typography.xxl, letterSpacing: 10 }]} value={otp} onChangeText={setOtp} keyboardType="number-pad" placeholder="------" placeholderTextColor={colors.borderStrong} maxLength={6} />
+                
+                <HaiilButton title="Verify & Pay ✓" onPress={confirmOrder} style={{ marginTop: Spacing.xl, marginBottom: 40 }} />
+              </ScrollView>
+            )}
+
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+};
+
+// ── NUTRITION SCREEN ──────────────────────────────────────────────────────
+export const NutritionScreen = ({ navigation }) => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const { showNotification } = useNotification();
+  const [meals, setMeals] = useState(MOCK_MEALS);
+  const [activePeriod, setActivePeriod] = useState('Breakfast');
+  const [selectedFood, setSelectedFood] = useState(null);
+  const [selectedMeal, setSelectedMeal] = useState(null);
+  const [foodVisible, setFoodVisible] = useState(false);
+  
+  const [deliveryItems, setDeliveryItems] = useState([]);
+  const [deliveryPeriod, setDeliveryPeriod] = useState('');
+  const [deliveryVisible, setDeliveryVisible] = useState(false);
+
+  const [dailyVisible, setDailyVisible] = useState(false);
+  const [weeklyVisible, setWeeklyVisible] = useState(false);
+
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+  }, []);
+
+  const handleFoodPress = (food, meal) => { setSelectedFood(food); setSelectedMeal(meal); setFoodVisible(true); };
+  const handleLike    = id => setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: true }  : f) })));
+  const handleDislike = id => setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: false } : f) })));
+  const handleToggleEaten = id => {
+    const meal = meals.find(m => m.items.some(f => f.id === id));
+    if (meal) {
+      const food = meal.items.find(f => f.id === id);
+      if (food && !food.eaten) {
+        showNotification('Food Logged', `${food.calories} kcal added.`, 'success');
+      }
+    }
+
+    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => {
+      if (f.id === id) {
+        return { ...f, eaten: !f.eaten };
+      }
+      return f;
+    }) })));
+  };
+  
+  // Single item order from Modal
+  const handleOrderSingle = food => { 
+    setDeliveryItems([food]); 
+    setDeliveryPeriod(food.name);
+    setDeliveryVisible(true); 
+  };
+
+  // Full period meal order from Screen
+  const handleOrderFullPeriod = (mealObj) => {
+    setDeliveryItems(mealObj.items);
+    setDeliveryPeriod(mealObj.period);
+    setDeliveryVisible(true);
+  };
+
+  const allItems = meals.flatMap(m => m.items);
+  const totals = allItems.reduce((a, f) => ({ cal: a.cal + f.calories, p: a.p + f.protein, c: a.c + f.carbs, fat: a.fat + f.fat }), { cal: 0, p: 0, c: 0, fat: 0 });
+
+  const activeMeal = meals.find(m => m.period === activePeriod);
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8F8FA' }}>
+      <FoodModal food={selectedFood} meal={selectedMeal} visible={foodVisible} onClose={() => setFoodVisible(false)}
+        onLike={handleLike} onDislike={handleDislike} onOrder={handleOrderSingle} />
+      <DeliveryModal visible={deliveryVisible} items={deliveryItems} periodName={deliveryPeriod} onClose={() => setDeliveryVisible(false)} />
+      <DailyModal visible={dailyVisible} onClose={() => setDailyVisible(false)} />
+      <WeeklyModal visible={weeklyVisible} onClose={() => setWeeklyVisible(false)} />
+
+      <Animated.ScrollView style={[st.screen, { opacity }]}
+        contentContainerStyle={st.scroll} showsVerticalScrollIndicator={false}>
+
+        <View style={st.header}>
+          <View>
+            <Text style={st.screenTitle}>Nutrition</Text>
+            <Text style={st.screenSub}>{totals.cal} kcal consumed today</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
+            <Pressable style={st.topActionBtn} onPress={() => setDailyVisible(true)}>
+              <Feather name="sliders" size={18} color={colors.black} />
+            </Pressable>
+            <Pressable style={st.topActionBtn} onPress={() => setWeeklyVisible(true)}>
+              <Feather name="activity" size={18} color={colors.black} />
+            </Pressable>
+            <Pressable 
+              style={[st.topActionBtn, { backgroundColor: colors.black }]}
+              onPress={() => navigation.navigate('Scanner')}
+            >
+              <Ionicons name="scan-outline" size={18} color={colors.white} />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Daily summary - Premium Dark Card */}
+        <View style={{ backgroundColor: colors.black, borderRadius: Radius.xxl, padding: Spacing.xl, marginBottom: 40, overflow: 'hidden', ...Shadow.md }}>
+          {/* Decorative element */}
+          <View style={{ position: 'absolute', top: -50, right: -50, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.03)' }} />
+          
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.lg }}>
+            <View>
+              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: Typography.xs, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4 }}>Daily Energy</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                <Text style={{ fontSize: 52, fontWeight: '900', color: colors.white, letterSpacing: -2 }}>{totals.cal}</Text>
+                <Text style={{ fontSize: Typography.md, color: 'rgba(255,255,255,0.6)', marginLeft: 4, fontWeight: '700' }}>/ 3800 kcal</Text>
+              </View>
+            </View>
+            <View style={{ backgroundColor: 'rgba(255,255,255,0.1)', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 20 }}>⚡</Text>
+            </View>
+          </View>
+          
+          {/* Progress Bar for Calories */}
+          <View style={{ height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 4, marginBottom: Spacing.xl, overflow: 'hidden' }}>
+            <Animated.View style={{ width: `${Math.min((totals.cal / 3800) * 100, 100)}%`, height: '100%', backgroundColor: colors.white, borderRadius: 4 }} />
+          </View>
+
+          {/* Macros Grid */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.sm }}>
+            {[['Protein', totals.p, 'g', 220], ['Carbs', totals.c, 'g', 300], ['Fat', totals.fat, 'g', 90]].map(([k, v, u, target]) => (
+              <View key={k} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', padding: Spacing.md, borderRadius: Radius.lg }}>
+                <Text style={{ fontSize: Typography.xs, color: 'rgba(255,255,255,0.5)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>{k}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 }}>
+                  <Text style={{ fontSize: 22, fontWeight: '900', color: colors.white, letterSpacing: -1 }}>{v}</Text>
+                  <Text style={{ fontSize: Typography.xs, color: 'rgba(255,255,255,0.5)', fontWeight: '700', marginLeft: 2 }}>{u}</Text>
+                </View>
+                {/* Mini macro bar */}
+                <View style={{ height: 4, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 2, overflow: 'hidden' }}>
+                  <Animated.View style={{ width: `${Math.min((v / target) * 100, 100)}%`, height: '100%', backgroundColor: colors.white, borderRadius: 2 }} />
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* Period tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.tabs} contentContainerStyle={{ paddingRight: Spacing.lg }}>
+          {meals.map(m => {
+            let iconName = 'sun';
+            if (m.period === 'Breakfast') iconName = 'sunrise';
+            else if (m.period === 'Dinner') iconName = 'moon';
+            else if (m.period === 'Snack' || m.period === 'Snacks') iconName = 'coffee';
+
+            return (
+              <Pressable key={m.period} style={[st.tab, activePeriod === m.period && st.tabActive]}
+                onPress={() => setActivePeriod(m.period)}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Feather name={iconName} size={16} color={activePeriod === m.period ? colors.black : colors.textMuted} />
+                  <Text style={[st.tabText, activePeriod === m.period && st.tabTextActive]}>{m.period}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Food list */}
+        {activeMeal?.items.map(food => (
+          <FoodCard key={food.id} food={food} meal={activeMeal} onPress={handleFoodPress} onToggleEaten={handleToggleEaten} />
+        ))}
+
+        {/* Full Meal Order Action */}
+        {activeMeal?.items.length > 0 && (
+          <View style={{ marginTop: Spacing.xl, marginBottom: Spacing.xxl }}>
+            <HaiilButton 
+               title={`Order ${activeMeal.period} Meal • ${activeMeal.items.reduce((s,f)=>s+f.price,0)} ETB`}
+               onPress={() => handleOrderFullPeriod(activeMeal)}
+               icon={<Feather name="shopping-bag" size={18} color={colors.white} />}
+            />
+            {allItems.length > 0 && (
+              <Pressable 
+                onPress={() => {
+                  setDeliveryItems(allItems);
+                  setDeliveryPeriod('Full Day');
+                  setDeliveryVisible(true);
+                }}
+                style={{ alignSelf: 'center', marginTop: Spacing.md, padding: Spacing.sm }}
+              >
+                <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, fontWeight: '600' }}>
+                  Or order all day for {allItems.reduce((s,f)=>s+f.price,0)} ETB
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+
+        {/* Wellness Dashboard Bento Grid */}
+        <View style={{ flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.md }}>
+          <HydrationTracker />
+          <RecoveryWidget />
+        </View>
+
+        {/* Marketplace Strip */}
+        <View style={{ marginTop: Spacing.xl }}>
+          <SectionHeader title="Haiil Store" action="See All" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.lg }}>
+            {MOCK_MARKETPLACE_ITEMS.map(item => (
+              <Pressable key={item.id} style={st.marketCard}>
+                <Text style={st.marketEmoji}>{item.emoji}</Text>
+                <Text style={st.marketName}>{item.name}</Text>
+                <Text style={st.marketCat}>{item.category}</Text>
+                <Text style={st.marketPrice}>{item.price} ETB</Text>
+                <View style={st.marketAdd}><Text style={st.marketAddText}>+</Text></View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        <View style={{ height: 48 }} />
+      </Animated.ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const getStyles = (colors) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bgSecondary },
+  scroll: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: 140 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
+  screenTitle: { fontSize: Typography.xxxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -1, marginBottom: 4 },
+  screenSub: { fontSize: Typography.sm, color: colors.textMuted, marginBottom: Spacing.md },
+
+  summaryHeading: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: Spacing.md },
+  totalsRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  totalVal: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.black },
+  totalKey: { fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 },
+
+  tabs: { marginBottom: Spacing.lg },
+  tab: { paddingBottom: Spacing.sm, marginRight: Spacing.xl, borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  tabActive: { borderBottomColor: colors.black },
+  tabText: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.textMuted },
+  tabTextActive: { color: colors.black },
+
+  foodCard: { flexDirection: 'row', paddingVertical: Spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, alignItems: 'center' },
+  foodCardImg: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md },
+  foodCardName: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black, marginBottom: 2 },
+  foodCardCal: { fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black },
+  foodCardMacros: { flexDirection: 'row', gap: 6 },
+  foodMacroChip: { fontSize: Typography.xs, color: colors.textSecondary, fontWeight: '600' },
+
+  // Modal
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  foodSheet: { backgroundColor: colors.white, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, maxHeight: '90%', ...Shadow.xl },
+  handle: { width: 40, height: 4, backgroundColor: colors.border, borderRadius: Radius.full, alignSelf: 'center', marginTop: Spacing.md, marginBottom: Spacing.sm },
+  foodVisual: { height: 160, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
+  foodEmoji: { fontSize: 88 },
+  foodName: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5, marginBottom: 4 },
+  foodPeriod: { fontSize: Typography.sm, color: colors.textMuted, marginBottom: Spacing.lg },
+  macroGrid: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
+  macroCard: { flex: 1, alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.sm },
+  macroVal: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.black },
+  macroUnit: { fontSize: Typography.xs, color: colors.textMuted },
+  macroKey: { fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 },
+  serving: { fontSize: Typography.xs, color: colors.textMuted, marginBottom: Spacing.sm },
+  fbTitle: { fontSize: Typography.base, fontWeight: Typography.semiBold, color: colors.black, marginBottom: Spacing.md },
+  fbRow: { flexDirection: 'row', gap: Spacing.md },
+  fbBtn: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, alignItems: 'center', backgroundColor: colors.bgSecondary, borderWidth: 1.5, borderColor: colors.border },
+  fbLiked: { borderColor: colors.success, backgroundColor: colors.success + '12' },
+  fbDisliked: { borderColor: colors.danger, backgroundColor: colors.danger + '12' },
+  fbIcon: { fontSize: 28, marginBottom: 4 },
+  fbLabel: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary },
+
+  // Hydration
+  hydrationRow: { flexDirection: 'row', alignItems: 'center' },
+  glassWrap: { alignItems: 'center', gap: 6 },
+  glassTrack: { width: 44, height: 110, backgroundColor: colors.bgTertiary, borderRadius: Radius.full, overflow: 'hidden', justifyContent: 'flex-end' },
+  glassFill: { backgroundColor: colors.info, borderRadius: Radius.full },
+  hydrationCount: { fontSize: Typography.hero, fontWeight: Typography.black_w, color: colors.black, letterSpacing: -3, lineHeight: 60 },
+  hydrationUnit: { fontSize: Typography.sm, color: colors.textMuted },
+  hydrationTip: { fontSize: Typography.xs, color: colors.textMuted, marginTop: 4 },
+  hydrationMl: { fontSize: Typography.xs, color: colors.textTertiary, marginTop: 2 },
+
+  // Delivery Rewrite
+  deliverySheet: { backgroundColor: colors.white, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, height: '80%', ...Shadow.xl },
+  deliveryTitle: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5, marginBottom: Spacing.lg },
+  deliveryItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.md },
+  deliveryItemImg: { width: 64, height: 64, borderRadius: Radius.lg, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
+  deliveryItemName: { fontSize: Typography.base, fontWeight: Typography.semiBold, color: colors.black },
+  deliveryItemSub: { fontSize: Typography.sm, color: colors.textMuted, marginTop: 2 },
+  deliveryItemPrice: { fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.black },
+  summaryRows: { gap: 8, marginTop: Spacing.md },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  summaryKey: { fontSize: Typography.base, color: colors.textTertiary },
+  summaryVal: { fontSize: Typography.base, color: colors.black },
+  summaryKeyBold: { fontWeight: Typography.bold, fontSize: Typography.md, color: colors.black },
+  addrInput: { backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.lg, fontSize: Typography.base, color: colors.black, borderWidth: 1, borderColor: colors.border, minHeight: 88, marginTop: Spacing.md },
+  mapSelector: { backgroundColor: '#E8F0FE', borderRadius: Radius.xl, padding: Spacing.lg, alignItems: 'center', marginTop: Spacing.md, borderWidth: 1, borderColor: '#AECBFA' },
+  locTabs: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md },
+  locTab: { flex: 1, padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: colors.white, alignItems: 'center', borderWidth: 1.5, borderColor: colors.border },
+  locTabActive: { backgroundColor: colors.black },
+  locTabText: { fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.textSecondary },
+  locTabTextActive: { color: colors.white },
+  methodGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.lg },
+  methodCard: { width: '47%', padding: Spacing.md, backgroundColor: colors.white, borderRadius: Radius.xl, alignItems: 'center', borderWidth: 1.5, borderColor: colors.border },
+  methodActive: { backgroundColor: colors.black },
+  methodEmoji: { fontSize: 28, marginBottom: 6 },
+  methodLabel: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary },
+  payAmount: { fontSize: Typography.hero, fontWeight: Typography.black_w, color: colors.black, letterSpacing: -3, textAlign: 'center' },
+  gatewayHeader: { alignItems: 'center', marginBottom: Spacing.xl, marginTop: Spacing.md },
+  gatewayTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.black, marginBottom: 4 },
+  gatewaySub: { fontSize: Typography.sm, color: colors.textMuted },
+  inputLabel: { fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.textSecondary, marginBottom: Spacing.sm },
+  payInput: { backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.lg, fontSize: Typography.lg, color: colors.black, borderWidth: 1, borderColor: colors.border },
+  mapPlaceholder: { height: 160, backgroundColor: colors.bgSecondary, borderRadius: Radius.xl, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xl, borderWidth: 1, borderColor: colors.border },
+  trackingWrap: { alignItems: 'center', paddingTop: Spacing.md },
+  trackingStatus: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black },
+  trackingSub: { fontSize: Typography.sm, color: colors.textMuted, textAlign: 'center', marginTop: 6, marginBottom: Spacing.xl },
+  trackingStep: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, width: '100%', marginBottom: Spacing.md },
+  trackingDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.border },
+  trackingDotFilled: { backgroundColor: colors.black },
+  trackingStepText: { fontSize: Typography.base, color: colors.textMuted },
+
+  // Rest rec
+  restRecTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black, marginBottom: Spacing.sm },
+  restRecText: { fontSize: Typography.sm, color: colors.textTertiary, lineHeight: 20 },
+  topActionBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, ...Shadow.sm },
+  sheet: { backgroundColor: colors.white, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, minHeight: '50%', ...Shadow.xl },
+  sheetTitle: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5, marginBottom: Spacing.lg },
+  editLabel: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary, marginBottom: 6 },
+  editInput: { backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.md, fontSize: Typography.base, color: colors.black, borderWidth: 1.5, borderColor: colors.border },
+  radio: { flex: 1, padding: Spacing.sm, borderRadius: Radius.lg, backgroundColor: colors.white, alignItems: 'center', borderWidth: 1.5, borderColor: colors.border },
+  radioActive: { backgroundColor: colors.black },
+  radioText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary },
+  radioTextActive: { color: colors.white },
+  tag: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: Radius.full, backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.border },
+  tagActive: { backgroundColor: colors.black },
+  tagText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary },
+  tagTextActive: { color: colors.white },
+  
+  marketCard: { width: 144, backgroundColor: colors.white, borderRadius: Radius.xl, padding: Spacing.md, marginRight: Spacing.sm, borderWidth: 1, borderColor: colors.border, ...Shadow.sm },
+  marketEmoji: { fontSize: 32, marginBottom: 8 },
+  marketName: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.black, marginBottom: 2 },
+  marketCat: { fontSize: Typography.xs, color: colors.textMuted, marginBottom: 8 },
+  marketPrice: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black, marginBottom: 8 },
+  marketAdd: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' },
+  marketAddText: { color: colors.white, fontSize: 22, lineHeight: 28 }
+});

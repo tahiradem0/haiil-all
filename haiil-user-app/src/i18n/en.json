@@ -1,0 +1,42 @@
+{
+  "tabs": {
+    "home": "Home",
+    "workout": "Workout",
+    "nutrition": "Nutrition",
+    "analytics": "Analytics",
+    "profile": "Profile"
+  },
+  "home": {
+    "greeting": "Good morning",
+    "scan_food": "Scan Food",
+    "door_access": "Door Access",
+    "door_sub": "Hold near reader",
+    "todays_plan": "Today's Plan",
+    "ai_workout": "AI Generated Workout",
+    "focus": "Focus: Chest & Triceps",
+    "start_workout": "Start Workout",
+    "progress": "Weekly Progress",
+    "workouts_completed": "Workouts Completed"
+  },
+  "settings": {
+    "title": "Settings",
+    "preferences": "Preferences",
+    "dark_mode": "Dark Mode",
+    "dark_mode_sub": "Deep OLED blacks for battery saving",
+    "language": "Amharic Language",
+    "language_sub": "Switch interface to Amharic",
+    "notifications": "Notifications",
+    "notifications_sub": "Workout and meal reminders",
+    "account": "Account",
+    "edit_profile": "Edit Profile",
+    "payment": "Payment Methods",
+    "membership": "Membership",
+    "logout": "Log Out"
+  },
+  "profile": {
+    "edit_title": "Edit Profile",
+    "save": "Save Profile",
+    "personal_details": "Personal Details",
+    "fitness_goals": "Fitness Goals"
+  }
+}

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haiil — Smart Door Access System</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/door.css">
+</head>
+<body>
+
+<!-- === AMBIENT PARTICLES === -->
+<canvas id="particles"></canvas>
+
+<!-- === NAV === -->
+<nav>
+  <div class="logo">HAIIL</div>
+  <div class="nav-right">
+    <span class="nav-badge"><span class="dot green"></span> Smart Door v1.0</span>
+    <span class="nav-badge"><span class="dot purple"></span> Prototype</span>
+  </div>
+</nav>
+
+<!-- === HERO HEADER === -->
+<header class="hero">
+  <div class="hero-orb"></div>
+  <div class="hero-pill"><span class="dot green"></span> Interactive Hardware Prototype</div>
+  <h1>Smart Door<br>Access System</h1>
+  <p>QR Code & NFC-powered gym access with ESP32 controller, solenoid lock, and real-time membership verification. Tap to simulate the full access flow.</p>
+</header>
+
+<!-- === MAIN 3D SCENE === -->
+<main class="scene-container">
+  
+  <!-- STATUS PANEL -->
+  <div class="status-panel">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-text" id="statusText">System Ready — Awaiting Scan</span>
+  </div>
+
+  <!-- 3D WEBGL SCENE -->
+  <div class="perspective-wrapper">
+    <div id="webgl-container"></div>
+  </div>
+
+  <!-- === CONTROL PANEL === -->
+  <div class="control-panel">
+    <h3 class="ctrl-title">Simulation Controls</h3>
+    <div class="ctrl-grid">
+      <button class="ctrl-btn primary" id="btnScanSuccess" onclick="simulateAccess('success')">
+        <span class="btn-icon">✅</span>
+        <span class="btn-label">Scan — Member Access</span>
+        <span class="btn-sub">Active membership, payment OK</span>
+      </button>
+      <button class="ctrl-btn danger" id="btnScanFail" onclick="simulateAccess('payment')">
+        <span class="btn-icon">💳</span>
+        <span class="btn-label">Scan — Payment Overdue</span>
+        <span class="btn-sub">Membership expired, access denied</span>
+      </button>
+      <button class="ctrl-btn warning" id="btnScanUnknown" onclick="simulateAccess('unknown')">
+        <span class="btn-icon">❓</span>
+        <span class="btn-label">Scan — Unknown User</span>
+        <span class="btn-sub">Not registered in system</span>
+      </button>
+      <button class="ctrl-btn secondary" id="btnReset" onclick="resetSystem()">
+        <span class="btn-icon">🔄</span>
+        <span class="btn-label">Reset System</span>
+        <span class="btn-sub">Return to idle state</span>
+      </button>
+      <button class="ctrl-btn secondary" id="btnInspect" onclick="toggleHardwareInspect()">
+        <span class="btn-icon">🔍</span>
+        <span class="btn-label">Inspect Hardware</span>
+        <span class="btn-sub">Open scanner box to see internals</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- === COMPONENT INFO CARDS === -->
+  <div class="info-section">
+    <h3 class="info-title"><span class="section-line"></span>System Components</h3>
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="info-icon">🔧</div>
+        <div class="info-name">ESP32-WROOM-32</div>
+        <div class="info-desc">Dual-core 240MHz microcontroller with integrated WiFi & Bluetooth. Runs the access control firmware, communicates with Haiil cloud backend in real-time.</div>
+        <div class="info-specs">
+          <span class="spec">240MHz CPU</span>
+          <span class="spec">520KB SRAM</span>
+          <span class="spec">WiFi + BLE</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">🔒</div>
+        <div class="info-name">12V Solenoid Lock</div>
+        <div class="info-desc">Electromagnetic fail-secure lock. Normal state: LOCKED. When ESP32 activates the relay, 12V powers the solenoid coil, retracting the plunger to unlock the door for 5 seconds.</div>
+        <div class="info-specs">
+          <span class="spec">12V DC</span>
+          <span class="spec">0.8A Draw</span>
+          <span class="spec">Fail-Secure</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">📷</div>
+        <div class="info-name">QR / NFC Scanner</div>
+        <div class="info-desc">Dual-mode scanner module. Camera reads QR codes from the Haiil app. NFC antenna reads branded wristbands for tap-to-enter access. Response time: &lt;200ms.</div>
+        <div class="info-specs">
+          <span class="spec">CMOS Camera</span>
+          <span class="spec">NFC 13.56MHz</span>
+          <span class="spec">&lt;200ms</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">⚡</div>
+        <div class="info-name">5V Relay Module</div>
+        <div class="info-desc">Optocoupler-isolated relay switches the 12V solenoid circuit. ESP32 GPIO pin controls the relay coil through a transistor driver. Rated for 100,000+ switching cycles.</div>
+        <div class="info-specs">
+          <span class="spec">5V Signal</span>
+          <span class="spec">10A Switch</span>
+          <span class="spec">100K+ Cycles</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">🏗️</div>
+        <div class="info-name">3D-Printed Housing</div>
+        <div class="info-desc">Custom-designed ABS plastic enclosure. IP54-rated for dust and splash protection. Houses the ESP32 PCB, relay module, and all wire connections. Snap-fit design for easy maintenance.</div>
+        <div class="info-specs">
+          <span class="spec">ABS Plastic</span>
+          <span class="spec">IP54 Rated</span>
+          <span class="spec">Snap-Fit</span>
+        </div>
+      </div>
+      <div class="info-card">
+        <div class="info-icon">🚪</div>
+        <div class="info-name">Aluminum Door</div>
+        <div class="info-desc">Modern brushed aluminum door panel with integrated deadbolt slot. The solenoid bolt recedes into the door frame when activated. Commercial-grade 1.5mm aluminum alloy.</div>
+        <div class="info-specs">
+          <span class="spec">6061 Aluminum</span>
+          <span class="spec">1.5mm Thick</span>
+          <span class="spec">Commercial</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- === ACCESS LOG === -->
+  <div class="log-section">
+    <h3 class="info-title"><span class="section-line"></span>Real-Time Access Log</h3>
+    <div class="log-container" id="logContainer">
+      <div class="log-entry log-system">
+        <span class="log-time">--:--:--</span>
+        <span class="log-badge system">SYSTEM</span>
+        <span class="log-msg">Haiil Smart Door System initialized. Firmware v1.0.3. WiFi connected.</span>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <p>Haiil Technologies — Smart Door Access System — Hardware Prototype v1.0</p>
+  <p style="margin-top:8px;opacity:0.5">This is an interactive simulation for demonstration purposes</p>
+</footer>
+
+<!-- Three.js Library & Plugins -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<!-- TWEEN for smooth animations -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+<script src="js/door.js"></script>
+</body>
+</html>

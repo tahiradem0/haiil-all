@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haiil — Market Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* === DEEP SPACE DARK THEME === */
+body{
+  font-family:'Inter',sans-serif;
+  background:#07070D;
+  color:#E4E4ED;
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+
+/* Animated grain texture */
+body::after{
+  content:'';position:fixed;top:0;left:0;width:100%;height:100%;
+  background:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:0;
+}
+
+/* === NAV === */
+nav{
+  position:fixed;top:0;width:100%;height:64px;z-index:999;
+  display:flex;align-items:center;justify-content:space-between;padding:0 48px;
+  background:rgba(7,7,13,0.6);backdrop-filter:blur(24px);
+  border-bottom:1px solid rgba(255,255,255,0.04);
+}
+.logo{font-family:'Outfit';font-weight:900;font-size:22px;letter-spacing:3px;
+  background:linear-gradient(135deg,#60A5FA,#A78BFA,#F472B6);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.nav-links{display:flex;gap:32px}
+.nav-links a{color:#71717A;font-size:14px;text-decoration:none;transition:color .2s}
+.nav-links a:hover{color:#fff}
+
+/* === HERO === */
+.hero{
+  position:relative;padding:200px 48px 120px;text-align:center;overflow:hidden;
+}
+.hero-orb{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);
+  width:900px;height:900px;border-radius:50%;
+  background:radial-gradient(circle,rgba(96,165,250,0.12) 0%,rgba(167,139,250,0.08) 30%,transparent 70%);
+  filter:blur(60px);animation:pulse 8s ease-in-out infinite;pointer-events:none;
+}
+@keyframes pulse{0%,100%{transform:translate(-50%,-60%) scale(1)}50%{transform:translate(-50%,-60%) scale(1.15)}}
+
+.hero-pill{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:8px 20px;border-radius:100px;font-size:13px;font-weight:500;
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+  color:#A1A1AA;margin-bottom:32px;
+}
+.hero-pill .dot{width:6px;height:6px;border-radius:50%;background:#22C55E;animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+.hero h1{
+  font-family:'Outfit';font-weight:900;font-size:clamp(48px,8vw,96px);
+  letter-spacing:-3px;line-height:1;margin-bottom:28px;
+  background:linear-gradient(180deg,#FFFFFF 0%,#71717A 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero p{font-size:20px;color:#71717A;max-width:640px;margin:0 auto 48px;line-height:1.7}
+
+.hero-stats{display:flex;justify-content:center;gap:48px;flex-wrap:wrap}
+.hero-stat{text-align:center}
+.hero-stat .num{
+  font-family:'Outfit';font-size:42px;font-weight:800;
+  background:linear-gradient(135deg,#60A5FA,#A78BFA);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero-stat .lbl{font-size:13px;color:#52525B;text-transform:uppercase;letter-spacing:1.5px;margin-top:4px}
+
+/* === SECTORS === */
+.sector{max-width:1400px;margin:0 auto;padding:0 48px}
+.sector-head{
+  font-family:'Outfit';font-size:28px;font-weight:700;color:#FAFAFA;
+  margin:100px 0 40px;display:flex;align-items:center;gap:20px;
+}
+.sector-line{flex:0 0 4px;height:28px;border-radius:2px;background:linear-gradient(180deg,#60A5FA,#A78BFA)}
+
+/* === CARD GRID === */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:20px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+
+/* === CARD === */
+.card{
+  position:relative;border-radius:20px;overflow:hidden;
+  background:rgba(255,255,255,0.02);
+  border:1px solid rgba(255,255,255,0.05);
+  transition:transform .35s cubic-bezier(.4,0,.2,1),border-color .35s,box-shadow .35s;
+}
+.card:hover{
+  transform:translateY(-6px);
+  border-color:rgba(96,165,250,0.25);
+  box-shadow:0 30px 60px -15px rgba(0,0,0,.6),0 0 40px rgba(96,165,250,0.06);
+}
+
+.card-glow{
+  position:absolute;top:-50%;left:-50%;width:200%;height:200%;
+  background:radial-gradient(circle at 50% 50%,rgba(96,165,250,0.06) 0%,transparent 50%);
+  opacity:0;transition:opacity .5s;pointer-events:none;
+}
+.card:hover .card-glow{opacity:1}
+
+.card-inner{position:relative;padding:32px;z-index:1}
+
+.card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.card-brand{display:flex;align-items:center;gap:14px}
+.card-logo{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.06);object-fit:contain;padding:4px}
+
+.card-name{
+  font-family:'Outfit';font-size:26px;font-weight:700;color:#FAFAFA;
+  text-decoration:none;transition:color .2s;
+}
+.card-name:hover{color:#60A5FA}
+
+.visit-btn{
+  font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1px;
+  padding:8px 18px;border-radius:100px;text-decoration:none;
+  background:linear-gradient(135deg,rgba(96,165,250,0.15),rgba(167,139,250,0.15));
+  border:1px solid rgba(96,165,250,0.2);color:#60A5FA;
+  transition:all .3s;flex-shrink:0;
+}
+.visit-btn:hover{
+  background:linear-gradient(135deg,#60A5FA,#A78BFA);color:#fff;
+  box-shadow:0 0 20px rgba(96,165,250,0.3);
+}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,0.05)}
+.chip{
+  padding:5px 14px;border-radius:8px;font-size:12px;font-weight:500;
+  background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);
+  color:#A1A1AA;white-space:nowrap;
+}
+
+/* Meta Blocks */
+.meta-block{margin-bottom:20px}
+.meta-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1.5px;color:#52525B;margin-bottom:8px}
+.meta-val{font-size:14px;color:#A1A1AA}
+
+/* Verdict (Good / Bad) */
+.verdict-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+@media(max-width:600px){.verdict-grid{grid-template-columns:1fr}}
+.verdict{padding:20px;border-radius:14px;font-size:13px;color:#D4D4D8;line-height:1.7}
+.verdict.good{
+  background:linear-gradient(135deg,rgba(34,197,94,0.06),rgba(34,197,94,0.02));
+  border:1px solid rgba(34,197,94,0.12);
+}
+.verdict.bad{
+  background:linear-gradient(135deg,rgba(239,68,68,0.06),rgba(239,68,68,0.02));
+  border:1px solid rgba(239,68,68,0.12);
+}
+.verdict-head{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.verdict.good .verdict-head{color:#4ADE80}
+.verdict.bad .verdict-head{color:#F87171}
+.verdict ul{list-style:none;padding:0;margin:0}
+.verdict ul li{position:relative;padding-left:16px;margin-bottom:6px}
+.verdict.good ul li::before{content:'›';position:absolute;left:0;color:#4ADE80;font-weight:700}
+.verdict.bad ul li::before{content:'›';position:absolute;left:0;color:#F87171;font-weight:700}
+
+/* Products */
+.prods-section{padding-top:24px;border-top:1px solid rgba(255,255,255,0.05)}
+.prod-row{display:flex;gap:16px;align-items:baseline;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
+.prod-row:last-child{border-bottom:none}
+.prod-tag{
+  flex-shrink:0;
+  padding:4px 12px;border-radius:6px;font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;
+  background:linear-gradient(135deg,rgba(96,165,250,0.1),rgba(167,139,250,0.1));
+  border:1px solid rgba(96,165,250,0.15);
+  color:#93C5FD;
+}
+.prod-txt{font-size:13px;color:#A1A1AA;line-height:1.6}
+
+/* === CHARTS === */
+.charts-wrap{max-width:1400px;margin:100px auto 0;padding:0 48px}
+.charts-title{font-family:'Outfit';font-size:28px;font-weight:700;color:#FAFAFA;margin-bottom:40px;display:flex;align-items:center;gap:20px}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:800px){.charts-grid{grid-template-columns:1fr}}
+.chart-box{
+  background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);
+  border-radius:20px;padding:32px;
+}
+.chart-box .meta-label{margin-bottom:20px}
+
+/* === FOOTER === */
+footer{
+  max-width:1400px;margin:120px auto 0;padding:40px 48px;
+  border-top:1px solid rgba(255,255,255,0.05);
+  text-align:center;color:#3F3F46;font-size:13px;
+}
+
+/* === SCROLLBAR === */
+::-webkit-scrollbar{width:6px;background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:3px}
+
+/* === SELECTION === */
+::selection{background:rgba(96,165,250,0.3);color:#fff}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">HAIIL</div>
+  <div class="nav-links">
+    <a href="#sectors">Analysis</a>
+    <a href="#charts">Charts</a>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="hero-orb"></div>
+  <div class="hero-pill"><span class="dot"></span> Live Market Intelligence</div>
+  <h1>Competitor<br>Analysis</h1>
+  <p>A comprehensive architectural teardown of the world's most dominant fitness platforms — hardware, software, clothing, and services.</p>
+  <div class="hero-stats">
+    <div class="hero-stat"><div class="num">33+</div><div class="lbl">Platforms</div></div>
+    <div class="hero-stat"><div class="num">7</div><div class="lbl">Sectors</div></div>
+    <div class="hero-stat"><div class="num">$12B+</div><div class="lbl">Combined Revenue</div></div>
+    <div class="hero-stat"><div class="num">600M+</div><div class="lbl">Total Users</div></div>
+  </div>
+</div>
+
+<div id="sectors">
+
+<!-- ============================================================ -->
+<!-- SECTOR 1: SMART IOT GYM EQUIPMENT                            -->
+<!-- ============================================================ -->
+<section class="sector"><h2 class="sector-head"><span class="sector-line"></span>1. Smart IoT Gym Equipment (Hardware & AI)</h2><div class="grid">
+
+<!-- TECHNOGYM -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=technogym.com&sz=64" alt="Technogym" class="card-logo">
+        <a href="https://www.technogym.com" target="_blank" class="card-name">Technogym</a>
+      </div>
+      <a href="https://www.technogym.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 1983, Italy</span><span class="chip">Users: ~75M globally</span><span class="chip">Revenue: ~$1.1B/yr</span><span class="chip">UI/UX: 3.5/5 | User Rating: 4.2/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Official supplier to 8 consecutive Olympic Games. Celebrity partnerships with elite athletes. Direct B2B enterprise sales force across 100+ countries. Luxury hotel and 5-star gym outfitting. Premium showrooms in major cities.</div></div>
+    <div class="meta-block"><div class="meta-label">💰 Pricing</div><div class="meta-val">Premium B2B contracts ($5K–$15K per machine). Consumer home gym bundles from $2,500. Technogym App subscription ~$19/mo.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>41 years of engineering expertise — the most trusted name in premium gym hardware worldwide</li>
+        <li>AI-powered Checkup station that scans body composition, strength, and mobility in 5 minutes flat</li>
+        <li>Biocircuit system auto-adjusts every machine in a circuit to the user's profile automatically using RFID keys</li>
+        <li>Mywellness Cloud gives gym owners a full digital management dashboard with granular user analytics</li>
+        <li>Equipment installed in 100,000+ wellness centers and 500,000+ private homes globally</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Prohibitively expensive — a single treadmill can cost $8,000–$12,000, locking out most independent gyms</li>
+        <li>Consumer app experience is fragmented and feels like an afterthought compared to the beautiful hardware</li>
+        <li>Zero meal planning, nutrition tracking, or food delivery integration whatsoever</li>
+        <li>Software UI on machine touchscreen consoles feels dated compared to Peloton or Tonal screens</li>
+        <li>No smart door access, no gym entry management — purely equipment focused with no facility OS</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Cardio Equipment</span><span class="prod-txt">Skillrun treadmills (the world's first treadmill combining cardio and power training with sled push/parachute modes), Artis line (sleek touchscreen cardio stations), MyRun home treadmill with adaptive cushioning, Skillbike (road-feel gear shifting for indoor cycling), Excite recumbent bikes for rehabilitation, and Climb stair climbers with electromagnetic resistance.</span></div>
+      <div class="prod-row"><span class="prod-tag">Strength Machines</span><span class="prod-txt">Selection Pro pin-loaded machines (covering every major muscle group with biomechanically optimized cam profiles), Pure Strength plate-loaded line (competition-grade equipment used by Olympic athletes), Kinesis cable functional training stations (patented FullGravity Technology providing 360° movement freedom), and Plurima wall-mounted multi-stations for space-efficient setups.</span></div>
+      <div class="prod-row"><span class="prod-tag">AI & IoT Hardware</span><span class="prod-txt">Technogym Checkup (a €30,000 AI body scanning kiosk that measures body composition via bioimpedance, cardiovascular capacity, muscular strength, flexibility, and balance in a 5-minute automated assessment), Biocircuit (a fully guided circuit of machines that auto-adjust seat height, weight, range of motion, and tempo to each user's profile via RFID recognition — zero setup time), and RFID Technogym Key recognition system enabling seamless machine personalization across an entire gym floor.</span></div>
+      <div class="prod-row"><span class="prod-tag">Free Weights</span><span class="prod-txt">Premium solid-steel dumbbells (1–50kg), competition kettlebells, Olympic barbells with precision knurling, competition-grade calibrated bumper plates, and Skilltools (proprietary functional training implements including clubs, bells, and deadballs designed for mobility and power training).</span></div>
+      <div class="prod-row"><span class="prod-tag">Software Platform</span><span class="prod-txt">Mywellness Cloud (B2B gym management platform providing member engagement analytics, equipment utilization heatmaps, trainer-member assignment tools, and CRM dashboards), Technogym App (B2C workout library with 1,000+ guided sessions, training plan builder, and Apple Watch integration), and Technogym Live (on-demand and live-streamed classes displayed on machine consoles).</span></div>
+      <div class="prod-row"><span class="prod-tag">Ancillary Services</span><span class="prod-txt">Full-service interior gym design consulting (3D floor plan rendering, aesthetic material selection, lighting design), medical rehabilitation equipment lines certified for clinical use, commercial equipment financing and leasing programs with white-glove delivery, and a certified global technician network for preventive maintenance and rapid repairs.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- TONAL -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=tonal.com&sz=64" alt="Tonal" class="card-logo">
+        <a href="https://www.tonal.com" target="_blank" class="card-name">Tonal</a>
+      </div>
+      <a href="https://www.tonal.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2015, USA</span><span class="chip">Users: ~100K+</span><span class="chip">Revenue: ~$100M/yr</span><span class="chip">UI/UX: 4.5/5 | User Rating: 4.6/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Celebrity athlete endorsements (LeBron James, Serena Williams, Tony Gonzalez). Premium DTC digital ads targeting affluent millennials. Showroom retail presence inside Nordstrom and Costco stores. High-end consumer tech positioning alongside Apple-tier products.</div></div>
+    <div class="meta-block"><div class="meta-label">💰 Pricing</div><div class="meta-val">Hardware: $2,995 upfront. Monthly membership: $59/mo (required). Smart accessories bundle: $495. Professional installation: $250. Total first-year cost: ~$4,500+.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Revolutionary electromagnetic digital resistance system — replaces an entire room of free weights with 200 lbs of silent, precise digital weight in a wall-mounted unit</li>
+        <li>Real-time AI form correction with on-screen skeletal body tracking and rep quality scoring that acts as a virtual personal trainer</li>
+        <li>Spotter Mode automatically reduces weight mid-rep if the user struggles — preventing injury without needing a human spotter</li>
+        <li>Wall-mounted design occupies only 2 square feet of floor space — replaces $10,000+ of traditional gym equipment</li>
+        <li>Extremely high user retention with less than 1% monthly subscriber churn rate — one of the lowest in all of fitness tech</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Maximum resistance capped at 200 lbs — insufficient for advanced powerlifters who regularly squat/deadlift 300+ lbs</li>
+        <li>Total cost of ownership exceeds $4,500 in the first year when combining hardware, subscription, accessories, and installation</li>
+        <li>Requires professional wall-mount installation into structural studs — cannot be used in most rental apartments or thin-wall buildings</li>
+        <li>Zero nutrition tracking, meal planning, or dietary analytics built into the platform — purely strength/movement focused</li>
+        <li>Delivery and professional installation wait times have historically been 4–8 weeks in high-demand periods</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Core Hardware</span><span class="prod-txt">Wall-mounted digital weight system featuring dual electromagnetic resistance arms capable of producing up to 200 lbs of resistance each, a 24-inch interactive HD touchscreen display, integrated speakers, and a built-in camera for real-time form tracking. The system uses digitally controlled electromagnets instead of physical weight plates, allowing for instant weight changes mid-set with zero noise.</span></div>
+      <div class="prod-row"><span class="prod-tag">Smart Accessories</span><span class="prod-txt">Bluetooth-connected smart handles (automatically recognize grip type and log exercise), smart bar (Olympic-style barbell attachment for deadlifts/squats/bench press), rope attachment (for tricep pushdowns and face pulls), adjustable smart bench (incline/decline/flat with integrated sensors), foam roller, and workout mat — all accessories track usage data and sync to the Tonal profile.</span></div>
+      <div class="prod-row"><span class="prod-tag">AI Software</span><span class="prod-txt">Spotter Mode (auto-reduces weight when it detects struggling), Chains Mode (progressively increases resistance through range of motion like real chains), Eccentric Mode (adds extra weight on the lowering/negative phase for hypertrophy), Burnout Mode (automatically drops weight at failure for drop sets), Form Guidance overlay (real-time skeletal tracking with color-coded joint angles), and progressive overload tracking that automatically suggests weight increases based on historical performance trends.</span></div>
+      <div class="prod-row"><span class="prod-tag">Content Library</span><span class="prod-txt">Over 1,500 on-demand instructor-led classes spanning strength training, yoga, Pilates, HIIT, mobility work, barre, meditation, and partner workouts. Classes are led by certified trainers and automatically adjust the digital weight to the user's strength level. New content is added weekly with seasonal programs and challenges.</span></div>
+      <div class="prod-row"><span class="prod-tag">Ancillary Services</span><span class="prod-txt">White-glove professional delivery and wall-mount installation service (technician inspects wall structure, installs mounting bracket into structural studs, and calibrates the system), extended hardware warranties, and a certified refurbished hardware sales program offering discounted pre-owned units.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- TEMPO -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=tempo.fit&sz=64" alt="Tempo" class="card-logo">
+        <a href="https://tempo.fit" target="_blank" class="card-name">Tempo</a>
+      </div>
+      <a href="https://tempo.fit" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2015, USA</span><span class="chip">Users: ~50K+</span><span class="chip">Revenue: ~$80M/yr</span><span class="chip">UI/UX: 4.5/5 | User Rating: 4.5/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Computer vision technology demos on social media. Direct-to-consumer digital ads. Y Combinator startup community backing. Affordable home gym positioning ($395 for Tempo Move).</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Uses real physical free weights (not digital resistance) — feels authentic to experienced lifters who want the tactile feedback of real metal</li>
+        <li>3D computer vision camera identifies exact body position in real-time, counts reps automatically, and detects which weight plates are loaded</li>
+        <li>AI provides real-time on-screen form correction with skeletal overlay — acts as a virtual personal trainer watching your every rep</li>
+        <li>Tempo Move is the most affordable AI-powered smart home gym at just $395 — connects to your existing TV via iPhone</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Tempo Studio takes up significant floor space (large freestanding cabinet) compared to Tonal's sleek wall-mounted design</li>
+        <li>3D sensor requires adequate room lighting and at least 6 feet of distance — can fail in small, dark, or cluttered spaces</li>
+        <li>Monthly subscription ($39/mo) is required for full functionality — without it, the hardware becomes essentially a dumb weight rack</li>
+        <li>No nutrition, meal delivery, smart door access, or gym management features — purely a workout tracking system</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Core Hardware</span><span class="prod-txt">Tempo Studio (a freestanding cabinet with integrated 3D Time-of-Flight sensor and 42-inch HD touchscreen, housing a complete weight set inside the cabinet for storage), and Tempo Move (a compact, affordable unit that uses your iPhone's front-facing camera for 3D body tracking and mirrors the display to your existing TV via AirPlay — bringing AI coaching to any living room for under $400).</span></div>
+      <div class="prod-row"><span class="prod-tag">Physical Weights</span><span class="prod-txt">Color-coded competition-grade weight plates (2.5 lb, 5 lb, 7.5 lb, 10 lb increments for precise progressive overload), adjustable dumbbells with quick-clip collars, straight and curl barbells, and a kettlebell handle system that uses the same weight plates — eliminating the need for separate kettlebell sets. All weights are designed to be recognized automatically by the 3D vision system.</span></div>
+      <div class="prod-row"><span class="prod-tag">AI Features</span><span class="prod-txt">3D body tracking using Time-of-Flight depth sensing (identifies 80+ body landmarks in real-time), automatic rep counting and set logging without any user input, weight auto-detection (the camera identifies which plates are loaded and logs the exact weight), form correction overlays with green/yellow/red color coding on joints to show alignment quality, and personalized workout generation based on user performance history and recovery status.</span></div>
+      <div class="prod-row"><span class="prod-tag">Content & Coaching</span><span class="prod-txt">Live and on-demand instructor-led classes across strength training, HIIT, cardio, yoga, and mobility. Personalized AI workout generation that adapts based on user's logged history and progress. 1-on-1 virtual personal coaching sessions with certified Tempo trainers for premium subscribers.</span></div>
+      <div class="prod-row"><span class="prod-tag">Body Analysis</span><span class="prod-txt">iPhone-based body composition scanning using Apple's LiDAR sensor integration — creates a 3D body model to estimate body fat percentage, lean muscle mass distribution, and body measurements (chest, waist, hips, arms, thighs) — tracked over time to visualize physical transformation.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- LIFE FITNESS -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=lifefitness.com&sz=64" alt="Life Fitness" class="card-logo">
+        <a href="https://www.lifefitness.com" target="_blank" class="card-name">Life Fitness</a>
+      </div>
+      <a href="https://www.lifefitness.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 1977, USA</span><span class="chip">Users: Millions (B2B)</span><span class="chip">Revenue: ~$1B+/yr</span><span class="chip">UI/UX: 2.5/5 | User Rating: 3.8/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Industry trade shows (IHRSA, FIBO). Direct B2B sales teams targeting hotel chains, universities, and military bases. Long-term commercial equipment leasing contracts. Global network of certified repair technicians.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>47 years of commercial-grade durability — machines are engineered to survive millions of use cycles in 24/7 commercial gyms</li>
+        <li>Owns Hammer Strength — the undisputed gold standard for plate-loaded strength equipment in serious bodybuilding and powerlifting gyms</li>
+        <li>ICG indoor cycling division produces some of the best commercial spin bikes in the world (IC7/IC8 with WattRate power meters)</li>
+        <li>Global network of certified repair technicians provides fast on-site maintenance within 24-48 hours in most markets</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Software and digital experience feels 10 years behind competitors — the Life Fitness Connect App has poor store reviews and minimal user engagement</li>
+        <li>No AI coaching, no personalized workout generation, no nutrition integration — purely a hardware manufacturer with bolted-on software</li>
+        <li>Halo Fitness Cloud dashboard for gym owners is complex to learn and lacks the modern UX of competing gym management platforms</li>
+        <li>No smart door access, no member app ecosystem, no meal delivery — leaving massive gaps that Haiil can fill</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Cardio Lines</span><span class="prod-txt">Integrity Series treadmills (the backbone of commercial gyms worldwide — featuring Flex Deck shock absorption that reduces joint impact by 30%, integrated touchscreen consoles with internet browsing, and heart rate monitoring via chest strap or hand grip), Elevation Series cross-trainers, Arc Trainers (unique lateral motion path that reduces knee stress), Powermill stair climbers (motorized revolving staircase for high-intensity cardio), and rowing machines with electromagnetic resistance.</span></div>
+      <div class="prod-row"><span class="prod-tag">Strength Lines</span><span class="prod-txt">Hammer Strength HD Elite racks (heavy-duty power racks with 11-gauge steel construction, rated for 1,000+ lbs, with multiple pull-up grip options and band peg attachments), MTS iso-lateral machines (each arm moves independently to prevent muscle imbalances — covering chest press, row, shoulder press, leg press, and lat pulldown), Insignia Series pin-loaded machines (premium selectorized equipment with polished chrome weight stacks), and Cybex Eagle NX line (biomechanically optimized machine angles based on decades of sports science research).</span></div>
+      <div class="prod-row"><span class="prod-tag">Group Training</span><span class="prod-txt">ICG smart indoor cycling bikes (IC7 and IC8 models with WattRate direct power measurement accurate to ±1%, Coach By Color intensity zones displayed on integrated screens, and Bluetooth connectivity to leaderboard displays), SYNRGY360 functional training rigs (modular multi-station systems for group functional training with suspension anchors, pull-up bars, battle rope attachments, and landmine stations), and group circuit training systems.</span></div>
+      <div class="prod-row"><span class="prod-tag">Digital Solutions</span><span class="prod-txt">Halo Fitness Cloud (fleet management platform for gym owners — tracks machine utilization rates, schedules preventive maintenance, monitors energy consumption, and provides member engagement dashboards), and Life Fitness Connect App (consumer-facing workout logging app with exercise library and basic progress tracking).</span></div>
+      <div class="prod-row"><span class="prod-tag">Services</span><span class="prod-txt">Complete gym floor planning and 3D layout design (including foot traffic flow optimization, equipment spacing compliance, and aesthetic material selection), commercial equipment leasing and financing programs with flexible 36-60 month terms, and a global certified repair technician network providing preventive maintenance contracts and rapid-response breakdown repairs.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- iFIT / NordicTrack -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=ifit.com&sz=64" alt="iFIT" class="card-logo">
+        <a href="https://www.ifit.com" target="_blank" class="card-name">iFIT / NordicTrack</a>
+      </div>
+      <a href="https://www.ifit.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 1977, USA</span><span class="chip">Users: ~6.4M</span><span class="chip">Revenue: ~$1B+/yr</span><span class="chip">UI/UX: 3.5/5 | User Rating: 3.9/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">TV commercials and direct-to-consumer online sales. Global scenic workout content filmed in 50+ countries as a key differentiator. Dual-brand strategy: NordicTrack (premium) and ProForm (budget). 50-year brand heritage driving consumer trust.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Automatic Trainer Control — the machine physically adjusts incline (up to 40%), decline (-6%), and speed to match the on-screen trainer's route in real-time</li>
+        <li>Massive library of immersive outdoor workouts filmed globally — run through the Swiss Alps, cycle through Tuscany, row on Lake Lucerne</li>
+        <li>Dual brand strategy captures both premium (NordicTrack, $1,500-$3,500) and budget (ProForm, $599-$1,499) market segments</li>
+        <li>6.4 million active iFIT subscribers — one of the largest connected fitness user bases in the world</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Touchscreen consoles on equipment frequently lag, freeze, and require reboots — widely reported across user forums</li>
+        <li>Customer service has consistently poor ratings — long hold times, unresolved billing complaints, and difficulty canceling subscriptions</li>
+        <li>Equipment is extremely heavy and bulky — most treadmills weigh 250–350 lbs and require 2+ people to move</li>
+        <li>Without the iFIT subscription, the expensive touchscreen becomes a basic display with severely limited standalone functionality</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Cardio Hardware</span><span class="prod-txt">NordicTrack Commercial 1750 and 2450 treadmills (featuring 10-inch and 22-inch HD touchscreens, up to 15% incline and -3% decline, FlexSelect cushioning that toggles between soft and road-feel surfaces), Incline Trainers (extreme incline up to 40% for calorie-burning walking workouts), Studio Cycle bikes (with silent magnetic resistance and 22-inch rotating swivel screen for off-bike floor workouts), and RW900 Smart Rower (with pivoting 22-inch screen for cross-training).</span></div>
+      <div class="prod-row"><span class="prod-tag">Strength Hardware</span><span class="prod-txt">Vault smart mirror (a full-length interactive mirror with internal storage compartment holding dumbbells, kettlebells, resistance bands, and a yoga mat — streams iFIT strength and yoga classes while displaying the user's reflection for form checking), Fusion CST cable machine (multi-functional cable station), and Select-A-Weight adjustable dumbbells (5-55 lbs with a quick-twist dial selector).</span></div>
+      <div class="prod-row"><span class="prod-tag">Software Platform</span><span class="prod-txt">iFIT App with Automatic Trainer Control (the app physically adjusts the connected machine's incline, speed, and resistance to match the trainer's guided workout), Google Maps integration (draw any route on a satellite map and the machine simulates the real-world terrain automatically), a massive library of globally-filmed outdoor workout series (trainers guide you through real locations with scenic 4K video), and studio-based HIIT, strength, yoga, and recovery classes.</span></div>
+      <div class="prod-row"><span class="prod-tag">Nutrition & Wellness</span><span class="prod-txt">Basic nutritional tracking built into the iFIT app (calorie logging and macro targets), mindfulness and sleep-improvement audio content, guided meditation sessions, and a comprehensive yoga and stretching library designed for active recovery between intense training sessions.</span></div>
+      <div class="prod-row"><span class="prod-tag">E-Commerce</span><span class="prod-txt">iFIT-branded apparel shop (performance wear, compression gear), equipment accessories (heart rate chest straps, equipment floor mats, dumbbell storage racks), and seasonal fitness challenge merchandise bundles.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- BOWFLEX -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=bowflex.com&sz=64" alt="Bowflex" class="card-logo">
+        <a href="https://www.bowflex.com" target="_blank" class="card-name">Bowflex</a>
+      </div>
+      <a href="https://www.bowflex.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 1986, USA</span><span class="chip">Users: Millions (legacy)</span><span class="chip">Revenue: ~$206M/yr (pre-acquisition)</span><span class="chip">UI/UX: 2.5/5 | User Rating: 3.5/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Iconic TV infomercial brand since the 1990s. Now owned by Johnson Health Tech (acquired for $37.5M in 2024 after Chapter 11 bankruptcy). Mass-market home fitness positioning. Big-box retail presence (Walmart, Amazon, Dick's Sporting Goods).</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Massive brand recognition — Bowflex is synonymous with "home gym" for an entire generation of consumers</li>
+        <li>Space-efficient designs: the SelectTech adjustable dumbbells replace 15 pairs of dumbbells in the footprint of one</li>
+        <li>Versatile full-body workout capability — Power Rod/SpiraFlex technology allows 100+ exercises on a single machine</li>
+        <li>Safety-focused: no heavy free weights to drop, no need for a spotter, making it ideal for solo home workouts</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Filed for Chapter 11 bankruptcy in 2024 — brand trust has been significantly damaged among consumers</li>
+        <li>Power Rod resistance feels noticeably different from free weights — lacks the authentic "iron" feel that serious lifters demand</li>
+        <li>Machines offer limited maximum resistance — insufficient for advanced lifters who need 300+ lbs for compound movements</li>
+        <li>Faces intense competitive pressure from AI-powered smart gyms (Tonal, Tempo) that make Bowflex feel outdated</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Home Gyms</span><span class="prod-txt">Bowflex Xtreme 2 SE (210 lbs of Power Rod resistance, 2:1 pulley ratio effectively doubling to 420 lbs, supports 70+ exercises including lat pulldowns, leg curls, chest press, and cable crossovers — all in a single compact frame), Bowflex Revolution (uses SpiraFlex plates instead of Power Rods for a more free-weight-like feel, providing up to 300 lbs of resistance with 100+ exercises and independent arm movement), and Bowflex PR1000 (entry-level home gym with 210 lbs resistance and a sliding seat rail for rowing exercises).</span></div>
+      <div class="prod-row"><span class="prod-tag">Adjustable Dumbbells</span><span class="prod-txt">SelectTech 552 adjustable dumbbells (instantly adjust from 5 to 52.5 lbs in 2.5 lb increments using a patented dial-click mechanism — replaces 15 pairs of traditional dumbbells), SelectTech 1090 (10 to 90 lbs for advanced users), and SelectTech 560 (with built-in 3D motion sensors that pair with the JRNY app to count reps and track exercise form automatically). Storage stand and cradle accessories available for clean organization.</span></div>
+      <div class="prod-row"><span class="prod-tag">Cardio Equipment</span><span class="prod-txt">Max Trainer (a hybrid stepper/elliptical machine that combines the calorie burn of stair climbing with the smooth motion of an elliptical — claims to burn up to 2.5x more calories than a traditional elliptical in 14-minute HIIT sessions), VeloCore bikes (indoor cycling bikes with a unique lean-mode that allows the frame to tilt left and right like riding a real road bike — engaging core muscles throughout the ride), and BowFlex Treadmill 22 (featuring a 22-inch HD touchscreen, -5% to 20% incline range, JRNY-connected with auto-adjust speed/incline).</span></div>
+      <div class="prod-row"><span class="prod-tag">Software</span><span class="prod-txt">JRNY App — an AI-powered coaching platform that serves as the digital brain for all Bowflex connected equipment. Features adaptive workout recommendations that adjust difficulty based on user performance, Netflix/Hulu/Disney+ streaming integration (watch entertainment while working out on any JRNY-connected machine), virtual scenic routes through global destinations, and automated workout logging with motion sensors on the SelectTech 560 dumbbells. Subscription: $19.99/mo or $149/yr.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- LULULEMON STUDIO -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=lululemon.com&sz=64" alt="Lululemon" class="card-logo">
+        <a href="https://www.lululemon.com" target="_blank" class="card-name">Lululemon Studio</a>
+      </div>
+      <a href="https://www.lululemon.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2018 (Mirror acquired 2020)</span><span class="chip">Status: Hardware discontinued 2024</span><span class="chip">Parent Revenue: $9.6B/yr</span><span class="chip">UI/UX: 4.0/5 | User Rating: 3.8/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Leveraged Lululemon's massive brand loyalty and 650+ retail stores for in-store product demos. "Store-within-store" concept. $443M impairment charge in 2022 — hardware model abandoned. Now focusing on core apparel business and international expansion.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Backed by Lululemon's $9.6B brand — instant credibility and access to millions of loyal, affluent athleisure customers</li>
+        <li>The Mirror's form factor was innovative: a full-length mirror that doubles as an interactive workout display — blends into home decor</li>
+        <li>High-quality streaming content ecosystem: partnerships with Pure Barre, Rumble, Y7 Studio, and AARMY for diverse class styles</li>
+        <li>Cross-sell synergy with Lululemon apparel — subscribers received exclusive clothing discounts driving apparel revenue</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Hardware business officially discontinued in 2024 after $443M in impairment charges — a cautionary tale of hardware-software misalignment</li>
+        <li>High barrier to entry: Mirror hardware cost $1,495+ plus $39/mo subscription — too expensive for mass-market adoption</li>
+        <li>Managing hardware logistics, inventory, and tech support was a massive departure from Lululemon's core apparel competency</li>
+        <li>Post-pandemic gym reopenings destroyed demand for at-home fitness mirrors — the entire category collapsed</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Hardware (Discontinued)</span><span class="prod-txt">The Mirror — a wall-mounted 40-inch LCD display hidden behind a full-length reflective mirror. When activated, the mirror displayed workout content overlaid on the user's reflection, allowing them to check form in real-time while following a trainer. Featured a built-in camera for 1-on-1 private personal training sessions, integrated speakers, and Bluetooth heart rate monitor connectivity. Included connected ankle and wrist weights (1-2.5 lbs each) with fabric straps designed to match Lululemon's aesthetic.</span></div>
+      <div class="prod-row"><span class="prod-tag">Streaming Content</span><span class="prod-txt">Access to 10,000+ on-demand classes across boxing, barre, cardio, strength, stretching, yoga, Pilates, and dance workouts. Live-streamed group classes with real-time leaderboards. Partnerships with boutique studio brands including Pure Barre (ballet-inspired strength), Rumble (boxing cardio), Y7 Studio (hip-hop yoga), and AARMY (military-style interval training). New content was added daily with themed workout series and challenges.</span></div>
+      <div class="prod-row"><span class="prod-tag">Ancillary Services</span><span class="prod-txt">Exclusive Lululemon clothing discounts for Studio subscribers (10-20% off apparel). 1-on-1 virtual personal training sessions via the Mirror's built-in camera (billed separately at $40-60 per session). Family profiles with individual accounts for up to 6 household members. Integration with heart rate monitors for real-time calorie tracking and intensity zone display during workouts.</span></div>
+    </div>
+  </div>
+</article>
+
+</div></section>
+
+<!-- ============================================================ -->
+<!-- SECTOR 2: SMART IOT FITNESS CLOTHING & SENSORS               -->
+<!-- ============================================================ -->
+<section class="sector"><h2 class="sector-head"><span class="sector-line"></span>2. Smart IoT Fitness Clothing & Sensors</h2><div class="grid">
+
+<!-- HEXOSKIN -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=hexoskin.com&sz=64" alt="Hexoskin" class="card-logo">
+        <a href="https://www.hexoskin.com" target="_blank" class="card-name">Hexoskin</a>
+      </div>
+      <a href="https://www.hexoskin.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2006, Canada</span><span class="chip">Users: 100K+</span><span class="chip">UI/UX: 2.5/5 | User Rating: 4.0/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Positioned as a medical-grade wearable for research institutions and space agencies (NASA/CSA). FDA-cleared device marketing. B2B sales to hospitals, sports science labs, and military organizations. Scientific publication citations as credibility proof.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Unmatched clinical-grade biometric accuracy — FDA-cleared for continuous ECG, respiration, and movement monitoring</li>
+        <li>Used by NASA (Astroskin variant worn by astronauts on the ISS) and the Canadian Space Agency for space health research</li>
+        <li>Captures 42,000+ data points per minute — far beyond any wrist-based wearable's capability</li>
+        <li>Completely washable garments with removable sensor module — the tech is invisible during daily wear</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Extremely clinical user interface — the app looks like a hospital monitoring system, not a consumer fitness app</li>
+        <li>Not designed for the average gym-goer — the raw data output overwhelms anyone without a medical or sports science background</li>
+        <li>Limited garment style options — currently only shirts and tank tops, no shorts, leggings, or sports bras</li>
+        <li>Premium pricing (~$399 for shirt + sensor module) puts it far above consumer wearables like Fitbit or Apple Watch</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Smart Garments</span><span class="prod-txt">Hexoskin Smart Shirts (form-fitting compression shirts with textile electrodes woven directly into the fabric at the chest and abdomen — these electrodes capture continuous single-lead ECG, breathing rate, breathing volume, minute ventilation, tidal volume, and activity metrics without any adhesive patches or uncomfortable chest straps), and Astroskin (a variant developed in partnership with the Canadian Space Agency and worn by astronauts aboard the International Space Station — features enhanced sensor arrays including blood oxygen saturation monitoring via pulse oximetry, skin temperature, and blood pressure estimation for autonomous health monitoring in zero-gravity environments).</span></div>
+      <div class="prod-row"><span class="prod-tag">Biometrics Tracked</span><span class="prod-txt">Single-lead ECG (continuous cardiac rhythm monitoring), heart rate variability (HRV) with millisecond precision, breathing rate (breaths per minute), minute ventilation (liters of air inhaled per minute), tidal volume (volume per breath), activity intensity (METs), step count, cadence, sleep staging (deep/light/REM via actigraphy), sleep position, and recovery metrics — all sampled at 256 Hz for medical-grade temporal resolution.</span></div>
+      <div class="prod-row"><span class="prod-tag">Software Platform</span><span class="prod-txt">Hexoskin Connected Health Platform — a cloud-based dashboard that stores, visualizes, and exports biometric data in clinical-grade formats (EDF, CSV, custom API). Provides time-series graphs of every metric, sleep quality reports, training load summaries, and multi-session trend analysis. The platform supports HIPAA-compliant data handling for healthcare institutions.</span></div>
+      <div class="prod-row"><span class="prod-tag">Developer & Research</span><span class="prod-txt">Full REST API access for third-party developers to build custom applications on top of Hexoskin's biometric data streams. Research consulting services for universities and sports science labs conducting physiological studies. Bulk pricing for clinical trials requiring large participant cohorts. Published in 200+ peer-reviewed scientific papers validating data accuracy.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- SENSORIA -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=sensoriafitness.com&sz=64" alt="Sensoria" class="card-logo">
+        <a href="https://sensoriafitness.com" target="_blank" class="card-name">Sensoria</a>
+      </div>
+      <a href="https://sensoriafitness.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2010, USA</span><span class="chip">UI/UX: 3.0/5 | User Rating: 3.5/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Running/endurance community targeting. Partnership with healthcare for diabetic foot monitoring. SDK licensing to other smart clothing brands. Medical device certification for clinical credibility.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Industry-best running foot-strike analysis — pressure sensors in socks detect heel strike, midfoot, and forefoot landing patterns in real-time</li>
+        <li>Mara AI audio cadence coach provides real-time verbal cues during runs to correct gait and improve running economy</li>
+        <li>Diabetic monitoring boots represent a unique healthcare application — detecting pressure ulcers before they become dangerous</li>
+        <li>SDK available for other brands — enabling B2B licensing revenue from companies wanting to integrate Sensoria's textile sensor tech</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Extremely niche market — primarily useful only for runners and diabetic patients, limiting mainstream consumer appeal</li>
+        <li>Washing durability concerns — embedded sensors in socks and garments degrade over repeated wash cycles (50-100 washes typical lifespan)</li>
+        <li>Small company with limited marketing budget — most consumers have never heard of Sensoria despite innovative technology</li>
+        <li>No strength training, gym workout, or nutrition features — purely a running and gait analysis tool</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Smart Garments</span><span class="prod-txt">Sensoria Smart Socks (machine-knitted textile pressure sensors embedded in the sole — three sensors at heel, first metatarsal, and fifth metatarsal detect foot-strike pattern, cadence, ground contact time, and weight distribution during running), Smart T-Shirts and Sports Bras (with integrated textile electrodes for continuous heart rate monitoring without a chest strap — the electrodes are woven into the fabric at the chest/underbust and capture optical heart rate via fabric-based PPG sensors).</span></div>
+      <div class="prod-row"><span class="prod-tag">AI Coaching</span><span class="prod-txt">Sensoria Run App with Mara — an AI-powered real-time audio cadence coach that analyzes foot-strike data from Smart Socks during a run and provides spoken cues through Bluetooth earphones to correct gait issues (e.g., "increase cadence to 180 steps per minute," "shift to midfoot landing," "reduce ground contact time"). Mara tracks improvement over weeks and adapts coaching to the runner's progression.</span></div>
+      <div class="prod-row"><span class="prod-tag">Healthcare</span><span class="prod-txt">Sensoria Diabetic Monitoring Boots — a clinical-grade bootie with embedded pressure and temperature sensors designed to detect early signs of diabetic neuropathy and pressure ulcers before they become visible. Alerts patients and clinicians to dangerous pressure points, preventing amputations. FDA-registered medical device with cloud-based clinician dashboard for remote patient monitoring.</span></div>
+      <div class="prod-row"><span class="prod-tag">B2B Licensing</span><span class="prod-txt">Sensoria Developer SDK and API — enables third-party smart clothing brands, footwear companies, and healthcare device manufacturers to integrate Sensoria's patented textile sensor technology into their own products. Includes firmware libraries, Bluetooth communication protocols, and sensor calibration tools. Licensed to multiple partners across sports, defense, and medical verticals.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- PREVAYL -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=prevayl.com&sz=64" alt="Prevayl" class="card-logo">
+        <a href="https://www.prevayl.com" target="_blank" class="card-name">Prevayl</a>
+      </div>
+      <a href="https://www.prevayl.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2019, UK (Manchester)</span><span class="chip">Status: Consumer arm entered administration Oct 2024</span><span class="chip">UI/UX: 4.5/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">High-fashion Smart clothing positioning — garments designed to look like premium athleisure, not medical devices. Premier League footballer endorsements. Pivoted to B2B IP licensing model (Prevayl Innovations) after consumer business failed. Now licenses sensor tech to other brands.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Clinical-grade chest-based ECG accuracy (1,000 data points/second) — far superior to wrist-based optical sensors in wearables</li>
+        <li>Garments looked like genuine premium gym wear — successfully hid technical components in stylish, comfortable fabrics</li>
+        <li>Captured comprehensive biometrics: HRV, breathing rate, breathing variability, recovery scores, and body readiness assessments</li>
+        <li>The tiny insertable sensor disk was elegant — magnetically snapped into a hidden pocket in the garment's chest area</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Consumer business entered administration in October 2024 — proving that hardware-fashion hybrid models are extremely difficult to scale</li>
+        <li>"Wardrobe lock-in" — the sensor only worked with proprietary Prevayl garments, forcing users to buy into an expensive clothing ecosystem</li>
+        <li>Could not compete with the marketing budgets and ecosystem lock-in of Apple Watch, Whoop, and Garmin</li>
+        <li>High entry cost (sensor + multiple garments) was a significant barrier for average fitness consumers</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Smart Garments</span><span class="prod-txt">High-fashion smart T-shirts and crop tops designed to be indistinguishable from premium gym wear — each garment contains integrated, invisible textile electrodes at the chest position for clinical-grade ECG capture. Fabrics were designed with moisture-wicking, anti-odor, and four-way stretch properties. Available in men's and women's fits with multiple colorways. Machine washable (sensor removed before washing). Each garment had a hidden magnetic pocket at the sternum for the sensor disk.</span></div>
+      <div class="prod-row"><span class="prod-tag">Sensor Hardware</span><span class="prod-txt">Prevayl Sensor — a tiny (smaller than a £2 coin), lightweight disk that magnetically clips into the garment's chest pocket. Features a multi-axis accelerometer, gyroscope, and ECG electrodes. Captures heart rate at 1,000 data points per second (vs 25-50 Hz for typical wrist wearables), heart rate variability, breathing rate, breathing variability, and motion data. Battery lasts approximately 40 hours per charge. Charges via a custom magnetic USB-C cradle.</span></div>
+      <div class="prod-row"><span class="prod-tag">Software</span><span class="prod-txt">Prevayl App — a consumer-facing mobile app with a premium, dark-mode UI featuring HRV trend analysis, "Body Check" readiness assessments (combining sleep quality, recovery status, and autonomic nervous system balance into a single daily readiness score), workout intensity tracking with heart rate zones, breathing pattern analysis, and weekly/monthly health reports. The app provided actionable insights rather than raw data — telling users when to push hard and when to rest.</span></div>
+      <div class="prod-row"><span class="prod-tag">B2B Licensing (Current)</span><span class="prod-txt">Prevayl Innovations — the surviving entity that licenses the company's patented sensor technology, textile electrode integration methods, and garment-embedded hardware solutions to other companies in the fitness, healthcare, defense, and sports performance industries. This pivot acknowledges that the technology was world-class, but the consumer go-to-market model was unsustainable for a startup competing against tech giants.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- MYONTEC -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=myontec.com&sz=64" alt="Myontec" class="card-logo">
+        <a href="https://www.myontec.com" target="_blank" class="card-name">Myontec</a>
+      </div>
+      <a href="https://www.myontec.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2008, Finland</span><span class="chip">Users: Niche (elite sports)</span><span class="chip">UI/UX: 2.0/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Positioned as a "wearable lab" — not a consumer fitness toy. Scientific credibility marketing through peer-reviewed EMG validation studies. B2B targeting of pro sports teams, sports science labs, and elite training centers. "Marginal gains" narrative for competitive athletes.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Only wearable that measures actual muscle electrical activity (EMG) — provides data no accelerometer or heart rate sensor can capture</li>
+        <li>Detects muscular imbalances between left and right legs — critical for injury prevention in runners, cyclists, and football players</li>
+        <li>Predictive analytics can identify overtraining patterns before injury occurs — saving professional athletes from career-threatening damage</li>
+        <li>Translates expensive lab-based EMG analysis into a portable, wearable format usable during actual training sessions</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Interpreting EMG data requires significant sports science knowledge — completely inaccessible to average gym-goers</li>
+        <li>Premium pricing aimed at professional sports budgets — far too expensive for individual consumer purchase</li>
+        <li>Reliability of textile-based surface EMG during high-intensity dynamic exercise is still debated in research literature</li>
+        <li>Extremely narrow product line (shorts only) — no upper body garments, limiting full-body muscle monitoring</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Smart Garments</span><span class="prod-txt">Mbody EMG Smart Shorts — compression shorts with integrated textile surface electromyography (sEMG) electrodes positioned over the quadriceps (vastus lateralis, rectus femoris) and hamstring (biceps femoris) muscle groups of both legs. The electrodes detect the electrical signals generated by muscle fibers during contraction, providing real-time measurement of muscle activation levels (in microvolts), contraction timing, fatigue onset, and left-right symmetry ratios. Built-in IMU (Inertial Measurement Unit) adds acceleration, angular velocity, and positional data.</span></div>
+      <div class="prod-row"><span class="prod-tag">Software</span><span class="prod-txt">Muscle Monitor — desktop and mobile software that visualizes real-time EMG data as force curves, symmetry radar charts, and fatigue timelines. Coaches can overlay EMG data onto GPS maps for running/cycling sessions — seeing exactly which muscles fired, when they fatigued, and where muscle imbalances appeared during a route. Exports data in CSV and EDF formats for academic research. Provides Training Load metrics based on total muscle work (not just heart rate).</span></div>
+      <div class="prod-row"><span class="prod-tag">Professional Services</span><span class="prod-txt">Sports lab biomechanical analysis consulting — Myontec technicians travel to professional sports teams and research institutions to conduct comprehensive muscle performance assessments, create baseline profiles for athletes, design individualized training periodization based on EMG findings, and monitor rehabilitation progress for injured athletes returning to play. Used by professional cycling teams, football clubs, and national Olympic committees.</span></div>
+    </div>
+  </div>
+</article>
+
+<!-- NADI X -->
+<article class="card">
+  <div class="card-glow"></div>
+  <div class="card-inner">
+    <div class="card-top">
+      <div class="card-brand">
+        <img src="https://www.google.com/s2/favicons?domain=wearablex.com&sz=64" alt="Nadi X" class="card-logo">
+        <a href="https://www.wearablex.com" target="_blank" class="card-name">Nadi X by Wearable X</a>
+      </div>
+      <a href="https://www.wearablex.com" target="_blank" class="visit-btn">Visit ↗</a>
+    </div>
+    <div class="chips"><span class="chip">Founded: 2015, USA (NYC)</span><span class="chip">Revenue: ~$420K/yr</span><span class="chip">Funding: $3.25M Series A</span><span class="chip">UI/UX: 4.0/5</span></div>
+    <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Fashion-tech positioning — yoga pants that are also technology. Developed with 50+ yoga instructors for alignment accuracy. Crowdfunding origins (Kickstarter). Instagram / wellness influencer partnerships. Premium yoga community targeting.</div></div>
+    <div class="verdict-grid">
+      <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+        <li>Genuinely innovative haptic feedback concept — vibrations in the pants guide users into correct yoga poses without looking at a screen</li>
+        <li>Developed in collaboration with 50+ professional yoga instructors ensuring anatomically correct alignment guidance</li>
+        <li>Makes yoga accessible to beginners intimidated by studio classes — private at-home practice with physical correction</li>
+        <li>Machine washable (after removing the Pulse module) — practical for regular athletic use</li>
+      </ul></div>
+      <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+        <li>Sensors only monitor the lower body (hips, knees, ankles) — upper body form, arm position, and spinal alignment are completely unchecked</li>
+        <li>Vibrations can be distracting rather than helpful — disrupting the meditative, mindfulness aspect of yoga practice</li>
+        <li>Premium pricing ($180-$300) is hard to justify vs regular yoga pants when the tech only helps with a few dozen poses</li>
+        <li>Tiny revenue (~$420K/yr) suggests very limited market adoption despite innovative technology</li>
+      </ul></div>
+    </div>
+    <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+      <div class="prod-row"><span class="prod-tag">Smart Garments</span><span class="prod-txt">Nadi X Yoga Pants — high-performance yoga leggings with 5 embedded haptic vibration motors positioned at the hips, knees, and ankles. The motors produce gentle, directional vibrations to guide the wearer into correct alignment for yoga poses — for example, during Warrior II, the hip sensor vibrates to cue the user to open their hips wider, while knee sensors pulse to indicate proper knee-over-ankle alignment. The pants are made from moisture-wicking, four-way stretch fabric with a flattering, high-waisted fit designed to look identical to premium yoga wear. Machine washable after removing the detachable "Pulse" electronics module.</span></div>
+      <div class="prod-row"><span class="prod-tag">Hardware Module</span><span class="prod-txt">Pulse — a detachable Bluetooth electronics module that clips into a hidden pocket at the waistband of the Nadi X pants. Contains the microcontroller, haptic motor driver circuits, accelerometer, gyroscope, rechargeable lithium-polymer battery (lasts ~2 hours of active yoga practice per charge), and Bluetooth Low Energy radio for iOS app connectivity. Charges via micro-USB. The Pulse interprets sensor data from the pants' embedded accelerometers and sends vibration commands to the five haptic motors based on the current yoga pose being practiced.</span></div>
+      <div class="prod-row"><span class="prod-tag">Companion App</span><span class="prod-txt">Nadi X iOS App — provides a library of guided yoga sessions with synchronized haptic feedback. The app displays the target pose on screen, detects the user's current body position via the pants' sensors, and triggers corresponding vibrations to correct alignment in real-time. Features include audio-guided sessions, pose hold timers, progress tracking, session history, and a "Free Practice" mode where the pants provide haptic guidance without following a structured class. Supports beginner through advanced yoga sequences.</span></div>
+    </div>
+  </div>
+</article>
+
+</div></section>
+
+<!-- ============================================================ -->
+<!-- SECTOR 3: NUTRITION & DIET APPS                              -->
+<!-- ============================================================ -->
+<section class="sector"><h2 class="sector-head"><span class="sector-line"></span>3. Nutrition & Diet Apps</h2><div class="grid">
+
+<!-- MYFITNESSPAL -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=myfitnesspal.com&sz=64" alt="MFP" class="card-logo"><a href="https://www.myfitnesspal.com" target="_blank" class="card-name">MyFitnessPal</a></div><a href="https://www.myfitnesspal.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2005, USA</span><span class="chip">Users: 200M+</span><span class="chip">Revenue: ~$320M/yr</span><span class="chip">UI/UX: 2.5/5 | User Rating: 4.7/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Largest food database on Earth as the moat. Acquired by Under Armour (2015, $475M), then sold to Francisco Partners (2020, $345M). Freemium model with aggressive Premium upselling. Integration-first strategy (syncs with every major wearable and app). SEO dominance for nutrition search terms.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+      <li>Largest food database on Earth with 14+ million verified food entries — virtually every packaged food, restaurant meal, and home recipe is catalogued</li>
+      <li>Universal integration — syncs with Apple Health, Google Fit, Garmin, Fitbit, Strava, Samsung Health, and 100+ other platforms</li>
+      <li>200M+ registered users creates an unmatched network effect — friends can share food diaries and hold each other accountable</li>
+      <li>Barcode scanner is near-instantaneous — scan any packaged food and get full macros in under 2 seconds</li>
+    </ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+      <li>Overwhelming ad load in the free version — banner ads, interstitial ads, and sponsored food entries clutter the experience</li>
+      <li>User interface feels dated and cluttered — navigation is confusing with too many tabs, menus, and hidden features</li>
+      <li>Zero AI-powered coaching or adaptive calorie recommendations — it's purely a manual logging tool with no intelligence layer</li>
+      <li>Crowd-sourced database contains many inaccurate entries — users frequently encounter wildly wrong calorie counts for common foods</li>
+    </ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Tracking</span><span class="prod-txt">Full macro and micronutrient tracking engine supporting calories, protein, carbohydrates, fat, fiber, sugar, sodium, cholesterol, and 20+ additional micronutrients. Multi-method food logging: text search across 14M+ database entries, barcode scanner (using the phone camera to instantly pull nutrition data from any packaged food's UPC code), meal image scanning (AI-powered photo recognition that estimates food items and portions from a photo), voice logging ("I had two scrambled eggs and a piece of toast"), and quick-add for custom calorie entries. Recipe calculator that imports ingredients from URLs and calculates per-serving macros.</span></div>
+    <div class="prod-row"><span class="prod-tag">Integrations</span><span class="prod-txt">Syncs with Apple Health, Google Fit, Garmin Connect, Fitbit, Samsung Health, Strava, Withings, MapMyRun, and 100+ other fitness, health, and wearable platforms. Automatically imports exercise calories burned from connected devices and adjusts daily remaining calorie budget. Two-way sync ensures data flows between MFP and partner platforms seamlessly.</span></div>
+    <div class="prod-row"><span class="prod-tag">Premium Features</span><span class="prod-txt">MyFitnessPal Premium ($19.99/mo or $79.99/yr) removes all advertisements, unlocks custom macro targets by individual meal (e.g., different protein goals for breakfast vs dinner), provides food analysis reports showing nutrient breakdown trends over time, enables CSV data export, offers advanced progress tracking charts, and grants access to curated meal plans from registered dietitians.</span></div>
+    <div class="prod-row"><span class="prod-tag">Community</span><span class="prod-txt">Built-in recipe blog with user-submitted healthy recipes, community discussion forums organized by dietary preferences (keto, vegan, IF, etc.), friend feed for food diary sharing and social accountability, and group challenges with leaderboards for weight loss or step-count competitions.</span></div>
+  </div>
+</div></article>
+
+<!-- MACROFACTOR -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=macrofactorapp.com&sz=64" alt="MacroFactor" class="card-logo"><a href="https://macrofactorapp.com" target="_blank" class="card-name">MacroFactor</a></div><a href="https://macrofactorapp.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2021, USA</span><span class="chip">Users: 500K+</span><span class="chip">UI/UX: 4.5/5 | User Rating: 4.9/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Built by Stronger By Science (evidence-based fitness media brand with massive credibility). Science-first positioning. Word-of-mouth growth through fitness podcasts and Reddit communities. No free tier — premium-only ($11.99/mo).</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+      <li>Only nutrition app that dynamically adjusts caloric targets using a proprietary expenditure algorithm — it learns your real TDEE from weight trends, not generic formulas</li>
+      <li>Adherence-neutral logging philosophy — doesn't punish users for going over calories, instead adjusts future targets automatically</li>
+      <li>4.9/5 App Store rating — the highest-rated nutrition app in existence, with fanatical user loyalty</li>
+      <li>Built by the Stronger By Science team — the most respected evidence-based fitness publication in the industry</li>
+    </ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+      <li>Zero free features — the app requires a paid subscription from day one ($11.99/mo), creating a barrier for casual users</li>
+      <li>Significant learning curve — the algorithm needs 2-3 weeks of consistent logging before it becomes accurate and useful</li>
+      <li>No social features, no community, no friend leaderboards — a purely solo tracking experience</li>
+      <li>Smaller food database than MyFitnessPal — may lack obscure regional foods or specialty restaurant items</li>
+    </ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Algorithm</span><span class="prod-txt">MacroFactor's proprietary expenditure algorithm is its defining feature. Unlike every other calorie tracking app that uses static TDEE formulas (Harris-Benedict, Mifflin-St Jeor), MacroFactor uses a dynamic, rolling-average algorithm that analyzes weekly weight change trends against logged food intake to calculate a user's TRUE Total Daily Energy Expenditure in real-time. If a user logs 2,500 calories daily and their weight trends downward, the algorithm increases their estimated expenditure. If weight trends upward, it decreases. This creates a self-correcting feedback loop that becomes more accurate over time — eventually matching reality within ±50 calories.</span></div>
+    <div class="prod-row"><span class="prod-tag">Smart Logging</span><span class="prod-txt">Adherence-neutral logging — the app does not color-code days as "good" or "bad" and does not create guilt around overshooting calorie targets. Instead, it simply records what was eaten and adjusts future recommendations automatically. Features include text search, barcode scanning, recent/frequent food quick-access, custom food creation, recipe building with per-serving calculations, and a "check-in" system where users log daily weight for the algorithm to process trend data.</span></div>
+    <div class="prod-row"><span class="prod-tag">Analytics</span><span class="prod-txt">Trend weight charting (applying exponential smoothing to daily weigh-ins to filter out water weight fluctuations and reveal true fat/muscle mass changes), nutrition timelines showing macro distributions over weeks/months, expenditure tracking graphs showing how caloric needs change across training vs rest periods, and detailed nutrient breakdowns for 20+ micronutrients including fiber, sodium, potassium, iron, and all B vitamins.</span></div>
+    <div class="prod-row"><span class="prod-tag">Companion App</span><span class="prod-txt">Proprietary workout logging companion app (separate from the nutrition app) — built for the same evidence-based fitness audience. Supports custom workout template creation, RPE logging, auto-regulation suggestions, progressive overload tracking, volume/intensity charts, and Apple Watch integration for in-gym use.</span></div>
+  </div>
+</div></article>
+
+<!-- LIFESUM -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=lifesum.com&sz=64" alt="Lifesum" class="card-logo"><a href="https://lifesum.com" target="_blank" class="card-name">Lifesum</a></div><a href="https://lifesum.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2013, Sweden</span><span class="chip">Users: 65M+</span><span class="chip">Revenue: Est. $50M+/yr</span><span class="chip">UI/UX: 5.0/5 | User Rating: 4.6/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Preventative healthcare positioning. Cross-generational campaigns targeting Gen Z through Boomers. Strategic partnerships with Oura Ring and Nike for data integration. Acquired LYKON (German biomarker/DNA testing firm) in 2024 for personalized nutrition. "Lifesum for Work" enterprise corporate wellness programs.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+      <li>Arguably the most beautiful nutrition app UI in existence — data-forward, vibrant, and Instagram-worthy design</li>
+      <li>AI-driven multimodal logging: photo recognition, voice logging, text search, and barcode scanning — 4 ways to log food instantly</li>
+      <li>"Life Score" holistic rating system considers nutrition, exercise, hydration, and stress — not just calories</li>
+      <li>65M+ users with strong retention — partnerships with Oura and Nike create a connected health data ecosystem</li>
+    </ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+      <li>Key features like custom macro adjustment are locked behind Premium paywall — the free tier feels severely limited</li>
+      <li>No built-in social community or friend features — lacks peer support and accountability mechanisms</li>
+      <li>Synchronization with some fitness hardware/apps has been historically unreliable and inconsistent</li>
+      <li>Newer AI features have added complexity that some users find confusing compared to the original simple design</li>
+    </ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Diet Plans</span><span class="prod-txt">Comprehensive library of structured diet plans with specific macro and calorie targets: Keto (high-fat, ultra-low-carb with daily carb limits and ketosis tracking), Mediterranean (heart-healthy fats, whole grains, vegetables with adherence scoring), Paleo (grain-free ancestral diet template), Plant-Based/Vegan (complete plant protein guidance with B12/iron monitoring), Scandinavian Diet (Nordic-inspired whole food approach), High-Protein (muscle-building macro splits with protein timing recommendations), and Intermittent Fasting protocols (16:8, 5:2, OMAD) with countdown timers and fasting window notifications. Each plan includes weekly meal templates, grocery lists, and recipe suggestions.</span></div>
+    <div class="prod-row"><span class="prod-tag">AI & Tracking</span><span class="prod-txt">"Life Score" — a proprietary holistic health rating (0-100) that aggregates nutrition quality, hydration consistency, exercise frequency, and sleep data into a single daily score. AI-powered photo food recognition (snap a photo of your plate and the AI identifies individual food items and estimates portion sizes). Voice-based meal logging via natural language processing. Barcode scanning with instant macro lookup. Water intake tracker with smart reminders based on activity level and weather. Macro and calorie trending over days, weeks, and months with visual charts.</span></div>
+    <div class="prod-row"><span class="prod-tag">Meal Planning</span><span class="prod-txt">Complete weekly meal planning engine — generates breakfast, lunch, dinner, and snack suggestions that fit the user's selected diet plan and daily calorie/macro targets. Automatically generates consolidated grocery shopping lists from the meal plan. Recipe library with step-by-step cooking instructions, nutritional breakdowns, and preparation time estimates. Supports meal prep batch cooking with multi-serving calculations.</span></div>
+    <div class="prod-row"><span class="prod-tag">Enterprise</span><span class="prod-txt">"Lifesum for Work" — a B2B2C corporate wellness platform that companies purchase to offer employees access to premium Lifesum features. Includes aggregated (anonymized) health dashboards for HR teams, company-wide wellness challenges, and integration with employee benefits platforms. Generates recurring enterprise subscription revenue for Lifesum outside of individual consumer sales.</span></div>
+  </div>
+</div></article>
+
+<!-- YAZIO -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=yazio.com&sz=64" alt="YAZIO" class="card-logo"><a href="https://www.yazio.com" target="_blank" class="card-name">YAZIO</a></div><a href="https://www.yazio.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2014, Germany</span><span class="chip">Users: 100M+</span><span class="chip">Revenue: Est. $30M+/yr</span><span class="chip">UI/UX: 4.0/5 | User Rating: 4.7/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">European market leader with 150+ market availability in 20+ languages. Freemium model with aggressive Pro upselling. Gamification (streaks, badges, achievements) drives retention. AI-powered photo meal scanner launched mid-2025. Strong multilingual customer support.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+      <li>100M+ users worldwide — one of the most downloaded calorie tracking apps globally, especially dominant in Europe</li>
+      <li>All-in-one tool combining calorie/macro tracking, intermittent fasting timers, recipe databases, and activity tracking</li>
+      <li>Clean, motivational interface with gamification (streaks, badges, weight milestones) that improves long-term user engagement</li>
+      <li>Integrated intermittent fasting protocols (16:8, 5:2, 18:6) with visual countdown timers and fasting window notifications</li>
+    </ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+      <li>Previously free features (like barcode scanner) have been moved behind the Pro paywall — frustrating long-time free users</li>
+      <li>Food database struggles with regional or local dishes in less common countries — limited coverage outside Western markets</li>
+      <li>No native smartwatch app as of late 2025 — can't log food or check progress from wrist unlike some competitors</li>
+      <li>Occasional accuracy issues with calorie data for certain foods — requires manual verification for accuracy-critical users</li>
+    </ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Tracking</span><span class="prod-txt">Comprehensive calorie and macronutrient tracking engine with text search, barcode scanning, and AI-powered photo meal scanner (photograph your plate and the AI identifies food items and estimates calories/macros). Supports tracking of protein, carbs, fat, fiber, sugar, saturated fat, and sodium. Daily nutrition score with visual progress bars for each macro. Custom calorie and macro goals adjustable by day of the week (higher calories on training days, lower on rest days). Historical food diary with daily, weekly, and monthly views.</span></div>
+    <div class="prod-row"><span class="prod-tag">Fasting</span><span class="prod-txt">Built-in intermittent fasting timer with pre-configured protocols: 16:8 (16 hours fasting, 8 hours eating window), 5:2 (5 normal eating days, 2 reduced-calorie days per week), 18:6, 20:4, and OMAD (One Meal A Day). Visual countdown timer with start/stop tracking, fasting streak counter, and historical fasting log. Push notifications remind users when their eating window opens and closes. Fasting data is correlated with weight trend data to show the impact of fasting on body composition over time.</span></div>
+    <div class="prod-row"><span class="prod-tag">Recipes & Shopping</span><span class="prod-txt">Extensive database of healthy recipes organized by dietary preference (low-carb, high-protein, vegetarian, vegan, gluten-free), meal type (breakfast, lunch, dinner, snack), preparation time, and calorie range. Each recipe includes step-by-step instructions, ingredient lists with exact quantities, full nutritional breakdown per serving, and one-tap "add to food diary" logging. Automated grocery shopping lists generated from selected recipes with ingredient quantities and aisle organization.</span></div>
+    <div class="prod-row"><span class="prod-tag">Gamification</span><span class="prod-txt">Comprehensive engagement system including daily logging streaks (with streak-saver rewards), achievement badges for milestones (first 7-day streak, logging 100 meals, reaching target weight), weight loss milestone celebrations with visual confetti animations, and weekly progress reports summarizing calorie adherence, macro balance, and trend weight changes. The gamification system is specifically designed to combat the #1 problem in nutrition apps: user abandonment after the first week.</span></div>
+  </div>
+</div></article>
+
+<!-- CRONOMETER -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=cronometer.com&sz=64" alt="Cronometer" class="card-logo"><a href="https://cronometer.com" target="_blank" class="card-name">Cronometer</a></div><a href="https://cronometer.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2011, Canada</span><span class="chip">Users: 10M+</span><span class="chip">Revenue: Est. $5-15M/yr</span><span class="chip">UI/UX: 3.0/5 | User Rating: 4.7/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Bootstrapped, no VC funding — privacy-first positioning. "Science-backed" nutrition tracking for health-conscious individuals. Community-led growth through dietitian and nutritionist referrals. Cronometer Pro targets clinical professionals. Educational content marketing (blog, nutrition guides).</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+      <li>Tracks 82+ micronutrients including every vitamin, mineral, amino acid, and fatty acid — no other app comes close to this depth</li>
+      <li>Database uses verified USDA and NCCDB lab-analyzed data — no crowd-sourced entries with potential errors</li>
+      <li>Generous free tier provides full access to the comprehensive nutrient database without restricting micronutrient tracking</li>
+      <li>Robust desktop web application highly valued by power users for long-term data analysis, reporting, and meal planning</li>
+    </ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+      <li>High "logging friction" — manual entry averages ~45 seconds per food item with no AI photo recognition or quick-tap shortcuts</li>
+      <li>Dense, clinical, data-heavy interface feels overwhelming to casual users who just want a simple calorie counter</li>
+      <li>Smaller restaurant and branded food database — prioritizes scientific accuracy over breadth of coverage</li>
+      <li>No proactive AI coaching — provides the data but doesn't automatically adjust targets or "coach" through behavior changes</li>
+    </ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Tracking</span><span class="prod-txt">The most comprehensive nutrient tracking engine in any consumer app: tracks 82+ individual nutrients including all macronutrients (calories, protein, net carbs, total carbs, fat, fiber, sugar, alcohol), 13 vitamins (A, C, D, E, K, B1-B12, folate), 16 minerals (calcium, iron, magnesium, phosphorus, potassium, sodium, zinc, copper, manganese, selenium, etc.), 18 amino acids (essential and non-essential), omega-3 and omega-6 fatty acid breakdown, cholesterol, and phytochemical categories. All data sourced from USDA FoodData Central and the NCCDB (Nutrition Coordinating Center Food Database) — lab-analyzed, peer-reviewed sources rather than user-submitted entries.</span></div>
+    <div class="prod-row"><span class="prod-tag">Cronometer Gold</span><span class="prod-txt">Premium subscription ($8.99/mo or $49.99/yr) offering ad-free experience, custom biometrics charts (track blood glucose, ketones, blood pressure, body fat percentage, waist circumference, and any custom metric over time), intermittent fasting timer, food photo logging, recipe sharing, and priority customer support. Gold subscribers also get advanced reports including nutrient deficiency alerts and recommended food suggestions to fill micronutrient gaps.</span></div>
+    <div class="prod-row"><span class="prod-tag">Cronometer Pro</span><span class="prod-txt">A specialized platform designed for registered dietitians, nutritionists, clinical researchers, and healthcare practitioners. Allows professionals to create patient accounts, set customized macro/micro targets for each client, remotely monitor food diaries in real-time, generate clinical nutrition reports (exportable as PDFs for medical records), and communicate nutrition recommendations through the platform. HIPAA-compliant data handling. Used in clinical trials and hospital nutrition departments worldwide. Priced per-client with practice management billing.</span></div>
+    <div class="prod-row"><span class="prod-tag">Data & Privacy</span><span class="prod-txt">As a bootstrapped company with no venture capital investors, Cronometer positions itself as the privacy-respecting alternative to ad-supported nutrition apps. Does not sell user data to third parties, does not show targeted food brand advertisements, and does not accept "sponsored" food database entries from food manufacturers. Full data export available in CSV format for users who want to own and analyze their own information.</span></div>
+  </div>
+</div></article>
+
+<!-- FATSECRET -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=fatsecret.com&sz=64" alt="FatSecret" class="card-logo"><a href="https://www.fatsecret.com" target="_blank" class="card-name">FatSecret</a></div><a href="https://www.fatsecret.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2007, Australia</span><span class="chip">Users: Tens of millions</span><span class="chip">Revenue: Est. $8-10M/yr</span><span class="chip">UI/UX: 2.0/5 | User Rating: 4.5/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">API-first B2B strategy — FatSecret Nutrition API powers thousands of third-party health apps globally. Freemium consumer app with minimal advertising. Launched "FatSecret Clinic" (telehealth weight loss) in Australia 2025. Globalized food database across 56+ countries.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul>
+      <li>FatSecret Nutrition API is a critical B2B revenue engine — powers food data for thousands of third-party health and fitness apps</li>
+      <li>Massive globalized food database covering verified foods from 56+ countries — superior international coverage vs US-centric competitors</li>
+      <li>Free version is genuinely functional and less aggressive with ads/paywalls than most competitors</li>
+      <li>Consistently high user retention rates — users who adopt FatSecret tend to stick with it longer than average</li>
+    </ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul>
+      <li>User interface feels dated and lacks the modern, polished design of competitors like Lifesum or MacroFactor</li>
+      <li>Database includes user-contributed entries which can contain errors — less reliable than Cronometer's verified-only approach</li>
+      <li>Premium features (dietitian meal plans) are not available in all countries — inconsistent global experience</li>
+      <li>Internal social community features feel underutilized and less active than dedicated fitness social platforms</li>
+    </ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Tracking</span><span class="prod-txt">Image recognition food logging using AI-powered photo capture (photograph a plate and the system identifies individual foods and estimates portions), barcode scanning with instant nutritional lookup, text-based food search across a database of millions of foods from 56+ countries (including country-specific supermarket brands, restaurant chains, and regional dishes), dietary intake calendars showing daily/weekly/monthly consumption patterns, and detailed nutrient breakdown reports for macros and key micronutrients. Custom meal creation and recipe calculator with per-serving nutritional output.</span></div>
+    <div class="prod-row"><span class="prod-tag">B2B API Platform</span><span class="prod-txt">FatSecret Nutrition API — a REST-based API that sells access to FatSecret's massive global food database to other app developers, fitness device manufacturers, healthcare platforms, and nutrition companies. The API provides food search, barcode lookup, nutritional data retrieval, serving size information, and branded food entries. Powers food logging functionality in thousands of third-party applications globally — generating significant recurring B2B licensing revenue. Available in free (limited requests) and premium (unlimited) tiers.</span></div>
+    <div class="prod-row"><span class="prod-tag">Telehealth</span><span class="prod-txt">FatSecret Clinic (launched 2025 in Australia) — a medically-supervised telehealth weight loss program combining FatSecret's nutrition tracking technology with licensed healthcare practitioners. Includes video consultations with doctors and dietitians, clinically-guided meal plans, GLP-1 medication management (where appropriate), and ongoing digital coaching through the FatSecret app. Represents the company's expansion from a pure technology platform into direct healthcare services.</span></div>
+  </div>
+</div></article>
+
+</div></section>
+
+<!-- ============================================================ -->
+<!-- SECTOR 4: WORKOUT & COACHING APPS                            -->
+<!-- ============================================================ -->
+<section class="sector"><h2 class="sector-head"><span class="sector-line"></span>4. Workout & Coaching Apps</h2><div class="grid">
+
+<!-- FITBOD -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=fitbod.me&sz=64" alt="Fitbod" class="card-logo"><a href="https://fitbod.me" target="_blank" class="card-name">Fitbod</a></div><a href="https://fitbod.me" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2015, USA</span><span class="chip">Users: ~10M</span><span class="chip">UI/UX: 4.0/5 | User Rating: 4.8/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">AI-first workout personalization as the core differentiator. App Store editorial features and awards. Podcast sponsorships in the fitness space. Subscription model ($12.99/mo). Integration with Apple Watch for in-gym convenience.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>AI generates unique resistance workouts every session based on muscle group fatigue analysis — no two workouts are ever the same</li><li>Muscle recovery heatmap shows exactly which muscles are fresh vs still recovering — preventing overtraining and optimizing splits</li><li>Users can specify available equipment (dumbbells, cables, barbells, bodyweight only) and the AI adapts exercises accordingly</li><li>4.8/5 App Store rating with 10M+ users — one of the highest-rated workout apps globally</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Dark, dense UI can feel overwhelming to beginners who just want a simple workout to follow</li><li>AI occasionally generates bizarre exercise combinations or inappropriate progressions for advanced lifters</li><li>No nutrition tracking, meal planning, or diet integration — purely a workout logging and generation tool</li><li>Subscription required for full AI features — free version is extremely limited</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">AI Workout Engine</span><span class="prod-txt">Fitbod's core technology is a proprietary machine learning algorithm that auto-generates personalized workout programs. The algorithm considers: (1) which muscle groups were trained in recent sessions and their estimated recovery percentage, (2) the user's available equipment (selected from a list of 100+ gym equipment types), (3) training goals (strength, hypertrophy, endurance, powerlifting, Olympic lifting), (4) session duration preferences, (5) exercise history and progressive overload trends, and (6) user-flagged exercise exclusions. Each workout includes specific exercises with recommended sets, reps, weight (based on estimated 1RM), and rest periods. The algorithm adapts after every completed session based on actual performance vs predictions.</span></div>
+    <div class="prod-row"><span class="prod-tag">Analytics</span><span class="prod-txt">Muscle recovery percentage heatmap — a visual body diagram colored green (100% recovered) through yellow (partially recovered) to red (recently trained/fatigued) for each of 12 major muscle groups. 1-Rep Max estimation using the Epley formula calculated from logged sets (e.g., if you bench press 225 lbs for 6 reps, it estimates your 1RM at ~261 lbs). Volume load tracking (sets × reps × weight per muscle group over time). Progressive overload charts showing weight increases week-over-week for every exercise.</span></div>
+    <div class="prod-row"><span class="prod-tag">Exercise Library</span><span class="prod-txt">Over 1,000+ exercises with HD video demonstrations filmed from multiple angles, written form cues, primary and secondary muscle group activation indicators, and difficulty ratings. Exercises are categorized by equipment type, muscle group, movement pattern (push/pull/hinge/squat), and training style. Users can substitute any AI-recommended exercise with alternatives targeting the same muscle group.</span></div>
+    <div class="prod-row"><span class="prod-tag">Integrations</span><span class="prod-txt">Deep Apple Watch integration (control workouts from your wrist without touching your phone — see current exercise, log sets, advance to next movement, and view rest timer countdown), Apple Health syncing for calorie burn data, Strava activity import for cardio session tracking, and widget support for iOS home screen quick-access to today's workout.</span></div>
+  </div>
+</div></article>
+
+<!-- FREELETICS -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=freeletics.com&sz=64" alt="Freeletics" class="card-logo"><a href="https://www.freeletics.com" target="_blank" class="card-name">Freeletics</a></div><a href="https://www.freeletics.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2013, Germany</span><span class="chip">Users: ~54M</span><span class="chip">UI/UX: 4.5/5 | User Rating: 4.6/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Bodyweight/HIIT-first positioning — "Your gym is everywhere." European market dominance. Viral transformation photo sharing. Mindset coaching expansion beyond physical fitness. Community challenges and global leaderboards.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Best AI for pure bodyweight/HIIT training — perfect for users who want intense workouts anywhere with zero equipment</li><li>"Adapt Today" feature modifies workouts in real-time based on energy level, time constraints, and available space</li><li>54M+ users create a massive global community with challenge leaderboards and social accountability</li><li>Mindset coaching (audio sessions, motivation podcasts) addresses the psychological side of fitness — rare in workout apps</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Terrible for heavy barbell/dumbbell training — the AI is optimized for bodyweight and light equipment only</li><li>No real-time form correction — users must judge their own form from video demonstrations</li><li>Pricing is premium for a bodyweight app — when the exercises themselves require no equipment investment</li><li>No nutrition tracking or meal planning built into the platform despite having a separate nutrition app</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">AI Coach</span><span class="prod-txt">Adaptive Training Journeys — multi-week personalized programs that evolve based on user feedback after every session. The AI asks "How did that feel?" and adjusts future workout intensity, volume, and complexity accordingly. "Adapt Today" allows real-time session modification — if the user is tired, the AI offers a lighter alternative; if they have limited time, it compresses the workout while maintaining effectiveness. Supports bodyweight-only, running, and minimal equipment (pull-up bar, dumbbell) training modalities across strength, endurance, and hybrid goals.</span></div>
+    <div class="prod-row"><span class="prod-tag">Content & Mindset</span><span class="prod-txt">Mindset coaching audio tracks and podcast-style episodes addressing motivation, discipline, habit formation, stress management, and the psychology of consistent training. "Freeletics Nutrition" companion app providing clean-eating meal plans, grocery lists, and macro-balanced recipes designed to complement the training programs. Guided warm-up and cooldown routines with dynamic stretching and foam rolling sequences.</span></div>
+    <div class="prod-row"><span class="prod-tag">Physical Goods</span><span class="prod-txt">Freeletics merchandise shop selling branded fitness equipment (resistance bands, jump ropes, exercise mats, pull-up bars, foam rollers) and performance apparel (moisture-wicking shirts, compression shorts, training hoodies). Equipment is designed to integrate with specific Freeletics workout programs — the app recommends equipment purchases when a Training Journey requires them.</span></div>
+  </div>
+</div></article>
+
+<!-- HEVY -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=hevyapp.com&sz=64" alt="Hevy" class="card-logo"><a href="https://www.hevyapp.com" target="_blank" class="card-name">Hevy</a></div><a href="https://www.hevyapp.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2019, Spain</span><span class="chip">Users: 10M+ (#1 strength app)</span><span class="chip">Revenue: ~$8.4M/yr</span><span class="chip">UI/UX: 5.0/5 | User Rating: 4.9/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Product-led organic growth with near-zero paid advertising spend. Social features drive viral word-of-mouth (share workouts like Strava for lifting). Active Reddit community engagement. SEO and App Store Optimization. Generous free tier lowers barrier to entry. "Hevy Coach" B2B platform for personal trainers.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Cleanest, most intuitive workout tracking UI in the market — 4.9/5 rating and "#1 strength training app" status proves it</li><li>Social feed turns workout tracking into a social experience — users share workouts, celebrate PRs, and motivate each other</li><li>10M+ users reached with virtually no paid marketing — product quality drives organic, viral growth</li><li>Generous free tier includes core tracking, social features, and unlimited workout history — lowering the barrier to adoption</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Advanced analytics and periodization tools are basic compared to specialized powerlifting platforms</li><li>Cloud-dependent syncing can be frustrating in gyms with poor cellular/WiFi signal — no true offline-first mode</li><li>Push to upgrade to Hevy Pro can be a slight UX distraction with periodic prompts</li><li>No nutrition tracking, meal planning, or diet integration — purely a strength training logger</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Workout Tracking</span><span class="prod-txt">The core workout builder lets users create custom routines or choose from a library of templates. During a workout, users log sets with weight, reps, RPE (Rate of Perceived Exertion on a 1-10 scale), and rest time. Supports supersets, drop sets, and circuit training with grouped exercise pairing. Auto-fills previous workout's weights and reps as a baseline for each exercise. Rest timer with configurable auto-start. Exercise library with 1,300+ exercises, each with video demonstrations, muscle group targeting, and equipment tags. Warm-up set calculator based on working weight. Personal Record detection with celebratory animations when a new PR is hit.</span></div>
+    <div class="prod-row"><span class="prod-tag">Social Platform</span><span class="prod-txt">Built-in social feed where users can follow friends, view their completed workouts, like and comment on sessions, and celebrate personal records. Routine sharing — users can publish their training programs as shareable links that others can import directly into their Hevy account. Profile pages showing training statistics, streak counts, total volume lifted, and activity history. The social layer is the key viral growth mechanism — when a user shares a workout, their gym friends see it and are motivated to track their own, creating a Strava-like network effect for weightlifting.</span></div>
+    <div class="prod-row"><span class="prod-tag">Hevy Pro</span><span class="prod-txt">Premium subscription unlocking unlimited routines (free tier limits to 3), advanced analytics dashboards (volume trends, frequency charts, estimated 1RM progression curves per exercise), custom exercise creation, priority syncing, CSV workout data export, and early access to new features. Priced at $9.99/month or $49.99/year.</span></div>
+    <div class="prod-row"><span class="prod-tag">Hevy Coach</span><span class="prod-txt">A dedicated B2B platform for personal trainers and fitness coaches to manage client programming remotely. Coaches can create and assign custom workout programs to multiple clients, monitor client workout completion and performance in real-time, view client progress charts and adherence metrics, and communicate through in-app messaging. Coaches pay a per-client monthly fee, creating recurring B2B revenue for Hevy beyond consumer subscriptions.</span></div>
+  </div>
+</div></article>
+
+<!-- SWEAT -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=sweat.com&sz=64" alt="Sweat" class="card-logo"><a href="https://www.sweat.com" target="_blank" class="card-name">Sweat</a></div><a href="https://www.sweat.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2015, Australia</span><span class="chip">Users: 1M+ monthly active / 30M+ downloads</span><span class="chip">Revenue: ~$100M/yr</span><span class="chip">UI/UX: 4.5/5 | User Rating: 4.6/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Built on Kayla Itsines' personal brand (15M+ Instagram followers). Female-focused community-driven growth. Sole ownership by Itsines as of March 2026 (bought back from iFIT). "BBG" (Bikini Body Guide) transformation culture. Influencer-led fitness community with before/after photo culture.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Largest and most engaged female-focused fitness community in the world — powerful social accountability drives retention</li><li>60+ structured programs and 13,000+ workouts spanning HIIT, strength, yoga, Pilates, barre, and pre/post-natal training</li><li>Clean, user-friendly interface with exercise swapping, Apple Watch integration, and scheduled workout planning</li><li>$100M/yr revenue proves the commercial viability of the female-focused, community-driven fitness app model</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Subscription cost ($19.99/mo) is steep for users who aren't consistently using the app daily</li><li>Limited in-depth nutrition coaching — provides recipes and meal plans but no personalized dietary guidance</li><li>Workout structure relies heavily on GIFs and text lists rather than immersive follow-along video experiences</li><li>Canceling removes access to all workout history and programs — punitive for intermittent users</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Training Programs</span><span class="prod-txt">60+ structured multi-week training programs designed by certified female trainers, each with progressive periodization, scheduled rest days, and difficulty scaling. Categories include: BBG (Bikini Body Guide — the iconic 28-minute HIIT circuit program that launched the brand), PWR (gym-based resistance training with progressive overload), BAM (intense full-body challenges), FIERCE (dumbbell-focused strength training), Yoga with Phyllicia (vinyasa and yin yoga flows), Barre with Britany (ballet-inspired toning), Post-Pregnancy (safe recovery-focused training for new mothers with pelvic floor exercises), and Pregnancy-Safe programs. Each program is 4-12 weeks with clear progression phases.</span></div>
+    <div class="prod-row"><span class="prod-tag">Community</span><span class="prod-txt">The "Sweat Community" is the app's most powerful feature — an in-app social forum where millions of women share workout selfies, transformation progress photos, motivational posts, recipe ideas, and accountability check-ins. Community challenges with leaderboards and prizes. Local Sweat meetup events organized in major cities. The community creates a sense of belonging and social obligation that drives daily app engagement and reduces subscription churn.</span></div>
+    <div class="prod-row"><span class="prod-tag">Meal Planning</span><span class="prod-txt">Weekly meal planning module with breakfast, lunch, dinner, and snack suggestions aligned to training program nutritional requirements. Each meal includes full recipes with ingredient lists, step-by-step cooking instructions, preparation time, calorie and macro breakdowns, and substitution options for dietary restrictions (vegetarian, vegan, gluten-free, dairy-free). Consolidated grocery shopping lists generated from the weekly meal plan. Users can mark preferred recipes as favorites for quick access in future weeks.</span></div>
+  </div>
+</div></article>
+
+<!-- CENTR -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=centr.com&sz=64" alt="Centr" class="card-logo"><a href="https://centr.com" target="_blank" class="card-name">Centr</a></div><a href="https://centr.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2019, Australia/USA</span><span class="chip">Users: Millions of members</span><span class="chip">Owner: HighPost Capital / Inspire Fitness</span><span class="chip">UI/UX: 4.5/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Chris Hemsworth's personal brand as the anchor. Acquired by HighPost Capital and merged with Inspire Fitness (gym equipment manufacturer) in 2022. HYROX-certified training programs. "Train, Eat, Live" holistic lifestyle positioning. Premium pricing targets audience willing to pay for celebrity-curated content.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Holistic three-pillar approach (Train, Eat, Live) integrating workouts, meal plans, and mindfulness in a single platform</li><li>Professional production quality — content is created by elite trainers, nutritionists, and wellness experts with cinematic filming</li><li>Structured goal-oriented programs (Centr Power, Strength in Motion) provide clear multi-week roadmaps — not just random classes</li><li>Now sells physical equipment (dumbbells, racks) through Inspire Fitness merger — bridging digital content with hardware</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Premium price ($29.99/mo or $119.99/yr) is among the most expensive workout apps — prohibitive for casual users</li><li>No live interactive coaching or 1-on-1 sessions — despite the "personal" branding, it's all pre-recorded content</li><li>Workout tracking and logbook functionality is basic — lacks the depth of dedicated tracking apps like Hevy or Fitbod</li><li>Overwhelming content volume can paralyze beginners — too many options without clear guidance on where to start</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Train</span><span class="prod-txt">Extensive workout library spanning strength training (progressive overload barbell/dumbbell programs), HIIT (high-intensity interval circuits for fat loss), boxing (heavy bag combinations and shadow boxing routines), Pilates (mat-based core and flexibility work), yoga (vinyasa, power, and restorative flows), mobility (joint health and injury prevention routines), and HYROX-specific race preparation programs (certified training plans for the competitive fitness racing format). Audio-only coaching mode for outdoor running and walking sessions. Workouts filter by duration (10-60 min), equipment, fitness level, and training style.</span></div>
+    <div class="prod-row"><span class="prod-tag">Eat</span><span class="prod-txt">Complete meal planning module with hundreds of macro-balanced recipes designed by professional chefs and sports nutritionists. Each recipe includes detailed ingredient lists, step-by-step cooking instructions with photos, full nutritional breakdown (calories, protein, carbs, fat, fiber), allergen labeling, and serving size adjustments. Meal plans are customizable by dietary preference (omnivore, pescatarian, vegetarian, vegan) and can be auto-generated weekly based on calorie targets. Consolidated grocery shopping lists with one-tap generation from weekly meal plans.</span></div>
+    <div class="prod-row"><span class="prod-tag">Live</span><span class="prod-txt">Mindfulness and wellness content including guided meditation sessions (5-30 minutes for stress relief, sleep improvement, and mental focus), sleep audio stories and soundscapes designed to improve sleep onset latency, breathing exercises (box breathing, 4-7-8 technique, Wim Hof method), and motivational content from Chris Hemsworth and the Centr coaching team. Sleep tracking visualizations and weekly wellness score reports.</span></div>
+    <div class="prod-row"><span class="prod-tag">Physical Equipment</span><span class="prod-txt">Through the Inspire Fitness merger, Centr now sells physical gym equipment in big-box retail stores (Costco, Walmart, Amazon): adjustable dumbbells (5-90 lbs with quick-change selector mechanism), functional training stations (cable machines with 200+ lb weight stacks), power racks with safety catches and J-hooks, weight benches (flat/incline/decline), and resistance band sets. Each product includes QR codes linking to Centr app workouts designed specifically for that equipment.</span></div>
+  </div>
+</div></article>
+
+</div></section>
+
+<!-- ============================================================ -->
+<!-- SECTOR 5: WEARABLES & SMART WATCHES                          -->
+<!-- ============================================================ -->
+<section class="sector"><h2 class="sector-head"><span class="sector-line"></span>5. Wearables & Smart Watches</h2><div class="grid">
+
+<!-- APPLE WATCH -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=apple.com&sz=64" alt="Apple" class="card-logo"><a href="https://www.apple.com/watch" target="_blank" class="card-name">Apple Watch</a></div><a href="https://www.apple.com/watch" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2015, USA</span><span class="chip">Users: 100M+ active</span><span class="chip">UI/UX: 5.0/5 | User Rating: 4.8/5</span></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Unmatched sensor accuracy and seamless iOS ecosystem integration — the gold standard for health data on the wrist</li><li>100M+ active users creates the largest wearable health data platform on Earth</li><li>FDA-cleared ECG and blood oxygen monitoring — legitimate medical-grade health features</li><li>Massive third-party app ecosystem — every major fitness app supports Apple Watch</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>1-day battery life (18 hours) — requires daily charging, making continuous 24/7 tracking impractical</li><li>Acts as a distracting smartphone on your wrist — notifications, calls, and apps pull attention during workouts</li><li>iOS-only ecosystem lock-in — completely unusable for Android users (50%+ of global smartphone market)</li><li>Apple Fitness+ subscription ($9.99/mo) is required to unlock the full guided workout experience</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Hardware Lines</span><span class="prod-txt">Apple Watch SE (entry-level, $249 — aluminum case, basic health sensors, crash/fall detection), Apple Watch Series 10 (mainstream, $399 — thinnest design ever, LTPO3 OLED display, S10 chip, advanced health sensors), and Apple Watch Ultra 2 (extreme, $799 — 49mm titanium case, 36-hour battery, 100m water resistance, precision dual-frequency GPS, 86-decibel siren, Action Button for one-tap workout control). Band ecosystem includes Sport Band, Sport Loop, Solo Loop, Braided Solo Loop, Leather Link, Milanese Loop, and Nike Sport bands in hundreds of colors.</span></div>
+    <div class="prod-row"><span class="prod-tag">Health Sensors</span><span class="prod-txt">Electrical heart sensor for single-lead ECG recording (detects atrial fibrillation with FDA clearance), optical heart sensor (third-generation PPG with green and infrared LEDs for continuous HR and SpO2 blood oxygen monitoring), wrist temperature sensor (detects deviations from baseline — enables menstrual cycle tracking and illness detection), barometric altimeter (tracks elevation gain during outdoor activities), and advanced accelerometer + gyroscope (enables fall detection with automatic emergency SOS calling, crash detection for car accidents, and sleep position tracking).</span></div>
+    <div class="prod-row"><span class="prod-tag">Software Ecosystem</span><span class="prod-txt">Activity Rings (Move, Exercise, Stand — the iconic three-ring system that gamifies daily movement with streak tracking and sharing), Sleep Tracking (sleep stages, respiratory rate, blood oxygen during sleep, sleep schedule management), Vitals app (morning health dashboard showing overnight HR, respiratory rate, SpO2, wrist temperature, and sleep duration — flags anomalies with contextual health notifications), Workout app (90+ exercise types with automatic detection for walking, running, cycling, swimming, and elliptical), and Apple Fitness+ (subscription streaming service with studio-quality guided workouts that display real-time Apple Watch metrics on screen during classes).</span></div>
+  </div>
+</div></article>
+
+<!-- OURA RING -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=ouraring.com&sz=64" alt="Oura" class="card-logo"><a href="https://ouraring.com" target="_blank" class="card-name">Oura Ring</a></div><a href="https://ouraring.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2013, Finland</span><span class="chip">Users: 5.5M+</span><span class="chip">UI/UX: 4.5/5 | User Rating: 4.5/5</span></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Invisible form factor — a titanium ring is far more discreet and comfortable than any wrist-based wearable</li><li>Best-in-class sleep algorithm providing detailed sleep staging (deep, light, REM, awake), sleep latency, and efficiency scores</li><li>Industry-leading HRV accuracy from the finger (arterial pulse is stronger at the finger than the wrist, improving signal quality)</li><li>7-day battery life eliminates the daily charging frustration that plagues Apple Watch and Whoop users</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Terrible for tracking active weightlifting — the ring gets in the way when gripping barbells and dumbbells</li><li>$5.99/mo subscription required for basic features — without it, the $299-$549 ring becomes a very expensive piece of jewelry</li><li>No screen means zero real-time feedback during workouts — must check the app on your phone for all data</li><li>Limited exercise tracking compared to GPS watches — no route mapping, no real-time pace, minimal workout type detection</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Hardware</span><span class="prod-txt">Oura Ring Gen 4 — a titanium smart ring available in Heritage (classic rounded profile) and Horizon (flat-top modern profile) styles across multiple finishes (Silver, Black, Stealth, Brushed Titanium, Gold, Rose Gold). Weighs 4-6 grams depending on size. Contains infrared LEDs for PPG heart rate monitoring, red and green LEDs for SpO2, a 3D accelerometer, a gyroscope, and a body temperature sensor — all miniaturized into a ring form factor. 100m water resistant. Requires sizing kit before purchase (free) to ensure precise fit. 7-day battery life with wireless charging cradle.</span></div>
+    <div class="prod-row"><span class="prod-tag">Biometrics</span><span class="prod-txt">Continuous heart rate tracking (24/7 resting and active HR), heart rate variability with 5-minute and nightly averages (industry-leading accuracy from the palmar digital arteries), deep sleep staging analysis (deep, light, REM, awake — using accelerometer movement patterns and HR variability), continuous skin temperature monitoring (detects 0.1°C deviations from personal baseline — enables menstrual cycle prediction and early illness detection before symptoms appear), blood oxygen saturation (SpO2) monitoring during sleep, nocturnal respiratory rate tracking, and daytime stress level estimation via autonomic nervous system balance analysis.</span></div>
+    <div class="prod-row"><span class="prod-tag">Software Scores</span><span class="prod-txt">Three daily scores: Readiness Score (0-100 composite of overnight HRV, resting HR, body temperature, sleep quality, and recent activity balance — tells users if they should train hard or take it easy), Sleep Score (0-100 based on total sleep time, sleep efficiency, deep sleep percentage, REM sleep adequacy, and sleep timing consistency), and Stress Score (real-time autonomic nervous system monitoring combining respiratory rate, HRV, and skin temperature into a restorative-to-stressed spectrum). Illness detection (algorithm flags patterns that historically precede symptoms by 1-2 days). Natural Cycles menstrual tracking integration.</span></div>
+  </div>
+</div></article>
+
+<!-- WHOOP -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=whoop.com&sz=64" alt="Whoop" class="card-logo"><a href="https://www.whoop.com" target="_blank" class="card-name">Whoop</a></div><a href="https://www.whoop.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2012, USA</span><span class="chip">Users: 2.5M+ members</span><span class="chip">Revenue: ~$1.1B run rate</span><span class="chip">Valuation: $10.1B (Series G, 2026)</span><span class="chip">UI/UX: 4.0/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">"Sleep-as-a-Service" lifestyle marketing. Elite-to-mainstream strategy: started with pro athletes (LeBron, Ronaldo, Rory McIlroy), expanded to mainstream high-achievers. "The Best Obsess" campaign. Ferrari F1 team partnership. Whoop Unite enterprise wellness for corporations and military. 60% of sales now international.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Screenless, notification-free design eliminates distraction — built for people who want health data without smartphone-on-wrist noise</li><li>OpenAI-powered "Whoop Coach" provides conversational, personalized health and fitness guidance based on your biometrics</li><li>$10.1B valuation and $1.1B revenue run rate — the fastest-growing wearable company in the world by revenue</li><li>Predictive recovery and strain tracking helps users optimize training load — prevents overtraining before it happens</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Subscription-only model ($30/mo membership includes hardware) — no one-time purchase option, creating ongoing cost commitment</li><li>No screen means zero real-time mid-workout feedback — users must check the phone app for all metrics</li><li>Underestimates strain for strength-based activities (heavy lifting, climbing) without manual workout type tagging</li><li>FDA scrutiny over marketing of medical features (blood pressure) without proper authorization has created regulatory risk</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Hardware</span><span class="prod-txt">Whoop 4.0 — a screenless, button-less wearable sensor pod (smaller than a quarter) that clips into various strap/band options. Contains a 5-LED PPG array (green, red, infrared) for continuous heart rate and SpO2 monitoring, skin temperature sensor, 3-axis accelerometer, and gyroscope. Waterproof to 10 ATM. Battery lasts 4-5 days with a slide-on battery pack that charges without removing the device. Available strap colors include Onyx, Sandstone, Arctic, and designer collaborations.</span></div>
+    <div class="prod-row"><span class="prod-tag">AI & Software</span><span class="prod-txt">Whoop Coach — powered by OpenAI's GPT, this conversational AI answers personalized health and fitness questions based on the user's biometric history (e.g., "Should I train hard today?" or "How did alcohol affect my sleep last night?" or "What's my optimal bedtime?"). 24/7 Strain tracking (quantifies cardiovascular load on a 0-21 scale throughout the day — every activity, including non-exercise stressors like work presentations or travel, contributes to the strain score). Recovery tracking (0-100% based on overnight HRV, resting HR, respiratory rate, SpO2, skin temperature, and sleep performance). Sleep coaching with optimal bedtime recommendations based on recent strain and recovery patterns.</span></div>
+    <div class="prod-row"><span class="prod-tag">Apparel</span><span class="prod-txt">"Whoop Any-Wear" clothing line — a collection of athletic apparel (boxers, sports bras, compression shorts, leggings, athletic tops) with integrated pockets designed to hold the Whoop 4.0 sensor pod directly against the skin at various body locations. This allows users to wear the sensor on different body parts (bicep, chest, waistband, sports bra) instead of always on the wrist — improving comfort during specific activities like weightlifting (where wrist straps can interfere with grip) or sleeping (where wrist straps can feel constrictive).</span></div>
+    <div class="prod-row"><span class="prod-tag">Enterprise (Whoop Unite)</span><span class="prod-txt">B2B corporate wellness and team performance platform. Professional sports teams purchase Whoop Unite to monitor athlete recovery, training readiness, sleep quality, and strain across entire rosters — coaches receive aggregated team dashboards flagging athletes at risk of overtraining or illness. Military units use it for combat readiness monitoring. Corporate wellness programs deploy it for employee health initiatives. Significant growth in enterprise revenue diversifies the business beyond consumer subscriptions.</span></div>
+  </div>
+</div></article>
+
+<!-- GARMIN -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=garmin.com&sz=64" alt="Garmin" class="card-logo"><a href="https://www.garmin.com" target="_blank" class="card-name">Garmin</a></div><a href="https://www.garmin.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 1989, USA</span><span class="chip">Fitness Revenue: $2.36B/yr (2025, +33% YoY)</span><span class="chip">UI/UX: 2.5/5 | User Rating: 4.3/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Sports science depth as the core differentiator vs lifestyle smartwatches. Product line hierarchy (Venu for lifestyle, Forerunner for runners, Fenix/Epix for outdoor). Taking market share from both Apple (premium) and Xiaomi (budget). Fitness segment is now 33% of total Garmin revenue — the company's largest segment.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>$2.36B fitness segment revenue in 2025 (+33% growth) — the only wearable company consistently growing at this scale</li><li>Industry-leading battery life: Fenix 7X lasts 37 days in smartwatch mode — eliminates daily charging anxiety</li><li>Superior sports science metrics: VO2 Max estimation, Training Readiness, Training Status, Body Battery, race predictions, and recovery time advisor</li><li>Best-in-class GPS accuracy with multi-band satellite support — the gold standard for outdoor athletes and endurance sports</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Garmin Connect app and web interface is functional but dated — UX feels overwhelming with too many data screens and settings</li><li>Historically perceived as "for serious athletes only" — mainstream consumers often find the interface intimidating</li><li>Intense competitive pressure from Apple (ecosystem), Google (Pixel Watch), and Chinese budget brands (Xiaomi, Huawei)</li><li>No built-in workout programming, AI coaching, or nutrition tracking — purely a data collection and display platform</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Watch Lines</span><span class="prod-txt">Venu Series (lifestyle smartwatches with brilliant AMOLED displays, contactless payments, music storage, and animated exercise demos — targets users who want a Garmin that looks like an Apple Watch), Forerunner Series (the gold standard for runners — models 165, 265, 465, 965 ranging from basic GPS running watches to advanced triathlon tools with multi-band GPS, topographic maps, and ClimbPro elevation profiling), Fenix Series (expedition-grade watches with titanium/sapphire construction, 37-day battery, turn-by-turn trail navigation, ABC sensors — altimeter, barometer, compass), Epix Series (premium AMOLED version of the Fenix for users who want both outdoor durability and a gorgeous display), and Instinct Series (military-grade rugged watches with MIL-STD-810 certification at budget pricing). Also produces HRM-Pro Plus chest strap heart rate monitors and Index S2 smart body composition scales.</span></div>
+    <div class="prod-row"><span class="prod-tag">Software</span><span class="prod-txt">Garmin Connect — the free companion platform providing Body Battery (a proprietary energy reserve algorithm combining HRV, stress, sleep, and activity into a 0-100 "battery" that depletes during the day and charges during rest/sleep), VO2 Max estimation (validated against lab testing, tracks aerobic fitness changes over months), Training Readiness (daily score combining sleep quality, recovery status, training load, and HRV to advise whether to train hard, easy, or rest), Training Status (classifies the user's recent training pattern as Productive, Maintaining, Recovery, Unproductive, Detraining, Overreaching, or Peaking), deep topographic GPS route mapping with turn-by-turn navigation, and Garmin Connect+ (new premium subscription adding AI-powered insights, advanced sleep coaching, and personalized health reports).</span></div>
+  </div>
+</div></article>
+
+</div></section>
+
+<!-- ============================================================ -->
+<!-- SECTOR 6: GYM MANAGEMENT SOFTWARE (B2B)                      -->
+<!-- ============================================================ -->
+<section class="sector"><h2 class="sector-head"><span class="sector-line"></span>6. Gym Management Software (B2B)</h2><div class="grid">
+
+<!-- MINDBODY -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=mindbodyonline.com&sz=64" alt="Mindbody" class="card-logo"><a href="https://www.mindbodyonline.com" target="_blank" class="card-name">Mindbody</a></div><a href="https://www.mindbodyonline.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2001, USA</span><span class="chip">Users: 65K+ Gym/Studio locations</span><span class="chip">Revenue: ~$345M/yr</span><span class="chip">UI/UX: 2.0/5 | User Rating: 3.0/5</span></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Most feature-rich gym management platform — covers scheduling, billing, payroll, marketing, POS, and consumer marketplace</li><li>65K+ locations creates powerful network effects — the Mindbody consumer app drives walk-in customers to listed businesses</li><li>ClassPass acquisition integrated corporate wellness booking into the Mindbody ecosystem</li><li>FitMetrix integration enables live heart rate leaderboards on gym TV displays — engaging group class experiences</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>UI is notoriously complex and bloated — gym staff often need weeks of training to use the admin dashboard effectively</li><li>Pricing is extremely expensive for independent gyms — plans start at $139/mo and scale rapidly with add-ons</li><li>3.0/5 user rating shows widespread dissatisfaction with software stability and customer service quality</li><li>Does not help individual gym members workout — it manages the business, not the user's fitness journey</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Software</span><span class="prod-txt">Full-featured gym management platform: class scheduling with instructor assignment and room booking, appointment scheduling for personal training and spa services, membership management with tiered pricing and family plans, automated recurring billing with failed payment retry logic and dunning email sequences, integrated POS terminal for retail product sales (supplements, merchandise, drinks), staff payroll management with commission tracking and tips distribution, client contract and waiver management with digital signatures, and comprehensive CRM with member communication history.</span></div>
+    <div class="prod-row"><span class="prod-tag">Marketing Suite</span><span class="prod-txt">Built-in marketing tools including dynamic pricing (automatically adjust class prices based on demand, time-of-day, or instructor popularity), automated email campaigns triggered by member behavior (welcome series, attendance drop-off re-engagement, birthday offers, membership renewal reminders), waitlist management with automatic enrollment when spots open, review request automation, and social media integration for class promotion. A/B testing capabilities for email subject lines and promotional offers.</span></div>
+    <div class="prod-row"><span class="prod-tag">Consumer Marketplace</span><span class="prod-txt">Mindbody App — a consumer-facing marketplace where millions of users discover, book, and pay for fitness classes, salon appointments, and spa services at Mindbody-powered businesses near them. Acts as a customer acquisition channel for listed gyms. ClassPass integration (acquired by Mindbody) enables corporate wellness employees to use credits for classes at any ClassPass-participating studio — driving incremental foot traffic to gym owners without direct marketing spend.</span></div>
+    <div class="prod-row"><span class="prod-tag">Hardware</span><span class="prod-txt">FitMetrix — an in-gym heart rate tracking system that connects members' Bluetooth/ANT+ heart rate monitors (chest straps, arm bands) to a centralized display on gym TV screens during group classes. Displays real-time heart rate, calories burned, heart rate zone (blue/green/yellow/orange/red), and class leaderboard rankings. Creates a competitive, gamified group class experience similar to Orangetheory Fitness's model. Coaches can use the display to motivate members in real-time based on visible effort levels.</span></div>
+  </div>
+</div></article>
+
+<!-- VAGARO -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=vagaro.com&sz=64" alt="Vagaro" class="card-logo"><a href="https://www.vagaro.com" target="_blank" class="card-name">Vagaro</a></div><a href="https://www.vagaro.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2009, USA</span><span class="chip">Users: 50K+ Spas/Gyms</span><span class="chip">UI/UX: 3.5/5 | User Rating: 4.5/5</span></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Beautiful consumer booking marketplace — members can discover and book classes with a modern, intuitive interface</li><li>Significantly cheaper than Mindbody — plans start at $25/mo making it accessible to independent studios and solo trainers</li><li>Higher user satisfaction (4.5/5 vs Mindbody's 3.0/5) — cleaner interface with faster support response times</li><li>Versatile across industries — serves gyms, salons, spas, and wellness centers in a single unified platform</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Split focus between hair salons/spas and fitness gyms — features can feel generic rather than purpose-built for either vertical</li><li>Smaller consumer marketplace than Mindbody — fewer walk-in customers discovering businesses through the Vagaro app</li><li>Limited gym-specific features like equipment tracking, workout programming, or heart rate leaderboards</li><li>Reporting and analytics depth is adequate but not as granular as enterprise-focused competitors</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Software</span><span class="prod-txt">Calendar booking system with drag-and-drop scheduling for classes, appointments, and events. Membership management with unlimited pricing tiers, auto-renewal, and family/couple linking. Inventory management with stock alerts and cost tracking. Rent and commission tracking for booth-rental salon models. Staff management with shift scheduling, payroll processing, and performance dashboards. Gift card sales and tracking. Automated waitlists for full classes with notification when spots open.</span></div>
+    <div class="prod-row"><span class="prod-tag">Hardware</span><span class="prod-txt">Vagaro Pro POS Hardware — purpose-built point-of-sale terminal systems including countertop card readers (accepting chip, tap, swipe, and Apple/Google Pay), mobile Bluetooth card readers for on-the-go payments, receipt printers (thermal paper), cash drawers, and barcode scanners for retail inventory. All hardware integrates natively with the Vagaro software platform — no third-party payment processor needed. Hardware is available for purchase or lease.</span></div>
+    <div class="prod-row"><span class="prod-tag">Marketing & Growth</span><span class="prod-txt">Drag-and-drop website builder for creating branded business websites with online booking integration. Live-stream class platform enabling gyms to broadcast virtual classes to remote members (monetized via per-class or subscription pricing). Consumer marketplace app where members search for local fitness and wellness businesses by service type, location, and availability — providing customer acquisition for listed businesses. Email and SMS marketing campaigns with customizable templates and scheduling.</span></div>
+  </div>
+</div></article>
+
+<!-- ZEN PLANNER -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=zenplanner.com&sz=64" alt="Zen Planner" class="card-logo"><a href="https://zenplanner.com" target="_blank" class="card-name">Zen Planner</a></div><a href="https://zenplanner.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2006, USA (Daxko subsidiary)</span><span class="chip">Users: 6,000-19,000 businesses</span><span class="chip">Revenue: Est. ~$4.3M/yr</span><span class="chip">UI/UX: 2.5/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Boutique fitness and martial arts niche positioning. Acquired by Daxko in 2017. All-in-one platform marketing. SugarWOD workout tracking integration for CrossFit boxes. Structured onboarding and coaching included in pricing.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Industry-specific features like belt/rank tracking for martial arts schools — a niche capability competitors lack</li><li>Robust, customizable reporting dashboards providing clear insights into attendance, retention, and revenue trends</li><li>Structured onboarding and coaching program praised by new clients for reducing setup friction</li><li>Comprehensive all-in-one platform: scheduling, billing, CRM, POS, and workout tracking in a single system</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Customer support has drawn consistent criticism (2024-2026) — long response times and unresolved technical issues</li><li>Billing and payment processing glitches have disrupted operations for some gym owners</li><li>Mobile app feels less modern and occasionally buggy compared to purpose-built newer competitors</li><li>À la carte pricing makes total cost unclear — essential features as add-ons can significantly inflate monthly bills</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Platform</span><span class="prod-txt">Class scheduling with instructor and room assignment, integrated retail POS for supplement and merchandise sales, membership management with unlimited pricing tiers and family linking, automated recurring billing with failed payment retry and dunning sequences, and specialized skill/rank tracking (designed for martial arts schools — tracks belt progression, testing dates, certification requirements, and attendance minimums for rank advancement). CRM with lead pipeline management, trial-to-member conversion tracking, and automated follow-up sequences.</span></div>
+    <div class="prod-row"><span class="prod-tag">Workout Tracking</span><span class="prod-txt">Integration with SugarWOD — a popular workout tracking platform used by CrossFit boxes. Enables coaches to program daily WODs (Workouts of the Day), members to log scores and results, and the community to view leaderboards. The integration allows workout data to flow into Zen Planner's member profiles for holistic member engagement analysis.</span></div>
+    <div class="prod-row"><span class="prod-tag">Member Experience</span><span class="prod-txt">Customized branded member mobile app (white-labeled with the gym's logo and colors) enabling members to view class schedules, book and cancel classes, manage account details, and make payments from their phones. Embeddable website schedule widgets allowing gyms to display real-time class availability and booking links directly on their existing websites without requiring members to log into a separate platform.</span></div>
+  </div>
+</div></article>
+
+<!-- PUSHPRESS -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=pushpress.com&sz=64" alt="PushPress" class="card-logo"><a href="https://www.pushpress.com" target="_blank" class="card-name">PushPress</a></div><a href="https://www.pushpress.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2013, USA</span><span class="chip">Funding: $32M+ total (Series B, 2024)</span><span class="chip">UI/UX: 4.5/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">"Built by gym owners, for gym owners" — founder credibility. AI-first development strategy (2024-2025). Free tier to attract independent gym owners. Series B funding ($32M+) positioning as a no-code defense platform for independents against corporate gym chains. Expanding beyond CrossFit into martial arts and yoga studios.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Intuitive, modern interface designed by former gym owners — dramatically easier to learn than Mindbody or Zen Planner</li><li>Integrated ecosystem: Core (management), Grow (AI-powered CRM/marketing), and Train (workout programming) work seamlessly together</li><li>Consistently praised customer support — responsive team with genuine fitness industry expertise</li><li>AI-first development: automated admin tasks, AI-assisted lead nurturing, and automated review collection save hours weekly</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Some users report billing reliability issues and periodic software bugs in core functions like class scheduling</li><li>Customization options for landing pages and admin workflows can feel restrictive compared to more established platforms</li><li>Not a true "all-in-one" — advanced marketing needs or specialized features (complex retail, detailed financial reporting) may require workarounds</li><li>Free tier is functional but limited — unlocking full power requires paid plans that add up for growing gyms</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">PushPress Core</span><span class="prod-txt">The foundational gym management platform — class/appointment scheduling with waitlists and automatic enrollment, membership management with unlimited pricing tiers and proration calculations, automated billing with payment retry logic and configurable dunning sequences, integrated POS for retail sales, digital waivers with e-signature capture, and member check-in via PIN codes or mobile app. Dashboard analytics showing MRR (Monthly Recurring Revenue), member count, attendance rates, and retention metrics at a glance. Staff permissions with role-based access control.</span></div>
+    <div class="prod-row"><span class="prod-tag">PushPress Grow</span><span class="prod-txt">AI-powered CRM and marketing automation platform specifically designed for gym lead generation and conversion. Captures leads from website forms, Facebook ads, and walk-ins into a centralized pipeline. AI-assisted lead nurturing automatically sends personalized email/SMS follow-up sequences based on lead behavior (opened trial offer but didn't book, attended trial class but didn't convert, etc.). Automated reputation management collects Google and Yelp reviews from satisfied members after positive interactions. Campaign builder for targeted promotions (bring-a-friend challenges, seasonal offers, re-engagement campaigns for churned members).</span></div>
+    <div class="prod-row"><span class="prod-tag">PushPress Train</span><span class="prod-txt">Workout programming and tracking platform — coaches create and publish daily workout programs (WODs, strength sessions, conditioning pieces) with exercise demonstrations, target weights/reps, and scaling options. Members view the day's workout in the PushPress member app, log their results and scores, and view class leaderboards. Provides coaches with data on member performance trends, attendance patterns, and workout completion rates. Integrates with Core to correlate programming with member engagement metrics.</span></div>
+    <div class="prod-row"><span class="prod-tag">Hardware</span><span class="prod-txt">Check-in kiosk software — transforms any tablet (iPad or Android) into a self-service gym check-in station. Members check in via PIN code, QR code scan from their phone, or name search. Check-in data automatically syncs with the PushPress Core platform for attendance tracking and automated follow-up (e.g., if a member hasn't checked in for 7 days, trigger a re-engagement message).</span></div>
+  </div>
+</div></article>
+
+<!-- WELLNESSLIVING -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=wellnessliving.com&sz=64" alt="WellnessLiving" class="card-logo"><a href="https://www.wellnessliving.com" target="_blank" class="card-name">WellnessLiving</a></div><a href="https://www.wellnessliving.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2012, Canada</span><span class="chip">Users: 15M+ end-users / Thousands of businesses</span><span class="chip">Revenue: Est. $50-100M/yr</span><span class="chip">UI/UX: 3.5/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Value-driven Mindbody alternative positioning — more features included in base plans at lower price points. Constant feature innovation with frequent updates. Client rewards gamification as a differentiator. Custom branded app offering. "All-in-one so you don't need 5 different tools" messaging.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Comprehensive all-in-one feature set: scheduling, CRM, marketing, loyalty rewards, POS, branded apps, and video streaming in one platform</li><li>Customer support frequently highlighted as a key differentiator — responsive team compared to bigger competitors</li><li>More predictable, tiered pricing with more features included in base plans than Mindbody</li><li>Built-in client rewards gamification program — members earn points for visits, purchases, and referrals, redeemable for discounts</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Steep learning curve due to vast feature set — new users report being overwhelmed by the number of settings and options</li><li>Contract renewal policies and annual fee increases have frustrated some long-term customers</li><li>Mobile app occasionally glitchy — specific booking flows for families or certain calendar views can feel cumbersome</li><li>Marketplace model can list competing businesses alongside your own — undermining exclusive branding efforts</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Core Platform</span><span class="prod-txt">Elevate Staff App (mobile app for gym staff to manage schedules, check-in members, process payments, and view dashboards from anywhere on the gym floor), class/appointment scheduling with automated waitlist management and recurring booking, membership management with tiered pricing and auto-renewal, automated billing with integrated payment processing, CRM with lead tracking and conversion funnels, and comprehensive reporting dashboards (revenue, attendance, retention, referral source tracking, and custom report builder).</span></div>
+    <div class="prod-row"><span class="prod-tag">Video & Virtual</span><span class="prod-txt">FitVID on Demand — a built-in video hosting and streaming service enabling gyms to upload, organize, and monetize their own workout video content. Members access virtual classes through the branded gym app or website. Zoom integration for live-streamed group classes with real-time attendance tracking and payment processing. Enables hybrid gym models where members can attend in-person or virtually for the same class — expanding reach beyond physical location limits.</span></div>
+    <div class="prod-row"><span class="prod-tag">Engagement</span><span class="prod-txt">Built-in Client Rewards gamification program — members automatically earn points for checking into classes, making purchases, referring friends, leaving reviews, and hitting attendance milestones. Points are redeemable for discounts on memberships, merchandise, or services. Leaderboards display top point earners, creating friendly competition. The rewards system is specifically designed to increase visit frequency and reduce member churn by creating tangible incentives beyond the workout itself.</span></div>
+    <div class="prod-row"><span class="prod-tag">Branded Apps</span><span class="prod-txt">Custom-branded iOS and Android mobile apps — white-labeled with the gym's logo, colors, and branding. Members download "their gym's app" from the App Store/Play Store and use it to view class schedules, book and cancel reservations, manage their account, make payments, view workout history, and receive push notifications. The app functions as the gym's own digital storefront — maintaining brand identity while leveraging WellnessLiving's infrastructure.</span></div>
+  </div>
+</div></article>
+
+</div></section>
+
+<!-- ============================================================ -->
+<!-- SECTOR 7: MEAL DELIVERY SERVICES                             -->
+<!-- ============================================================ -->
+<section class="sector"><h2 class="sector-head"><span class="sector-line"></span>7. Meal Delivery Services (Fitness Focused)</h2><div class="grid">
+
+<!-- FACTOR -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=factor75.com&sz=64" alt="Factor" class="card-logo"><a href="https://www.factor75.com" target="_blank" class="card-name">Factor (HelloFresh Group)</a></div><a href="https://www.factor75.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2013, USA</span><span class="chip">Parent: HelloFresh SE</span><span class="chip">RTE Segment Revenue: ~€2.0B/yr</span><span class="chip">UI/UX: 3.5/5 | User Rating: 3.8/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Ready-to-eat convenience positioning — "Chef-prepared meals, delivered." Part of HelloFresh's diversification beyond meal kits. Massive TV advertising, podcast sponsorships, and influencer partnerships. Celebrity chef collaborations. Subscription model with weekly delivery flexibility.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Maximum convenience — meals are fully prepared by chefs and only need 2 minutes of microwave heating; zero cooking required</li><li>Backed by HelloFresh's €7B+ revenue and global logistics infrastructure — massive operational scale and supply chain efficiency</li><li>Multiple diet-specific plans (Keto, Calorie Smart, Protein Plus, Vegan, Chef's Choice) with clear macro labeling on every meal</li><li>Ready-to-eat market is growing faster than meal kits — Factor is positioned in the right category for future demand</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Operational and manufacturing bottlenecks in 2025 temporarily hurt customer retention and caused negative margins</li><li>Some proteins lose texture and flavor in the reheating process compared to freshly cooked meals — a fundamental limitation of pre-prepared food</li><li>High subscription cost ($11-15 per meal) limits accessibility — significantly more expensive than home cooking or traditional meal prep</li><li>Subscription model creates churn risk — cost-of-living pressures make it one of the first expenses consumers cut</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Meal Plans</span><span class="prod-txt">Fully prepared, chef-cooked meals delivered weekly in insulated boxes with ice packs. Users select from a rotating weekly menu of 30+ meals across dietary preferences: Keto (high-fat, ultra-low-carb meals with net carb counts below 15g per serving), Calorie Smart (meals under 550 calories with balanced macros for weight management), Protein Plus (high-protein meals with 30-50g protein per serving for muscle building), Vegan & Veggie (plant-based meals with complete amino acid profiles), and Chef's Choice (premium gourmet dishes without dietary restrictions). Meals arrive fresh (not frozen) with a shelf life of 7 days. Heating time: 2 minutes in microwave or 5 minutes in oven. Plans range from 6 to 18 meals per week.</span></div>
+    <div class="prod-row"><span class="prod-tag">Add-Ons</span><span class="prod-txt">Supplementary items available with meal orders: cold-pressed juices (green detox, beet-ginger immunity, citrus energy blends), protein shakes (whey and plant-based options in chocolate, vanilla, and berry flavors), smoothies (pre-portioned frozen smoothie cups with superfoods), breakfast items (egg bites, overnight oats, acai bowls), and snacks (protein bars, energy bites, nut mixes). All add-ons include full nutritional labeling.</span></div>
+    <div class="prod-row"><span class="prod-tag">Nutrition Support</span><span class="prod-txt">Each meal comes with detailed nutritional labeling showing calories, protein, carbohydrates, fat, fiber, sodium, and key micronutrients. The Factor website and app display ingredient lists, allergen warnings (gluten, dairy, soy, nuts, shellfish), and dietary compatibility icons. Users can filter the weekly menu by allergens and dietary preferences to build custom meal selections. Historical order data helps the recommendation engine suggest preferred meal types based on past selections.</span></div>
+  </div>
+</div></article>
+
+<!-- TRIFECTA -->
+<article class="card"><div class="card-glow"></div><div class="card-inner">
+  <div class="card-top"><div class="card-brand"><img src="https://www.google.com/s2/favicons?domain=trifectanutrition.com&sz=64" alt="Trifecta" class="card-logo"><a href="https://www.trifectanutrition.com" target="_blank" class="card-name">Trifecta Nutrition</a></div><a href="https://www.trifectanutrition.com" target="_blank" class="visit-btn">Visit ↗</a></div>
+  <div class="chips"><span class="chip">Founded: 2015, USA</span><span class="chip">Revenue: Est. $100M+ run rate</span><span class="chip">Target: Athletes & bodybuilders</span><span class="chip">UI/UX: 3.5/5</span></div>
+  <div class="meta-block"><div class="meta-label">📣 Marketing Strategy</div><div class="meta-val">Athlete-centric positioning — "Meals for people who train." Official meal delivery partner of the CrossFit Games. Professional athlete endorsements and influencer partnerships across bodybuilding, CrossFit, and functional fitness communities. Organic, non-GMO ingredient transparency as a premium differentiator.</div></div>
+  <div class="verdict-grid">
+    <div class="verdict good"><div class="verdict-head">✅ Strengths</div><ul><li>Specifically designed for athletes with precise macro distributions — protein targets are optimized for muscle building and recovery</li><li>Commitment to organic, non-GMO, responsibly-sourced ingredients with a "banned ingredients list" of 100+ prohibited additives</li><li>Vacuum-sealed meals have longer shelf life than competitors — practical for athletes with irregular schedules</li><li>Integrated Trifecta app provides workout tracking and macro logging — connecting nutrition to training in one platform</li></ul></div>
+    <div class="verdict bad"><div class="verdict-head">⚠️ Weaknesses</div><ul><li>Premium pricing ($12-16 per meal) — one of the most expensive prepared meal delivery services available</li><li>Limited meal customization — users cannot swap individual ingredients within meals, frustrating for picky eaters or those with multiple allergies</li><li>Some proteins can lose texture when vacuum-sealed and reheated — particularly chicken breast can become rubbery</li><li>Cancellation process and customer service have received criticism on review platforms like Trustpilot</li></ul></div>
+  </div>
+  <div class="prods-section"><div class="meta-label">🧩 Products & Services</div>
+    <div class="prod-row"><span class="prod-tag">Meal Plans</span><span class="prod-txt">Fully prepared, vacuum-sealed, heat-and-eat meals specifically engineered for athletic performance. Available plans: Clean (balanced macros with diverse protein sources — chicken, salmon, beef, turkey — paired with complex carbohydrates and fibrous vegetables), Keto (high-fat, ultra-low-carb meals keeping daily net carbs under 30g), Paleo (grain-free, dairy-free meals following ancestral eating principles), Whole30 (strict elimination diet compliance with zero added sugars, grains, legumes, or dairy), Vegan (plant-based meals with complete amino acid profiles from legumes, quinoa, tempeh, and tofu), and Vegetarian. Each meal is calorie-counted with exact macro splits (protein/carbs/fat) printed on the label. All ingredients are certified organic and non-GMO. Meals are vacuum-sealed for freshness and delivered weekly in insulated cooler boxes.</span></div>
+    <div class="prod-row"><span class="prod-tag">A La Carte</span><span class="prod-txt">Bulk protein and carbohydrate ordering — athletes can order individual macro components separately for ultimate meal prep flexibility: bulk cooked chicken breast (seasoned, sliced, ready to eat), ground beef, salmon fillets, turkey patties, brown rice, sweet potatoes, quinoa, and mixed vegetables. Sold by weight (per pound) with full nutritional information. This service targets bodybuilders and meal preppers who want the convenience of pre-cooked proteins without the rigidity of pre-portioned complete meals — they can portion and combine ingredients according to their exact daily macro targets.</span></div>
+    <div class="prod-row"><span class="prod-tag">Trifecta App</span><span class="prod-txt">Mobile app functioning as an integrated nutrition and fitness tracking platform. Features include: calorie and macro tracking with a food database (pre-populated with all Trifecta meals for one-tap logging), custom workout logging with exercise library, daily and weekly nutrition reports, progress photo gallery with side-by-side comparison tools, body weight and measurement tracking, and integration with the meal delivery system (upcoming deliveries, order management, meal plan adjustments). Access to Trifecta's in-house nutritionists for coaching and meal plan guidance via in-app messaging.</span></div>
+  </div>
+</div></article>
+
+</div></section>
+
+</div>
+
+<!-- ============================================================ -->
+<!-- CHARTS                                                        -->
+<!-- ============================================================ -->
+<div class="charts-wrap" id="charts">
+  <div class="charts-title"><span class="sector-line"></span>Data Visualizations</div>
+  <div class="charts-grid">
+    <div class="chart-box"><div class="meta-label">Revenue Comparison ($M)</div><canvas id="revChart"></canvas></div>
+    <div class="chart-box"><div class="meta-label">UI/UX Quality Benchmark</div><canvas id="uxChart"></canvas></div>
+  </div>
+</div>
+
+<footer>Haiil Fitness Ecosystem — Confidential Market Intelligence — April 2026</footer>
+
+<script>
+Chart.defaults.color='#52525B';
+Chart.defaults.font.family='Inter';
+
+new Chart(document.getElementById('revChart'),{
+  type:'bar',
+  data:{
+    labels:['Garmin Fitness','Technogym','Whoop','Life Fitness','iFIT','Mindbody','MyFitnessPal','Sweat','Tonal','Tempo'],
+    datasets:[{
+      data:[2360,1100,1100,1000,1000,345,320,100,100,80],
+      backgroundColor:['#22C55E','#3B82F6','#6366F1','#8B5CF6','#A855F7','#D946EF','#EC4899','#F43F5E','#F97316','#EAB308'],
+      borderRadius:6,borderSkipped:false
+    }]
+  },
+  options:{
+    responsive:true,plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{maxRotation:45}},
+      y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{callback:v=>'$'+v+'M'}}
+    }
+  }
+});
+
+new Chart(document.getElementById('uxChart'),{
+  type:'radar',
+  data:{
+    labels:['Visual Design','Ease of Use','Speed','Features','Community','Innovation'],
+    datasets:[
+      {label:'Best Competitors',data:[5,4.5,4,4.5,5,4],backgroundColor:'rgba(239,68,68,0.08)',borderColor:'#EF4444',pointBackgroundColor:'#EF4444',borderWidth:2},
+      {label:'Haiil Target',data:[5,5,5,5,5,5],backgroundColor:'rgba(59,130,246,0.08)',borderColor:'#3B82F6',pointBackgroundColor:'#3B82F6',borderWidth:2,borderDash:[4,4]}
+    ]
+  },
+  options:{
+    responsive:true,
+    scales:{r:{beginAtZero:true,max:5,grid:{color:'rgba(255,255,255,0.04)'},angleLines:{color:'rgba(255,255,255,0.04)'},ticks:{display:false}}},
+    plugins:{legend:{labels:{usePointStyle:true,pointStyle:'circle'}}}
+  }
+});
+</script>
+</body></html>

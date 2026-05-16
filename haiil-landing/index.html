@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>haiil — Redefining Fitness</title>
+  <meta name="description"
+    content="haiil is the world's most advanced AI-powered fitness ecosystem. Smart gyms, personalized nutrition, IoT wearables, and more." />
+
+  <!-- Google Fonts — Sora (rounded modern) + Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+
+  <!-- Three.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- GSAP + ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollToPlugin.min.js"></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+
+<body>
+
+  <!-- ============ LOADER ============ -->
+  <div id="loader">
+    <!-- Animated background gradient -->
+    <div class="loader-bg-gradient"></div>
+
+    <!-- Floating particles -->
+    <div class="loader-particles">
+      <span class="loader-particle" style="--x:15%;--y:20%;--delay:0s;--dur:3s;--size:4px"></span>
+      <span class="loader-particle" style="--x:80%;--y:15%;--delay:0.5s;--dur:4s;--size:3px"></span>
+      <span class="loader-particle" style="--x:25%;--y:75%;--delay:1s;--dur:3.5s;--size:5px"></span>
+      <span class="loader-particle" style="--x:70%;--y:80%;--delay:0.3s;--dur:2.8s;--size:3px"></span>
+      <span class="loader-particle" style="--x:50%;--y:30%;--delay:0.8s;--dur:3.2s;--size:4px"></span>
+      <span class="loader-particle" style="--x:90%;--y:50%;--delay:1.2s;--dur:4.2s;--size:3px"></span>
+      <span class="loader-particle" style="--x:10%;--y:60%;--delay:0.6s;--dur:3.8s;--size:5px"></span>
+      <span class="loader-particle" style="--x:40%;--y:90%;--delay:0.2s;--dur:3s;--size:3px"></span>
+      <span class="loader-particle" style="--x:60%;--y:10%;--delay:1.5s;--dur:3.6s;--size:4px"></span>
+      <span class="loader-particle" style="--x:35%;--y:45%;--delay:0.9s;--dur:2.5s;--size:3px"></span>
+    </div>
+
+    <div class="loader-inner">
+      <!-- Orbital rings around logo -->
+      <div class="loader-orbit-wrap">
+        <div class="loader-orbit loader-orbit-1"></div>
+        <div class="loader-orbit loader-orbit-2"></div>
+        <div class="loader-orbit loader-orbit-3"></div>
+        <div class="loader-logo-glow"></div>
+        <svg class="loader-logo-icon" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#6D28D9" />
+              <stop offset="100%" stop-color="#A78BFA" />
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" rx="10" fill="url(#logoGrad)" />
+          <path d="M12 12v16M12 20h8M28 12v16M20 28h8" stroke="#fff" stroke-width="3" stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+      </div>
+
+      <!-- Brand name with staggered letters -->
+      <div class="loader-brand">
+        <span class="loader-letter">h</span>
+        <span class="loader-letter">a</span>
+        <span class="loader-letter">i</span>
+        <span class="loader-letter">i</span>
+        <span class="loader-letter">l</span>
+      </div>
+
+      <!-- Animated progress bar -->
+      <div class="loader-bar">
+        <div class="loader-progress"></div>
+        <div class="loader-progress-glow"></div>
+      </div>
+
+      <!-- Counter + status text -->
+      <div class="loader-bottom">
+        <span class="loader-counter">0%</span>
+        <span class="loader-status">Initializing</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ NAVIGATION ============ -->
+  <nav id="navbar">
+    <div class="nav-container">
+      <a href="#" class="nav-logo"><svg class="logo-icon" viewBox="0 0 40 40" fill="none"
+          xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="navLogoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#6D28D9" />
+              <stop offset="100%" stop-color="#A78BFA" />
+            </linearGradient>
+          </defs>
+          <rect width="40" height="40" rx="10" fill="url(#navLogoGrad)" />
+          <path d="M12 12v16M12 20h8M28 12v16M20 28h8" stroke="#fff" stroke-width="3" stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg><span class="logo-wordmark">haiil</span></a>
+      <div class="nav-links">
+        <a href="#about" class="nav-link">About</a>
+        <a href="#services" class="nav-link">Services</a>
+        <a href="#products" class="nav-link">Products</a>
+        <a href="#ecosystem" class="nav-link">Ecosystem</a>
+        <a href="#vision" class="nav-link">Vision</a>
+      </div>
+      <div class="nav-actions">
+        <a href="#contact" class="nav-cta">Get Started</a>
+        <button class="nav-menu-btn" id="menuBtn" aria-label="Menu">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu -->
+  <div class="mobile-menu" id="mobileMenu">
+    <div class="mobile-menu-content">
+      <a href="#about" class="mobile-link">About</a>
+      <a href="#services" class="mobile-link">Services</a>
+      <a href="#products" class="mobile-link">Products</a>
+      <a href="#ecosystem" class="mobile-link">Ecosystem</a>
+      <a href="#vision" class="mobile-link">Vision</a>
+      <a href="#contact" class="mobile-link mobile-cta-link">Get Started</a>
+    </div>
+  </div>
+
+  <!-- ============ HERO ============ -->
+  <section id="hero">
+    <canvas id="heroCanvas"></canvas>
+    <div class="hero-overlay"></div>
+    <div class="hero-content">
+      <div class="hero-badge">
+        <span class="badge-dot"></span>
+        The Future of Fitness
+      </div>
+      <h1 class="hero-title">
+        <span class="title-line"><span class="title-word">Redefining</span></span>
+        <span class="title-line"><span class="title-word">How You</span></span>
+        <span class="title-line accent-line"><span class="title-word">Move.</span></span>
+      </h1>
+      <p class="hero-subtitle">
+        AI-powered workouts. Smart gym access. Personalized nutrition.<br />
+        One platform. Infinite possibilities.
+      </p>
+      <div class="hero-buttons">
+        <a href="#services" class="btn btn-primary">
+          <span>Explore Platform</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+        </a>
+        <a href="#about" class="btn btn-outline">
+          <span>Our Story</span>
+        </a>
+      </div>
+    </div>
+    <div class="hero-scroll-indicator">
+      <div class="scroll-mouse">
+        <div class="scroll-wheel"></div>
+      </div>
+      <span>Scroll to explore</span>
+    </div>
+  </section>
+
+  <!-- ============ MARQUEE ============ -->
+  <section class="marquee-section">
+    <div class="marquee-track">
+      <div class="marquee-content">
+        <span>AI Fitness</span><span class="marquee-sep">✦</span>
+        <span>Smart Gyms</span><span class="marquee-sep">✦</span>
+        <span>Nutrition AI</span><span class="marquee-sep">✦</span>
+        <span>IoT Wearables</span><span class="marquee-sep">✦</span>
+        <span>Trainer Platform</span><span class="marquee-sep">✦</span>
+        <span>Gym SaaS</span><span class="marquee-sep">✦</span>
+        <span>Health Analytics</span><span class="marquee-sep">✦</span>
+        <span>Food Delivery</span><span class="marquee-sep">✦</span>
+        <span>AI Fitness</span><span class="marquee-sep">✦</span>
+        <span>Smart Gyms</span><span class="marquee-sep">✦</span>
+        <span>Nutrition AI</span><span class="marquee-sep">✦</span>
+        <span>IoT Wearables</span><span class="marquee-sep">✦</span>
+        <span>Trainer Platform</span><span class="marquee-sep">✦</span>
+        <span>Gym SaaS</span><span class="marquee-sep">✦</span>
+        <span>Health Analytics</span><span class="marquee-sep">✦</span>
+        <span>Food Delivery</span><span class="marquee-sep">✦</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ABOUT ============ -->
+  <section id="about" class="section">
+    <div class="container">
+      <div class="about-grid">
+        <div class="about-left">
+          <span class="section-eyebrow reveal-up">Who We Are</span>
+          <h2 class="section-title reveal-up">
+            We don't just build<br />fitness apps.
+            <span class="accent">We build the future<br />of human performance.</span>
+          </h2>
+        </div>
+        <div class="about-right">
+          <p class="about-text reveal-up">
+            haiil is an AI-first fitness ecosystem designed to unify every aspect of your health journey — from the
+            moment you step into the gym to the food on your plate, the data on your wrist, and the insights that push
+            you forward.
+          </p>
+          <p class="about-text reveal-up">
+            We believe fitness isn't a feature. It's an infrastructure. And we're building the operating system for it.
+          </p>
+          <div class="about-stats reveal-up">
+            <div class="stat-item">
+              <span class="stat-number" data-count="15">0</span><span class="stat-suffix">+</span>
+              <span class="stat-label">Integrated Services</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-number" data-count="50">0</span><span class="stat-suffix">K+</span>
+              <span class="stat-label">Target Users</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-number" data-count="100">0</span><span class="stat-suffix">%</span>
+              <span class="stat-label">AI-Driven</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SERVICES ============ -->
+  <section id="services" class="section section-alt">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow reveal-up">Our Services</span>
+        <h2 class="section-title reveal-up">
+          A complete ecosystem.<br />
+          <span class="accent">Not just another app.</span>
+        </h2>
+        <p class="section-desc reveal-up">
+          Every service works together — powered by AI, connected by data, designed for you.
+        </p>
+      </div>
+
+      <div class="services-grid">
+
+        <!-- Floating gradient blobs -->
+        <div class="gradient-blob blob-1"></div>
+        <div class="gradient-blob blob-2"></div>
+        <div class="gradient-blob blob-3"></div>
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 8v8M8 12h8" />
+            </svg>
+          </div>
+          <h3>AI Fitness Assessment</h3>
+          <p>Body data analysis, AI-generated workout plans, and adaptive recommendations that evolve with your
+            progress.</p>
+          <div class="service-tags"><span>BMI Analysis</span><span>Smart Plans</span><span>Adaptive AI</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M12 2C7 2 3 6 3 11v2c0 3 2 5 4 6h10c2-1 4-3 4-6v-2c0-5-4-9-9-9z" />
+              <path d="M9 14h6M10 18h4" />
+            </svg>
+          </div>
+          <h3>AI Nutrition Planning</h3>
+          <p>Personalized meal plans with precision macro calculations. Supports every dietary preference and allergy.
+          </p>
+          <div class="service-tags"><span>Meal Plans</span><span>Macro Tracking</span><span>Allergy-Safe</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="7" y="3" width="10" height="18" rx="2" />
+              <line x1="10" y1="18" x2="14" y2="18" />
+            </svg>
+          </div>
+          <h3>Mobile Application</h3>
+          <p>Your fitness command center. Dashboard, progress tracking, notifications, and multi-language support.</p>
+          <div class="service-tags"><span>Dashboard</span><span>Progress</span><span>Multi-lang</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="4" y="9" width="16" height="10" rx="2" />
+              <path d="M8 9V7a4 4 0 0 1 8 0v2" />
+              <circle cx="12" cy="14" r="1.5" />
+            </svg>
+          </div>
+          <h3>Gym-Locked Access</h3>
+          <p>QR code authentication, biometric login, and automatic attendance tracking at partner gyms.</p>
+          <div class="service-tags"><span>QR Auth</span><span>Biometric</span><span>Auto-Track</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3" y="4" width="18" height="14" rx="2" />
+              <line x1="3" y1="9" x2="21" y2="9" />
+              <path d="M3 20h6M15 20h6" />
+            </svg>
+          </div>
+          <h3>Gym Management SaaS</h3>
+          <p>Complete B2B platform for member management, payments, trainer scheduling, and financial analytics.</p>
+          <div class="service-tags"><span>B2B SaaS</span><span>Payments</span><span>Analytics</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="12" cy="8" r="5" />
+              <path d="M4 20c0-4.4 3.6-8 8-8s8 3.6 8 8" />
+            </svg>
+          </div>
+          <h3>Trainer Management</h3>
+          <p>Profiles, certifications, client assignments, performance tracking, and communication tools.</p>
+          <div class="service-tags"><span>Profiles</span><span>Assignments</span><span>Performance</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+              <path d="M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8" />
+            </svg>
+          </div>
+          <h3>Smart Gym IoT</h3>
+          <p>Auto-login to equipment, real-time workout data capture, performance analytics, and maintenance insights.
+          </p>
+          <div class="service-tags"><span>Auto-Login</span><span>Real-Time</span><span>Analytics</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M3 12h18M6 12c0-5 4-8 8-8s6 3 6 8" />
+              <rect x="6" y="14" width="12" height="4" rx="2" />
+              <circle cx="10" cy="21" r="1.5" />
+              <circle cx="14" cy="21" r="1.5" />
+            </svg>
+          </div>
+          <h3>Nutrition Delivery</h3>
+          <p>AI-recommended meals from partner kitchens. Daily scheduling, location-based delivery, and subscriptions.
+          </p>
+          <div class="service-tags"><span>Meal Prep</span><span>Delivery</span><span>Subscription</span></div>
+        </div>
+
+        <div class="service-card reveal-up">
+          <div class="service-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3" y="7" width="18" height="13" rx="2" />
+              <path d="M8 7V5a4 4 0 0 1 8 0v2" />
+              <path d="M9 14h6M9 17h4" />
+            </svg>
+          </div>
+          <h3>Corporate Wellness</h3>
+          <p>Enterprise fitness programs, employee health analytics, and custom reporting dashboards.</p>
+          <div class="service-tags"><span>Enterprise</span><span>Analytics</span><span>Reporting</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wave divider: Services → Showcase -->
+  <div class="wave-divider">
+    <svg viewBox="0 0 1440 60" preserveAspectRatio="none">
+      <path d="M0,30 C360,60 720,0 1080,30 C1260,45 1380,40 1440,30 L1440,60 L0,60 Z" fill="#FFFFFF" />
+    </svg>
+  </div>
+
+  <!-- ============ AI SHOWCASE ============ -->
+  <section id="showcase" class="section">
+    <!-- Background blobs for showcase -->
+    <div class="gradient-blob blob-1" style="top:20%;left:-10%;width:500px;height:500px;"></div>
+    <div class="gradient-blob blob-2" style="bottom:5%;right:-8%;width:400px;height:400px;"></div>
+    <div class="container">
+      <div class="showcase-block">
+        <div class="showcase-text reveal-up">
+          <span class="section-eyebrow">Intelligence</span>
+          <h2 class="showcase-title">AI that learns<br /><span class="accent">how you train.</span></h2>
+          <p class="showcase-desc">Our machine learning engine analyzes thousands of data points — your body
+            composition, workout history, recovery patterns, and goals — to generate hyper-personalized fitness and
+            nutrition plans that adapt in real-time.</p>
+          <ul class="showcase-list">
+            <li><span class="list-bullet"></span> Adaptive workout progression</li>
+            <li><span class="list-bullet"></span> Real-time form correction</li>
+            <li><span class="list-bullet"></span> Predictive injury prevention</li>
+            <li><span class="list-bullet"></span> Nutrition sync with training load</li>
+          </ul>
+        </div>
+        <div class="showcase-visual reveal-up">
+          <div class="glass-card">
+            <div class="card-header">
+              <span class="status-dot"></span>
+              <span class="card-label">AI Engine Active</span>
+            </div>
+            <div class="card-metric">
+              <span class="metric-value">94.7<span class="metric-unit">%</span></span>
+              <span class="metric-label">Prediction Accuracy</span>
+            </div>
+            <div class="card-bars">
+              <div class="bar-row"><span class="bar-label">Strength</span>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:87%"></div>
+                </div><span class="bar-val">87%</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Cardio</span>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:72%"></div>
+                </div><span class="bar-val">72%</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Flexibility</span>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:65%"></div>
+                </div><span class="bar-val">65%</span>
+              </div>
+              <div class="bar-row"><span class="bar-label">Recovery</span>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:91%"></div>
+                </div><span class="bar-val">91%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wave divider: Showcase → Products -->
+  <div class="wave-divider wave-divider-flip">
+    <svg viewBox="0 0 1440 60" preserveAspectRatio="none">
+      <path d="M0,30 C240,0 480,60 720,30 C960,0 1200,45 1440,20 L1440,60 L0,60 Z" fill="#F7F7F8" />
+    </svg>
+  </div>
+
+  <!-- ============ PRODUCTS ============ -->
+  <section id="products" class="section section-alt">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow reveal-up">Products</span>
+        <h2 class="section-title reveal-up">
+          Hardware meets<br />
+          <span class="accent">intelligence.</span>
+        </h2>
+        <p class="section-desc reveal-up">
+          From smart wearables to IoT hardware and premium apparel — every product is part of the haiil ecosystem.
+        </p>
+      </div>
+
+      <!-- Product 1 — Smart Watch (Full Width) -->
+      <div class="product-hero reveal-up">
+        <div class="product-hero-text">
+          <span class="product-badge">Coming Soon</span>
+          <h3>haiil Smart Watch</h3>
+          <p>NFC-enabled fitness watch with health tracking, gym auto-login, heart rate monitoring, GPS, sleep analysis,
+            and seamless platform integration.</p>
+          <div class="product-features"><span>Heart Rate</span><span>NFC Access</span><span>Sleep
+              Tracking</span><span>GPS</span></div>
+        </div>
+        <div class="product-hero-image">
+          <img src="assets/images/smart-watch.png" alt="haiil Smart Watch" />
+        </div>
+      </div>
+
+      <!-- Product Grid -->
+      <div class="products-grid">
+        <!-- Product 2 — Smart Door Lock -->
+        <div class="product-card reveal-up">
+          <div class="product-card-image">
+            <img src="assets/images/smart-door-lock.png" alt="ESP32 Smart Door Lock" />
+          </div>
+          <div class="product-card-body">
+            <h3>Smart Door Lock</h3>
+            <p>ESP32-based IoT door lock for gyms. Fingerprint, NFC, and app-controlled access with real-time attendance
+              logging.</p>
+            <div class="product-features"><span>ESP32</span><span>Fingerprint</span><span>NFC</span></div>
+          </div>
+        </div>
+
+        <!-- Product 3 — NFC Card -->
+        <div class="product-card reveal-up">
+          <div class="product-card-image">
+            <img src="assets/images/nfc-smart-card.png" alt="haiil NFC Smart Card" />
+          </div>
+          <div class="product-card-body">
+            <h3>NFC Identity Card</h3>
+            <p>Tap-to-access smart card for gym entry, equipment login, and secure member identification across all
+              partner locations.</p>
+            <div class="product-features"><span>NFC</span><span>Tap Access</span><span>Secure ID</span></div>
+          </div>
+        </div>
+
+        <!-- Product 4 — Food Delivery -->
+        <div class="product-card reveal-up">
+          <div class="product-card-image">
+            <img src="assets/images/food-delivery.png" alt="haiil Nutrition Delivery" />
+          </div>
+          <div class="product-card-body">
+            <h3>Nutrition Packages</h3>
+            <p>AI-curated meal packages delivered fresh daily. Premium containers designed to preserve nutrition and
+              freshness.</p>
+            <div class="product-features"><span>AI-Curated</span><span>Fresh Daily</span><span>Eco-Pack</span></div>
+          </div>
+        </div>
+
+        <!-- Product 5 — Gym Clothing -->
+        <div class="product-card reveal-up">
+          <div class="product-card-image">
+            <img src="assets/images/gym-clothing.png" alt="haiil Gym Apparel" />
+          </div>
+          <div class="product-card-body">
+            <h3>Performance Apparel</h3>
+            <p>Premium gym clothing engineered for performance. T-shirts, shorts, shoes, bags, and limited-edition
+              drops.</p>
+            <div class="product-features"><span>T-Shirts</span><span>Shorts</span><span>Shoes</span><span>Bags</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Wave divider: Products → Ecosystem -->
+  <div class="wave-divider">
+    <svg viewBox="0 0 1440 60" preserveAspectRatio="none">
+      <path d="M0,40 C180,10 360,50 540,30 C720,10 900,50 1080,25 C1260,0 1380,35 1440,30 L1440,60 L0,60 Z"
+        fill="#FFFFFF" />
+    </svg>
+  </div>
+
+  <!-- ============ ECOSYSTEM ============ -->
+  <section id="ecosystem" class="section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-eyebrow reveal-up">Ecosystem</span>
+        <h2 class="section-title reveal-up">
+          Everything connected.<br />
+          <span class="accent">Everything intelligent.</span>
+        </h2>
+      </div>
+
+      <div class="eco-diagram reveal-up">
+        <div class="eco-center">
+          <div class="eco-core">
+            <svg class="logo-icon logo-icon-eco" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="40" height="40" rx="10" fill="rgba(255,255,255,0.15)" />
+              <path d="M12 12v16M12 20h8M28 12v16M20 28h8" stroke="#fff" stroke-width="3" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg>
+            <small>AI Core</small>
+          </div>
+        </div>
+        <div class="eco-orbit eco-orbit-1">
+          <div class="eco-node" data-label="Fitness AI" style="--angle:0deg"><span>🧠</span></div>
+          <div class="eco-node" data-label="Nutrition" style="--angle:60deg"><span>🥗</span></div>
+          <div class="eco-node" data-label="Mobile App" style="--angle:120deg"><span>📱</span></div>
+          <div class="eco-node" data-label="Gym SaaS" style="--angle:180deg"><span>🏢</span></div>
+          <div class="eco-node" data-label="Wearables" style="--angle:240deg"><span>⌚</span></div>
+          <div class="eco-node" data-label="IoT" style="--angle:300deg"><span>📡</span></div>
+        </div>
+        <div class="eco-orbit eco-orbit-2">
+          <div class="eco-node eco-node-sm" data-label="Delivery" style="--angle:30deg"><span>🚚</span></div>
+          <div class="eco-node eco-node-sm" data-label="Corporate" style="--angle:90deg"><span>🏦</span></div>
+          <div class="eco-node eco-node-sm" data-label="Trainers" style="--angle:150deg"><span>💪</span></div>
+          <div class="eco-node eco-node-sm" data-label="Analytics" style="--angle:210deg"><span>📊</span></div>
+          <div class="eco-node eco-node-sm" data-label="Apparel" style="--angle:270deg"><span>👕</span></div>
+          <div class="eco-node eco-node-sm" data-label="API" style="--angle:330deg"><span>🔗</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VISION ============ -->
+  <section id="vision" class="section section-dark">
+    <div class="container">
+      <div class="vision-layout">
+        <div class="vision-left">
+          <span class="section-eyebrow reveal-up">Our Vision</span>
+          <h2 class="section-title reveal-up">
+            We're not building<br />a product.
+            <span class="accent">We're building<br />an industry.</span>
+          </h2>
+        </div>
+        <div class="vision-right">
+          <div class="vision-timeline">
+            <div class="timeline-item reveal-up">
+              <div class="timeline-marker">
+                <div class="timeline-dot active"></div>
+              </div>
+              <div class="timeline-content">
+                <h4>Phase 1 — Foundation</h4>
+                <p>AI fitness engine, nutrition platform, and gym management SaaS. The core intelligence layer.</p>
+              </div>
+            </div>
+            <div class="timeline-item reveal-up">
+              <div class="timeline-marker">
+                <div class="timeline-dot"></div>
+              </div>
+              <div class="timeline-content">
+                <h4>Phase 2 — Expansion</h4>
+                <p>Mobile app launch, trainer platform, QR-based gym access, and membership infrastructure.</p>
+              </div>
+            </div>
+            <div class="timeline-item reveal-up">
+              <div class="timeline-marker">
+                <div class="timeline-dot"></div>
+              </div>
+              <div class="timeline-content">
+                <h4>Phase 3 — Intelligence</h4>
+                <p>IoT gym equipment, wearable integration, real-time analytics, and nutrition food delivery.</p>
+              </div>
+            </div>
+            <div class="timeline-item reveal-up">
+              <div class="timeline-marker">
+                <div class="timeline-dot"></div>
+              </div>
+              <div class="timeline-content">
+                <h4>Phase 4 — Dominance</h4>
+                <p>Hardware products, enterprise wellness, API marketplace, and global platform partnerships.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CTA ============ -->
+  <section id="contact" class="section cta-section">
+    <div class="container">
+      <div class="cta-block reveal-up">
+        <h2 class="cta-title">Ready to join<br /><span class="accent">the future?</span></h2>
+        <p class="cta-desc">Whether you're a fitness enthusiast, gym owner, or enterprise — haiil has something built
+          for you.</p>
+        <div class="cta-buttons">
+          <a href="#" class="btn btn-primary btn-lg">
+            <span>Start Your Journey</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M5 12h14M12 5l7 7-7 7" />
+            </svg>
+          </a>
+          <a href="#" class="btn btn-outline btn-lg">
+            <span>Partner With Us</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FOOTER ============ -->
+  <footer id="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="#" class="footer-logo"><svg class="logo-icon" viewBox="0 0 40 40" fill="none"
+              xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="footerLogoGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#6D28D9" />
+                  <stop offset="100%" stop-color="#A78BFA" />
+                </linearGradient>
+              </defs>
+              <rect width="40" height="40" rx="10" fill="url(#footerLogoGrad)" />
+              <path d="M12 12v16M12 20h8M28 12v16M20 28h8" stroke="#fff" stroke-width="3" stroke-linecap="round"
+                stroke-linejoin="round" />
+            </svg><span class="logo-wordmark">haiil</span></a>
+          <p class="footer-tagline">Redefining how you move.</p>
+          <div class="footer-socials">
+            <a href="#" aria-label="Twitter" class="social-link">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path
+                  d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+              </svg>
+            </a>
+            <a href="#" aria-label="Instagram" class="social-link">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="2" width="20" height="20" rx="5" />
+                <circle cx="12" cy="12" r="5" />
+                <circle cx="17.5" cy="6.5" r="1.5" />
+              </svg>
+            </a>
+            <a href="#" aria-label="LinkedIn" class="social-link">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                <path
+                  d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+              </svg>
+            </a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Platform</h4>
+          <a href="#services">AI Fitness</a>
+          <a href="#services">Nutrition</a>
+          <a href="#services">Gym SaaS</a>
+          <a href="#services">Mobile App</a>
+        </div>
+        <div class="footer-col">
+          <h4>Products</h4>
+          <a href="#products">Smart Watch</a>
+          <a href="#products">Door Lock</a>
+          <a href="#products">Apparel</a>
+          <a href="#products">NFC Card</a>
+        </div>
+        <div class="footer-col">
+          <h4>Company</h4>
+          <a href="#about">About</a>
+          <a href="#vision">Vision</a>
+          <a href="#">Careers</a>
+          <a href="#contact">Contact</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 haiil. All rights reserved.</p>
+        <div class="footer-links">
+          <a href="#">Privacy</a>
+          <a href="#">Terms</a>
+          <a href="#">Cookies</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/three-scene.js"></script>
+  <script src="js/main.js"></script>
+</body>
+
+</html>

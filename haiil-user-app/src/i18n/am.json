@@ -1,0 +1,42 @@
+{
+  "tabs": {
+    "home": "ዋና ገጽ",
+    "workout": "ስፖርት",
+    "nutrition": "ምግብ",
+    "analytics": "ሪፖርት",
+    "profile": "ፕሮፋይል"
+  },
+  "home": {
+    "greeting": "እንደምን አደሩ",
+    "scan_food": "ምግብ ቃኝ",
+    "door_access": "በር መክፈቻ",
+    "door_sub": "ከማንበቢያው አጠገብ ያኑሩ",
+    "todays_plan": "የዛሬ እቅድ",
+    "ai_workout": "በ AI የተዘጋጀ ስፖርት",
+    "focus": "ትኩረት: ደረት እና ትራይሴፕስ",
+    "start_workout": "ስፖርት ጀምር",
+    "progress": "የሳምንቱ መሻሻል",
+    "workouts_completed": "የተጠናቀቁ ስፖርቶች"
+  },
+  "settings": {
+    "title": "ማስተካከያዎች",
+    "preferences": "ምርጫዎች",
+    "dark_mode": "ጨለማ ገጽታ",
+    "dark_mode_sub": "የባትሪ ፍጆታን ለመቀነስ",
+    "language": "አማርኛ ቋንቋ",
+    "language_sub": "ወደ አማርኛ ቋንቋ ቀይር",
+    "notifications": "ማሳወቂያዎች",
+    "notifications_sub": "የስፖርት እና የምግብ ማስታወሻዎች",
+    "account": "አካውንት",
+    "edit_profile": "ፕሮፋይል አስተካክል",
+    "payment": "የክፍያ አማራጮች",
+    "membership": "አባልነት",
+    "logout": "ውጣ"
+  },
+  "profile": {
+    "edit_title": "ፕሮፋይል አስተካክል",
+    "save": "ለውጦችን አስቀምጥ",
+    "personal_details": "የግል መረጃ",
+    "fitness_goals": "የአካል ብቃት ግቦች"
+  }
+}

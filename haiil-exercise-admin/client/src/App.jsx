@@ -1,0 +1,129 @@
+import { useState, useEffect, createContext, useContext, lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { api } from './api';
+import ErrorBoundary from './components/ErrorBoundary';
+import { useDarkMode } from './components/DarkModeToggle';
+import './index.css';
+
+// Toast context
+const ToastCtx = createContext();
+export const useToast = () => useContext(ToastCtx);
+
+// Auth context
+const AuthCtx = createContext();
+export const useAuth = () => useContext(AuthCtx);
+
+function ToastProvider({ children }) {
+  const [toasts, setToasts] = useState([]);
+  const show = (msg, type = 'info') => {
+    const id = Date.now();
+    setToasts(t => [...t, { id, msg, type }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
+  };
+  return (
+    <ToastCtx.Provider value={show}>
+      {children}
+      <div className="toast-container">
+        {toasts.map(t => (
+          <div key={t.id} className={`toast toast-${t.type}`}>{t.msg}</div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+// SVG Logo — Dumbbell icon
+export function Logo({ size = 36 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" fill="none">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6D28D9" />
+          <stop offset="100%" stopColor="#A78BFA" />
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="10" fill="url(#lg)" />
+      <rect x="8" y="14" width="6" height="12" rx="2" fill="#fff" />
+      <rect x="26" y="14" width="6" height="12" rx="2" fill="#fff" />
+      <rect x="14" y="18" width="12" height="4" rx="1" fill="#fff" />
+    </svg>
+  );
+}
+
+// Lazy-loaded pages
+const Login = lazy(() => import('./pages/Login'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ExercisesPage = lazy(() => import('./pages/ExercisesPage'));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const GuidePage = lazy(() => import('./pages/GuidePage'));
+
+// Non-lazy layout components
+import Sidebar from './components/Sidebar';
+import TopBar from './components/TopBar';
+
+function PageLoader() {
+  return (
+    <div className="page-loading">
+      <div className="spinner"></div>
+    </div>
+  );
+}
+
+function AuthenticatedApp({ auth, handleLogout }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [dark, setDark] = useDarkMode();
+
+  return (
+    <AuthCtx.Provider value={{ username: auth, logout: handleLogout }}>
+      <BrowserRouter>
+        <div className="app-layout">
+          <Sidebar mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
+          <div className="app-main">
+            <TopBar onMenuToggle={() => setMobileOpen(o => !o)} dark={dark} setDark={setDark} />
+            <div className="page-content">
+              <ErrorBoundary>
+                <Suspense fallback={<PageLoader />}>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/exercises" element={<ExercisesPage />} />
+                    <Route path="/categories" element={<CategoriesPage />} />
+                    <Route path="/guide" element={<GuidePage />} />
+                    <Route path="*" element={<Dashboard />} />
+                  </Routes>
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+          </div>
+        </div>
+      </BrowserRouter>
+    </AuthCtx.Provider>
+  );
+}
+
+export default function App() {
+  const [auth, setAuth] = useState(null);
+
+  useEffect(() => {
+    api.checkAuth().then(r => setAuth(r.authenticated ? r.username : false)).catch(() => setAuth(false));
+  }, []);
+
+  const handleLogin = (username) => { setAuth(username); };
+  const handleLogout = () => { api.logout().then(() => setAuth(false)); };
+
+  if (auth === null) return <div className="page-loading"><div className="spinner"></div></div>;
+  if (auth === false) return (
+    <ToastProvider>
+      <ErrorBoundary>
+        <Suspense fallback={<PageLoader />}>
+          <Login onLogin={handleLogin} />
+        </Suspense>
+      </ErrorBoundary>
+    </ToastProvider>
+  );
+
+  return (
+    <ToastProvider>
+      <AuthenticatedApp auth={auth} handleLogout={handleLogout} />
+    </ToastProvider>
+  );
+}

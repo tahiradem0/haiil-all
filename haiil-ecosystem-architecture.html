@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Haiil Ecosystem Architecture - Deep Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="arch-assets/arch.css"/>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+
+<div class="layout-wrapper">
+  <!-- SIDEBAR NAVIGATION -->
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-icon">H</div> Haiil Architecture</div>
+    <nav class="nav-links">
+      <a href="#ecosystem" class="active"><span data-icon="database"></span> Ecosystem Overview</a>
+      <a href="#user-flows"><span data-icon="userApp"></span> User Flows</a>
+      <a href="#system-flows"><span data-icon="admin"></span> System Flows</a>
+      <a href="#mobile-app-deep-dive"><span data-icon="mobileDetailed"></span> Mobile App Deep Dive</a>
+      <a href="#api"><span data-icon="apiGw"></span> Unified API Gateway</a>
+      <a href="#components"><span data-icon="gymOs"></span> Micro-frontends</a>
+      <a href="#matrix"><span data-icon="market"></span> Connection Matrix</a>
+      <a href="#database"><span data-icon="database"></span> Database Schema</a>
+    </nav>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+    
+    <header class="hero reveal">
+      <h1>Haiil Ecosystem Architecture & Deep Analysis</h1>
+      <p>A comprehensive technical deep dive into the Haiil monorepo. This document maps out the end-to-end user flows, system synchronization patterns, unified API integration, and database schemas that power the future of smart fitness.</p>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot app"></span> Micro-frontends</div>
+        <div class="legend-item"><span class="legend-dot api"></span> Core API Gateway</div>
+        <div class="legend-item"><span class="legend-dot db"></span> Data Persistence</div>
+        <div class="legend-item"><span class="legend-dot user"></span> User Facing</div>
+        <div class="legend-item"><span class="legend-dot ext"></span> Hardware Edge</div>
+      </div>
+    </header>
+
+    <section id="ecosystem" class="reveal">
+      <h2 class="section-title"><span data-icon="database"></span> Ecosystem Overview</h2>
+      <p class="section-desc">The architectural topology of Haiil. Click any node to highlight its direct dependencies and data connections across the system.</p>
+      
+      <div class="analysis-callout">
+        <strong>Deep Analysis: Monolithic API, Micro-Frontend Clients</strong>
+        The Haiil ecosystem relies on a hybrid architectural pattern. The frontends (User App, Gym OS, General Admin, Marketplace, Landing) are decoupled micro-frontends developed in isolation (React/Vite & React Native). However, they all converse with a <strong>Unified API Gateway</strong> that acts as a secure reverse proxy to the underlying modularized monolith backend. This ensures a single source of truth for authentication, role-based access control (RBAC), and multi-tenant data isolation.
+      </div>
+
+      <div class="diagram-wrap">
+        <div class="diagram-layer">
+          <div class="diagram-layer-title">User Touchpoints (B2C)</div>
+          <div class="node-row">
+            <div class="sys-node landing" data-id="landing"><div data-icon="landing"></div><div class="node-name">Landing Page</div><div class="node-sub">haiil-landing</div></div>
+            <div class="sys-node market" data-id="market"><div data-icon="market"></div><div class="node-name">Marketplace</div><div class="node-sub">haiil-market-place</div></div>
+            <div class="sys-node user-app" data-id="user-app"><div data-icon="userApp"></div><div class="node-name">User App</div><div class="node-sub">haiil-user-app</div><div class="node-badge">B2C</div></div>
+          </div>
+        </div>
+        <div class="conn-arrows"><div class="arr-line"></div><span><span data-icon="apiGw"></span> REST / WebSocket</span><div class="arr-line"></div></div>
+        <div class="diagram-layer">
+          <div class="diagram-layer-title">Business & Hardware Edge (B2B / IoT)</div>
+          <div class="node-row">
+            <div class="sys-node gym-os" data-id="gym-os"><div data-icon="gymOs"></div><div class="node-name">Gym OS</div><div class="node-sub">haiil-gym-os</div><div class="node-badge">B2B SaaS</div></div>
+            <div class="sys-node admin" data-id="admin"><div data-icon="admin"></div><div class="node-name">General Admin</div><div class="node-sub">haiil-general-admin</div><div class="node-badge">HQ Internal</div></div>
+            <div class="sys-node door" data-id="door"><div data-icon="door"></div><div class="node-name">Smart Door</div><div class="node-sub">haiil-smart-door</div><div class="node-badge">ESP32 IoT</div></div>
+          </div>
+        </div>
+        <div class="conn-arrows"><div class="arr-line"></div><span><span data-icon="apiGw"></span> Haiil API Gateway</span><div class="arr-line"></div></div>
+        <div class="diagram-layer">
+          <div class="diagram-layer-title">Data & Infrastructure</div>
+          <div class="node-row">
+            <div class="sys-node api-gw" data-id="api-gw"><div data-icon="apiGw"></div><div class="node-name">Unified Backend API</div><div class="node-sub">Node.js / Express Gateway</div></div>
+            <div class="sys-node database" data-id="database"><div data-icon="database"></div><div class="node-name">haiil_db</div><div class="node-sub">PostgreSQL RDS</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="user-flows" class="reveal">
+      <h2 class="section-title"><span data-icon="userApp"></span> Core User Flows</h2>
+      <p class="section-desc">Technical step-by-step mapping of the critical paths that drive the Haiil business model.</p>
+      
+      <div class="tab-group">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="flow-discovery"><span data-icon="landing"></span> Acquisition Flow</button>
+          <button class="tab-btn" data-tab="flow-door"><span data-icon="door"></span> Smart Access Flow</button>
+          <button class="tab-btn" data-tab="flow-content"><span data-icon="nutrition"></span> Nutrition & Delivery Flow</button>
+          <button class="tab-btn" data-tab="flow-reward"><span data-icon="market"></span> Product Purchase Flow</button>
+        </div>
+
+        <div id="flow-discovery" class="tab-panel active">
+          <div class="flow-card">
+            <div class="flow-header pink"><div class="fh-icon"><span data-icon="landing"></span></div> End-to-End User Acquisition & Gym Subscription</div>
+            <div class="flow-steps">
+              <div class="flow-step"><span class="step-num">1</span><div class="step-body"><strong>Marketing Entry Point</strong><span>User discovers platform via <code>haiil-landing</code>, clicks "Explore" CTA.</span><div class="step-meta"><div class="step-app app-landing">Landing</div></div></div></div>
+              <div class="flow-step"><span class="step-num">2</span><div class="step-body"><strong>Marketplace Discovery & Purchase</strong><span>Redirected to <code>haiil-market-place</code> to browse nearby gym houses. The user purchases a subscription via Chapa checkout directly on the marketplace.</span><div class="step-meta"><div class="step-app app-market">Marketplace</div><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/commerce/chapa/init</div></div></div></div>
+              <div class="flow-step"><span class="step-num">3</span><div class="step-body"><strong>Gym Staff Interaction</strong><span>User arrives physically at the gym for the first time. Gym staff uses Gym OS to find the user's purchased plan and verifies identity.</span><div class="step-meta"><div class="step-app app-gym">Gym OS</div><div class="step-api"><span data-icon="apiGw"></span> GET /api/v1/gym/members</div></div></div></div>
+              <div class="flow-step"><span class="step-num">4</span><div class="step-body"><strong>Identity Verification & App Setup</strong><span>Staff sends an OTP. User downloads <code>haiil-user-app</code>, enters the OTP, and registers device biometrics. Their purchased plan is linked to their mobile profile.</span><div class="step-meta"><div class="step-app app-user">User App</div><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/auth/verify-otp</div></div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="flow-door" class="tab-panel">
+          <div class="flow-card">
+            <div class="flow-header cyan"><div class="fh-icon"><span data-icon="door"></span></div> Edge IoT Smart Door Verification</div>
+            <div class="flow-steps">
+              <div class="flow-step"><span class="step-num">1</span><div class="step-body"><strong>Token Generation</strong><span>User App generates a time-sensitive encrypted QR code payload locally containing their UUID.</span><div class="step-meta"><div class="step-app app-user">User App</div></div></div></div>
+              <div class="flow-step"><span class="step-num">2</span><div class="step-body"><strong>Hardware Scan</strong><span>ESP32-based <code>haiil-smart-door</code> scans the QR. The edge device makes a sub-150ms HTTP POST to the API Gateway.</span><div class="step-meta"><div class="step-app app-door">Smart Door</div><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/access/validate</div></div></div></div>
+              <div class="flow-step"><span class="step-num">3</span><div class="step-body"><strong>Physical Unlocking & Gamification</strong><span>API returns 200 OK. ESP32 fires relay. User's streak increments, pushing a WebSocket event to Gym OS and syncing to the User App.</span><div class="step-meta"><div class="step-app app-gym">Gym OS</div><div class="step-api"><span data-icon="apiGw"></span> PATCH /api/v1/users/:id/streak</div></div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="flow-content" class="tab-panel">
+          <div class="flow-card">
+            <div class="flow-header purple"><div class="fh-icon"><span data-icon="delivery"></span></div> AI Nutrition & Food Delivery Pipeline</div>
+            <div class="flow-steps">
+              <div class="flow-step"><span class="step-num">1</span><div class="step-body"><strong>Nutrition Intake Logging</strong><span>User scans food barcodes or manually logs intake in the User App <code>NutritionScreen</code>. The AI calculates missing macros.</span><div class="step-meta"><div class="step-app app-user">User App</div><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/content/nutrition/log</div></div></div></div>
+              <div class="flow-step"><span class="step-num">2</span><div class="step-body"><strong>AI Meal Recommendation</strong><span>Backend AI service matches the user's macro deficit with available pre-made meal packages from partner kitchens.</span><div class="step-meta"><div class="step-api"><span data-icon="apiGw"></span> GET /api/v1/content/nutrition/recommend</div></div></div></div>
+              <div class="flow-step"><span class="step-num">3</span><div class="step-body"><strong>In-App Purchase & Delivery Scheduling</strong><span>User purchases the recommended meal plan. Order is routed to the partner kitchen and assigned a delivery schedule.</span><div class="step-meta"><div class="step-app app-user">User App</div><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/commerce/delivery/schedule</div></div></div></div>
+              <div class="flow-step"><span class="step-num">4</span><div class="step-body"><strong>Gym/Home Delivery</strong><span>Meals are delivered to the user's home or designated Gym House via the Haiil logistics partner network. Admin oversees delivery status in HQ.</span><div class="step-meta"><div class="step-app app-admin">General Admin</div></div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="flow-reward" class="tab-panel">
+          <div class="flow-card">
+            <div class="flow-header green"><div class="fh-icon"><span data-icon="market"></span></div> Physical Product E-commerce Flow</div>
+            <div class="flow-steps">
+              <div class="flow-step"><span class="step-num">1</span><div class="step-body"><strong>Product Discovery</strong><span>User browses apparel, supplements, and gym hardware via the User App Store tab or the public Marketplace.</span><div class="step-meta"><div class="step-app app-market">Marketplace / User App</div><div class="step-api"><span data-icon="apiGw"></span> GET /api/v1/commerce/products</div></div></div></div>
+              <div class="flow-step"><span class="step-num">2</span><div class="step-body"><strong>Checkout & Vendor Assignment</strong><span>User adds items to cart and pays via Chapa. The order is split and routed to respective vendors (Haiil HQ or 3rd party merchants).</span><div class="step-meta"><div class="step-api"><span data-icon="database"></span> INSERT INTO commerce.orders</div></div></div></div>
+              <div class="flow-step"><span class="step-num">3</span><div class="step-body"><strong>Vendor Fulfillment</strong><span>Vendors access their orders through their scoped General Admin / Vendor portal and mark items as shipped.</span><div class="step-meta"><div class="step-app app-admin">General Admin</div><div class="step-api"><span data-icon="apiGw"></span> PATCH /api/v1/commerce/orders/:id/status</div></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="system-flows" class="reveal">
+      <h2 class="section-title"><span data-icon="admin"></span> System Synchronization Patterns</h2>
+      <p class="section-desc">How internal domains stay consistent, from billing integration to content delivery.</p>
+      
+      <div class="flow-grid">
+        <div class="flow-card">
+          <div class="flow-header purple"><div class="fh-icon"><span data-icon="gymOs"></span></div> Multi-Tenant Provisioning (Admin → Gym)</div>
+          <div class="flow-steps">
+            <div class="flow-step"><span class="step-num">1</span><div class="step-body"><strong>Tenant Creation</strong><span>General Admin creates a new gym profile, generating a unique <code>gym_id</code> and configuring module feature flags.</span><div class="step-meta"><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/platform/gyms</div></div></div></div>
+            <div class="flow-step"><span class="step-num">2</span><div class="step-body"><strong>Hardware Pairing</strong><span>Smart doors and IoT equipment are logically paired to the <code>gym_id</code> in the hardware fleet manager.</span><div class="step-meta"><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/hardware/provision</div></div></div></div>
+            <div class="flow-step"><span class="step-num">3</span><div class="step-body"><strong>Marketplace Exposure</strong><span>The gym profile is activated and indexed, instantly appearing in Marketplace search results for end-users.</span></div></div>
+          </div>
+        </div>
+        <div class="flow-card">
+          <div class="flow-header orange"><div class="fh-icon"><span data-icon="apiGw"></span></div> Chapa Payment Webhook Cycle</div>
+          <div class="flow-steps">
+            <div class="flow-step"><span class="step-num">1</span><div class="step-body"><strong>Payment Intent</strong><span>User initiates subscription or product payment via User App or Marketplace.</span><div class="step-meta"><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/commerce/chapa/init</div></div></div></div>
+            <div class="flow-step"><span class="step-num">2</span><div class="step-body"><strong>Async Webhook Confirmation</strong><span>Chapa backend fires a secure webhook to Haiil API Gateway confirming successful transaction.</span><div class="step-meta"><div class="step-api"><span data-icon="apiGw"></span> POST /api/v1/commerce/chapa/webhook</div></div></div></div>
+            <div class="flow-step"><span class="step-num">3</span><div class="step-body"><strong>State Resolution</strong><span>Backend upgrades user subscription state or generates an invoice, immediately updating financial metrics in Gym OS and Admin.</span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="mobile-app-deep-dive" class="reveal">
+      <h2 class="section-title"><span data-icon="mobileDetailed"></span> Mobile App & Content Sub-Architecture</h2>
+      <p class="section-desc">Deep dive into the <code>haiil-user-app</code> internal architecture. This module governs the core B2C value proposition: Workouts, Nutrition, AI analysis, and E-commerce/Delivery.</p>
+      
+      <div class="analysis-callout">
+        <strong>Deep Analysis: Local First React Native Engine</strong>
+        The mobile app is designed with a hybrid local-first architecture. Core components like the <strong>QR Generator</strong> and <strong>Workout Tracking</strong> operate smoothly even in low-connectivity gym environments. Data synchronization with the API Gateway happens asynchronously via a Background Sync Queue, ensuring that health metrics and attendance logs are never lost.
+      </div>
+
+      <div class="comp-grid">
+        <div class="comp-card">
+          <h4><span data-icon="workout"></span> AI Workout Engine</h4>
+          <div class="cc-sub">WorkoutScreen.js · Content Delivery API</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Consumes the Exercise Catalog generated by HQ Content Admins. Features a local progression algorithm that adjusts weights and sets based on the user's historical performance logged in <code>users.workouts</code>.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">Local Progression Math</span><span class="cc-chip">Video Caching</span>
+            <span class="cc-chip conn">→ API: /api/v1/content/exercise</span>
+          </div>
+        </div>
+        <div class="comp-card">
+          <h4><span data-icon="nutrition"></span> Nutrition & Macro Tracker</h4>
+          <div class="cc-sub">NutritionScreen.js · ScannerScreen.js</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Users scan barcodes or log meals. The app compares daily intake against AI-recommended macro baselines. The data is synchronized to the backend to inform the Food Delivery engine of dietary deficits.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">Barcode Optical Scan</span><span class="cc-chip">Caloric Deficit Calc</span>
+            <span class="cc-chip conn">→ API: /api/v1/content/nutrition</span>
+          </div>
+        </div>
+        <div class="comp-card">
+          <h4><span data-icon="delivery"></span> Food Delivery Integration</h4>
+          <div class="cc-sub">Commerce Module · Logistics Routing</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Directly connected to the nutrition tracker. When the user is deficient in macros, the app suggests pre-packaged meals. Purchasing creates an order in the Commerce database, routing a delivery ticket to a partner kitchen.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">Meal Subscriptions</span><span class="cc-chip">Chapa Billing</span>
+            <span class="cc-chip conn">→ DB: commerce.orders</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="api" class="reveal">
+      <h2 class="section-title"><span data-icon="apiGw"></span> Unified API Gateway Surface</h2>
+      <p class="section-desc">The centralized Node.js/Express Gateway router. It handles authentication, validates JWTs (checking <code>role</code> and <code>gym_id</code> claims), and proxies requests to specific microservice logic controllers.</p>
+      
+      <div class="api-grid">
+        <div class="api-group">
+          <div class="api-group-header"><div class="agh-dot" style="background:var(--purple)"></div> IAM & Authentication</div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/auth/login</span><span class="api-desc">JWT Issuance (All roles)</span></div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/auth/send-otp</span><span class="api-desc">Phone Verification</span></div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/auth/verify-otp</span><span class="api-desc">Account Linking</span></div>
+        </div>
+        <div class="api-group">
+          <div class="api-group-header"><div class="agh-dot" style="background:var(--cyan)"></div> Gym Operations (B2B SaaS)</div>
+          <div class="api-endpoint"><span class="api-method get">GET</span><span class="api-path">/api/v1/gym/members</span><span class="api-desc">Scoped to gym_id JWT</span></div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/gym/members</span><span class="api-desc">Staff manual enrollment</span></div>
+          <div class="api-endpoint"><span class="api-method get">GET</span><span class="api-path">/api/v1/gym/attendance</span><span class="api-desc">Timeseries logs</span></div>
+        </div>
+        <div class="api-group">
+          <div class="api-group-header"><div class="agh-dot" style="background:var(--danger)"></div> Access Control (Edge IoT)</div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/access/validate</span><span class="api-desc">High-priority QR auth</span></div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/access/webhook</span><span class="api-desc">Async hardware events</span></div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/gym/door/override</span><span class="api-desc">Manual remote unlock</span></div>
+        </div>
+        <div class="api-group">
+          <div class="api-group-header"><div class="agh-dot" style="background:var(--success)"></div> Commerce, Delivery & Subscriptions</div>
+          <div class="api-endpoint"><span class="api-method get">GET</span><span class="api-path">/api/v1/commerce/products</span><span class="api-desc">Marketplace & App Store</span></div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/commerce/chapa/*</span><span class="api-desc">Payment orchestration</span></div>
+          <div class="api-endpoint"><span class="api-method post">POST</span><span class="api-path">/api/v1/commerce/delivery/schedule</span><span class="api-desc">Food dispatch logic</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="components" class="reveal">
+      <h2 class="section-title"><span data-icon="gymOs"></span> Micro-frontend Architecture</h2>
+      <p class="section-desc">Internal routing and connection dependencies for each client application in the monorepo.</p>
+      
+      <div class="comp-grid">
+        <div class="comp-card">
+          <h4><span data-icon="userApp"></span> Mobile User App</h4>
+          <div class="cc-sub">haiil-user-app · Expo React Native</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">The primary B2C interface. Handles biometric auth, generates cryptographic QR tokens for gym entry, streams workout/nutrition content, and tracks local health data.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">HomeScreen (QR)</span><span class="cc-chip">WorkoutScreen</span><span class="cc-chip">NutritionScreen</span>
+            <span class="cc-chip conn">→ Smart Door (QR)</span><span class="cc-chip conn">→ Gym OS (Attendance)</span>
+            <span class="cc-chip in">← Content Delivery API</span>
+          </div>
+        </div>
+        <div class="comp-card">
+          <h4><span data-icon="gymOs"></span> Gym OS Dashboard</h4>
+          <div class="cc-sub">haiil-gym-os · Vite + React + Context API</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">B2B SaaS for gym operators. Fully scoped via JWT <code>gym_id</code> claims. Subscribes to WebSockets for live attendance, handles manual billing overrides, and manages local CRM.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">Members CRM</span><span class="cc-chip">Live Attendance</span><span class="cc-chip">Billing Hub</span>
+            <span class="cc-chip conn">→ User App (Link OTP)</span><span class="cc-chip conn">→ Smart Door (Override)</span>
+            <span class="cc-chip out">↔ Marketplace Sync</span>
+          </div>
+        </div>
+        <div class="comp-card">
+          <h4><span data-icon="admin"></span> General Admin HQ</h4>
+          <div class="cc-sub">haiil-general-admin · Vite + React</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Internal platform management. Creates tenant namespaces, pairs IoT hardware to gyms, views platform-wide financial aggregates, and moderates content.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">Tenant Mgmt</span><span class="cc-chip">Hardware Fleet</span><span class="cc-chip">Global Finance</span>
+            <span class="cc-chip conn">→ Provison Gym OS</span><span class="cc-chip conn">→ Provision Door IoT</span>
+          </div>
+        </div>
+        <div class="comp-card">
+          <h4><span data-icon="market"></span> Marketplace E-commerce</h4>
+          <div class="cc-sub">haiil-market-place · Vite + React</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">Public facing web app for gym discovery, subscription purchasing, and physical product sales (apparel, supplements). Directly interfaces with Chapa.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">Gym Search</span><span class="cc-chip">Product Shop</span><span class="cc-chip">Checkout</span>
+            <span class="cc-chip conn">→ Gym OS (Lead Gen)</span><span class="cc-chip conn">→ User App (Orders)</span>
+          </div>
+        </div>
+        <div class="comp-card">
+          <h4><span data-icon="door"></span> Smart Door Edge Controller</h4>
+          <div class="cc-sub">haiil-smart-door · C++ (Firmware) / WebGL Demo</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">ESP32 running FreeRTOS. Polls QR/NFC serial data, POSTs to the <code>/access/validate</code> endpoint, and actuates a 12V solenoid via GPIO relay upon 200 OK.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">Scanner UART</span><span class="cc-chip">GPIO Relay</span><span class="cc-chip">TLS Client</span>
+            <span class="cc-chip conn">→ API Gateway (Auth)</span><span class="cc-chip conn">→ Gym OS (Log)</span>
+          </div>
+        </div>
+        <div class="comp-card">
+          <h4><span data-icon="landing"></span> Conversion Landing</h4>
+          <div class="cc-sub">haiil-landing · HTML + Three.js</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.5">High-performance static site optimized for SEO and conversion. Routes traffic to Marketplace for purchasing or App Stores for downloads.</p>
+          <div class="cc-chips">
+            <span class="cc-chip">3D Hero</span><span class="cc-chip">Feature Matrix</span><span class="cc-chip">CTA Routing</span>
+            <span class="cc-chip conn">→ Marketplace</span><span class="cc-chip conn">→ User App</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="matrix" class="reveal">
+      <h2 class="section-title"><span data-icon="market"></span> Interface Connection Matrix</h2>
+      <p class="section-desc">Cross-domain data flow table. Determines the integration methodology between independent services.</p>
+      <div class="matrix-wrap">
+        <table class="matrix">
+          <thead><tr>
+            <th class="rh">Source \ Destination</th><th>Landing</th><th>Marketplace</th><th>User App</th><th>Gym OS</th><th>Admin</th><th>Smart Door</th><th>API Gateway</th><th>haiil_db</th>
+          </tr></thead>
+          <tbody>
+            <tr data-proj="landing"><th class="rh"><span data-icon="landing"></span> Landing</th><td>—</td><td class="yes">CTA Link</td><td class="yes">App Store</td><td></td><td></td><td></td><td></td><td></td></tr>
+            <tr data-proj="market"><th class="rh"><span data-icon="market"></span> Marketplace</th><td class="partial">Referrer</td><td>—</td><td class="yes">Order Sync</td><td class="partial">Tenant Data</td><td class="partial">Vendor Sync</td><td></td><td class="api">REST JSON</td><td class="yes">commerce.*</td></tr>
+            <tr data-proj="user-app"><th class="rh"><span data-icon="userApp"></span> User App</th><td></td><td class="yes">Shop View</td><td>—</td><td class="yes">Identity/Pay</td><td></td><td class="yes">Optical QR</td><td class="api">REST + Push</td><td class="yes">users.*</td></tr>
+            <tr data-proj="gym-os"><th class="rh"><span data-icon="gymOs"></span> Gym OS</th><td></td><td class="partial">Lead API</td><td class="yes">Member Link</td><td>—</td><td class="yes">Tenant ID</td><td class="yes">WS Event</td><td class="api">REST + WS</td><td class="yes">gym_ops.*</td></tr>
+            <tr data-proj="admin"><th class="rh"><span data-icon="admin"></span> General Admin</th><td></td><td class="partial">Catalog Mgt</td><td class="yes">User Mgt</td><td class="yes">Provision</td><td>—</td><td class="partial">Fleet Mgmt</td><td class="api">REST JSON</td><td class="yes">platform.*</td></tr>
+            <tr data-proj="door"><th class="rh"><span data-icon="door"></span> Smart Door</th><td></td><td></td><td class="yes">Scan Event</td><td class="yes">Log Event</td><td class="partial">Health Ping</td><td>—</td><td class="api">REST HTTPS</td><td class="yes">door_events</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="database" class="reveal">
+      <h2 class="section-title"><span data-icon="database"></span> Relational Schema Architecture</h2>
+      <p class="section-desc">The consolidated PostgreSQL database utilizes logical schemas to maintain domain-driven design while allowing cross-domain JOINs for complex analytics.</p>
+      
+      <div class="analysis-callout">
+        <strong>Deep Analysis: Schema Logical Separation</strong>
+        By partitioning tables into logical schemas (<code>platform</code>, <code>users</code>, <code>gym_ops</code>), the backend maintains strict boundary contexts. For instance, a query for Gym OS attendance joins <code>users.memberships</code> with <code>gym_ops.attendance</code> utilizing the <code>gym_id</code> tenant key. This architecture prevents data leakage between competing gyms while allowing the General Admin to query aggregations across the entire network.
+      </div>
+
+      <div class="schema-cards">
+        <div class="schema-card">
+          <div class="schema-card-header"><div class="sch-dot"></div> platform</div>
+          <div class="schema-card-body">
+            <table class="schema-table">
+              <tr><td class="col-name">gyms, gym_staff, modules, hardware_fleet</td></tr>
+              <tr><td><strong>Writes:</strong> General Admin</td></tr>
+              <tr><td><strong>Reads:</strong> API Gateway Middleware (for JWT validation & multi-tenancy verification)</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="schema-card">
+          <div class="schema-card-header"><div class="sch-dot"></div> users</div>
+          <div class="schema-card-body">
+            <table class="schema-table">
+              <tr><td class="col-name">profiles, memberships, subscriptions, devices, auth_tokens, streak_counts</td></tr>
+              <tr><td><strong>Writes:</strong> User App, Gym OS (via Add Member)</td></tr>
+              <tr><td><strong>Reads:</strong> Smart Door Auth, Chapa Webhooks, User App UI</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="schema-card">
+          <div class="schema-card-header"><div class="sch-dot"></div> gym_ops</div>
+          <div class="schema-card-body">
+            <table class="schema-table">
+              <tr><td class="col-name">attendance_logs, door_events, occupancy_timeseries</td></tr>
+              <tr><td><strong>Writes:</strong> Smart Door IoT Edge, Gym OS (Manual Overrides)</td></tr>
+              <tr><td><strong>Reads:</strong> Gym OS Dashboard (Live view), General Admin (Aggregates)</td></tr>
+            </table>
+          </div>
+        </div>
+        <div class="schema-card">
+          <div class="schema-card-header"><div class="sch-dot"></div> commerce</div>
+          <div class="schema-card-body">
+            <table class="schema-table">
+              <tr><td class="col-name">products, orders, line_items, invoices, rewards_fulfillment</td></tr>
+              <tr><td><strong>Writes:</strong> Marketplace (Checkout), User App (In-app purchase)</td></tr>
+              <tr><td><strong>Reads:</strong> Gym OS (Billing), General Admin (Finance)</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="arch-assets/arch.js"></script>
+</body>
+</html>

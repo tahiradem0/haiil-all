@@ -1,0 +1,144 @@
+import React from 'react';
+import { Clock, Search, CheckSquare, Square, Users, AlertTriangle } from 'lucide-react';
+import { useGym } from '../context/GymContext';
+
+const Attendance = () => {
+  const { members, liveLogs, toggleCheckIn, checkedInCount, gymProfile, gymFullSignal } = useGym();
+
+  const checkedInMembers = members.filter(m => m.checkedIn);
+  const capacityPercent = Math.min((checkedInCount / gymProfile.maxCapacity) * 100, 100);
+
+  return (
+    <div style={{ display: 'flex', gap: '24px' }}>
+      <div style={{ flex: 2, display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div>
+          <h1 style={{ fontSize: '24px', fontWeight: 800 }}>Attendance & Access</h1>
+          <p style={{ color: 'var(--text-secondary)' }}>Live gym status, check-ins, and smart door feed.</p>
+        </div>
+
+        {/* Live Gym Status Banner */}
+        <div className="card" style={{
+          padding: '24px',
+          background: gymFullSignal ? 'rgba(239, 68, 68, 0.05)' : 'rgba(16, 185, 129, 0.05)',
+          border: `1px solid ${gymFullSignal ? 'var(--danger)' : 'var(--success)'}`,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ width: 12, height: 12, borderRadius: '50%', background: gymFullSignal ? 'var(--danger)' : 'var(--success)', animation: 'pulse 2s infinite' }} />
+              <h3 style={{ fontSize: '20px', fontWeight: 800 }}>
+                {checkedInCount} {checkedInCount === 1 ? 'Person' : 'People'} Inside
+              </h3>
+              {gymFullSignal && (
+                <span style={{ fontSize: '12px', background: 'var(--danger)', color: 'white', padding: '4px 12px', borderRadius: '40px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <AlertTriangle size={12} /> GYM FULL
+                </span>
+              )}
+            </div>
+            <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+              Max Capacity: {gymProfile.maxCapacity}
+            </span>
+          </div>
+          {/* Capacity Bar */}
+          <div style={{ height: '16px', background: 'var(--bg-card)', borderRadius: '40px', overflow: 'hidden' }}>
+            <div style={{
+              height: '100%',
+              width: `${capacityPercent}%`,
+              background: gymFullSignal ? 'var(--danger)' : capacityPercent > 70 ? 'var(--warning)' : 'var(--success)',
+              borderRadius: '40px',
+              transition: 'all 0.5s ease',
+            }} />
+          </div>
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>
+            {Math.round(capacityPercent)}% occupied · {gymProfile.maxCapacity - checkedInCount} spots available
+          </p>
+
+          {/* Currently Inside Avatars */}
+          {checkedInMembers.length > 0 && (
+            <div style={{ display: 'flex', gap: '8px', marginTop: '16px', flexWrap: 'wrap' }}>
+              {checkedInMembers.map(m => (
+                <div key={m.id} style={{
+                  display: 'flex', alignItems: 'center', gap: '8px',
+                  padding: '6px 12px 6px 6px', background: 'var(--bg-card)',
+                  borderRadius: '40px', fontSize: '13px', fontWeight: 600,
+                }}>
+                  <div style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--primary-faint)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: 'var(--primary-light)', fontSize: '11px' }}>
+                    {m.name.charAt(0)}
+                  </div>
+                  {m.name.split(' ')[0]}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Member Check-in List */}
+        <div className="card" style={{ padding: '0', display: 'flex', flexDirection: 'column', height: '100%' }}>
+          <div style={{ padding: '24px', borderBottom: '1px solid var(--border-color)' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>Member Check-in List</h3>
+            <div className="search-bar" style={{ position: 'relative' }}>
+              <Search size={16} style={{ position: 'absolute', left: '16px', top: '16px', color: 'var(--text-secondary)' }} />
+              <input type="text" className="input-field" placeholder="Search member to check in..." style={{ width: '100%', paddingLeft: '44px', borderRadius: '40px' }} />
+            </div>
+          </div>
+
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th style={{ paddingLeft: '32px', width: '60px' }}>In</th>
+                <th>Member</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th>Last Check-in</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((m) => (
+                <tr key={m.id} style={{ background: m.checkedIn ? 'var(--bg-hover)' : 'transparent' }}>
+                  <td style={{ paddingLeft: '32px' }}>
+                    <button
+                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: m.checkedIn ? 'var(--success)' : 'var(--text-secondary)' }}
+                      onClick={() => toggleCheckIn(m.id)}
+                    >
+                      {m.checkedIn ? <CheckSquare size={24} /> : <Square size={24} />}
+                    </button>
+                  </td>
+                  <td style={{ fontWeight: 600 }}>{m.name}</td>
+                  <td><span className="badge badge-primary" style={{ fontSize: '11px' }}>{m.plan}</span></td>
+                  <td><span className={`badge ${m.status === 'Active' ? 'badge-success' : 'badge-warning'}`}>{m.status}</span></td>
+                  <td style={{ color: 'var(--text-secondary)' }}>{m.lastCheckIn}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Right Sidebar — Entry Log */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div className="card glass-panel" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', borderBottom: '1px solid var(--border-color)', paddingBottom: '20px', marginBottom: '20px' }}>
+            <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--success)', animation: 'pulse 2s infinite' }}></div>
+            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Entry Log</h3>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, overflowY: 'auto' }}>
+            {liveLogs.map((log, i) => (
+              <div key={i} style={{ padding: '16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-hover)', borderLeft: `4px solid ${log.status === 'Success' ? 'var(--success)' : 'var(--danger)'}` }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ fontWeight: 700, fontSize: '14px' }}>{log.member}</span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}><Clock size={12} style={{ display: 'inline', marginRight: 4, position: 'relative', top: 2 }}/>{log.time}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{log.method}</span>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: log.status === 'Success' ? 'var(--success)' : 'var(--danger)' }}>{log.status}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Attendance;
