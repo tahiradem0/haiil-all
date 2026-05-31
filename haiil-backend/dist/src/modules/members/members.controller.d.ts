@@ -1,0 +1,230 @@
+import { MembersService } from './members.service';
+export declare class MembersController {
+    private readonly membersService;
+    constructor(membersService: MembersService);
+    addMember(gymId: string, name: string, phone: string, email: string, plan: string, duration: number): Promise<{
+        message: string;
+        memberId: string;
+        billId: string;
+    }>;
+    getMembersByGym(gymId: string): Promise<{
+        id: string;
+        name: string;
+        phone: string;
+        email: string;
+        plan: string;
+        planDuration: string;
+        planExpiry: string;
+        appLinked: boolean;
+        status: string;
+        joinDate: string;
+        visits: number;
+        paymentStatus: string;
+        billAmount: number;
+        billPlan: string;
+        paidAt: string | null;
+        checkedIn: boolean;
+        lastCheckIn: string;
+    }[]>;
+    deletePlan(planId: string): Promise<{
+        message: string;
+    }>;
+    deleteMember(id: string): Promise<{
+        message: string;
+    }>;
+    toggleFreeze(id: string): Promise<{
+        message: string;
+        status: string;
+    }>;
+    changePlan(id: string, plan: string, duration: number): Promise<{
+        message: string;
+    }>;
+    requestOtp(contact: string): Promise<{
+        message: string;
+    }>;
+    verifyCode(phone: string, code: string): Promise<{
+        message: string;
+        memberId: string;
+    }>;
+    setPin(contact: string, pin: string): Promise<{
+        message: string;
+    }>;
+    saveOnboardingProfile(contact: string, profile: any): Promise<{
+        message: string;
+        profile: {
+            user_id: string;
+            age: number | null;
+            sex: string | null;
+            height_cm: number | null;
+            weight_kg: number | null;
+            target_weight_kg: number | null;
+            waist_cm: number | null;
+            neck_cm: number | null;
+            hip_cm: number | null;
+            goal: string | null;
+            fitness_level: number | null;
+            training_days: string | null;
+            meals_per_day: string | null;
+            food_culture: string | null;
+            allergies: string[];
+            restrictions: string[];
+            conditions: string[];
+            injuries: string[];
+            disliked_foods: string[];
+            gym_name: string | null;
+            exercise_profiled: boolean | null;
+            nutrition_profiled: boolean | null;
+            streak: number | null;
+            total_workouts: number | null;
+            updated_at: Date | null;
+            rest_days: string[];
+            custom_split: import("@prisma/client/runtime/client").JsonValue | null;
+        };
+    }>;
+    handleChapaReturn(txRef: string, billId: string, ampBillId: string, appReturnUrl: string): Promise<string>;
+    getBillsByPhone(phone: string): Promise<{
+        id: string;
+        gymName: string;
+        amount: number;
+        plan: string;
+        duration: number;
+        status: string;
+        paidAt: Date | null;
+        dueDate: Date;
+        createdAt: Date;
+    }[]>;
+    payBill(billId: string, appUserId?: string): Promise<{
+        message: string;
+    }>;
+    getGymProfile(gymId: string): Promise<{
+        id: string;
+        gymName: string;
+        email: string;
+        phone: string;
+        address: string;
+        maxCapacity: number;
+        openingTime: string;
+        closingTime: string;
+    }>;
+    updateGymProfile(gymId: string, gymName: string, phone: string, address: string, maxCapacity: number, openingTime: string, closingTime: string): Promise<{
+        message: string;
+        gymName: string;
+        phone: string;
+        address: string;
+        maxCapacity: number;
+        openingTime: string;
+        closingTime: string;
+    }>;
+    getTransactionsByGym(gymId: string): Promise<{
+        id: string;
+        member: string;
+        phone: string;
+        amount: number;
+        type: string;
+        duration: string;
+        date: string;
+        month: string;
+        status: string;
+        method: string;
+    }[]>;
+    recordCashPayment(gymId: string, memberName: string, phone: string, planId: string, months: number, amount: number): Promise<{
+        message: string;
+        billId: string;
+    }>;
+    getPlansByGym(gymId: string): Promise<{
+        id: string;
+        gymId: string;
+        name: string;
+        active: boolean;
+        createdAt: Date;
+        updatedAt: Date;
+        currency: string;
+        price: number;
+        duration: string;
+        features: string[];
+    }[]>;
+    addPlan(gymId: string, name: string, price: number, currency?: string, duration?: string, features?: string[]): Promise<{
+        id: string;
+        gymId: string;
+        name: string;
+        active: boolean;
+        createdAt: Date;
+        updatedAt: Date;
+        currency: string;
+        price: number;
+        duration: string;
+        features: string[];
+    }>;
+    updatePlan(planId: string, name?: string, price?: number, currency?: string, duration?: string, features?: string[], active?: boolean): Promise<{
+        id: string;
+        gymId: string;
+        name: string;
+        active: boolean;
+        createdAt: Date;
+        updatedAt: Date;
+        currency: string;
+        price: number;
+        duration: string;
+        features: string[];
+    }>;
+    getMobileUserProfile(contact: string): Promise<{
+        id: string;
+        name: string;
+        email: string;
+        phone: string | null;
+        stats: {
+            streak: number;
+            totalWorkouts: number;
+            attendance: number;
+            weight: number | null;
+            height: number | null;
+            waist: number | null;
+            goal: string | null;
+        };
+        gym: {
+            name: any;
+            membershipType: string;
+            memberSince: string;
+            monthlyFee: number;
+            nextPaymentDate: string;
+        };
+    }>;
+    initializeChapaPayment(billId: string, returnUrl: string): Promise<{
+        checkout_url: any;
+        tx_ref: string;
+    }>;
+    verifyChapaPayment(txRef: string, billId: string): Promise<{
+        status: string;
+    }>;
+    checkInMember(data: {
+        contact?: string;
+        memberId?: string;
+    }): Promise<{
+        success: boolean;
+        member: any;
+    }>;
+    getAttendanceLogs(contact: string): Promise<{
+        date: string;
+        attended: boolean;
+    }[]>;
+    toggleCheckIn(id: string): Promise<{
+        memberId: string;
+        isCheckedIn: boolean;
+    }>;
+    getGymAttendanceLogs(gymId: string): Promise<{
+        id: string;
+        member: string;
+        method: string;
+        status: string;
+        time: string;
+    }[]>;
+    getGymMembersWithCheckIn(gymId: string): Promise<{
+        id: string;
+        name: string;
+        phone: string;
+        plan: string;
+        status: string;
+        isCheckedIn: boolean;
+        lastCheckIn: string;
+    }[]>;
+}

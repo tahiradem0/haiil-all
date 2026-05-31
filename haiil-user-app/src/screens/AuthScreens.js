@@ -53,7 +53,22 @@ export const AuthScreen = ({ onOTPSent }) => {
   const send = () => {
     if (!contact.trim()) return;
     setLoading(true);
-    setTimeout(() => { setLoading(false); onOTPSent(contact); }, 1500);
+
+    fetch('http://localhost:4000/members/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contact })
+    })
+    .then(async res => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to send OTP');
+      setLoading(false);
+      onOTPSent(contact);
+    })
+    .catch(err => {
+      setLoading(false);
+      alert(err.message || 'Error communicating with server');
+    });
   };
 
   return (
@@ -108,7 +123,24 @@ export const OTPScreen = ({ contact, onVerified }) => {
       
       if (next.every(d => d)) {
         setLoading(true);
-        setTimeout(() => { setLoading(false); onVerified(); }, 1500);
+        const code = next.join('');
+        fetch('http://localhost:4000/members/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: contact, code })
+        })
+        .then(res => {
+          if (!res.ok) throw new Error('Verification failed');
+          return res.json();
+        })
+        .then(data => {
+          setLoading(false);
+          onVerified();
+        })
+        .catch(err => {
+          setLoading(false);
+          alert('Invalid or expired verification code');
+        });
       }
       return;
     }
@@ -124,7 +156,24 @@ export const OTPScreen = ({ contact, onVerified }) => {
     
     if (next.every(d => d)) {
       setLoading(true);
-      setTimeout(() => { setLoading(false); onVerified(); }, 1500);
+      const code = next.join('');
+      fetch('http://localhost:4000/members/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: contact, code })
+      })
+      .then(res => {
+        if (!res.ok) throw new Error('Verification failed');
+        return res.json();
+      })
+      .then(data => {
+        setLoading(false);
+        onVerified();
+      })
+      .catch(err => {
+        setLoading(false);
+        alert('Invalid or expired verification code');
+      });
     }
   };
 
@@ -132,6 +181,25 @@ export const OTPScreen = ({ contact, onVerified }) => {
     if (e.nativeEvent.key === 'Backspace' && !otp[idx] && idx > 0) {
       inputs.current[idx - 1]?.focus();
     }
+  };
+
+  const handleResend = () => {
+    setLoading(true);
+    fetch('http://localhost:4000/members/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contact })
+    })
+    .then(async res => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to resend OTP');
+      setLoading(false);
+      alert('Verification code has been resent!');
+    })
+    .catch(err => {
+      setLoading(false);
+      alert(err.message || 'Error resending code');
+    });
   };
 
   return (
@@ -154,7 +222,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
           ))}
         </View>
         <HaiilButton title="Verify" onPress={() => {}} loading={loading} />
-        <Pressable style={{ alignItems: 'center', marginTop: Spacing.lg }}>
+        <Pressable style={{ alignItems: 'center', marginTop: Spacing.lg }} onPress={handleResend} disabled={loading}>
           <Text style={s.note}>Didn't get it? <Text style={{ color: Colors.black, fontWeight: Typography.bold }}>Resend</Text></Text>
         </Pressable>
       </View>

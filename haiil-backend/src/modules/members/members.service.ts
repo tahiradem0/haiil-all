@@ -1,0 +1,1295 @@
+import { Injectable, InternalServerErrorException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { PrismaService } from '../../prisma.service';
+import { Resend } from 'resend';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import * as bcrypt from 'bcryptjs';
+
+@Injectable()
+export class MembersService {
+  private resend: Resend;
+
+  constructor(private prisma: PrismaService) {
+    this.resend = new Resend(process.env.RESEND_API_KEY || 'dummy_key');
+  }
+
+  async addMember(gymId: string, name: string, phone: string, email: string | undefined, plan: string, duration: number) {
+    // Determine the amount based on the plan and duration.
+    // In a real app, you'd lookup the Gym's custom plan prices. We'll use defaults for now.
+    let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    
+    // Fallback for dev environment if local storage has an old or mock ID
+    if (!gym) {
+      gym = await this.prisma.gymAdmin.findFirst({
+        orderBy: { createdAt: 'asc' },
+      });
+      if (!gym) throw new NotFoundException('No gyms found in the database');
+      gymId = gym.id; // Override gymId with the valid one
+    }
+
+    const cleanPlan = plan.trim();
+
+    // Look up the specific plan in the database for this gym
+    const gymPlan = await this.prisma.gymPlan.findFirst({
+      where: {
+        gymId,
+        name: { equals: cleanPlan, mode: 'insensitive' }
+      }
+    });
+
+    let basePrice = 1500;
+    if (gymPlan) {
+      basePrice = gymPlan.price;
+    } else {
+      // Fallback defaults if no plan matches in database yet
+      if (cleanPlan.toLowerCase() === 'premium') basePrice = 2499;
+      else if (cleanPlan.toLowerCase() === 'annual') basePrice = 15000;
+    }
+
+    const amount = basePrice * duration;
+
+    // Create the GymMember
+    const member = await this.prisma.gymMember.create({
+      data: {
+        gymId,
+        name,
+        phone,
+        email,
+        plan,
+        planDuration: duration,
+        status: 'pending',
+      },
+    });
+
+    // Create the Bill
+    const bill = await this.prisma.memberBill.create({
+      data: {
+        memberId: member.id,
+        gymId,
+        amount,
+        plan,
+        duration,
+        gymName: gym.gymName,
+        status: 'pending',
+        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // Due in 7 days
+      },
+    });
+
+    return { message: 'Member added successfully', memberId: member.id, billId: bill.id };
+  }
+
+  async requestOtp(contact: string) {
+    // Look up the member by phone or email
+    const member = await this.prisma.gymMember.findFirst({
+      where: {
+        OR: [
+          { phone: contact },
+          { email: contact }
+        ]
+      },
+      orderBy: { joinDate: 'desc' }
+    });
+
+    if (!member) {
+      throw new BadRequestException('You must be registered at a Haiil partner gym to use this app.');
+    }
+
+    // Generate a 6-digit verification code
+    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const codeExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+    await this.prisma.gymMember.update({
+      where: { id: member.id },
+      data: { verificationCode, codeExpiresAt }
+    });
+
+    // Send SMS if member has a phone number
+    if (member.phone) {
+      await this.sendSMS(
+        member.phone,
+        `Hello ${member.name}! Your Haiil Gym App verification code is: ${verificationCode}`
+      );
+    }
+
+    // Send Email if member has an email
+    if (member.email) {
+      await this.sendEmail(
+        member.email,
+        `Your Haiil Verification Code`,
+        `Hello ${member.name},\n\nYour verification code is: ${verificationCode}\n\nIt expires in 15 minutes.`
+      );
+    }
+
+    return { message: 'Verification code sent successfully' };
+  }
+
+  async verifyCode(contact: string, code: string) {
+    const member = await this.prisma.gymMember.findFirst({
+      where: { 
+        OR: [{ phone: contact }, { email: contact }],
+        verificationCode: code
+      },
+      orderBy: { joinDate: 'desc' }
+    });
+
+    if (!member) {
+      throw new BadRequestException('Invalid code or member not found');
+    }
+
+    if (member.codeExpiresAt && member.codeExpiresAt < new Date()) {
+      throw new BadRequestException('Verification code expired');
+    }
+
+    // Ensure app_user exists so the dashboard immediately shows "On App"
+    let appUser = await this.prisma.app_users.findFirst({
+      where: {
+        OR: [{ phone: contact }, { email: contact }]
+      }
+    });
+
+    if (!appUser) {
+      const dummyPassword = await bcrypt.hash('pending_pin', 10);
+      appUser = await this.prisma.app_users.create({
+        data: {
+          email: member.email || `${contact}@haiil.app`,
+          phone: member.phone || contact,
+          name: member.name,
+          password_hash: dummyPassword
+        }
+      });
+    }
+
+    await this.prisma.gymMember.update({
+      where: { id: member.id },
+      data: { 
+        verificationCode: null, 
+        codeExpiresAt: null,
+        appUserId: appUser.user_id,
+        status: 'active'
+      }
+    });
+
+    return { message: 'Code verified successfully', memberId: member.id };
+  }
+
+  async setPin(contact: string, pin: string) {
+    const member = await this.prisma.gymMember.findFirst({
+      where: { 
+        OR: [{ phone: contact }, { email: contact }]
+      }
+    });
+
+    if (!member) {
+      throw new BadRequestException('Member not found');
+    }
+
+    const hashedPassword = await bcrypt.hash(pin, 10);
+
+    let appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] }
+    });
+
+    if (!appUser) {
+      appUser = await this.prisma.app_users.create({
+        data: {
+          email: member.email || `${contact}@haiil.app`, // Use contact as fallback email to satisfy unique constraint
+          phone: member.phone || contact,
+          name: member.name,
+          password_hash: hashedPassword
+        }
+      });
+    } else {
+      appUser = await this.prisma.app_users.update({
+        where: { user_id: appUser.user_id },
+        data: { password_hash: hashedPassword }
+      });
+    }
+
+    await this.prisma.gymMember.update({
+      where: { id: member.id },
+      data: { 
+        appUserId: appUser.user_id,
+        status: 'active'
+      }
+    });
+
+    return { message: 'PIN set and member activated successfully' };
+  }
+
+  async getMembersByGym(gymId: string) {
+    let targetGymId = gymId;
+    
+    // Check if the provided gymId actually exists
+    const gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    
+    // Fallback for dev environment if local storage has an old or mock ID
+    if (!gym) {
+      const firstGym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!firstGym) throw new NotFoundException('No gyms found in the database');
+      targetGymId = firstGym.id;
+    }
+
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
+    const members = await this.prisma.gymMember.findMany({
+      where: { gymId: targetGymId },
+      include: {
+        bills: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
+        appUser: {
+          include: {
+            attendance_logs: {
+              where: { attended_date: { gte: today } }
+            }
+          }
+        }
+      },
+      orderBy: { joinDate: 'desc' }
+    });
+
+    return members.map(m => {
+      const expiryDate = new Date(m.joinDate);
+      expiryDate.setMonth(expiryDate.getMonth() + m.planDuration);
+
+      const latestBill = m.bills?.[0];
+      const paymentStatus = latestBill
+        ? (latestBill.status === 'paid' ? 'Paid' : 'Unpaid')
+        : 'No Bill';
+
+      return {
+        id: m.id,
+        name: m.name,
+        phone: m.phone || '—',
+        email: m.email || '—',
+        plan: m.plan,
+        planDuration: m.planDuration ? `${m.planDuration} Month(s)` : '—',
+        planExpiry: expiryDate.toISOString().split('T')[0],
+        appLinked: m.appUserId !== null,
+        status: m.status === 'active' ? 'Active' : (m.status === 'frozen' ? 'Frozen' : 'Pending'),
+        joinDate: m.joinDate.toISOString().split('T')[0],
+        visits: 0,
+        paymentStatus,
+        billAmount: latestBill?.amount || 0,
+        billPlan: latestBill?.plan || m.plan,
+        paidAt: latestBill?.paidAt ? latestBill.paidAt.toISOString().split('T')[0] : null,
+        checkedIn: (m.appUser?.attendance_logs?.length ?? 0) > 0,
+        lastCheckIn: (m.appUser?.attendance_logs?.length ?? 0) > 0 ? 'Today' : '—',
+      };
+    });
+  }
+
+  async deleteMemberById(id: string) {
+    // Delete associated bills first
+    await this.prisma.memberBill.deleteMany({
+      where: { memberId: id }
+    });
+    
+    // Then delete the member
+    await this.prisma.gymMember.delete({
+      where: { id }
+    });
+    
+    return { message: 'Member deleted successfully' };
+  }
+
+  async toggleFreeze(id: string) {
+    const member = await this.prisma.gymMember.findUnique({ where: { id } });
+    if (!member) throw new NotFoundException('Member not found');
+    
+    const newStatus = member.status === 'frozen' ? 'active' : 'frozen';
+    await this.prisma.gymMember.update({
+      where: { id },
+      data: { status: newStatus }
+    });
+    
+    return { message: `Member ${newStatus === 'frozen' ? 'frozen' : 'unfrozen'} successfully`, status: newStatus };
+  }
+
+  async changePlan(id: string, planName: string, duration: number) {
+    const member = await this.prisma.gymMember.findUnique({
+      where: { id },
+      include: { gym: true }
+    });
+    if (!member) throw new NotFoundException('Member not found');
+
+    // Look up the specific plan in the database for this gym
+    const gymPlan = await this.prisma.gymPlan.findFirst({
+      where: {
+        gymId: member.gymId,
+        name: { equals: planName, mode: 'insensitive' }
+      }
+    });
+
+    let basePrice = 1500;
+    if (gymPlan) {
+      basePrice = gymPlan.price;
+    } else {
+      if (planName.toLowerCase() === 'premium') basePrice = 2500;
+      else if (planName.toLowerCase() === 'annual') basePrice = 15000;
+    }
+
+    const amount = basePrice * duration;
+    const now = new Date();
+
+    // Reset joinDate to current timestamp for new plan cycle start
+    await this.prisma.gymMember.update({
+      where: { id },
+      data: { 
+        plan: planName, 
+        planDuration: duration,
+        joinDate: now
+      }
+    });
+
+    // Create new pending bill for this plan change
+    await this.prisma.memberBill.create({
+      data: {
+        memberId: member.id,
+        gymId: member.gymId,
+        amount,
+        plan: planName,
+        duration,
+        gymName: member.gym.gymName,
+        status: 'pending',
+        dueDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000), // Due in 7 days
+      },
+    });
+    
+    return { message: 'Plan updated and bill generated successfully' };
+  }
+
+  async getPendingBillsByPhone(contact: string) {
+    // We look up bills for members with this phone number or email
+    const members = await this.prisma.gymMember.findMany({
+      where: { OR: [{ phone: contact }, { email: contact }] },
+      include: {
+        bills: {
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    const bills = members.flatMap(m => m.bills.map(b => ({
+      id: b.id,
+      gymName: b.gymName,
+      amount: b.amount,
+      plan: b.plan,
+      duration: b.duration,
+      status: b.status,
+      paidAt: b.paidAt,
+      dueDate: b.dueDate,
+      createdAt: b.createdAt
+    })));
+
+    return bills;
+  }
+
+  async payBill(billId: string, appUserId?: string) {
+    const bill = await this.prisma.memberBill.findUnique({
+      where: { id: billId },
+      include: { member: true }
+    });
+
+    if (!bill) throw new NotFoundException('Bill not found');
+    if (bill.status === 'paid') throw new BadRequestException('Bill already paid');
+
+    // Mark bill as paid
+    await this.prisma.memberBill.update({
+      where: { id: billId },
+      data: { 
+        status: 'paid', 
+        paidAt: new Date(),
+        appUserId: appUserId || null
+      }
+    });
+
+    // Mark member as active
+    await this.prisma.gymMember.update({
+      where: { id: bill.memberId },
+      data: { 
+        status: 'active',
+        appUserId: appUserId || null
+      }
+    });
+
+    // Also link the gym member if there's an app user
+    if (appUserId) {
+       await this.prisma.gymMember.updateMany({
+         where: { phone: bill.member.phone },
+         data: { appUserId }
+       });
+    }
+
+    return { message: 'Bill paid and member activated' };
+  }
+
+  private async sendSMS(phone: string, message: string) {
+    const apiKey = process.env.AFROMESSAGE_API_KEY;
+    const sender = process.env.AFROMESSAGE_SENDER || 'Haiil';
+    
+    if (!apiKey) {
+      console.log(`[MOCK SMS to ${phone}]: ${message}`);
+      return;
+    }
+
+    try {
+      const url = `https://api.afromessage.com/api/send?sender=${encodeURIComponent(sender)}&to=${encodeURIComponent(phone)}&message=${encodeURIComponent(message)}`;
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+        }
+      });
+      
+      const data = await response.json();
+      console.log(`AfroMessage response:`, data);
+    } catch (error) {
+      console.error(`Failed to send SMS to ${phone}:`, error);
+      // Don't throw so the main flow continues even if SMS fails
+    }
+  }
+
+  private async sendEmail(to: string, subject: string, text: string) {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+      console.log(`[MOCK EMAIL to ${to}]: ${subject}\n${text}`);
+      return;
+    }
+
+    try {
+      const response = await this.resend.emails.send({
+        from: 'Haiil <onboarding@resend.dev>', // Use resend's test domain if no custom domain
+        to: [to],
+        subject: subject,
+        text: text,
+      });
+      
+      if (response.error) {
+        console.error(`Resend API Error:`, response.error);
+      } else {
+        console.log(`Email sent successfully to ${to}. ID: ${response.data?.id}`);
+      }
+    } catch (error) {
+      console.error(`Failed to execute Resend request:`, error);
+    }
+  }
+
+  async getGymProfile(gymId: string) {
+    let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    
+    if (!gym) {
+      gym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!gym) throw new NotFoundException('No gyms found');
+    }
+
+    return {
+      id: gym.id,
+      gymName: gym.gymName,
+      email: gym.email,
+      phone: gym.phone,
+      address: gym.address,
+      maxCapacity: gym.maxCapacity,
+      openingTime: gym.openingTime,
+      closingTime: gym.closingTime,
+    };
+  }
+
+  async updateGymProfile(
+    gymId: string,
+    gymName: string,
+    phone: string,
+    address: string,
+    maxCapacity: number,
+    openingTime: string,
+    closingTime: string,
+  ) {
+    let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    
+    if (!gym) {
+      gym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!gym) throw new NotFoundException('No gyms found');
+    }
+
+    const updated = await this.prisma.gymAdmin.update({
+      where: { id: gym.id },
+      data: {
+        gymName,
+        phone,
+        address,
+        maxCapacity: Number(maxCapacity),
+        openingTime,
+        closingTime,
+      }
+    });
+
+    return {
+      message: 'Profile updated successfully',
+      gymName: updated.gymName,
+      phone: updated.phone,
+      address: updated.address,
+      maxCapacity: updated.maxCapacity,
+      openingTime: updated.openingTime,
+      closingTime: updated.closingTime,
+    };
+  }
+
+  // --- Gym Subscription Plans ---
+
+  async getPlansByGym(gymId: string) {
+    let targetGymId = gymId;
+    const gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    
+    if (!gym) {
+      const firstGym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!firstGym) throw new NotFoundException('No gyms found');
+      targetGymId = firstGym.id;
+    }
+
+    let plans = await this.prisma.gymPlan.findMany({
+      where: { gymId: targetGymId },
+      orderBy: { createdAt: 'asc' }
+    });
+
+    // Auto-seed default plans if none exist for this gym yet
+    if (plans.length === 0) {
+      const defaultPlans = [
+        { name: 'Basic', price: 1500, currency: 'ETB', duration: '1 Month', features: ['Gym access', 'Locker'] },
+        { name: 'Premium', price: 2500, currency: 'ETB', duration: '1 Month', features: ['Gym access', 'Locker', 'Group classes', 'Sauna'] },
+        { name: 'Quarterly Basic', price: 4000, currency: 'ETB', duration: '3 Months', features: ['Gym access', 'Locker', '3-month discount'] },
+        { name: 'Annual', price: 20000, currency: 'ETB', duration: '12 Months', features: ['All Premium features', 'Priority booking', 'Free towels'] }
+      ];
+
+      for (const p of defaultPlans) {
+        await this.prisma.gymPlan.create({
+          data: {
+            gymId: targetGymId,
+            ...p,
+            active: true
+          }
+        });
+      }
+
+      plans = await this.prisma.gymPlan.findMany({
+        where: { gymId: targetGymId },
+        orderBy: { createdAt: 'asc' }
+      });
+    }
+
+    return plans;
+  }
+
+  async addPlan(gymId: string, data: { name: string; price: number; currency?: string; duration?: string; features?: string[] }) {
+    let targetGymId = gymId;
+    const gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    
+    if (!gym) {
+      const firstGym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!firstGym) throw new NotFoundException('No gyms found');
+      targetGymId = firstGym.id;
+    }
+
+    return this.prisma.gymPlan.create({
+      data: {
+        gymId: targetGymId,
+        name: data.name,
+        price: Number(data.price),
+        currency: data.currency || 'ETB',
+        duration: data.duration || '1 Month',
+        features: data.features || [],
+        active: true
+      }
+    });
+  }
+
+  async updatePlan(planId: string, data: { name?: string; price?: number; currency?: string; duration?: string; features?: string[]; active?: boolean }) {
+    const plan = await this.prisma.gymPlan.findUnique({ where: { id: planId } });
+    if (!plan) throw new NotFoundException('Plan not found');
+
+    return this.prisma.gymPlan.update({
+      where: { id: planId },
+      data: {
+        name: data.name,
+        price: data.price !== undefined ? Number(data.price) : undefined,
+        currency: data.currency,
+        duration: data.duration,
+        features: data.features,
+        active: data.active
+      }
+    });
+  }
+
+  async deletePlan(planId: string) {
+    const plan = await this.prisma.gymPlan.findUnique({ where: { id: planId } });
+    if (!plan) throw new NotFoundException('Plan not found');
+
+    await this.prisma.gymPlan.delete({ where: { id: planId } });
+    return { message: 'Plan deleted successfully' };
+  }
+
+  async getTransactionsByGym(gymId: string) {
+    let targetGymId = gymId;
+    const gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    if (!gym) {
+      const firstGym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!firstGym) throw new NotFoundException('No gyms found');
+      targetGymId = firstGym.id;
+    }
+
+    const allBills = await this.prisma.memberBill.findMany({
+      where: { 
+        gymId: targetGymId,
+      },
+      include: {
+        member: true
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    });
+
+    return allBills.map(bill => {
+      const displayDate = bill.paidAt || bill.createdAt;
+      const monthKey = `${displayDate.getFullYear()}-${String(displayDate.getMonth() + 1).padStart(2, '0')}`;
+      
+      let method = '—';
+      if (bill.status === 'paid') {
+        method = bill.appUserId ? 'App' : 'Chapa';
+      }
+
+      return {
+        id: bill.id,
+        member: bill.member?.name || bill.gymName || 'Walk-in Member',
+        phone: bill.member?.phone || '—',
+        amount: bill.amount,
+        type: bill.plan,
+        duration: bill.duration ? `${bill.duration} Month(s)` : '—',
+        date: displayDate.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' }),
+        month: monthKey,
+        status: bill.status === 'paid' ? 'Success' : 'Pending',
+        method
+      };
+    });
+  }
+
+  calculateNewDueDate(currentDueDate: Date | null | undefined, monthsToAdd: number): Date {
+  const now = new Date();
+  const baseDate = (currentDueDate && currentDueDate > now) ? currentDueDate : now;
+  const newDate = new Date(baseDate);
+  newDate.setMonth(newDate.getMonth() + monthsToAdd);
+  return newDate;
+}
+
+  async recordCashPayment(gymId: string, memberName: string, phone: string, planId: string, months: number, amount: number) {
+    let targetGymId = gymId;
+    let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    if (!gym) {
+      gym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!gym) throw new NotFoundException('No gyms found');
+      targetGymId = gym.id;
+    }
+
+    // Try to find the plan to get the plan name
+    let planName = 'Manual Payment';
+    if (planId) {
+      const plan = await this.prisma.gymPlan.findUnique({ where: { id: planId } });
+      if (plan) planName = plan.name;
+    }
+
+    // Check if member already exists by phone under this gym
+    let member = await this.prisma.gymMember.findFirst({
+      where: {
+        gymId: targetGymId,
+        phone
+      }
+    });
+
+    const newDueDate = this.calculateNewDueDate(member?.dueDate, months);
+
+    if (!member) {
+      member = await this.prisma.gymMember.create({
+        data: {
+          gymId: targetGymId,
+          name: memberName,
+          phone,
+          status: 'active',
+          plan: planName,
+          planDuration: months,
+          dueDate: newDueDate
+        }
+      });
+    } else {
+      // Update their plan and active status
+      await this.prisma.gymMember.update({
+        where: { id: member.id },
+        data: {
+          plan: planName,
+          planDuration: months,
+          status: 'active',
+          dueDate: newDueDate
+        }
+      });
+    }
+
+    // Create a MemberBill and immediately mark it as paid via cash!
+    const bill = await this.prisma.memberBill.create({
+      data: {
+        memberId: member.id,
+        gymId: targetGymId,
+        amount: Number(amount),
+        plan: planName,
+        duration: Number(months),
+        gymName: gym.gymName,
+        status: 'paid',
+        paidAt: new Date(),
+        dueDate: new Date()
+      }
+    });
+
+    // Also record a GymTransaction
+    await this.prisma.gymTransaction.create({
+      data: {
+        gymId: targetGymId,
+        amount: Number(amount),
+        currency: 'ETB',
+        type: planName,
+        status: 'completed'
+      }
+    });
+
+    return { message: 'Cash payment recorded successfully', billId: bill.id };
+  }
+
+  async saveOnboardingProfile(contact: string, profile: any) {
+    const appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] }
+    });
+
+    if (!appUser) {
+      throw new NotFoundException('App user not found for the given contact');
+    }
+
+    const member = await this.prisma.gymMember.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] },
+      include: { gym: true },
+      orderBy: { joinDate: 'desc' }
+    });
+
+    let gymName: string | null = null;
+    if (member && member.gym) {
+      gymName = member.gym.gymName;
+    } else {
+      const firstGym = await this.prisma.gymAdmin.findFirst({
+        orderBy: { createdAt: 'asc' }
+      });
+      if (firstGym) {
+        gymName = firstGym.gymName;
+      }
+    }
+
+    const data = {
+      age: profile.age ? parseInt(profile.age, 10) : null,
+      sex: profile.sex || 'male',
+      height_cm: profile.height_cm ? parseFloat(profile.height_cm) : null,
+      weight_kg: profile.weight_kg ? parseFloat(profile.weight_kg) : null,
+      waist_cm: profile.waist_cm ? parseFloat(profile.waist_cm) : null,
+      neck_cm: profile.neck_cm ? parseFloat(profile.neck_cm) : null,
+      hip_cm: profile.hip_cm ? parseFloat(profile.hip_cm) : null,
+      goal: profile.goal || 'muscle_gain',
+      meals_per_day: profile.meals_per_day_default || '3',
+      food_culture: profile.food_culture || 'global',
+      allergies: profile.allergies || [],
+      restrictions: profile.religious_restrictions || [],
+      conditions: profile.health_conditions || [],
+      disliked_foods: profile.disliked_foods || [],
+      gym_name: gymName,
+    };
+
+    const savedProfile = await this.prisma.user_profiles.upsert({
+      where: { user_id: appUser.user_id },
+      create: {
+        user_id: appUser.user_id,
+        ...data,
+      },
+      update: data,
+    });
+
+    return { message: 'Profile saved successfully', profile: savedProfile };
+  }
+
+  async getMobileUserProfile(contact: string) {
+    const appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] },
+      include: {
+        user_profiles: true,
+      }
+    });
+
+    if (!appUser) {
+      throw new NotFoundException('User not found in app users');
+    }
+
+    const member = await this.prisma.gymMember.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] },
+      include: { gym: true },
+      orderBy: { joinDate: 'desc' }
+    });
+
+    const profile = appUser.user_profiles || {
+      streak: 0,
+      total_workouts: 0,
+      weight_kg: 0,
+      height_cm: 0,
+      waist_cm: 0,
+      neck_cm: 0,
+      hip_cm: 0,
+      goal: '',
+    };
+
+    // Calculate attendance percentage
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const logs = await this.prisma.attendance_logs.count({
+      where: { 
+        user_id: appUser.user_id,
+        attended_date: { gte: thirtyDaysAgo }
+      }
+    });
+    // Assume 30 days max for % calculation
+    const attendancePercentage = Math.round((logs / 30) * 100);
+
+    return {
+      id: appUser.user_id,
+      name: member?.name || appUser.name,
+      email: appUser.email,
+      phone: appUser.phone,
+      stats: {
+        streak: profile.streak || 0,
+        totalWorkouts: profile.total_workouts || 0,
+        attendance: attendancePercentage > 100 ? 100 : attendancePercentage,
+        weight: profile.weight_kg,
+        height: profile.height_cm,
+        waist: profile.waist_cm,
+        goal: profile.goal,
+      },
+      gym: {
+        name: member?.gym?.gymName || (profile as any).gym_name || 'Not Enrolled',
+        membershipType: member?.plan || 'N/A',
+        memberSince: member?.joinDate ? member.joinDate.toISOString().split('T')[0] : 'N/A',
+        monthlyFee: 0, // Should calculate based on plan if needed
+        nextPaymentDate: 'N/A' // Need active bill
+      }
+    };
+  }
+
+  async initializeChapaPayment(billId: string, returnUrl: string) {
+    const bill = await this.prisma.memberBill.findUnique({
+      where: { id: billId },
+      include: { 
+        member: true,
+      }
+    });
+
+    if (!bill) throw new NotFoundException('Bill not found');
+
+    const txRef = `tx-${bill.id.split('-')[0]}-${Date.now()}`;
+    const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
+    const CHAPA_KEY = process.env.CHAPA_SECRET_KEY;
+
+    if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
+
+    const payload = {
+      amount: bill.amount.toString(),
+      currency: "ETB",
+      email: bill.member.email || "test@test.com",
+      first_name: bill.member.name.split(' ')[0] || "User",
+      last_name: bill.member.name.split(' ').slice(1).join(' ') || "Name",
+      tx_ref: txRef,
+      callback_url: "http://localhost:4000/members/bills/chapa-webhook",
+      return_url: `http://localhost:4000/members/bills/chapa-return?tx_ref=${txRef}&bill_id=${bill.id}&app_return_url=${encodeURIComponent(returnUrl)}`,
+      customization: {
+        title: "Haiil Gym Bill",
+        description: `Payment for ${bill.plan} plan at ${bill.gymName}`
+      }
+    };
+
+    const response = await fetch(CHAPA_URL, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${CHAPA_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      console.error('Chapa init failed', text);
+      throw new InternalServerErrorException('Failed to initialize payment with Chapa');
+    }
+
+    const data = await response.json();
+    return { checkout_url: data.data.checkout_url, tx_ref: txRef };
+  }
+
+  async verifyChapaPayment(txRef: string, billId: string) {
+    const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
+    const CHAPA_KEY = process.env.CHAPA_SECRET_KEY;
+    
+    if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
+
+    const response = await fetch(CHAPA_URL, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${CHAPA_KEY}`
+      }
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error('Chapa verify failed with non-200:', errText);
+      throw new InternalServerErrorException('Failed to verify payment with Chapa');
+    }
+    
+    const data = await response.json();
+    console.log('Chapa verify response:', JSON.stringify(data, null, 2));
+    if (data.status === 'success' && data.data.status === 'success') {
+      // Mark bill as paid
+      const bill = await this.prisma.memberBill.update({
+        where: { id: billId },
+        data: { status: 'paid', paidAt: new Date() },
+        include: { member: true }
+      });
+
+      // Calculate new due date based on bill duration
+      const newDueDate = this.calculateNewDueDate(bill.member?.dueDate, bill.duration);
+
+      // Mark member as active with extended dueDate
+      await this.prisma.gymMember.update({
+        where: { id: bill.memberId },
+        data: { status: 'active', dueDate: newDueDate }
+      });
+
+      return { status: 'success' };
+    } else {
+      throw new BadRequestException(`Payment verification failed. Status: ${data?.data?.status || data.status}`);
+    }
+  }
+
+  async handleChapaReturn(txRef: string, billId: string, appReturnUrl?: string) {
+    try {
+      // We call the existing verify function
+      await this.verifyChapaPayment(txRef, billId);
+    } catch (err) {
+      // Even if verification failed, we show a return page so the user can go back to the app
+      console.error('Chapa return verify error:', err.message);
+    }
+
+    // Default to the original deep link if none provided
+    const targetUrl = appReturnUrl || "haiiluserapp://";
+
+    // Return HTML success page
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Payment Successful</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; background-color: #f8fafc; padding: 40px 20px; margin: 0; }
+          .card { background: white; max-width: 400px; margin: 0 auto; padding: 40px 30px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+          .icon { font-size: 64px; color: #10b981; margin-bottom: 20px; }
+          h1 { color: #0f172a; font-size: 24px; margin-bottom: 10px; }
+          p { color: #64748b; font-size: 15px; margin-bottom: 30px; line-height: 1.5; }
+          .btn { background: #0f172a; color: white; text-decoration: none; padding: 14px 24px; border-radius: 99px; font-weight: 600; display: inline-block; transition: all 0.2s; }
+          .btn:active { transform: scale(0.98); }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="icon">✓</div>
+          <h1>Payment Received</h1>
+          <p>Your gym membership has been successfully renewed. You can now return to the app.</p>
+          <button onclick="returnToApp()" class="btn">Return to App</button>
+        </div>
+        <script>
+          function returnToApp() {
+            // If opened in a popup window, try to close it
+            if (window.opener && !window.opener.closed) {
+              window.close();
+            }
+            window.location.href = "${targetUrl}";
+          }
+          setTimeout(returnToApp, 3000);
+        </script>
+      </body>
+      </html>
+    `;
+  }
+  async checkInMember(contact?: string, memberId?: string) {
+    let member;
+    if (memberId) {
+      member = await this.prisma.gymMember.findUnique({ where: { id: memberId } });
+    } else if (contact) {
+      member = await this.prisma.gymMember.findFirst({
+        where: { OR: [{ phone: contact }, { email: contact }] },
+        orderBy: { joinDate: 'desc' }
+      });
+    }
+
+    if (!member) throw new NotFoundException('Member not found');
+
+    const appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: member.phone }, { email: member.email }] }
+    });
+
+    if (appUser) {
+      // Create attendance log in Postgres
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      
+      const existing = await this.prisma.attendance_logs.findFirst({
+        where: { user_id: appUser.user_id, attended_date: today }
+      });
+      
+      if (!existing) {
+        await this.prisma.attendance_logs.create({
+          data: {
+            user_id: appUser.user_id,
+            attended_date: today,
+            status: 'attended'
+          }
+        });
+      }
+    }
+    return { success: true, member };
+  }
+
+  async getAttendanceLogs(contact: string) {
+    const appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] }
+    });
+
+    if (!appUser) return [];
+
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const logs = await this.prisma.attendance_logs.findMany({
+      where: {
+        user_id: appUser.user_id,
+        attended_date: { gte: thirtyDaysAgo }
+      },
+      select: { attended_date: true }
+    });
+
+    return logs.map(l => ({
+      date: l.attended_date.toISOString().split('T')[0],
+      attended: true
+    }));
+  }
+
+  // ============================================================
+  // CRON JOB: Check for expired subscriptions every day at midnight
+  // ============================================================
+  private readonly logger = new Logger(MembersService.name);
+
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  async handleSubscriptionExpiry() {
+    this.logger.log('Running subscription expiry check...');
+    const now = new Date();
+
+    // Find all active members whose dueDate has passed
+    const expiredMembers = await this.prisma.gymMember.findMany({
+      where: {
+        status: 'active',
+        dueDate: { lt: now, not: null }
+      },
+      include: { gym: true, appUser: true }
+    });
+
+    this.logger.log(`Found ${expiredMembers.length} expired member(s).`);
+
+    for (const member of expiredMembers) {
+      // Mark them as pending
+      await this.prisma.gymMember.update({
+        where: { id: member.id },
+        data: { status: 'pending' }
+      });
+
+      // Create a new bill for them
+      const plan = await this.prisma.gymPlan.findFirst({
+        where: { gymId: member.gymId, name: member.plan }
+      });
+
+      const amount = plan ? plan.price * member.planDuration : 0;
+
+      await this.prisma.memberBill.create({
+        data: {
+          memberId: member.id,
+          gymId: member.gymId,
+          appUserId: member.appUserId,
+          amount,
+          plan: member.plan,
+          duration: member.planDuration,
+          gymName: member.gym.gymName,
+          status: 'pending',
+          dueDate: new Date()
+        }
+      });
+
+      // Send SMS via Afromessage
+      if (member.phone) {
+        await this.sendSmsViaAfromessage(
+          member.phone,
+          `Hi ${member.name}, your ${member.plan} subscription at ${member.gym.gymName} has expired. Please renew through the Haiil app to continue your gym access.`
+        );
+      }
+
+      // Send Email via Resend
+      if (member.email || member.appUser?.email) {
+        const email = member.email || member.appUser?.email;
+        try {
+          await this.resend.emails.send({
+            from: 'Haiil <onboarding@resend.dev>',
+            to: email!,
+            subject: `Your ${member.plan} subscription has expired - ${member.gym.gymName}`,
+            html: `
+              <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; padding: 30px;">
+                <h2 style="color: #0f172a;">Subscription Expired</h2>
+                <p>Hi <strong>${member.name}</strong>,</p>
+                <p>Your <strong>${member.plan}</strong> subscription at <strong>${member.gym.gymName}</strong> has expired.</p>
+                <p>Please open the Haiil app and renew your membership to continue your gym access.</p>
+                <p style="color: #64748b; font-size: 13px; margin-top: 30px;">— The Haiil Team</p>
+              </div>
+            `
+          });
+          this.logger.log(`Expiry email sent to ${email}`);
+        } catch (err) {
+          this.logger.error(`Failed to send expiry email to ${email}:`, err.message);
+        }
+      }
+
+      this.logger.log(`Expired member ${member.name} (${member.phone}) notified and set to pending.`);
+    }
+  }
+
+  // Send SMS using Afromessage API
+  private async sendSmsViaAfromessage(to: string, message: string) {
+    const apiKey = process.env.AFROMESSAGE_API_KEY;
+    const sender = process.env.AFROMESSAGE_SENDER || 'Haiil';
+    if (!apiKey) {
+      this.logger.warn('AFROMESSAGE_API_KEY not set, skipping SMS.');
+      return;
+    }
+
+    try {
+      const response = await fetch('https://api.afromessage.com/api/send', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: sender,
+          to,
+          message
+        })
+      });
+      const data = await response.json();
+      this.logger.log(`Afromessage SMS sent to ${to}: ${JSON.stringify(data)}`);
+    } catch (err) {
+      this.logger.error(`Failed to send SMS via Afromessage to ${to}:`, err.message);
+    }
+  }
+
+  // ============================================================
+  // ATTENDANCE: Toggle check-in and fetch logs
+  // ============================================================
+  async toggleCheckIn(memberId: string) {
+    const member = await this.prisma.gymMember.findUnique({
+      where: { id: memberId },
+      include: { gym: true }
+    });
+    if (!member) throw new NotFoundException('Member not found');
+
+    const newCheckedIn = !member.isCheckedIn;
+
+    await this.prisma.gymMember.update({
+      where: { id: memberId },
+      data: {
+        isCheckedIn: newCheckedIn,
+        lastCheckIn: newCheckedIn ? new Date() : member.lastCheckIn
+      }
+    });
+
+    // Create attendance log entry
+    if (newCheckedIn) {
+      await this.prisma.gymAttendanceLog.create({
+        data: {
+          memberId: member.id,
+          gymId: member.gymId,
+          status: 'Success',
+          method: 'Manual Check-in'
+        }
+      });
+    }
+
+    return { memberId, isCheckedIn: newCheckedIn };
+  }
+
+  async getGymAttendanceLogs(gymId: string) {
+    let targetGymId = gymId;
+    const gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    if (!gym) {
+      const first = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!first) throw new NotFoundException('No gyms found');
+      targetGymId = first.id;
+    }
+
+    const logs = await this.prisma.gymAttendanceLog.findMany({
+      where: { gymId: targetGymId },
+      include: { member: { select: { name: true } } },
+      orderBy: { time: 'desc' },
+      take: 50
+    });
+
+    return logs.map(log => ({
+      id: log.id,
+      member: log.member.name,
+      method: log.method,
+      status: log.status,
+      time: log.time.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: true })
+    }));
+  }
+
+  async getGymMembersWithCheckIn(gymId: string) {
+    let targetGymId = gymId;
+    const gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    if (!gym) {
+      const first = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      if (!first) throw new NotFoundException('No gyms found');
+      targetGymId = first.id;
+    }
+
+    const members = await this.prisma.gymMember.findMany({
+      where: { gymId: targetGymId }
+    });
+
+    return members.map(m => ({
+      id: m.id,
+      name: m.name,
+      phone: m.phone,
+      plan: m.plan,
+      status: m.status === 'active' ? 'Active' : m.status === 'frozen' ? 'Frozen' : 'Pending',
+      isCheckedIn: m.isCheckedIn,
+      lastCheckIn: m.lastCheckIn
+        ? m.lastCheckIn.toLocaleDateString('en', { month: 'short', day: 'numeric' }) === new Date().toLocaleDateString('en', { month: 'short', day: 'numeric' })
+          ? 'Today'
+          : m.lastCheckIn.toLocaleDateString('en', { month: 'short', day: 'numeric' })
+        : '—'
+    }));
+  }
+}

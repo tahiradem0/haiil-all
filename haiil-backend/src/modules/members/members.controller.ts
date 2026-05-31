@@ -1,0 +1,224 @@
+import { Controller, Post, Body, Get, Param, Patch, Delete, Put, Query, Header } from '@nestjs/common';
+import { MembersService } from './members.service';
+
+@Controller('members')
+export class MembersController {
+  constructor(private readonly membersService: MembersService) {}
+
+  @Post('add')
+  async addMember(
+    @Body('gymId') gymId: string,
+    @Body('name') name: string,
+    @Body('phone') phone: string,
+    @Body('email') email: string,
+    @Body('plan') plan: string,
+    @Body('duration') duration: number,
+  ) {
+    return this.membersService.addMember(gymId, name, phone, email, plan, duration);
+  }
+
+  @Get('gym/:gymId')
+  async getMembersByGym(@Param('gymId') gymId: string) {
+    return this.membersService.getMembersByGym(gymId);
+  }
+
+  @Delete('plans/:planId')
+  async deletePlan(@Param('planId') planId: string) {
+    return this.membersService.deletePlan(planId);
+  }
+
+  @Delete(':id')
+  async deleteMember(@Param('id') id: string) {
+    return this.membersService.deleteMemberById(id);
+  }
+
+  @Put(':id/freeze')
+  async toggleFreeze(@Param('id') id: string) {
+    return this.membersService.toggleFreeze(id);
+  }
+
+  @Put(':id/plan')
+  async changePlan(
+    @Param('id') id: string,
+    @Body('plan') plan: string,
+    @Body('duration') duration: number
+  ) {
+    return this.membersService.changePlan(id, plan, duration);
+  }
+
+  @Post('request-otp')
+  async requestOtp(@Body('contact') contact: string) {
+    return this.membersService.requestOtp(contact);
+  }
+
+  @Post('verify')
+  async verifyCode(
+    @Body('phone') phone: string, // Kept as phone for backward compatibility, but conceptually it is contact
+    @Body('code') code: string,
+  ) {
+    return this.membersService.verifyCode(phone, code);
+  }
+
+  @Post('set-pin')
+  async setPin(
+    @Body('contact') contact: string,
+    @Body('pin') pin: string,
+  ) {
+    return this.membersService.setPin(contact, pin);
+  }
+
+  @Post('onboard')
+  async saveOnboardingProfile(
+    @Body('contact') contact: string,
+    @Body('profile') profile: any,
+  ) {
+    return this.membersService.saveOnboardingProfile(contact, profile);
+  }
+
+  @Get('bills/chapa-return')
+  @Header('Content-Type', 'text/html')
+  async handleChapaReturn(
+    @Query('tx_ref') txRef: string,
+    @Query('bill_id') billId: string,
+    @Query('amp;bill_id') ampBillId: string,
+    @Query('app_return_url') appReturnUrl: string,
+  ) {
+    return this.membersService.handleChapaReturn(txRef, billId || ampBillId, appReturnUrl);
+  }
+
+  @Get('bills/:phone')
+  async getBillsByPhone(@Param('phone') phone: string) {
+    return this.membersService.getPendingBillsByPhone(phone);
+  }
+
+  @Post('bills/:billId/pay')
+  async payBill(
+    @Param('billId') billId: string,
+    @Body('appUserId') appUserId?: string,
+  ) {
+    return this.membersService.payBill(billId, appUserId);
+  }
+
+  @Get('gym-profile/:gymId')
+  async getGymProfile(@Param('gymId') gymId: string) {
+    return this.membersService.getGymProfile(gymId);
+  }
+
+  @Put('gym-profile/:gymId')
+  async updateGymProfile(
+    @Param('gymId') gymId: string,
+    @Body('gymName') gymName: string,
+    @Body('phone') phone: string,
+    @Body('address') address: string,
+    @Body('maxCapacity') maxCapacity: number,
+    @Body('openingTime') openingTime: string,
+    @Body('closingTime') closingTime: string,
+  ) {
+    return this.membersService.updateGymProfile(
+      gymId,
+      gymName,
+      phone,
+      address,
+      maxCapacity,
+      openingTime,
+      closingTime,
+    );
+  }
+
+  // --- Gym Transactions & Revenue ---
+
+  @Get('transactions/:gymId')
+  async getTransactionsByGym(@Param('gymId') gymId: string) {
+    return this.membersService.getTransactionsByGym(gymId);
+  }
+
+  @Post('transactions/record')
+  async recordCashPayment(
+    @Body('gymId') gymId: string,
+    @Body('memberName') memberName: string,
+    @Body('phone') phone: string,
+    @Body('planId') planId: string,
+    @Body('months') months: number,
+    @Body('amount') amount: number,
+  ) {
+    return this.membersService.recordCashPayment(gymId, memberName, phone, planId, months, amount);
+  }
+
+  // --- Gym Subscription Plans ---
+
+  @Get('plans/:gymId')
+  async getPlansByGym(@Param('gymId') gymId: string) {
+    return this.membersService.getPlansByGym(gymId);
+  }
+
+  @Post('plans/add')
+  async addPlan(
+    @Body('gymId') gymId: string,
+    @Body('name') name: string,
+    @Body('price') price: number,
+    @Body('currency') currency?: string,
+    @Body('duration') duration?: string,
+    @Body('features') features?: string[],
+  ) {
+    return this.membersService.addPlan(gymId, { name, price, currency, duration, features });
+  }
+
+  @Put('plans/:planId')
+  async updatePlan(
+    @Param('planId') planId: string,
+    @Body('name') name?: string,
+    @Body('price') price?: number,
+    @Body('currency') currency?: string,
+    @Body('duration') duration?: string,
+    @Body('features') features?: string[],
+    @Body('active') active?: boolean,
+  ) {
+    return this.membersService.updatePlan(planId, { name, price, currency, duration, features, active });
+  }
+
+  @Get('mobile-profile/:contact')
+  async getMobileUserProfile(@Param('contact') contact: string) {
+    return this.membersService.getMobileUserProfile(contact);
+  }
+
+  @Post('bills/:billId/pay-chapa')
+  async initializeChapaPayment(
+    @Param('billId') billId: string,
+    @Body('returnUrl') returnUrl: string,
+  ) {
+    return this.membersService.initializeChapaPayment(billId, returnUrl);
+  }
+
+
+  @Post('bills/chapa-verify/:txRef')
+  async verifyChapaPayment(
+    @Param('txRef') txRef: string,
+    @Body('billId') billId: string,
+  ) {
+    return this.membersService.verifyChapaPayment(txRef, billId);
+  }
+  @Post('attendance/check-in')
+  async checkInMember(@Body() data: { contact?: string, memberId?: string }) {
+    return this.membersService.checkInMember(data.contact, data.memberId);
+  }
+
+  @Get('attendance/:contact')
+  async getAttendanceLogs(@Param('contact') contact: string) {
+    return this.membersService.getAttendanceLogs(contact);
+  }
+
+  @Post(':id/checkin')
+  async toggleCheckIn(@Param('id') id: string) {
+    return this.membersService.toggleCheckIn(id);
+  }
+
+  @Get('gym/:gymId/attendance-logs')
+  async getGymAttendanceLogs(@Param('gymId') gymId: string) {
+    return this.membersService.getGymAttendanceLogs(gymId);
+  }
+
+  @Get('gym/:gymId/members-checkin')
+  async getGymMembersWithCheckIn(@Param('gymId') gymId: string) {
+    return this.membersService.getGymMembersWithCheckIn(gymId);
+  }
+}

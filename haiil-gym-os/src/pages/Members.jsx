@@ -1,21 +1,94 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Search, Plus, Smartphone, User, MoreVertical, Trash2, Shield, AlertTriangle, X, Dumbbell, Flame, Calendar, RefreshCw } from 'lucide-react';
+import { Search, Plus, Smartphone, QrCode, User, MoreVertical, Trash2, Shield, AlertTriangle, X, Dumbbell, Flame, Calendar, RefreshCw } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 
 const Members = () => {
   const location = useLocation();
   const highlightId = location.state?.highlightId;
-  const { members, deleteMember, toggleMemberFreeze, changeMemberPlan, subscriptionPlans } = useGym();
+  const { members, fetchRealMembers, fetchRealTransactions, subscriptionPlans, adminId } = useGym();
   const [showRegModal, setShowRegModal] = useState(false);
-  const [regMode, setRegMode] = useState('smart');
+  
+  // Registration Form State
+  const [regName, setRegName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPlanId, setRegPlanId] = useState('');
+  const [regDuration, setRegDuration] = useState('1');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [selectedMember, setSelectedMember] = useState(null);
   const [actionMenu, setActionMenu] = useState(null);
   const [confirmModal, setConfirmModal] = useState(null);
   const [planChangeModal, setPlanChangeModal] = useState(null);
   const [newPlanId, setNewPlanId] = useState('');
   const [newPlanMonths, setNewPlanMonths] = useState('1');
+
+  // Search & Filter State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('All');
+
+  const filteredMembers = members.filter((m) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch = !q || 
+      m.name.toLowerCase().includes(q) || 
+      (m.phone && m.phone.toLowerCase().includes(q)) ||
+      (m.email && m.email.toLowerCase().includes(q)) ||
+      m.id.toLowerCase().includes(q);
+    const matchesStatus = statusFilter === 'All' || m.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  const activePlans = subscriptionPlans.filter(p => p.active);
+
+  const handleRegisterMember = async () => {
+    if (!regName || !regPhone) {
+      toast.error('Name and Phone are required.');
+      return;
+    }
+    
+    setIsSubmitting(true);
+    try {
+      const plan = activePlans.find(p => p.id === (regPlanId || activePlans[0]?.id));
+      const planName = plan ? plan.name : 'Basic';
+      
+      const payload = {
+        gymId: adminId || 'mock-gym-id',
+        name: regName,
+        phone: regPhone,
+        email: regEmail || undefined,
+        plan: planName,
+        duration: parseInt(regDuration, 10)
+      };
+
+      const res = await fetch('http://localhost:4000/members/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`Failed to add member: ${errText}`);
+      }
+      
+      toast.success(`${regName} has been registered successfully!`);
+      setShowRegModal(false);
+      setRegName('');
+      setRegPhone('');
+      setRegEmail('');
+      setRegPlanId('');
+      setRegDuration('1');
+      
+      if (fetchRealMembers) fetchRealMembers();
+    } catch (error) {
+      console.error('Add Member Error:', error);
+      toast.error('Failed to register member. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleActionClick = (m, type) => {
     setActionMenu(null);
@@ -28,37 +101,62 @@ const Members = () => {
     }
   };
 
-  const executeAction = () => {
+  const executeAction = async () => {
     if (!confirmModal) return;
     const { type, member } = confirmModal;
-    if (type === 'delete') {
-      deleteMember(member.id);
-      toast.success(`${member.name}'s account has been permanently deleted.`);
-    } else if (type === 'freeze') {
-      toggleMemberFreeze(member.id);
-      toast.success(`${member.name}'s account has been ${member.status === 'Frozen' ? 'unfrozen' : 'frozen'}.`);
+    
+    try {
+      if (type === 'delete') {
+        const res = await fetch(`http://localhost:4000/members/${member.id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to delete member');
+        toast.success(`${member.name}'s account has been permanently deleted.`);
+      } else if (type === 'freeze') {
+        const res = await fetch(`http://localhost:4000/members/${member.id}/freeze`, { method: 'PUT' });
+        if (!res.ok) throw new Error('Failed to freeze/unfreeze member');
+        toast.success(`${member.name}'s account has been ${member.status === 'Frozen' ? 'unfrozen' : 'frozen'}.`);
+      }
+      
+      // Refresh the real members list from the backend
+      if (fetchRealMembers) fetchRealMembers();
+    } catch (err) {
+      console.error(err);
+      toast.error('An error occurred. Please try again.');
     }
+
     setConfirmModal(null);
     setSelectedMember(null);
   };
 
-  const handlePlanChange = () => {
+  const handlePlanChange = async () => {
     if (!newPlanId || !planChangeModal) return;
     const plan = subscriptionPlans.find(p => p.id === newPlanId);
     if (!plan) return;
     const months = parseInt(newPlanMonths, 10) || 1;
-    const expiry = new Date();
-    expiry.setMonth(expiry.getMonth() + months);
-    const expiryStr = expiry.toISOString().split('T')[0];
-    changeMemberPlan(planChangeModal.id, plan.name, `${months} Month${months > 1 ? 's' : ''}`, expiryStr);
-    toast.success(`${planChangeModal.name}'s plan changed to ${plan.name} (${months} month${months > 1 ? 's' : ''}).`);
+    
+    try {
+      const res = await fetch(`http://localhost:4000/members/${planChangeModal.id}/plan`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: plan.name, duration: months })
+      });
+      
+      if (!res.ok) throw new Error('Failed to change plan');
+      
+      toast.success(`${planChangeModal.name}'s plan changed to ${plan.name} (${months} month${months > 1 ? 's' : ''}).`);
+      
+      // Refresh the real members and transactions from the backend
+      if (fetchRealMembers) fetchRealMembers();
+      if (fetchRealTransactions) fetchRealTransactions();
+    } catch (err) {
+      console.error(err);
+      toast.error('An error occurred while changing plan. Please try again.');
+    }
+
     setPlanChangeModal(null);
     setSelectedMember(null);
   };
 
-  const activePlans = subscriptionPlans.filter(p => p.active);
-
-  return (
+    return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', position: 'relative' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
@@ -71,16 +169,43 @@ const Members = () => {
       </div>
 
       <div className="card" style={{ padding: '0', minHeight: '60vh' }}>
-        <div style={{ padding: '24px', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '16px' }}>
-          <div className="search-bar" style={{ flex: 1, position: 'relative' }}>
-            <Search size={16} style={{ position: 'absolute', left: '16px', top: '16px', color: 'var(--text-secondary)' }} />
-            <input type="text" className="input-field" placeholder="Search by name, phone, or ID..." style={{ width: '100%', paddingLeft: '44px', borderRadius: '40px' }} />
+        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ flex: 1, position: 'relative' }}>
+            <Search size={16} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+            <input type="text" className="input-field" placeholder="Search by name, phone, or ID..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ width: '100%', paddingLeft: '44px', borderRadius: '40px' }} />
           </div>
-          <select className="input-field" style={{ width: '150px', borderRadius: '40px' }}>
-            <option>All Status</option>
-            <option>Active</option>
-            <option>Frozen</option>
-          </select>
+          <div style={{ display: 'flex', gap: '6px', background: 'var(--bg-main)', padding: '4px', borderRadius: '40px' }}>
+            {[
+              { value: 'All', label: 'All', color: null },
+              { value: 'Active', label: 'Active', color: 'var(--success)' },
+              { value: 'Pending', label: 'Pending', color: 'var(--warning)' },
+              { value: 'Frozen', label: 'Frozen', color: 'var(--info, #3b82f6)' }
+            ].map(opt => (
+              <button
+                key={opt.value}
+                onClick={() => setStatusFilter(opt.value)}
+                style={{
+                  padding: '6px 16px',
+                  borderRadius: '40px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '13px',
+                  fontWeight: statusFilter === opt.value ? 700 : 500,
+                  background: statusFilter === opt.value ? 'var(--bg-card)' : 'transparent',
+                  color: statusFilter === opt.value ? (opt.color || 'var(--text-primary)') : 'var(--text-secondary)',
+                  boxShadow: statusFilter === opt.value ? 'var(--shadow-sm)' : 'none',
+                  transition: 'all 0.2s ease',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {opt.color && statusFilter === opt.value && <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: opt.color, marginRight: '6px' }} />}
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', fontWeight: 600 }}>
+            {filteredMembers.length} member{filteredMembers.length !== 1 ? 's' : ''}
+          </div>
         </div>
 
         <table className="data-table">
@@ -90,13 +215,14 @@ const Members = () => {
               <th>Contact</th>
               <th>Plan</th>
               <th>Duration</th>
+              <th>Paid</th>
               <th>App</th>
               <th>Status</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {members.map((m) => (
+            {filteredMembers.map((m) => (
               <tr key={m.id} style={{ cursor: 'pointer' }} className={m.id === highlightId ? 'highlight-target' : ''}>
                 <td style={{ paddingLeft: '32px' }} onClick={() => setSelectedMember(m)}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -118,9 +244,24 @@ const Members = () => {
                   <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{m.planDuration || '—'}</span>
                 </td>
                 <td onClick={() => setSelectedMember(m)}>
+                  {m.paymentStatus === 'Paid' ? (
+                    <div>
+                      <span className="badge badge-success" style={{ fontSize: '10px' }}>✓ Paid</span>
+                      <p style={{ fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>{m.billAmount?.toLocaleString()} ETB</p>
+                    </div>
+                  ) : m.paymentStatus === 'Unpaid' ? (
+                    <div>
+                      <span className="badge badge-warning" style={{ fontSize: '10px' }}>Unpaid</span>
+                      <p style={{ fontSize: '10px', color: 'var(--text-secondary)', marginTop: '2px' }}>{m.billAmount?.toLocaleString()} ETB</p>
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>—</span>
+                  )}
+                </td>
+                <td onClick={() => setSelectedMember(m)}>
                   {m.appLinked ? (
-                    <span className="badge badge-success" style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', width: 'fit-content' }}>
-                      <Smartphone size={12} /> Linked
+                    <span className="badge badge-success" style={{ fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', width: 'fit-content', whiteSpace: 'nowrap' }}>
+                      <Smartphone size={12} /> On App
                     </span>
                   ) : (
                     <span className="badge badge-warning" style={{ fontSize: '11px' }}>No App</span>
@@ -174,7 +315,7 @@ const Members = () => {
                 </div>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   {selectedMember.appLinked ? (
-                    <span className="badge badge-success" style={{ padding: '6px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}><Smartphone size={14} /> App</span>
+                    <span className="badge badge-success" style={{ padding: '6px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}><Smartphone size={14} /> On App</span>
                   ) : (
                     <span className="badge badge-warning" style={{ padding: '6px 12px', fontSize: '12px' }}>No App</span>
                   )}
@@ -260,28 +401,90 @@ const Members = () => {
               Changing plan for <strong>{planChangeModal.name}</strong> (current: {planChangeModal.plan} — {planChangeModal.planDuration || '—'})
             </p>
             <div className="form-group">
-              <label>New Plan</label>
-              <select className="input-field" value={newPlanId} onChange={(e) => setNewPlanId(e.target.value)}>
-                <option value="">Select a plan...</option>
-                {activePlans.map(p => (
-                  <option key={p.id} value={p.id}>{p.name} — {p.price.toLocaleString()} {p.currency}</option>
-                ))}
-              </select>
+              <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>Select New Plan *</label>
+              <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '8px' }}>
+                {activePlans.map(p => {
+                  const isSelected = newPlanId === p.id;
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => setNewPlanId(p.id)}
+                      style={{
+                        flex: '1',
+                        minWidth: '105px',
+                        padding: '12px 8px',
+                        background: isSelected ? 'var(--primary-faint)' : 'var(--bg-card)',
+                        border: isSelected ? '2px solid var(--primary-light)' : '1px solid var(--border-color)',
+                        borderRadius: '12px',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '2px',
+                        boxShadow: isSelected ? '0 4px 12px rgba(124, 58, 237, 0.12)' : 'none'
+                      }}
+                    >
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: isSelected ? 'var(--primary-light)' : 'var(--text-primary)', whiteSpace: 'nowrap' }}>{p.name}</span>
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>{p.price.toLocaleString()} {p.currency}</span>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{p.duration}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
+            
             <div className="form-group">
-              <label>Subscription Length (months)</label>
-              <select className="input-field" value={newPlanMonths} onChange={(e) => setNewPlanMonths(e.target.value)}>
-                <option value="1">1 Month</option>
-                <option value="3">3 Months</option>
-                <option value="6">6 Months</option>
-                <option value="12">12 Months</option>
-              </select>
+              <label>Subscription Length (1 - 12 Months) *</label>
+              <input 
+                type="number" 
+                className="input-field" 
+                min="1" 
+                max="12" 
+                value={newPlanMonths} 
+                onChange={e => {
+                  let val = parseInt(e.target.value, 10);
+                  if (isNaN(val)) val = '';
+                  else if (val < 1) val = 1;
+                  else if (val > 12) val = 12;
+                  setNewPlanMonths(val);
+                }}
+              />
             </div>
+
             {newPlanId && (
-              <div style={{ padding: '16px', background: 'var(--primary-faint)', borderRadius: 'var(--radius-md)', marginTop: '8px', marginBottom: '8px' }}>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  New expiry: <strong>{(() => { const d = new Date(); d.setMonth(d.getMonth() + parseInt(newPlanMonths, 10)); return d.toISOString().split('T')[0]; })()}</strong>
-                </p>
+              <div style={{ padding: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', marginBottom: '8px' }}>
+                {(() => {
+                  const plan = activePlans.find(p => p.id === newPlanId);
+                  if (!plan) return null;
+                  const months = parseInt(newPlanMonths, 10) || 1;
+                  const total = plan.price * months;
+                  const expiryDate = new Date();
+                  expiryDate.setMonth(expiryDate.getMonth() + months);
+                  const expiryStr = expiryDate.toISOString().split('T')[0];
+                  return (
+                    <>
+                      <div>
+                        <p style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>New Billing Summary</p>
+                        <p style={{ fontSize: '13px', fontWeight: 700, marginTop: '2px', color: 'var(--text-primary)' }}>
+                          {plan.name} &times; {months} Month{months > 1 ? 's' : ''}
+                        </p>
+                        <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                          New expiry: <strong>{expiryStr}</strong>
+                        </p>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {plan.price.toLocaleString()} {plan.currency}/mo
+                        </p>
+                        <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary-light)', marginTop: '2px' }}>
+                          {total.toLocaleString()} {plan.currency}
+                        </p>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             )}
             <button className="btn btn-primary" style={{ width: '100%', marginTop: '16px' }} onClick={handlePlanChange} disabled={!newPlanId}>
@@ -319,61 +522,108 @@ const Members = () => {
       {/* Registration Modal */}
       {showRegModal && (
         <div className="modal-overlay" onClick={() => setShowRegModal(false)}>
-          <div className="modal-content" style={{ width: '500px' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: 700 }}>Register Member</h2>
+          <div className="modal-content" style={{ width: '640px', padding: '32px' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div>
+                <h2 style={{ fontSize: '18px', fontWeight: 800 }}>Register Manual Member</h2>
+                <p style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>Enter manual subscription details below.</p>
+              </div>
               <button className="icon-btn" style={{ width: 32, height: 32, border: 'none', boxShadow: 'none' }} onClick={() => setShowRegModal(false)}><X size={16} /></button>
             </div>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '24px', background: 'var(--bg-main)', padding: '4px', borderRadius: '16px' }}>
-              <button className={`btn ${regMode === 'smart' ? 'btn-primary' : 'btn-secondary'}`} style={{ flex: 1, padding: '10px', borderRadius: '12px', border: 'none', boxShadow: regMode === 'smart' ? 'var(--shadow-sm)' : 'none', background: regMode === 'smart' ? 'var(--bg-card)' : 'transparent', color: regMode === 'smart' ? 'var(--text-primary)' : 'var(--text-secondary)' }} onClick={() => setRegMode('smart')}>
-                <Smartphone size={16}/> Smart Link
-              </button>
-              <button className={`btn ${regMode === 'manual' ? 'btn-primary' : 'btn-secondary'}`} style={{ flex: 1, padding: '10px', borderRadius: '12px', border: 'none', boxShadow: regMode === 'manual' ? 'var(--shadow-sm)' : 'none', background: regMode === 'manual' ? 'var(--bg-card)' : 'transparent', color: regMode === 'manual' ? 'var(--text-primary)' : 'var(--text-secondary)' }} onClick={() => setRegMode('manual')}>
-                <User size={16}/> Manual Entry
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="form-group">
-                <label>Full Name</label>
-                <input type="text" className="input-field" placeholder="e.g. Abebe Kebede" />
-              </div>
-              <div className="form-group">
-                <label>Phone Number</label>
-                <input type="tel" className="input-field" placeholder="+251 9XX XXX XXX" />
-              </div>
-              {regMode === 'smart' ? (
-                <>
-                  <div className="form-group">
+            
+            <div style={{ display: 'flex', gap: '24px', marginBottom: '20px' }}>
+              {/* Left Column: Form Inputs */}
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {/* Row 1: Name & Phone */}
+                <div style={{ display: 'flex', gap: '16px' }}>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>Full Name *</label>
+                    <input type="text" className="input-field" placeholder="e.g. Abebe Kebede" value={regName} onChange={(e) => setRegName(e.target.value)} disabled={isSubmitting} />
+                  </div>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>Phone Number *</label>
+                    <input type="tel" className="input-field" placeholder="+251 9XX XXX XXX" value={regPhone} onChange={(e) => setRegPhone(e.target.value)} disabled={isSubmitting} />
+                  </div>
+                </div>
+
+                {/* Row 2: Email & Plan Dropdown */}
+                <div style={{ display: 'flex', gap: '16px' }}>
+                  <div className="form-group" style={{ flex: 1.2 }}>
                     <label>Email (Optional)</label>
-                    <input type="email" className="input-field" placeholder="member@mail.com" />
+                    <input type="email" className="input-field" placeholder="member@mail.com" value={regEmail} onChange={(e) => setRegEmail(e.target.value)} disabled={isSubmitting} />
                   </div>
-                  <button className="btn btn-primary" style={{ width: '100%', marginTop: '16px' }} onClick={() => { toast.success('Registration link sent via Haiil App!'); setShowRegModal(false); }}>
-                    Send Registration Link
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="form-group">
-                    <label>Subscription Plan</label>
-                    <select className="input-field">
-                      {activePlans.map(p => <option key={p.id}>{p.name} — {p.price.toLocaleString()} ETB</option>)}
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>Membership Plan *</label>
+                    <select className="input-field" value={regPlanId} onChange={(e) => setRegPlanId(e.target.value)} disabled={isSubmitting}>
+                      <option value="">Select plan...</option>
+                      {activePlans.map(p => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.price.toLocaleString()} {p.currency})
+                        </option>
+                      ))}
                     </select>
                   </div>
-                  <div className="form-group">
-                    <label>Duration</label>
-                    <select className="input-field">
-                      <option>1 Month</option>
-                      <option>3 Months</option>
-                      <option>6 Months</option>
-                      <option>12 Months</option>
-                    </select>
-                  </div>
-                  <button className="btn btn-primary" style={{ width: '100%', marginTop: '16px' }} onClick={() => { toast.success('Member registered!'); setShowRegModal(false); }}>
-                    Complete Registration
-                  </button>
-                </>
-              )}
+                </div>
+
+                {/* Numeric Duration Input */}
+                <div className="form-group">
+                  <label>Duration (1 - 12 Months) *</label>
+                  <input 
+                    type="number" 
+                    className="input-field" 
+                    min="1" 
+                    max="12" 
+                    value={regDuration} 
+                    onChange={e => {
+                      let val = parseInt(e.target.value, 10);
+                      if (isNaN(val)) val = '';
+                      else if (val < 1) val = 1;
+                      else if (val > 12) val = 12;
+                      setRegDuration(val);
+                    }} 
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                {/* Dynamic Billing Calculator */}
+                {(() => {
+                  const selectedId = regPlanId || activePlans[0]?.id;
+                  const plan = activePlans.find(p => p.id === selectedId);
+                  if (!plan) return null;
+                  const months = parseInt(regDuration, 10) || 1;
+                  const total = plan.price * months;
+                  return (
+                    <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-color)', padding: '16px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <p style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Billing Summary</p>
+                        <p style={{ fontSize: '13px', fontWeight: 700, marginTop: '2px', color: 'var(--text-primary)' }}>
+                          {plan.name} Plan &times; {months} Month{months > 1 ? 's' : ''}
+                        </p>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {plan.price.toLocaleString()} {plan.currency}/mo
+                        </p>
+                        <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary-light)', marginTop: '2px' }}>
+                          {total.toLocaleString()} {plan.currency}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Right Column: Visible QR Code Panel */}
+              <div style={{ width: '160px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-hover)', padding: '20px', borderRadius: '16px', border: '1px solid var(--border-color)', height: 'fit-content', alignSelf: 'flex-start', marginTop: '4px' }}>
+                <QrCode size={96} color="var(--primary-color)" style={{ marginBottom: '12px' }} />
+                <p style={{ fontSize: '12px', textAlign: 'center', color: 'var(--text-primary)', fontWeight: 700, margin: '0 0 4px 0' }}>Scan QR Code</p>
+                <p style={{ fontSize: '10px', textAlign: 'center', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>To install Haiil App & register instantly</p>
+              </div>
             </div>
+
+            <button className="btn btn-primary" style={{ width: '100%', height: '48px', fontSize: '14px', fontWeight: 700, borderRadius: '12px', marginTop: '8px' }} onClick={handleRegisterMember} disabled={isSubmitting}>
+              {isSubmitting ? 'Registering...' : 'Complete & Register Member'}
+            </button>
           </div>
         </div>
       )}

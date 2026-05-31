@@ -1,9 +1,21 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Clock, Search, CheckSquare, Square, Users, AlertTriangle } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 
 const Attendance = () => {
-  const { members, liveLogs, toggleCheckIn, checkedInCount, gymProfile, gymFullSignal } = useGym();
+  const { members, liveLogs, toggleCheckIn, checkedInCount, gymProfile, gymFullSignal, fetchAttendanceLogs, fetchMembersCheckIn } = useGym();
+
+  // Load real attendance data from the backend on mount
+  useEffect(() => {
+    if (fetchAttendanceLogs) fetchAttendanceLogs();
+    if (fetchMembersCheckIn) fetchMembersCheckIn();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleManualRefresh = () => {
+    if (fetchAttendanceLogs) fetchAttendanceLogs();
+    if (fetchMembersCheckIn) fetchMembersCheckIn();
+  };
 
   const checkedInMembers = members.filter(m => m.checkedIn);
   const capacityPercent = Math.min((checkedInCount / gymProfile.maxCapacity) * 100, 100);
@@ -11,9 +23,17 @@ const Attendance = () => {
   return (
     <div style={{ display: 'flex', gap: '24px' }}>
       <div style={{ flex: 2, display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800 }}>Attendance & Access</h1>
-          <p style={{ color: 'var(--text-secondary)' }}>Live gym status, check-ins, and smart door feed.</p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div>
+            <h1 style={{ fontSize: '24px', fontWeight: 800 }}>Attendance & Access</h1>
+            <p style={{ color: 'var(--text-secondary)' }}>Live gym status, check-ins, and smart door feed.</p>
+          </div>
+          <button 
+            onClick={handleManualRefresh}
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: '8px', cursor: 'pointer', fontWeight: 600, color: 'var(--text-primary)' }}
+          >
+            <Clock size={16} /> Refresh
+          </button>
         </div>
 
         {/* Live Gym Status Banner */}
@@ -123,7 +143,7 @@ const Attendance = () => {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, overflowY: 'auto' }}>
             {liveLogs.map((log, i) => (
-              <div key={i} style={{ padding: '16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-hover)', borderLeft: `4px solid ${log.status === 'Success' ? 'var(--success)' : 'var(--danger)'}` }}>
+              <div key={log.id || i} style={{ padding: '16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-hover)', borderLeft: `4px solid ${log.status === 'Success' ? 'var(--success)' : 'var(--danger)'}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <span style={{ fontWeight: 700, fontSize: '14px' }}>{log.member}</span>
                   <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}><Clock size={12} style={{ display: 'inline', marginRight: 4, position: 'relative', top: 2 }}/>{log.time}</span>

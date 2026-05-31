@@ -1,37 +1,79 @@
-1. Web Applications (Vite + React)
-These are standard frontend web applications. To run them, you need to install dependencies first (if you haven't already) using npm install, and then start the development server.
+Viewed package.json:1-92
+Viewed package.json:1-30
+Listed directory haiil-exercise-admin
+Viewed package.json:1-28
+Viewed package.json:1-29
+Listed directory test
+Viewed package.json:1-39
+Listed directory haiil-backend
+Viewed README.md:1-99
+Viewed README.md:1-139
 
-haiil-market-place
-Command: npm run dev
-haiil-general-admin
-Command: npm run dev
-haiil-gym-os
-Command: npm run dev
+Here is how to run and test different parts of the **Haiil Gym Management Monorepo**:
 
-haiil-ecosystem-architecture.html (repo root)
-How to view: Open haiil-ecosystem-architecture.html in your browser for the full system map and connection diagram.
-2. Full-Stack Applications (Node.js Backend + Client)
-These projects have both a server and a client folder. You will need to run two separate commands in two different terminal windows to start both the backend and frontend.
+For a quick reference document in the workspace, you can also view [running.md](file:///c:/Tahir/haiil/running.md).
 
-haiil-exercise-admin
-Start the Backend: npm run server (or npm start)
-Start the Frontend: npm run dev
-haiil-nutrition-admin
-Start the Backend: npm run server (or npm start)
-Start the Frontend: npm run dev
-3. Mobile Application (React Native / Expo)
-This is a mobile app built with Expo. You'll need the Expo Go app on your phone or an emulator on your PC to view it.
+---
 
-haiil-user-app
-Command: npm start (or npm run web if you want to preview it in a browser)
-4. Static Websites (HTML / CSS / JS)
-These projects don't have a complex build system or a package.json. You can simply double-click the index.html file to open it directly in your browser. Alternatively, for a better experience, you can use a local server:
+### 🚀 Running the System
 
-haiil-landing
-haiil-smart-door-prototype
-How to run: Open index.html in your browser, or run npx serve in the folder from your terminal.
-5. Documents / Static Files
-This folder just contains documentation and analysis files, not a runnable application.
+You can run individual stacks or the entire monorepo together using the orchestration scripts in the root [package.json](file:///c:/Tahir/haiil/package.json):
 
-haiil-business-plan
-How to view: Open the .html files in your browser or view the .md (Markdown) files in a text editor like VS Code.
+1. **Run the Admin Stack**
+   Starts the gateway proxy, general admin, nutrition client/server, and exercise client/server:
+   ```bash
+   npm run dev:admin
+   ```
+
+2. **Run the User/Customer Stack (Frontends Only - Conflict Free)**
+   Starts the gateway proxy, marketplace, and gym terminal OS (allowing you to run the backend separately on port 4000):
+   ```bash
+   npm run dev:user
+   ```
+
+3. **Run the User/Customer Stack (With Backend)**
+   Starts the gateway proxy, marketplace, gym terminal OS, and the core backend:
+   ```bash
+   npm run dev:user:full
+   ```
+
+3. **Run Everything Simultaneously**
+   Runs all services across the monorepo:
+   ```bash
+   npm run dev:all
+   ```
+
+*(Note: Ensure you run `npm install` in the root and in the subdirectories before starting.)*
+
+---
+
+### 🧪 Running Tests
+
+The primary test suites are located in the core backend:
+
+#### 1. Core Backend (`haiil-backend`)
+The backend uses **Jest** for unit and integration testing. Read [haiil-backend/README.md](file:///c:/Tahir/haiil/haiil-backend/README.md) for more details.
+
+To run the backend tests, navigate to the `haiil-backend` folder:
+```bash
+cd haiil-backend
+```
+Then run:
+- **Unit Tests**:
+  ```bash
+  npm run test
+  ```
+- **End-to-End (E2E) Tests**:
+  ```bash
+  npm run test:e2e
+  ```
+- **Test Coverage**:
+  ```bash
+  npm run test:cov
+  ```
+
+#### 2. Other Services
+Admin portals and frontends (such as [haiil-general-admin](file:///c:/Tahir/haiil/haiil-general-admin) and [haiil-exercise-admin](file:///c:/Tahir/haiil/haiil-exercise-admin)) currently contain lint rules and type checkers but do not have pre-configured Jest/Vitest test scripts. You can run linter checks with:
+```bash
+npm run lint
+```

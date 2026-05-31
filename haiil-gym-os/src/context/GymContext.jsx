@@ -17,7 +17,16 @@ function loadPersistedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    // Migration: if user was authenticated but has no adminId, force re-login
+    // This cleans up stale state from before the backend integration
+    if (parsed.isAuthenticated && !parsed.adminId) {
+      parsed.isAuthenticated = false;
+      parsed.hasPaid = false;
+      parsed.adminId = null;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -39,11 +48,17 @@ export function GymProvider({ children }) {
   const [doorState, setDoorState] = useState(persisted?.doorState ?? 'locked');
   const [doorCountdown, setDoorCountdown] = useState(0);
 
+  // Auth & Payment State
+  const [isAuthenticated, setIsAuthenticated] = useState(persisted?.isAuthenticated ?? false);
+  const [hasPaid, setHasPaid] = useState(persisted?.hasPaid ?? false);
+  const [adminId, setAdminId] = useState(persisted?.adminId ?? null);
+
   const persist = useCallback((next) => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch { /* ignore */ }
   }, []);
+
 
   const snapshot = useCallback(
     (overrides = {}) => ({
@@ -55,9 +70,74 @@ export function GymProvider({ children }) {
       gymProfile: overrides.gymProfile ?? gymProfile,
       equipmentRequests: overrides.equipmentRequests ?? equipmentRequests,
       doorState: overrides.doorState ?? doorState,
+      isAuthenticated: overrides.isAuthenticated ?? isAuthenticated,
+      hasPaid: overrides.hasPaid ?? hasPaid,
+      adminId: overrides.adminId ?? adminId,
     }),
-    [members, equipment, liveLogs, transactions, subscriptionPlans, gymProfile, equipmentRequests, doorState]
+    [members, equipment, liveLogs, transactions, subscriptionPlans, gymProfile, equipmentRequests, doorState, isAuthenticated, hasPaid, adminId]
   );
+
+  const fetchRealMembers = useCallback(async () => {
+    try {
+      const gid = adminId || 'mock-gym-id'; // Fallback if no adminId
+      const res = await fetch(`http://localhost:4000/members/gym/${gid}`);
+      if (res.ok) {
+        const data = await res.json();
+        setMembers(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch real members:', err);
+    }
+  }, [adminId]);
+
+  const fetchGymCapacity = useCallback(async () => {
+    try {
+      const gid = adminId || 'mock-gym-id';
+      const res = await fetch(`http://localhost:4000/members/gym-profile/${gid}`);
+      if (res.ok) {
+        const data = await res.json();
+        setGymProfile(prev => {
+          const updated = { ...prev, maxCapacity: data.maxCapacity, name: data.gymName, phone: data.phone, address: data.address };
+          return updated;
+        });
+      }
+    } catch (err) {
+      console.error('Failed to fetch gym profile:', err);
+    }
+  }, [adminId]);
+
+  const fetchRealPlans = useCallback(async () => {
+    try {
+      const gid = adminId || 'mock-gym-id';
+      const res = await fetch(`http://localhost:4000/members/plans/${gid}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSubscriptionPlans(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch real subscription plans:', err);
+    }
+  }, [adminId]);
+
+  const fetchRealTransactions = useCallback(async () => {
+    try {
+      const gid = adminId || 'mock-gym-id';
+      const res = await fetch(`http://localhost:4000/members/transactions/${gid}`);
+      if (res.ok) {
+        const data = await res.json();
+        setTransactions(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch real transactions:', err);
+    }
+  }, [adminId]);
+
+  React.useEffect(() => {
+    fetchRealMembers();
+    fetchGymCapacity();
+    fetchRealPlans();
+    fetchRealTransactions();
+  }, [fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions]);
 
   // --- Members ---
   const updateMembers = useCallback(
@@ -93,23 +173,75 @@ export function GymProvider({ children }) {
   );
 
   const toggleCheckIn = useCallback(
-    (id) => {
+    async (id) => {
+      // Find member
+      const member = members.find(m => m.id === id);
+      if (!member) return;
+
+      const isNowCheckedIn = !member.checkedIn;
+      
+      // Update UI optimistically
       updateMembers((prev) =>
         prev.map((m) => {
           if (m.id !== id) return m;
-          const isNowCheckedIn = !m.checkedIn;
-          if (isNowCheckedIn) {
-            addLiveLog({
-              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              member: m.name, method: 'Manual Check-in', status: 'Success',
-            });
-          }
-          return { ...m, checkedIn: isNowCheckedIn, lastCheckIn: isNowCheckedIn ? 'Just now' : m.lastCheckIn };
+          return { ...m, checkedIn: isNowCheckedIn, lastCheckIn: isNowCheckedIn ? 'Today' : m.lastCheckIn };
         })
       );
+
+      if (isNowCheckedIn) {
+        addLiveLog({
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          member: member.name, method: 'Manual Check-in', status: 'Success',
+        });
+      }
+
+      // Call backend toggle
+      try {
+        await fetch(`http://localhost:4000/members/${id}/checkin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+      } catch (err) {
+        console.error('Failed to toggle check-in on backend:', err);
+      }
     },
-    [updateMembers]
+    [members, updateMembers]
   );
+
+  const fetchAttendanceLogs = useCallback(async () => {
+    if (!adminId) return;
+    try {
+      const res = await fetch(`http://localhost:4000/members/gym/${adminId}/attendance-logs`);
+      if (res.ok) {
+        const data = await res.json();
+        setLiveLogs(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch attendance logs:', err);
+    }
+  }, [adminId]);
+
+  const fetchMembersCheckIn = useCallback(async () => {
+    if (!adminId) return;
+    try {
+      const res = await fetch(`http://localhost:4000/members/gym/${adminId}/members-checkin`);
+      if (res.ok) {
+        const data = await res.json();
+        updateMembers((prev) => {
+          // Merge check-in state from backend into existing member list
+          return prev.map(m => {
+            const backend = data.find(b => b.id === m.id);
+            if (backend) {
+              return { ...m, checkedIn: backend.isCheckedIn, lastCheckIn: backend.lastCheckIn };
+            }
+            return m;
+          });
+        });
+      }
+    } catch (err) {
+      console.error('Failed to fetch members check-in:', err);
+    }
+  }, [adminId, updateMembers]);
 
   const addMember = useCallback(
     (member) => updateMembers((prev) => [...prev, member]),
@@ -172,60 +304,139 @@ export function GymProvider({ children }) {
 
   // --- Transactions ---
   const addTransaction = useCallback(
-    (trx) => {
-      setTransactions((prev) => {
-        const next = [trx, ...prev];
-        persist(snapshot({ transactions: next }));
-        return next;
-      });
+    async (trxData) => {
+      try {
+        const res = await fetch('http://localhost:4000/members/transactions/record', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gymId: adminId || 'mock-gym-id',
+            memberName: trxData.member,
+            phone: trxData.phone,
+            planId: trxData.planId,
+            months: Number(trxData.months || 1),
+            amount: Number(trxData.amount)
+          })
+        });
+        if (res.ok) {
+          fetchRealTransactions();
+          fetchRealMembers();
+        }
+      } catch (err) {
+        console.error('Failed to record transaction in database:', err);
+      }
     },
-    [persist, snapshot]
+    [adminId, fetchRealTransactions, fetchRealMembers]
   );
 
   // --- Subscription Plans ---
   const addPlan = useCallback(
-    (plan) => {
-      setSubscriptionPlans((prev) => {
-        const next = [...prev, plan];
-        persist(snapshot({ subscriptionPlans: next }));
-        return next;
-      });
+    async (plan) => {
+      try {
+        const gid = adminId || 'mock-gym-id';
+        const res = await fetch('http://localhost:4000/members/plans/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ gymId: gid, ...plan })
+        });
+        if (res.ok) {
+          await fetchRealPlans();
+          return true;
+        }
+      } catch (err) {
+        console.error('Failed to add plan:', err);
+      }
+      return false;
     },
-    [persist, snapshot]
+    [adminId, fetchRealPlans]
   );
 
   const updatePlan = useCallback(
-    (id, updates) => {
-      setSubscriptionPlans((prev) => {
-        const next = prev.map((p) => (p.id === id ? { ...p, ...updates } : p));
-        persist(snapshot({ subscriptionPlans: next }));
-        return next;
-      });
+    async (id, updates) => {
+      try {
+        const res = await fetch(`http://localhost:4000/members/plans/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updates)
+        });
+        if (res.ok) {
+          await fetchRealPlans();
+          return true;
+        }
+      } catch (err) {
+        console.error('Failed to update plan:', err);
+      }
+      return false;
     },
-    [persist, snapshot]
+    [fetchRealPlans]
   );
 
   const deletePlan = useCallback(
-    (id) => {
-      setSubscriptionPlans((prev) => {
-        const next = prev.filter((p) => p.id !== id);
-        persist(snapshot({ subscriptionPlans: next }));
-        return next;
-      });
+    async (id) => {
+      try {
+        const res = await fetch(`http://localhost:4000/members/plans/${id}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          await fetchRealPlans();
+          return true;
+        }
+      } catch (err) {
+        console.error('Failed to delete plan:', err);
+      }
+      return false;
     },
-    [persist, snapshot]
+    [fetchRealPlans]
   );
 
   // --- Gym Profile ---
   const updateGymProfile = useCallback(
-    (updates) => {
+    async (updates) => {
+      // Update locally immediately (optimistic UI)
       setGymProfile((prev) => {
         const next = { ...prev, ...updates };
         persist(snapshot({ gymProfile: next }));
         return next;
       });
+
+      try {
+        const gid = adminId || 'mock-gym-id';
+        const res = await fetch(`http://localhost:4000/members/gym-profile/${gid}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gymName: updates.name,
+            phone: updates.phone,
+            address: updates.address,
+            maxCapacity: Number(updates.maxCapacity),
+            openingTime: updates.openingTime,
+            closingTime: updates.closingTime,
+          })
+        });
+        if (!res.ok) throw new Error('Failed to update gym profile on backend');
+        const data = await res.json();
+        
+        // Sync with verified database response
+        setGymProfile((prev) => {
+          const synced = {
+            ...prev,
+            name: data.gymName,
+            phone: data.phone,
+            address: data.address,
+            maxCapacity: data.maxCapacity,
+            openingTime: data.openingTime,
+            closingTime: data.closingTime,
+          };
+          persist(snapshot({ gymProfile: synced }));
+          return synced;
+        });
+        return true;
+      } catch (err) {
+        console.error('Failed to sync gym profile settings with DB:', err);
+        return false;
+      }
     },
-    [persist, snapshot]
+    [adminId, persist, snapshot]
   );
 
   // --- Equipment Requests ---
@@ -248,6 +459,102 @@ export function GymProvider({ children }) {
     },
     [persist, snapshot]
   );
+
+  // --- Auth & Payment Methods ---
+  const login = useCallback(async (email, password) => {
+    try {
+      const res = await fetch('http://localhost:4000/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      
+      if (!res.ok) throw new Error('Login failed');
+      const data = await res.json();
+      
+      localStorage.setItem('haiil_jwt', data.access_token);
+      setIsAuthenticated(true);
+      setHasPaid(data.admin.hasPaid);
+      setAdminId(data.admin.id);
+      
+      const newGymProfile = { ...gymProfile, name: data.admin.gymName, email: data.admin.email };
+      setGymProfile(newGymProfile);
+      
+      persist(snapshot({ 
+        isAuthenticated: true, 
+        hasPaid: data.admin.hasPaid, 
+        adminId: data.admin.id,
+        gymProfile: newGymProfile
+      }));
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
+  }, [persist, snapshot, updateGymProfile]);
+
+  const signup = useCallback(async (details) => {
+    try {
+      const res = await fetch('http://localhost:4000/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(details)
+      });
+      
+      if (!res.ok) throw new Error('Signup failed');
+      const data = await res.json();
+      
+      localStorage.setItem('haiil_jwt', data.access_token);
+      setIsAuthenticated(true);
+      setHasPaid(data.admin.hasPaid);
+      setAdminId(data.admin.id);
+      
+      const newGymProfile = { ...gymProfile, name: data.admin.gymName, email: data.admin.email, phone: details.phone };
+      setGymProfile(newGymProfile);
+      
+      persist(snapshot({ 
+        isAuthenticated: true, 
+        hasPaid: data.admin.hasPaid, 
+        adminId: data.admin.id, 
+        gymProfile: newGymProfile 
+      }));
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
+  }, [persist, snapshot, updateGymProfile, gymProfile]);
+
+  const processPayment = useCallback(async () => {
+    try {
+      if (!adminId) {
+        console.error('No adminId found in context when attempting to mark payment as paid!');
+        return false;
+      }
+      const res = await fetch('http://localhost:4000/auth/mark-paid', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId })
+      });
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.error('Backend payment update failed:', res.status, errorText);
+        throw new Error('Payment update failed');
+      }
+      setHasPaid(true);
+      persist(snapshot({ hasPaid: true }));
+      return true;
+    } catch (error) {
+      console.error('Payment Error:', error);
+      return false;
+    }
+  }, [persist, snapshot, adminId]);
+
+  const logout = useCallback(() => {
+    setIsAuthenticated(false);
+    // Keep hasPaid state or reset it depending on logic, usually keep it for local persistence
+    persist(snapshot({ isAuthenticated: false }));
+  }, [persist, snapshot]);
 
   // --- Computed ---
   const searchIndex = useMemo(() => buildSearchIndex(members, equipment), [members, equipment]);
@@ -284,6 +591,10 @@ export function GymProvider({ children }) {
     searchIndex, checkedInCount, maintenanceCount, activeMembers,
     gymFullSignal, appLinkedCount, busyEquipmentCount, idleEquipmentCount,
     monthlyRevenue,
+    isAuthenticated, hasPaid,
+    login, signup, processPayment, logout,
+    fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions, adminId,
+    fetchAttendanceLogs, fetchMembersCheckIn
   };
 
   return <GymContext.Provider value={value}>{children}</GymContext.Provider>;

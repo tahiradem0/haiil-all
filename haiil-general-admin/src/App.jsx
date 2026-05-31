@@ -20,7 +20,9 @@ import Login from './pages/Login';
 import GlobalActionModal from './components/GlobalActionModal';
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => {
+    return localStorage.getItem('haiil_admin_auth') === 'true';
+  });
   const [theme, setTheme] = useState('light');
   const [activePage, setActivePage] = useState('Dashboard');
   const [prevPage, setPrevPage] = useState('Dashboard');
@@ -52,14 +54,24 @@ function App() {
     }
   };
 
+  const handleLogin = () => {
+    localStorage.setItem('haiil_admin_auth', 'true');
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('haiil_admin_auth');
+    setIsAuthenticated(false);
+  };
+
   if (!isAuthenticated) {
-    return <Login onLogin={() => setIsAuthenticated(true)} />;
+    return <Login onLogin={handleLogin} />;
   }
 
   return (
     <div className="app-container">
       <GlobalActionModal />
-      <Sidebar theme={theme} setTheme={setTheme} activePage={activePage} setActivePage={setActivePage} />
+      <Sidebar theme={theme} setTheme={setTheme} activePage={activePage} setActivePage={setActivePage} onLogout={handleLogout} />
       <div className="main-content">
         <Header
           activePage={activePage}

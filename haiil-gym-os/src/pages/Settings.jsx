@@ -1,27 +1,117 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Save, Building, Key, CreditCard, Wifi, WifiOff, Download, Shield, ExternalLink } from 'lucide-react';
+import { Save, Building, Key, CreditCard, Wifi, WifiOff, Download, Shield, ExternalLink, Dumbbell, Plus, Trash2, Edit2 } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 
 const Settings = () => {
-  const { gymProfile, updateGymProfile } = useGym();
+  const { gymProfile, updateGymProfile, fetchGymCapacity, adminId, subscriptionPlans, addPlan, updatePlan, deletePlan } = useGym();
   const [activeSection, setActiveSection] = useState('profile');
   const [showChapaModal, setShowChapaModal] = useState(false);
   const [chapaLoading, setChapaLoading] = useState(false);
 
   // Profile form state
   const [profileForm, setProfileForm] = useState({
-    name: gymProfile.name,
-    phone: gymProfile.phone,
-    address: gymProfile.address,
-    openingTime: gymProfile.openingTime,
-    closingTime: gymProfile.closingTime,
-    maxCapacity: gymProfile.maxCapacity,
+    name: gymProfile.name || '',
+    phone: gymProfile.phone || '',
+    address: gymProfile.address || '',
+    openingTime: gymProfile.openingTime || '06:00',
+    closingTime: gymProfile.closingTime || '22:00',
+    maxCapacity: gymProfile.maxCapacity || 80,
   });
 
-  const handleSaveProfile = () => {
-    updateGymProfile(profileForm);
-    toast.success('Profile saved!');
+  const hasInitialized = React.useRef(false);
+
+  React.useEffect(() => {
+    if (gymProfile && !hasInitialized.current) {
+      hasInitialized.current = true;
+      setProfileForm({
+        name: gymProfile.name || '',
+        phone: gymProfile.phone || '',
+        address: gymProfile.address || '',
+        openingTime: gymProfile.openingTime || '06:00',
+        closingTime: gymProfile.closingTime || '22:00',
+        maxCapacity: gymProfile.maxCapacity || 80,
+      });
+    }
+  }, [gymProfile]);
+
+  // Plans form state
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [showAddPlanForm, setShowAddPlanForm] = useState(false);
+  const [planForm, setPlanForm] = useState({
+    name: '',
+    price: '',
+    currency: 'ETB',
+    duration: '1 Month',
+    features: '',
+  });
+
+  const handleSaveProfile = async () => {
+    try {
+      const success = await updateGymProfile(profileForm);
+      if (success) {
+        toast.success('General Profile saved successfully to database!');
+        if (fetchGymCapacity) fetchGymCapacity();
+      } else {
+        throw new Error('Backend sync failed');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to sync profile settings with database.');
+    }
+  };
+
+  const handleSavePlan = async () => {
+    if (!planForm.name || !planForm.price) {
+      toast.error('Plan name and price are required.');
+      return;
+    }
+
+    const payload = {
+      name: planForm.name,
+      price: parseFloat(planForm.price) || 0,
+      currency: planForm.currency,
+      duration: planForm.duration,
+      features: planForm.features ? planForm.features.split(',').map(f => f.trim()).filter(Boolean) : [],
+    };
+
+    if (editingPlan) {
+      const success = await updatePlan(editingPlan.id, payload);
+      if (success) {
+        toast.success(`Plan "${planForm.name}" updated successfully!`);
+        setEditingPlan(null);
+      } else {
+        toast.error('Failed to update plan');
+      }
+    } else {
+      const success = await addPlan(payload);
+      if (success) {
+        toast.success(`Plan "${planForm.name}" created successfully!`);
+        setShowAddPlanForm(false);
+      } else {
+        toast.error('Failed to create plan');
+      }
+    }
+  };
+
+  const handleTogglePlanActive = async (plan) => {
+    const success = await updatePlan(plan.id, { active: !plan.active });
+    if (success) {
+      toast.success(`Plan "${plan.name}" ${!plan.active ? 'activated' : 'deactivated'}!`);
+    } else {
+      toast.error('Failed to update plan status');
+    }
+  };
+
+  const handleDeletePlan = async (planId) => {
+    if (window.confirm('Are you sure you want to permanently delete this plan?')) {
+      const success = await deletePlan(planId);
+      if (success) {
+        toast.success('Plan deleted successfully!');
+      } else {
+        toast.error('Failed to delete plan');
+      }
+    }
   };
 
   const handleChapaPayment = () => {
@@ -37,6 +127,7 @@ const Settings = () => {
 
   const sections = [
     { id: 'profile', label: 'General Profile', icon: Building, desc: 'Gym name, location, and hours', color: 'var(--primary-light)', bg: 'var(--primary-faint)' },
+    { id: 'plans', label: 'Membership Plans', icon: Dumbbell, desc: 'Configure membership pricing & terms', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.1)' },
     { id: 'hardware', label: 'Smart Door Hardware', icon: Key, desc: 'Device status and firmware', color: 'var(--success)', bg: 'rgba(16, 185, 129, 0.1)' },
     { id: 'subscription', label: 'Haiil Subscription', icon: CreditCard, desc: 'Your Haiil OS plan and invoices', color: 'var(--warning)', bg: 'rgba(245, 158, 11, 0.1)' },
   ];
@@ -108,6 +199,185 @@ const Settings = () => {
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '24px' }}>
                 <button className="btn btn-primary" onClick={handleSaveProfile}><Save size={16} /> Save Changes</button>
+              </div>
+            </div>
+          )}
+
+          {/* Membership Plans */}
+          {activeSection === 'plans' && (
+            <div className="card glass-panel" style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h2 style={{ fontSize: '18px', fontWeight: 700 }}>Membership Plans</h2>
+                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Manage your gym house subscription plan offers.</p>
+                </div>
+                {!showAddPlanForm && !editingPlan && (
+                  <button className="btn btn-primary" onClick={() => {
+                    setPlanForm({ name: '', price: '', currency: 'ETB', duration: '1 Month', features: '' });
+                    setShowAddPlanForm(true);
+                  }}>
+                    <Plus size={16} /> Add New Plan
+                  </button>
+                )}
+              </div>
+
+              {/* Add/Edit Plan Form */}
+              {(showAddPlanForm || editingPlan) && (
+                <div style={{ background: 'var(--bg-main)', padding: '20px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: 700 }}>
+                    {editingPlan ? `Edit Subscription Plan: ${editingPlan.name}` : 'Create a New Plan'}
+                  </h3>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                    <div className="form-group">
+                      <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>Plan Name *</label>
+                      <input 
+                        type="text" 
+                        className="input-field" 
+                        placeholder="e.g. Basic, Premium, Annual VIP" 
+                        value={planForm.name} 
+                        onChange={(e) => setPlanForm({ ...planForm, name: e.target.value })} 
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>Price (ETB) *</label>
+                      <input 
+                        type="number" 
+                        className="input-field" 
+                        placeholder="e.g. 2000" 
+                        value={planForm.price} 
+                        onChange={(e) => setPlanForm({ ...planForm, price: e.target.value })} 
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>Duration *</label>
+                      <select 
+                        className="input-field" 
+                        value={planForm.duration} 
+                        onChange={(e) => setPlanForm({ ...planForm, duration: e.target.value })}
+                        style={{ height: '42px' }}
+                      >
+                        <option value="1 Month">1 Month</option>
+                        <option value="3 Months">3 Months</option>
+                        <option value="6 Months">6 Months</option>
+                        <option value="12 Months">12 Months</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>Features (comma-separated)</label>
+                      <input 
+                        type="text" 
+                        className="input-field" 
+                        placeholder="e.g. Gym access, Free Locker, Group class" 
+                        value={planForm.features} 
+                        onChange={(e) => setPlanForm({ ...planForm, features: e.target.value })} 
+                      />
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '8px' }}>
+                    <button className="btn btn-secondary" onClick={() => {
+                      setShowAddPlanForm(false);
+                      setEditingPlan(null);
+                    }}>Cancel</button>
+                    <button className="btn btn-primary" onClick={handleSavePlan}>
+                      <Save size={16} /> {editingPlan ? 'Save Changes' : 'Create Plan'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Plans List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {subscriptionPlans.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-secondary)' }}>
+                    No membership plans configured. Add a plan to start.
+                  </div>
+                ) : (
+                  subscriptionPlans.map((plan) => (
+                    <div 
+                      key={plan.id} 
+                      style={{ 
+                        display: 'flex', 
+                        justifyContent: 'space-between', 
+                        alignItems: 'center', 
+                        padding: '20px', 
+                        background: plan.active ? 'var(--bg-card)' : 'rgba(0,0,0,0.02)', 
+                        border: '1px solid var(--border-color)', 
+                        borderRadius: 'var(--radius-md)',
+                        opacity: plan.active ? 1 : 0.75,
+                        transition: 'all 0.2s ease'
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <h3 style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>{plan.name}</h3>
+                          <span className="badge badge-primary" style={{ fontSize: '11px' }}>{plan.duration}</span>
+                          {!plan.active && <span className="badge badge-warning" style={{ fontSize: '11px' }}>Inactive</span>}
+                        </div>
+                        <h2 style={{ fontSize: '24px', fontWeight: 800, margin: 0, color: 'var(--primary-light)' }}>
+                          {plan.price} <span style={{ fontSize: '14px', fontWeight: 500 }}>{plan.currency}</span>
+                        </h2>
+                        {plan.features && plan.features.length > 0 && (
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+                            {plan.features.map((feat, idx) => (
+                              <span 
+                                key={idx} 
+                                style={{ 
+                                  fontSize: '11px', 
+                                  padding: '2px 8px', 
+                                  background: 'var(--bg-hover)', 
+                                  border: '1px solid var(--border-color)', 
+                                  borderRadius: '4px',
+                                  color: 'var(--text-secondary)',
+                                  fontWeight: 500
+                                }}
+                              >
+                                {feat}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button 
+                          className="btn btn-secondary" 
+                          style={{ padding: '6px 12px', fontSize: '13px' }} 
+                          onClick={() => {
+                            setEditingPlan(plan);
+                            setPlanForm({
+                              name: plan.name,
+                              price: plan.price.toString(),
+                              currency: plan.currency,
+                              duration: plan.duration,
+                              features: (plan.features || []).join(', '),
+                            });
+                            setShowAddPlanForm(false);
+                          }}
+                        >
+                          <Edit2 size={14} /> Edit
+                        </button>
+                        <button 
+                          className="btn btn-secondary" 
+                          style={{ 
+                            padding: '6px 12px', 
+                            fontSize: '13px', 
+                            color: plan.active ? 'var(--warning)' : 'var(--success)',
+                            borderColor: plan.active ? 'rgba(245, 158, 11, 0.3)' : 'rgba(16, 185, 129, 0.3)'
+                          }} 
+                          onClick={() => handleTogglePlanActive(plan)}
+                        >
+                          {plan.active ? 'Deactivate' : 'Activate'}
+                        </button>
+                        <button 
+                          className="btn btn-secondary" 
+                          style={{ padding: '6px 12px', fontSize: '13px', color: 'var(--danger)', borderColor: 'rgba(239, 68, 68, 0.3)' }} 
+                          onClick={() => handleDeletePlan(plan.id)}
+                        >
+                          <Trash2 size={14} /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}

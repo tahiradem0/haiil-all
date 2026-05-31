@@ -22,7 +22,7 @@ const navItems = [
 ];
 
 const Layout = () => {
-  const { searchIndex, doorState, setDoorState, doorCountdown, setDoorCountdown, addLiveLog, gymProfile } = useGym();
+  const { searchIndex, doorState, setDoorState, doorCountdown, setDoorCountdown, addLiveLog, gymProfile, fetchRealMembers, adminId, subscriptionPlans } = useGym();
   const [showOmniMenu, setShowOmniMenu] = useState(false);
   const [showAddMember, setShowAddMember] = useState(false);
   const [showDoorMenu, setShowDoorMenu] = useState(false);
@@ -130,6 +130,14 @@ const Layout = () => {
         </nav>
 
         <div className="sidebar-footer">
+          <a href="/market-place/" className="nav-link" style={{ color: 'var(--primary-color)' }}>
+            <Store size={18} strokeWidth={2.5} />
+            <span>Marketplace</span>
+          </a>
+          <a href="/" className="nav-link" style={{ color: 'var(--text-secondary)' }}>
+            <LayoutDashboard size={18} strokeWidth={2.5} />
+            <span>Main Website</span>
+          </a>
           <NavLink to="/settings" className={({isActive}) => `nav-link ${isActive ? 'active' : ''}`}>
             <Settings size={18} strokeWidth={2.5} />
             <span>Settings</span>
@@ -254,40 +262,178 @@ const Layout = () => {
 
       {/* Global Add Member Modal */}
       {showAddMember && (
-        <div className="modal-overlay" onClick={() => setShowAddMember(false)}>
-          <div className="modal-content" style={{ width: '500px' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '20px', fontWeight: 800 }}>Quick Add Member</h2>
-              <button className="icon-btn" onClick={() => setShowAddMember(false)} style={{ border: 'none', boxShadow: 'none', width: 32, height: 32 }}><X size={16} /></button>
-            </div>
-            
-            <div style={{ display: 'flex', gap: '24px', marginBottom: '24px' }}>
-              <div style={{ flex: 1 }}>
-                <div className="form-group">
-                  <label>Full Name</label>
-                  <input type="text" className="input-field" placeholder="e.g. Abebe Kebede" />
-                </div>
-                <div className="form-group">
-                  <label>Phone Number</label>
-                  <input type="tel" className="input-field" placeholder="+251 9XX XXX XXX" />
-                </div>
-                <div className="form-group">
-                  <label>Email (Optional)</label>
-                  <input type="email" className="input-field" placeholder="member@mail.com" />
-                </div>
+        <AddMemberModal 
+          adminId={adminId}
+          subscriptionPlans={subscriptionPlans}
+          onClose={() => setShowAddMember(false)} 
+          onAddSuccess={fetchRealMembers}
+        />
+      )}
+    </div>
+  );
+};
+
+const AddMemberModal = ({ adminId, subscriptionPlans, onClose, onAddSuccess }) => {
+  const activePlans = subscriptionPlans?.filter(p => p.active) || [];
+  const [formData, setFormData] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    plan: '',
+    duration: 1
+  });
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (activePlans.length > 0 && !formData.plan) {
+      setFormData(prev => ({ ...prev, plan: activePlans[0].id }));
+    }
+  }, [activePlans, formData.plan]);
+
+  const handleSubmit = async () => {
+    if (!formData.name || !formData.phone) {
+      toast.error('Name and Phone are required');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const selectedPlan = activePlans.find(p => p.id === formData.plan);
+      const planName = selectedPlan ? selectedPlan.name : 'Basic';
+
+      const response = await fetch('http://localhost:4000/members/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gymId: adminId || 'mock-gym-id',
+          name: formData.name,
+          phone: formData.phone,
+          email: formData.email || undefined,
+          plan: planName,
+          duration: Number(formData.duration)
+        })
+      });
+
+      if (!response.ok) throw new Error('Failed to add member');
+      
+      toast.success('Member added successfully! They can now log in to the app.');
+      if (onAddSuccess) onAddSuccess();
+      onClose();
+    } catch (error) {
+      console.error(error);
+      toast.error('An error occurred. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content" style={{ width: '640px', padding: '32px' }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div>
+            <h2 style={{ fontSize: '18px', fontWeight: 800 }}>Quick Add Member</h2>
+            <p style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '2px' }}>Enter manual subscription details below.</p>
+          </div>
+          <button className="icon-btn" onClick={onClose} style={{ border: 'none', boxShadow: 'none', width: 32, height: 32 }}><X size={16} /></button>
+        </div>
+        
+        <div style={{ display: 'flex', gap: '24px', marginBottom: '20px' }}>
+          {/* Left Column: Form Inputs */}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Horizontal Row 1: Name & Phone */}
+            <div style={{ display: 'flex', gap: '16px' }}>
+              <div className="form-group" style={{ flex: 1 }}>
+                <label>Full Name *</label>
+                <input type="text" className="input-field" placeholder="e.g. Abebe Kebede" 
+                  value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
               </div>
-              <div style={{ width: '140px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-hover)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
-                <QrCode size={80} color="var(--primary-color)" style={{ marginBottom: '8px' }} />
-                <p style={{ fontSize: '11px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: 600 }}>Scan to install<br/>Haiil App</p>
+              <div className="form-group" style={{ flex: 1 }}>
+                <label>Phone Number *</label>
+                <input type="tel" className="input-field" placeholder="+251 9XX XXX XXX" 
+                  value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
               </div>
             </div>
 
-            <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => { toast.success('Verification code sent to Haiil user app!'); setShowAddMember(false); }}>
-              Send Verification Code
-            </button>
+            {/* Horizontal Row 2: Email & Plan Dropdown */}
+            <div style={{ display: 'flex', gap: '16px' }}>
+              <div className="form-group" style={{ flex: 1.2 }}>
+                <label>Email (Optional)</label>
+                <input type="email" className="input-field" placeholder="member@mail.com" 
+                  value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+              </div>
+              <div className="form-group" style={{ flex: 1 }}>
+                <label>Membership Plan *</label>
+                <select className="input-field" value={formData.plan} onChange={e => setFormData({ ...formData, plan: e.target.value })} disabled={loading}>
+                  <option value="">Select plan...</option>
+                  {activePlans.map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.price.toLocaleString()} {p.currency})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Numeric Duration Input */}
+            <div className="form-group">
+              <label>Duration (1 - 12 Months) *</label>
+              <input 
+                type="number" 
+                className="input-field" 
+                min="1" 
+                max="12" 
+                value={formData.duration} 
+                onChange={e => {
+                  let val = parseInt(e.target.value, 10);
+                  if (isNaN(val)) val = '';
+                  else if (val < 1) val = 1;
+                  else if (val > 12) val = 12;
+                  setFormData({ ...formData, duration: val });
+                }} 
+                disabled={loading}
+              />
+            </div>
+
+            {/* Dynamic Billing Calculator */}
+            {(() => {
+              const selectedPlan = activePlans.find(p => p.id === formData.plan);
+              if (!selectedPlan) return null;
+              const months = parseInt(formData.duration, 10) || 1;
+              const total = selectedPlan.price * months;
+              return (
+                <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-color)', padding: '16px', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <p style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Billing Summary</p>
+                    <p style={{ fontSize: '13px', fontWeight: 700, marginTop: '2px', color: 'var(--text-primary)' }}>
+                      {selectedPlan.name} Plan &times; {months} Month{months > 1 ? 's' : ''}
+                    </p>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {selectedPlan.price.toLocaleString()} {selectedPlan.currency}/mo
+                    </p>
+                    <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary-light)', marginTop: '2px' }}>
+                      {total.toLocaleString()} {selectedPlan.currency}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Right Column: Visible QR Code Panel */}
+          <div style={{ width: '160px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-hover)', padding: '20px', borderRadius: '16px', border: '1px solid var(--border-color)', height: 'fit-content', alignSelf: 'flex-start', marginTop: '4px' }}>
+            <QrCode size={96} color="var(--primary-color)" style={{ marginBottom: '12px' }} />
+            <p style={{ fontSize: '12px', textAlign: 'center', color: 'var(--text-primary)', fontWeight: 700, margin: '0 0 4px 0' }}>Scan QR Code</p>
+            <p style={{ fontSize: '10px', textAlign: 'center', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>To install Haiil App & register instantly</p>
           </div>
         </div>
-      )}
+
+        <button className="btn btn-primary" style={{ width: '100%', height: '48px', fontSize: '14px', fontWeight: 700, borderRadius: '12px', marginTop: '8px' }} onClick={handleSubmit} disabled={loading}>
+          {loading ? 'Adding Member...' : 'Complete & Register Member'}
+        </button>
+      </div>
     </div>
   );
 };

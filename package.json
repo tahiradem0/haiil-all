@@ -1,0 +1,17 @@
+{
+  "name": "haiil-ecosystem",
+  "version": "1.0.0",
+  "description": "Haiil Gym Management Monorepo Unified Orchestrator",
+  "private": true,
+  "scripts": {
+    "dev:proxy": "npm --prefix haiil-proxy run dev",
+    "dev:backend": "npm --prefix haiil-backend run dev",
+    "dev:admin": "concurrently --kill-others -n \"proxy,gen-admin,nut-cli,exe-cli,nut-srv,exe-srv\" -c \"cyan,magenta,yellow,blue,green,gray\" \"npm --prefix haiil-proxy run dev:admin\" \"npm --prefix haiil-general-admin run dev\" \"npm --prefix haiil-nutrition-admin/client run dev\" \"npm --prefix haiil-exercise-admin/client run dev\" \"npm --prefix haiil-nutrition-admin run server\" \"npm --prefix haiil-exercise-admin run server\"",
+    "dev:user": "concurrently --kill-others -n \"proxy,market,gym-os\" -c \"cyan,magenta,yellow\" \"npm --prefix haiil-proxy run dev:public\" \"npm --prefix haiil-market-place run dev\" \"npm --prefix haiil-gym-os run dev\"",
+    "dev:user:full": "concurrently --kill-others -n \"proxy,market,gym-os,backend\" -c \"cyan,magenta,yellow,blue\" \"npm --prefix haiil-proxy run dev:public\" \"npm --prefix haiil-market-place run dev\" \"npm --prefix haiil-gym-os run dev\" \"npm --prefix haiil-backend run dev\"",
+    "dev:all": "concurrently --kill-others -n \"proxy,gen-admin,nut-cli,exe-cli,nut-srv,exe-srv,market,gym-os,backend\" -c \"cyan,magenta,yellow,blue,green,gray,red,white,blue\" \"npm --prefix haiil-proxy run dev\" \"npm --prefix haiil-general-admin run dev\" \"npm --prefix haiil-nutrition-admin/client run dev\" \"npm --prefix haiil-exercise-admin/client run dev\" \"npm --prefix haiil-nutrition-admin run server\" \"npm --prefix haiil-exercise-admin run server\" \"npm --prefix haiil-market-place run dev\" \"npm --prefix haiil-gym-os run dev\" \"npm --prefix haiil-backend run dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

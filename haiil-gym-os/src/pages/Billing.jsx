@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { Download, Plus, Edit3, Trash2, X, ToggleLeft, ToggleRight, Banknote, CheckSquare, Square } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 
 const Billing = () => {
-  const { transactions, subscriptionPlans, addPlan, updatePlan, deletePlan, addTransaction, members } = useGym();
+  const { transactions, fetchRealTransactions, subscriptionPlans, addPlan, updatePlan, deletePlan, addTransaction, members } = useGym();
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
   const [planForm, setPlanForm] = useState({ name: '', price: '', duration: '1 Month', features: '' });
@@ -12,6 +12,16 @@ const Billing = () => {
   // Record Payment state
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [payForm, setPayForm] = useState({ memberName: '', phone: '', planId: '', months: '1', amount: '', cashReceived: false });
+
+  // Auto-refresh transactions every 10 seconds to catch mobile app payments
+  useEffect(() => {
+    if (fetchRealTransactions) {
+      const interval = setInterval(() => {
+        fetchRealTransactions();
+      }, 10000);
+      return () => clearInterval(interval);
+    }
+  }, [fetchRealTransactions]);
 
   const openNewPlan = () => {
     setEditingPlan(null);
@@ -62,6 +72,8 @@ const Billing = () => {
       month: monthKey,
       status: 'Success',
       method: 'Cash',
+      planId: payForm.planId,
+      months: months
     });
     toast.success(`Payment of ${parseInt(payForm.amount, 10).toLocaleString()} ETB recorded for ${payForm.memberName}!`);
     setPayForm({ memberName: '', phone: '', planId: '', months: '1', amount: '', cashReceived: false });
@@ -122,7 +134,7 @@ const Billing = () => {
           <tbody>
             {transactions.map((trx) => (
               <tr key={trx.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                <td style={{ padding: '16px 20px', color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '12px' }}>{trx.id}</td>
+                <td style={{ padding: '16px 20px', color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '12px' }}>{trx.id?.substring(0, 8)}…</td>
                 <td>
                   <div>
                     <p style={{ fontWeight: 600, fontSize: '13px' }}>{trx.member}</p>
@@ -134,7 +146,7 @@ const Billing = () => {
                 <td style={{ fontWeight: 700, color: 'var(--success)' }}>{typeof trx.amount === 'number' ? trx.amount.toLocaleString() : trx.amount} ETB</td>
                 <td style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>{trx.date}</td>
                 <td>
-                  <span className={`badge ${trx.method === 'Cash' ? 'badge-warning' : 'badge-success'}`} style={{ fontSize: '10px' }}>{trx.method || '—'}</span>
+                  <span className={`badge ${trx.method === 'Cash' ? 'badge-warning' : trx.method === 'Chapa' ? 'badge-primary' : 'badge-success'}`} style={{ fontSize: '10px' }}>{trx.method || '—'}</span>
                 </td>
                 <td>
                   <span className={`badge ${trx.status === 'Success' ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: '10px' }}>{trx.status}</span>

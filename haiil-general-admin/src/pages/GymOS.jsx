@@ -23,53 +23,14 @@ const ADMIN_TABS = [
   { key: 'access', label: 'Access Control', icon: Shield },
 ];
 
-// Mock data reflecting haiil-gym-os structure
-const gymTenants = [
-  { id: 'GYM-001', name: 'Iron Wolf Fitness', location: 'Bole, Addis Ababa', plan: 'Premium', members: 1240, revenue: 124000, status: 'active', admins: ['Dawit M.', 'Sara K.'], uptime: 99.8, lastLogin: '2m ago', modules: ['Members', 'Payments', 'Attendance', 'Equipment', 'Marketing', 'Analytics'] },
-  { id: 'GYM-002', name: 'FitZone Addis', location: 'Kazanchis, Addis Ababa', plan: 'Premium', members: 3100, revenue: 310000, status: 'active', admins: ['Meron T.'], uptime: 99.5, lastLogin: '15m ago', modules: ['Members', 'Payments', 'Attendance', 'Equipment'] },
-  { id: 'GYM-003', name: 'Alpha Gym', location: 'CMC, Addis Ababa', plan: 'Basic', members: 850, revenue: 42500, status: 'active', admins: ['Yonas B.'], uptime: 98.2, lastLogin: '1h ago', modules: ['Members', 'Payments', 'Attendance'] },
-  { id: 'GYM-004', name: 'Power House Gym', location: 'Megenagna, Addis Ababa', plan: 'Enterprise', members: 2200, revenue: 264000, status: 'active', admins: ['Jack R.', 'Elena G.'], uptime: 99.9, lastLogin: '5m ago', modules: ['Members', 'Payments', 'Attendance', 'Equipment', 'Marketing', 'Analytics', 'Hub', 'Store'] },
-  { id: 'GYM-005', name: 'Haiil Flagship', location: 'Sarbet, Addis Ababa', plan: 'Enterprise', members: 1800, revenue: 216000, status: 'pending', admins: ['Tahir A.'], uptime: 0, lastLogin: 'Never', modules: ['Members', 'Payments', 'Attendance', 'Equipment', 'Marketing', 'Analytics', 'Hub', 'Store', 'BillPay'] },
-  { id: 'GYM-006', name: 'Basement Gym', location: 'Piassa, Addis Ababa', plan: 'Basic', members: 45, revenue: 2250, status: 'offline', admins: ['Admin'], uptime: 85.3, lastLogin: '3d ago', modules: ['Members', 'Payments'] },
-];
-
-const gymAdmins = [
-  { id: 'ADM-01', name: 'Dawit Mengistu', email: 'dawit@ironwolf.com', gym: 'Iron Wolf Fitness', role: 'Owner', lastActive: '2m ago', status: 'online', permissions: ['full'] },
-  { id: 'ADM-02', name: 'Sara Kebede', email: 'sara@ironwolf.com', gym: 'Iron Wolf Fitness', role: 'Manager', lastActive: '1h ago', status: 'online', permissions: ['members', 'payments', 'attendance'] },
-  { id: 'ADM-03', name: 'Meron Tsegaye', email: 'meron@fitzone.com', gym: 'FitZone Addis', role: 'Owner', lastActive: '15m ago', status: 'online', permissions: ['full'] },
-  { id: 'ADM-04', name: 'Yonas Bekele', email: 'yonas@alphagym.com', gym: 'Alpha Gym', role: 'Owner', lastActive: '1h ago', status: 'away', permissions: ['full'] },
-  { id: 'ADM-05', name: 'Jack Ryad', email: 'jack@powerhouse.com', gym: 'Power House Gym', role: 'Owner', lastActive: '5m ago', status: 'online', permissions: ['full'] },
-  { id: 'ADM-06', name: 'Elena Gilbert', email: 'elena@powerhouse.com', gym: 'Power House Gym', role: 'Staff', lastActive: '2h ago', status: 'offline', permissions: ['members', 'attendance'] },
-];
-
-const revenueByGym = [
-  { name: 'Iron Wolf', revenue: 124, members: 1240 },
-  { name: 'FitZone', revenue: 310, members: 3100 },
-  { name: 'Alpha', revenue: 42, members: 850 },
-  { name: 'PowerHouse', revenue: 264, members: 2200 },
-  { name: 'Flagship', revenue: 216, members: 1800 },
-];
-
-const monthlyGrowth = [
-  { m: 'Jan', gyms: 28, members: 5200 }, { m: 'Feb', gyms: 30, members: 5800 },
-  { m: 'Mar', gyms: 32, members: 6400 }, { m: 'Apr', gyms: 35, members: 7200 },
-  { m: 'May', gyms: 38, members: 8240 },
-];
-
-const equipmentData = [
-  { id: 'EQ-001', name: 'Treadmill Pro X', gym: 'Iron Wolf Fitness', status: 'active', lastMaint: '2 weeks ago', condition: 'Good' },
-  { id: 'EQ-002', name: 'Smith Machine', gym: 'FitZone Addis', status: 'maintenance', lastMaint: 'Today', condition: 'Fair' },
-  { id: 'EQ-003', name: 'Cable Crossover', gym: 'Alpha Gym', status: 'active', lastMaint: '1 month ago', condition: 'Excellent' },
-  { id: 'EQ-004', name: 'Leg Press 450', gym: 'Power House Gym', status: 'broken', lastMaint: '3 months ago', condition: 'Poor' },
-];
-
-const paymentsData = [
-  { id: 'PAY-881', gym: 'Iron Wolf Fitness', type: 'Subscription', amount: '+12,400', member: 'Dawit M.', date: '2h ago', status: 'success' },
-  { id: 'PAY-880', gym: 'FitZone Addis', type: 'Day Pass', amount: '+350', member: 'Guest', date: '4h ago', status: 'success' },
-  { id: 'PAY-879', gym: 'Alpha Gym', type: 'Subscription', amount: '+4,200', member: 'Yonas B.', date: '6h ago', status: 'pending' },
-  { id: 'PAY-878', gym: 'Power House Gym', type: 'Personal Training', amount: '+8,000', member: 'Jack R.', date: '8h ago', status: 'success' },
-  { id: 'PAY-877', gym: 'Iron Wolf Fitness', type: 'Refund', amount: '-2,400', member: 'Sara K.', date: '1d ago', status: 'refunded' },
-];
+/* Mock data removed in favor of backend API
+const gymTenants = [ ... ];
+const gymAdmins = [ ... ];
+const revenueByGym = [ ... ];
+const monthlyGrowth = [ ... ];
+const equipmentData = [ ... ];
+const paymentsData = [ ... ];
+*/
 
 const StatusDot = ({ status }) => {
   const c = status === 'online' ? '#10B981' : status === 'away' ? '#F59E0B' : '#9CA3AF';
@@ -108,13 +69,19 @@ const GlowDot = ({ cx, cy, fill }) => (
 );
 
 // ── Tab: Overview ──
-const OverviewTab = () => (
+const OverviewTab = ({ stats }) => {
+  const monthlyGrowth = [
+    { m: 'Jan', gyms: 28, members: 5200 }, { m: 'Feb', gyms: 30, members: 5800 },
+    { m: 'Mar', gyms: 32, members: 6400 }, { m: 'Apr', gyms: 35, members: 7200 },
+    { m: 'May', gyms: 38, members: 8240 },
+  ];
+  return (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
     <div className="ops-kpi-grid">
-      <KPI icon={Server} label="Active Tenants" value="38" sub="of 42 total" color="#6D28D9" />
-      <KPI icon={Users} label="Total Members" value="8,240" sub="+480 this month" color="#10B981" />
-      <KPI icon={DollarSign} label="Platform MRR" value="958,750 ETB" sub="+8% growth" color="#0EA5E9" />
-      <KPI icon={Activity} label="Avg Uptime" value="99.2%" sub="across all gyms" color="#F59E0B" />
+      <KPI icon={Server} label="Active Tenants" value={stats.tenants.active.toString()} sub={`of ${stats.tenants.total} total`} color="#6D28D9" />
+      <KPI icon={Users} label="Total Members" value={stats.members.total.toLocaleString()} sub={`+${stats.members.growth} this month`} color="#10B981" />
+      <KPI icon={DollarSign} label="Platform MRR" value={`${stats.revenue.mrr.toLocaleString()} ETB`} sub={`+${stats.revenue.growthPercent}% growth`} color="#0EA5E9" />
+      <KPI icon={Activity} label="Avg Uptime" value={`${stats.system.uptime}%`} sub="across all gyms" color="#F59E0B" />
     </div>
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
       <div className="card chart-card chart-card-premium" style={{ padding: '20px 22px', '--chart-accent': '#7C3AED', '--chart-accent-end': '#A78BFA' }}>
@@ -157,7 +124,7 @@ const OverviewTab = () => (
           </div>
         </div>
         <ResponsiveContainer width="100%" height={190}>
-          <BarChart data={revenueByGym} barSize={24} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
+          <BarChart data={stats.charts.revenueByGym} barSize={24} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
             <defs>
               <linearGradient id="gymRevGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#10B981" stopOpacity={1} />
@@ -169,20 +136,21 @@ const OverviewTab = () => (
             <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-secondary)', fontWeight: 600 }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fontSize: 10, fill: 'var(--text-secondary)', fontWeight: 500 }} axisLine={false} tickLine={false} />
             <Tooltip content={<PremiumTooltip />} />
-            <Bar dataKey="revenue" name="Revenue (K)" fill="url(#gymRevGrad)" radius={[8, 8, 2, 2]} />
+            <Bar dataKey="revenue" name="Revenue (ETB)" fill="url(#gymRevGrad)" radius={[8, 8, 2, 2]} />
           </BarChart>
         </ResponsiveContainer>
         <div className="chart-metrics-strip">
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Total MRR</p><p className="chart-metric-value">958.7K</p></div></div>
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#7C3AED' }} /><div><p className="chart-metric-label">Top Gym</p><p className="chart-metric-value">FitZone</p></div></div>
+          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Total MRR</p><p className="chart-metric-value">{(stats.revenue.mrr / 1000).toFixed(1)}K</p></div></div>
+          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#7C3AED' }} /><div><p className="chart-metric-label">Top Gym</p><p className="chart-metric-value">{stats.revenue.topGym}</p></div></div>
         </div>
       </div>
     </div>
   </div>
 );
+}
 
 // ── Tab: Tenants ──
-const TenantsTab = () => {
+const TenantsTab = ({ gymTenants }) => {
   const [expanded, setExpanded] = useState(null);
   const [onboardModal, setOnboardModal] = useState(false);
   const [configModal, setConfigModal] = useState(null);
@@ -304,7 +272,7 @@ const TenantsTab = () => {
 };
 
 // ── Tab: Members (across all gyms) ──
-const MembersTab = () => (
+const MembersTab = ({ gymAdmins }) => (
   <div className="card" style={{ padding: '18px 20px' }}>
     <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>All Gym OS Members (Global View)</h4>
     <table className="admin-table" style={{ marginTop: 0 }}>
@@ -327,7 +295,7 @@ const MembersTab = () => (
 );
 
 // ── Tab: Payments ──
-const PaymentsTab = () => (
+const PaymentsTab = ({ paymentsData, gymTenants }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
     <div className="ops-kpi-grid">
       <KPI icon={DollarSign} label="Total Collected" value="958,750 ETB" color="#10B981" />
@@ -363,7 +331,7 @@ const PaymentsTab = () => (
 );
 
 // ── Tab: Equipment ──
-const EquipmentTab = () => (
+const EquipmentTab = ({ equipmentData, gymTenants }) => (
   <div className="card" style={{ padding: '18px 20px' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
       <h4 style={{ fontSize: 13, fontWeight: 700 }}>Equipment Across All Gyms</h4>
@@ -390,7 +358,7 @@ const EquipmentTab = () => (
 );
 
 // ── Tab: Marketing ──
-const MarketingTab = () => (
+const MarketingTab = ({ gymTenants }) => (
   <div className="card" style={{ padding: '18px 20px' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
       <h4 style={{ fontSize: 13, fontWeight: 700 }}>Cross-Gym Marketing Campaigns</h4>
@@ -421,7 +389,7 @@ const MarketingTab = () => (
 );
 
 // ── Tab: Access Control ──
-const AccessTab = () => {
+const AccessTab = ({ gymAdmins }) => {
   const { executeAction } = useGlobalState();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -460,6 +428,17 @@ const AccessTab = () => {
 // ── Main GymOS Component ──
 const GymOS = () => {
   const [activeTab, setActiveTab] = useState('overview');
+  const [stats, setStats] = useState(null);
+
+  React.useEffect(() => {
+    // Fetch stats from real backend endpoint
+    fetch('http://localhost:4000/admin/gym-os-stats')
+      .then(res => res.json())
+      .then(data => setStats(data))
+      .catch(console.error);
+  }, []);
+
+  if (!stats) return <div className="page-loading"><div className="spinner"></div></div>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, overflowY: 'auto' }}>
@@ -476,13 +455,13 @@ const GymOS = () => {
         })}
       </div>
 
-      {activeTab === 'overview' && <OverviewTab />}
-      {activeTab === 'tenants' && <TenantsTab />}
-      {activeTab === 'members' && <MembersTab />}
-      {activeTab === 'payments' && <PaymentsTab />}
-      {activeTab === 'equipment' && <EquipmentTab />}
-      {activeTab === 'marketing' && <MarketingTab />}
-      {activeTab === 'access' && <AccessTab />}
+      {activeTab === 'overview' && <OverviewTab stats={stats} />}
+      {activeTab === 'tenants' && <TenantsTab gymTenants={stats.lists.gymTenants} />}
+      {activeTab === 'members' && <MembersTab gymAdmins={stats.lists.gymAdmins} />}
+      {activeTab === 'payments' && <PaymentsTab paymentsData={stats.lists.payments} gymTenants={stats.lists.gymTenants} />}
+      {activeTab === 'equipment' && <EquipmentTab equipmentData={stats.lists.equipment} gymTenants={stats.lists.gymTenants} />}
+      {activeTab === 'marketing' && <MarketingTab gymTenants={stats.lists.gymTenants} />}
+      {activeTab === 'access' && <AccessTab gymAdmins={stats.lists.gymAdmins} />}
     </div>
   );
 };

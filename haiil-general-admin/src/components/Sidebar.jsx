@@ -5,7 +5,7 @@ import {
   Cpu, Settings, Users, LogOut, Truck, DollarSign, Utensils, Award, Eye, Receipt
 } from 'lucide-react';
 
-const Sidebar = ({ theme, setTheme, activePage, setActivePage }) => {
+const Sidebar = ({ theme, setTheme, activePage, setActivePage, onLogout }) => {
   const navItems = [
     { name: 'Dashboard',    icon: <LayoutDashboard size={20} /> },
     { name: 'Gym OS',       icon: <Server size={20} />,       badge: '5' },
@@ -53,10 +53,31 @@ const Sidebar = ({ theme, setTheme, activePage, setActivePage }) => {
           </div>
         </div>
 
-        <div className="theme-toggle">
+        <div className="theme-toggle" style={{ marginBottom: 12 }}>
           <button className={`theme-btn ${theme === 'light' ? 'active' : ''}`} onClick={() => setTheme('light')}>Light</button>
           <button className={`theme-btn ${theme === 'dark'  ? 'active' : ''}`} onClick={() => setTheme('dark')}>Dark</button>
         </div>
+
+        <button 
+          onClick={onLogout}
+          style={{
+            width: '100%',
+            padding: '10px',
+            borderRadius: 12,
+            background: 'var(--bg-card)',
+            color: '#EF4444',
+            border: '1px solid var(--border-color)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer'
+          }}
+        >
+          <LogOut size={16} /> Logout
+        </button>
       </div>
     </div>
   );

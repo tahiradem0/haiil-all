@@ -173,16 +173,47 @@ export default function App() {
 
   const handleSplashDone = () => setAppState('auth');
   const handleOTPSent = (c) => { setContact(c); setAppState('otp'); };
-  const handleOTPVerified = () => setAppState('pinSetup');
-  const handlePinSet = () => setAppState('onboarding');
+  const handleOTPVerified = async () => {
+    await AsyncStorage.setItem('@haiil_user_contact', contact);
+    setAppState('pinSetup');
+  };
+  const handlePinSet = async (pin) => {
+    try {
+      const res = await fetch('http://localhost:4000/members/set-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact, pin })
+      });
+      if (!res.ok) throw new Error('Failed to set PIN');
+      setAppState('onboarding');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
 
-  const handleOnboarded = async () => {
-    try { await AsyncStorage.setItem('@haiil_auth_state', 'main'); } catch (e) { }
+  const handleOnboarded = async (data) => {
+    try {
+      const res = await fetch('http://localhost:4000/members/onboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact, profile: data })
+      });
+      if (!res.ok) {
+        throw new Error('Failed to save profile');
+      }
+      await AsyncStorage.setItem('@haiil_auth_state', 'main');
+      await AsyncStorage.setItem('@haiil_user_contact', contact);
+    } catch (e) {
+      console.error('Onboarding save error:', e);
+    }
     setAppState('main');
   };
 
   const handleLogout = async () => {
-    try { await AsyncStorage.removeItem('@haiil_auth_state'); } catch (e) { }
+    try { 
+      await AsyncStorage.removeItem('@haiil_auth_state'); 
+      await AsyncStorage.removeItem('@haiil_user_contact');
+    } catch (e) { }
     setAppState('auth');
   };
 

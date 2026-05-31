@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { GymProvider } from './context/GymContext';
 import Layout from './components/Layout';
@@ -11,12 +11,32 @@ import HaiilHub from './pages/HaiilHub';
 import Billing from './pages/Billing';
 import Marketing from './pages/Marketing';
 import Settings from './pages/Settings';
+import Login from './pages/Login';
+import Signup from './pages/Signup';
+import Payment from './pages/Payment';
+import PaymentSuccess from './pages/PaymentSuccess';
+import { useGym } from './context/GymContext';
 import './index.css';
+
+const AuthGuard = ({ children }) => {
+  const { isAuthenticated, hasPaid } = useGym();
+  const location = useLocation();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+  
+  if (!hasPaid && location.pathname !== '/payment' && location.pathname !== '/payment-success') {
+    return <Navigate to="/payment" replace />;
+  }
+
+  return children;
+};
 
 function App() {
   return (
     <GymProvider>
-    <BrowserRouter>
+    <BrowserRouter basename="/gym-os">
       <Toaster 
         position="top-center" 
         toastOptions={{
@@ -38,7 +58,12 @@ function App() {
         }} 
       />
       <Routes>
-        <Route path="/" element={<Layout />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/payment" element={<AuthGuard><Payment /></AuthGuard>} />
+        <Route path="/payment-success" element={<AuthGuard><PaymentSuccess /></AuthGuard>} />
+        
+        <Route path="/" element={<AuthGuard><Layout /></AuthGuard>}>
           <Route index element={<Dashboard />} />
           <Route path="members" element={<Members />} />
           <Route path="attendance" element={<Attendance />} />

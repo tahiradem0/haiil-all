@@ -24,6 +24,7 @@ export const GlobalProvider = ({ children }) => {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isAmharic, setIsAmharic] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [userContact, setUserContact] = useState('');
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -32,10 +33,12 @@ export const GlobalProvider = ({ children }) => {
         const dark = await AsyncStorage.getItem('@settings_dark_mode');
         const amharic = await AsyncStorage.getItem('@settings_amharic');
         const muted = await AsyncStorage.getItem('@settings_muted');
+        const contact = await AsyncStorage.getItem('@haiil_user_contact');
         
         if (dark !== null) setIsDarkMode(dark === 'true');
         if (amharic !== null) setIsAmharic(amharic === 'true');
         if (muted !== null) setIsMuted(muted === 'true');
+        if (contact !== null) setUserContact(contact);
       } catch (e) {
         console.warn('Failed to load settings', e);
       } finally {
@@ -60,6 +63,15 @@ export const GlobalProvider = ({ children }) => {
     await AsyncStorage.setItem('@settings_muted', String(value));
   };
 
+  const saveUserContact = async (contact) => {
+    setUserContact(contact);
+    if (contact) {
+      await AsyncStorage.setItem('@haiil_user_contact', contact);
+    } else {
+      await AsyncStorage.removeItem('@haiil_user_contact');
+    }
+  };
+
   const colors = isDarkMode ? DarkColors : LightColors;
 
   return (
@@ -71,6 +83,8 @@ export const GlobalProvider = ({ children }) => {
         toggleAmharic,
         isMuted,
         toggleMute,
+        userContact,
+        saveUserContact,
         colors,
       }}
     >

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
-  Animated, Modal, TextInput, LayoutAnimation, Platform, UIManager
+  Animated, Modal, TextInput, LayoutAnimation, Platform, UIManager, AppState
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -20,16 +20,42 @@ import { useNotification } from '../components/NotificationProvider';
 
 // ── Attendance Heat Map ────────────────────────────────────────────────────
 const HeatMap = () => {
-  const { colors } = useGlobalContext();
+  const { colors, userContact } = useGlobalContext();
   const st = getStyles(colors);
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const [monthIdx, setMonthIdx] = useState(new Date().getMonth());
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
 
-  const daysInMonth = new Date(new Date().getFullYear(), monthIdx + 1, 0).getDate();
-  // mock attendance for this month (simulating 70% attendance)
-  const monthData = Array.from({ length: daysInMonth }, (_, i) => ({
-    attended: Math.random() > 0.3
-  }));
+  useEffect(() => {
+    const fetchAttendance = async () => {
+      try {
+        let currentContact = userContact;
+        if (!currentContact) {
+          currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+        }
+        if (!currentContact) return;
+        const res = await fetch(`http://localhost:4000/members/attendance/${encodeURIComponent(currentContact)}`);
+        if (res.ok) {
+          const data = await res.json();
+          setAttendanceRecords(data.map(d => d.date)); // e.g., ["2026-05-31", ...]
+        }
+      } catch (err) {
+        console.error('Failed to fetch attendance', err);
+      }
+    };
+    fetchAttendance();
+  }, [userContact]);
+
+  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+  const monthData = Array.from({ length: daysInMonth }, (_, i) => {
+    const day = String(i + 1).padStart(2, '0');
+    const monthStr = String(monthIdx + 1).padStart(2, '0');
+    const dateStr = `${year}-${monthStr}-${day}`;
+    return {
+      attended: attendanceRecords.includes(dateStr)
+    };
+  });
 
   const nextMonth = () => setMonthIdx(m => (m + 1) % 12);
   const prevMonth = () => setMonthIdx(m => (m - 1 + 12) % 12);
@@ -123,11 +149,11 @@ const EditModal = ({ visible, user, onClose, onSave }) => {
   );
 };
 
-const PaymentModal = ({ visible, invoice, onClose }) => {
+const PaymentModal = ({ visible, invoice, onClose, onConfirm }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
-  const [method, setMethod] = useState('telebirr');
+  const [method, setMethod] = useState('chapa');
   const [step, setStep] = useState('select'); // select | details | otp | confirm | done
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
@@ -139,10 +165,7 @@ const PaymentModal = ({ visible, invoice, onClose }) => {
   }, [visible]);
 
   const methods = [
-    { id: 'telebirr', label: 'Telebirr', icon: 'mobile-alt', brandColor: '#10B981' },
-    { id: 'cbe', label: 'CBE Birr', icon: 'university', brandColor: '#3B82F6' },
     { id: 'chapa', label: 'Chapa', icon: 'credit-card', brandColor: '#8B5CF6' },
-    { id: 'cash', label: 'Cash', icon: 'money-bill-wave', brandColor: '#F59E0B' },
   ];
 
   if (!invoice) return null;
@@ -190,7 +213,7 @@ const PaymentModal = ({ visible, invoice, onClose }) => {
                   })}
                 </View>
 
-                <HaiilButton title={`Continue with ${selected?.label}`} onPress={() => setStep(method === 'cash' ? 'confirm' : 'details')} style={{ marginTop: Spacing.xxl }} />
+                <HaiilButton title={`Continue with ${selected?.label}`} onPress={() => setStep('confirm')} style={{ marginTop: Spacing.xxl }} />
               </ScrollView>
             )}
 
@@ -225,17 +248,20 @@ const PaymentModal = ({ visible, invoice, onClose }) => {
 
             {step === 'confirm' && (
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-                {[['Gym', MOCK_USER.gym.name], ['Period', invoice.month], ['Amount', `${invoice.amount} ETB`], ['Method', selected?.label]].map(([k, v]) => (
+                {[['Gym', invoice.gymName || MOCK_USER.gym.name], ['Period', invoice.month], ['Amount', `${invoice.amount} ETB`], ['Method', selected?.label]].map(([k, v]) => (
                   <View key={k} style={st.confirmRow}>
                     <Text style={st.confirmKey}>{k}</Text>
                     <Text style={[st.confirmVal, k === 'Amount' && { fontWeight: Typography.bold, fontSize: Typography.md }]}>{v}</Text>
                   </View>
                 ))}
                 <HaiilButton title="Confirm Payment ✓" onPress={() => {
-                  setStep('done');
-                  showNotification('Payment Successful', 'Your gym membership is active.', 'success');
+                  if (onConfirm) onConfirm(method);
+                  if (method !== 'chapa') {
+                    setStep('done');
+                    showNotification('Payment Successful', 'Your gym membership is active.', 'success');
+                  }
                 }} style={{ marginTop: Spacing.xl }} />
-                <HaiilButton title="Back" onPress={() => setStep(method === 'cash' ? 'select' : 'otp')} variant="ghost" style={{ marginTop: Spacing.sm }} />
+                <HaiilButton title="Back" onPress={() => setStep('select')} variant="ghost" style={{ marginTop: Spacing.sm }} />
               </ScrollView>
             )}
 
@@ -322,9 +348,10 @@ const WorkoutPlanModal = ({ visible, plan, onClose, onSave }) => {
 
 // ── PROFILE SCREEN ─────────────────────────────────────────────────────────
 export const ProfileScreen = ({ onLogout }) => {
-  const { colors } = useGlobalContext();
+  const { colors, userContact } = useGlobalContext();
   const st = getStyles(colors);
   const navigation = useNavigation();
+  const { showNotification } = useNotification();
   const [user, setUser] = useState(MOCK_USER);
   const [editVisible, setEditVisible] = useState(false);
   const [payInvoice, setPayInvoice] = useState(null);
@@ -343,16 +370,120 @@ export const ProfileScreen = ({ onLogout }) => {
   const [scheduleExpanded, setScheduleExpanded] = useState(false);
   const [bioExpanded, setBioExpanded] = useState(false);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
+  const [realBills, setRealBills] = useState([]);
 
   const opacity = useRef(new Animated.Value(0)).current;
   const slideY = useRef(new Animated.Value(24)).current;
+
+  const fetchProfile = async () => {
+    try {
+      let currentContact = userContact;
+      if (!currentContact) {
+        currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+      }
+      if (!currentContact) return;
+      const res = await fetch(`http://localhost:4000/members/mobile-profile/${encodeURIComponent(currentContact)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data);
+      }
+    } catch (err) {
+      console.log('Failed to fetch real profile', err);
+    }
+  };
+
+  const fetchBills = async () => {
+    try {
+      let currentContact = userContact;
+      if (!currentContact) {
+        currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+      }
+      if (!currentContact) return;
+      const res = await fetch(`http://localhost:4000/members/bills/${encodeURIComponent(currentContact)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setRealBills(data);
+      }
+    } catch (err) {
+      console.log('Failed to fetch real bills', err);
+    }
+  };
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: true }),
       Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }),
     ]).start();
-  }, []);
+    fetchProfile();
+    fetchBills();
+
+    // Listen to AppState (mobile) and window visibility (web) to refresh on foreground
+    if (Platform.OS === 'web') {
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          fetchBills();
+          fetchProfile();
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+    } else {
+      const subscription = AppState.addEventListener('change', nextAppState => {
+        if (nextAppState === 'active') {
+          fetchBills();
+          fetchProfile();
+        }
+      });
+      return () => subscription.remove();
+    }
+  }, [userContact]);
+
+  const combinedInvoices = realBills.map(b => ({
+    id: b.id,
+    month: new Date(b.createdAt).toLocaleDateString('default', { month: 'long', year: 'numeric' }),
+    amount: b.amount,
+    status: b.status === 'paid' ? 'Paid' : 'Pending',
+    paidDate: b.paidAt ? new Date(b.paidAt).toLocaleDateString('default', { month: 'short', day: 'numeric' }) : null,
+    dueDate: new Date(b.dueDate).toISOString().split('T')[0],
+    gymName: b.gymName,
+    isReal: true
+  }));
+
+  const handlePaymentConfirm = async (invoice, method) => {
+    if (invoice.isReal) {
+      if (method === 'chapa') {
+        try {
+          const returnUrl = Platform.OS === 'web' ? window.location.href : 'haiiluserapp://';
+          const res = await fetch(`http://localhost:4000/members/bills/${invoice.id}/pay-chapa`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ returnUrl })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Platform.OS === 'web') {
+              window.open(data.checkout_url, '_blank');
+            } else {
+              import('react-native').then(({ Linking }) => Linking.openURL(data.checkout_url));
+            }
+          }
+        } catch (err) {
+          console.error('Chapa init error', err);
+        }
+      } else {
+        try {
+          await fetch(`http://localhost:4000/members/bills/${invoice.id}/pay`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ appUserId: user.id })
+          });
+          fetchBills(); // Refresh after payment
+        } catch (err) {
+          console.error('Payment error', err);
+        }
+      }
+    }
+  };
 
   const bioRotation = useRef(new Animated.Value(0)).current;
   const scheduleRotation = useRef(new Animated.Value(0)).current;
@@ -381,7 +512,12 @@ export const ProfileScreen = ({ onLogout }) => {
     <>
       <EditModal visible={editVisible} user={user} onClose={() => setEditVisible(false)}
         onSave={form => setUser(u => ({ ...u, stats: { ...u.stats, ...form, weight: Number(form.weight), height: Number(form.height) } }))} />
-      <PaymentModal visible={payVisible} invoice={payInvoice} onClose={() => setPayVisible(false)} />
+      <PaymentModal 
+        visible={payVisible} 
+        invoice={payInvoice} 
+        onClose={() => setPayVisible(false)} 
+        onConfirm={(method) => handlePaymentConfirm(payInvoice, method)}
+      />
       <WorkoutPlanModal visible={planVisible} plan={weeklyPlan} onClose={() => setPlanVisible(false)} onSave={setWeeklyPlan} />
 
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
@@ -557,7 +693,7 @@ export const ProfileScreen = ({ onLogout }) => {
           <HaiilCard style={{ padding: 0, overflow: 'hidden' }}>
 
             {/* Always show the first invoice */}
-            {MOCK_INVOICES.slice(0, 1).map((inv, i) => (
+            {combinedInvoices.slice(0, 1).map((inv, i) => (
               <View key={inv.id} style={[{ padding: Spacing.lg, borderBottomWidth: showAllInvoices ? 1 : 0, borderColor: colors.border }, inv.status === 'Pending' ? { backgroundColor: 'rgba(245, 158, 11, 0.04)' } : {}]}>
                 <View style={st.invoiceRow}>
                   <View>
@@ -574,14 +710,17 @@ export const ProfileScreen = ({ onLogout }) => {
                     }
                   </View>
                 </View>
+                {inv.gymName && (
+                  <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Gym: {inv.gymName}</Text>
+                )}
               </View>
             ))}
 
             {/* Smoothly expand the remaining invoices */}
             <SmoothCollapsible expanded={showAllInvoices}>
               <View>
-                {MOCK_INVOICES.slice(1).map((inv, i) => (
-                  <View key={inv.id} style={[{ padding: Spacing.lg, borderBottomWidth: i === MOCK_INVOICES.length - 2 ? 0 : 1, borderColor: colors.border }, inv.status === 'Pending' ? { backgroundColor: 'rgba(245, 158, 11, 0.04)' } : {}]}>
+                {combinedInvoices.slice(1).map((inv, i) => (
+                  <View key={inv.id} style={[{ padding: Spacing.lg, borderBottomWidth: i === combinedInvoices.length - 2 ? 0 : 1, borderColor: colors.border }, inv.status === 'Pending' ? { backgroundColor: 'rgba(245, 158, 11, 0.04)' } : {}]}>
                     <View style={st.invoiceRow}>
                       <View>
                         <Text style={st.invoiceMonth}>{inv.month}</Text>
@@ -597,12 +736,15 @@ export const ProfileScreen = ({ onLogout }) => {
                         }
                       </View>
                     </View>
+                    {inv.gymName && (
+                      <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Gym: {inv.gymName}</Text>
+                    )}
                   </View>
                 ))}
               </View>
             </SmoothCollapsible>
 
-            {MOCK_INVOICES.length > 1 && (
+            {combinedInvoices.length > 1 && (
               <Pressable
                 style={{ padding: Spacing.md, backgroundColor: colors.bgSecondary, borderTopWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
                 onPress={() => setShowAllInvoices(!showAllInvoices)}

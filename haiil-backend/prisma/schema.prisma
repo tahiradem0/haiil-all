@@ -1,0 +1,608 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model allergens {
+  allergen_id    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String           @unique @db.VarChar(80)
+  food_allergens food_allergens[]
+}
+
+model app_users {
+  user_id              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                String                 @unique @db.VarChar(200)
+  password_hash        String                 @db.VarChar(200)
+  name                 String                 @db.VarChar(150)
+  phone                String?                @db.VarChar(30)
+  created_at           DateTime?              @default(now()) @db.Timestamptz(6)
+  attendance_logs      attendance_logs[]
+  daily_nutrition_logs daily_nutrition_logs[]
+  user_ai_plans        user_ai_plans?
+  user_feedback        user_feedback[]
+  user_profiles        user_profiles?
+  workout_logs         workout_logs[]
+  gym_members          GymMember[]
+  member_bills         MemberBill[]
+}
+
+model attendance_logs {
+  log_id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id       String    @db.Uuid
+  attended_date DateTime  @db.Date
+  status        String?   @default("attended") @db.VarChar(10)
+  app_users     app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, attended_date])
+  @@index([attended_date], map: "idx_attendance_date")
+  @@index([user_id], map: "idx_attendance_user")
+}
+
+model daily_nutrition_logs {
+  log_id    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id   String    @db.Uuid
+  food_name String    @db.VarChar(200)
+  meal_type String?   @default("lunch") @db.VarChar(30)
+  calories  Float?    @default(0)
+  protein_g Float?    @default(0)
+  carbs_g   Float?    @default(0)
+  fat_g     Float?    @default(0)
+  portion   String?   @db.VarChar(50)
+  logged_at DateTime? @default(now()) @db.Timestamptz(6)
+  app_users app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([logged_at], map: "idx_nutrition_date")
+  @@index([user_id], map: "idx_nutrition_user")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model exercise_alternatives {
+  exercise_id                                               Int
+  alternative_id                                            Int
+  exercises_exercise_alternatives_alternative_idToexercises exercises @relation("exercise_alternatives_alternative_idToexercises", fields: [alternative_id], references: [exercise_id], onDelete: Cascade, onUpdate: NoAction)
+  exercises_exercise_alternatives_exercise_idToexercises    exercises @relation("exercise_alternatives_exercise_idToexercises", fields: [exercise_id], references: [exercise_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([exercise_id, alternative_id])
+}
+
+model exercise_categories {
+  category_id Int         @id @default(autoincrement())
+  name        String      @unique @db.VarChar(100)
+  icon        String?     @default("💪") @db.VarChar(10)
+  description String?
+  sort_order  Int?        @default(0)
+  created_at  DateTime?   @default(now()) @db.Timestamptz(6)
+  exercises   exercises[]
+}
+
+model exercise_media {
+  media_id             Int       @id @default(autoincrement())
+  exercise_id          Int
+  media_type           String    @default("image") @db.VarChar(20)
+  media_url            String
+  cloudinary_public_id String?
+  sort_order           Int?      @default(0)
+  created_at           DateTime? @default(now()) @db.Timestamptz(6)
+  exercises            exercises @relation(fields: [exercise_id], references: [exercise_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model exercises {
+  exercise_id                                                           Int                     @id @default(autoincrement())
+  name                                                                  String                  @db.VarChar(200)
+  aliases                                                               String[]                @default([])
+  description                                                           String?
+  coaching_cues                                                         String[]                @default([])
+  category_id                                                           Int?
+  primary_muscles                                                       Json?                   @default("[]")
+  secondary_muscles                                                     Json?                   @default("[]")
+  joints_involved                                                       String?                 @default("Compound") @db.VarChar(50)
+  movement_pattern                                                      String?                 @default("Push") @db.VarChar(50)
+  plane_of_motion                                                       String?                 @default("Sagittal") @db.VarChar(50)
+  laterality                                                            String?                 @default("Bilateral") @db.VarChar(50)
+  equipment_required                                                    Json?                   @default("[]")
+  has_equipment                                                         Boolean?                @default(true)
+  environment                                                           String?                 @default("Gym") @db.VarChar(50)
+  setup_position                                                        String?                 @default("Standing") @db.VarChar(50)
+  space_required                                                        String?                 @default("Medium") @db.VarChar(50)
+  difficulty_level                                                      Int?                    @default(5)
+  injury_risk                                                           String?                 @default("Medium") @db.VarChar(20)
+  best_for_goals                                                        Json?                   @default("[]")
+  bad_for_conditions                                                    Json?                   @default("[]")
+  optimal_placement                                                     String?                 @default("Primary") @db.VarChar(50)
+  effectiveness_score                                                   Int?                    @default(70)
+  tracking_type                                                         String?                 @default("WEIGHT_AND_REPS") @db.VarChar(50)
+  optimal_ranges                                                        Json?                   @default("{}")
+  base_met_value                                                        Decimal?                @default(5.0) @db.Decimal(4, 1)
+  calories_per_rep                                                      Decimal?                @default(1.0) @db.Decimal(4, 2)
+  cns_tax_score                                                         Int?                    @default(5)
+  muscle_damage_score                                                   Int?                    @default(5)
+  recovery_time_hours                                                   Int?                    @default(48)
+  progression_type                                                      String?                 @default("Linear") @db.VarChar(50)
+  micro_load_increment_kg                                               Decimal?                @default(2.5) @db.Decimal(4, 2)
+  activity_levels                                                       Json?                   @default("{}")
+  require_kg                                                            Json?                   @default("null")
+  created_at                                                            DateTime?               @default(now()) @db.Timestamptz(6)
+  updated_at                                                            DateTime?               @default(now()) @db.Timestamptz(6)
+  day_type                                                              String?                 @default("full_body") @db.VarChar(20)
+  exercise_alternatives_exercise_alternatives_alternative_idToexercises exercise_alternatives[] @relation("exercise_alternatives_alternative_idToexercises")
+  exercise_alternatives_exercise_alternatives_exercise_idToexercises    exercise_alternatives[] @relation("exercise_alternatives_exercise_idToexercises")
+  exercise_media                                                        exercise_media[]
+  exercise_categories                                                   exercise_categories?    @relation(fields: [category_id], references: [category_id], onUpdate: NoAction)
+}
+
+model food_allergens {
+  food_id     String    @db.Uuid
+  allergen_id String    @db.Uuid
+  allergens   allergens @relation(fields: [allergen_id], references: [allergen_id], onDelete: Cascade, onUpdate: NoAction)
+  foods       foods     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([food_id, allergen_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model food_availability {
+  food_id            String  @db.Uuid
+  region             String  @db.VarChar(100)
+  availability_score Float?  @default(0)
+  market_type        String? @db.VarChar(20)
+  foods              foods   @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([food_id, region])
+}
+
+model food_categories {
+  category_id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parent_id             String?           @db.Uuid
+  name                  String            @db.VarChar(100)
+  level                 Int?              @default(0)
+  created_at            DateTime?         @default(now()) @db.Timestamp(6)
+  food_categories       food_categories?  @relation("food_categoriesTofood_categories", fields: [parent_id], references: [category_id], onUpdate: NoAction)
+  other_food_categories food_categories[] @relation("food_categoriesTofood_categories")
+  foods                 foods[]
+}
+
+model food_goal_scores {
+  food_id            String @id @db.Uuid
+  fat_loss_score     Float? @default(0)
+  muscle_gain_score  Float? @default(0)
+  endurance_score    Float? @default(0)
+  heart_health_score Float? @default(0)
+  diabetes_score     Float? @default(0)
+  foods              foods  @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model food_interactions {
+  interaction_id                                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  food_id                                        String? @db.Uuid
+  related_food_id                                String? @db.Uuid
+  rule_type                                      String? @db.VarChar(20)
+  reason                                         String?
+  severity_score                                 Float?  @default(0)
+  time_gap_minutes                               Int?    @default(0)
+  foods_food_interactions_food_idTofoods         foods?  @relation("food_interactions_food_idTofoods", fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  foods_food_interactions_related_food_idTofoods foods?  @relation("food_interactions_related_food_idTofoods", fields: [related_food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model food_macro_index {
+  food_id         String @id @db.Uuid
+  protein_density Float? @default(0)
+  carb_density    Float? @default(0)
+  fat_density     Float? @default(0)
+  calorie_density Float? @default(0)
+  fiber_density   Float? @default(0)
+  foods           foods  @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model food_macronutrients {
+  food_id         String @id @db.Uuid
+  calories_kcal   Float? @default(0)
+  protein_g       Float? @default(0)
+  carbs_g         Float? @default(0)
+  fat_g           Float? @default(0)
+  fiber_g         Float? @default(0)
+  sugar_g         Float? @default(0)
+  saturated_fat_g Float? @default(0)
+  trans_fat_g     Float? @default(0)
+  cholesterol_mg  Float? @default(0)
+  foods           foods  @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model food_meal_suitability {
+  food_id           String     @db.Uuid
+  meal_type_id      String     @db.Uuid
+  suitability_score Float?     @default(0)
+  foods             foods      @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  meal_types        meal_types @relation(fields: [meal_type_id], references: [meal_type_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([food_id, meal_type_id])
+}
+
+model food_micronutrients {
+  food_id         String @id @db.Uuid
+  sodium_mg       Float? @default(0)
+  potassium_mg    Float? @default(0)
+  calcium_mg      Float? @default(0)
+  iron_mg         Float? @default(0)
+  magnesium_mg    Float? @default(0)
+  zinc_mg         Float? @default(0)
+  phosphorus_mg   Float? @default(0)
+  vitamin_a_mcg   Float? @default(0)
+  vitamin_c_mg    Float? @default(0)
+  vitamin_d_iu    Float? @default(0)
+  vitamin_b12_mcg Float? @default(0)
+  folate_mcg      Float? @default(0)
+  foods           foods  @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model food_portions {
+  portion_id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  food_id          String?  @db.Uuid
+  portion_name     String   @db.VarChar(80)
+  grams_equivalent Float
+  is_default       Boolean? @default(false)
+  foods            foods?   @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model food_prices {
+  price_id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  food_id          String?   @db.Uuid
+  region           String?   @db.VarChar(100)
+  avg_price_per_kg Float?    @default(0)
+  last_updated     DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
+  foods            foods?    @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model food_quality_metrics {
+  food_id                String @id @db.Uuid
+  glycemic_index         Float? @default(0)
+  glycemic_load          Float? @default(0)
+  satiety_score          Float? @default(0)
+  inflammation_score     Float? @default(0)
+  nutrient_density_score Float? @default(0)
+  protein_quality_score  Float? @default(0)
+  foods                  foods  @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model food_substitutions {
+  food_id                                            String  @db.Uuid
+  substitute_food_id                                 String  @db.Uuid
+  substitution_type                                  String? @db.VarChar(20)
+  priority_score                                     Float?  @default(0)
+  foods_food_substitutions_food_idTofoods            foods   @relation("food_substitutions_food_idTofoods", fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  foods_food_substitutions_substitute_food_idTofoods foods   @relation("food_substitutions_substitute_food_idTofoods", fields: [substitute_food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([food_id, substitute_food_id])
+}
+
+model food_tag_map {
+  food_id   String    @db.Uuid
+  tag_id    String    @db.Uuid
+  foods     foods     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  food_tags food_tags @relation(fields: [tag_id], references: [tag_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([food_id, tag_id])
+}
+
+model food_tags {
+  tag_id       String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String         @unique @db.VarChar(80)
+  food_tag_map food_tag_map[]
+}
+
+model food_usage_stats {
+  food_id           String    @id @db.Uuid
+  times_recommended Int?      @default(0)
+  times_selected    Int?      @default(0)
+  times_skipped     Int?      @default(0)
+  last_used         DateTime? @db.Date
+  foods             foods     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model foods {
+  food_id                                                         String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                                            String                  @db.VarChar(120)
+  scientific_name                                                 String?                 @db.VarChar(120)
+  description                                                     String?
+  food_culture                                                    String?                 @default("global") @db.VarChar(20)
+  food_type                                                       String?                 @default("raw") @db.VarChar(20)
+  category_id                                                     String?                 @db.Uuid
+  is_recipe                                                       Boolean?                @default(false)
+  is_active                                                       Boolean?                @default(true)
+  image_url                                                       String?
+  video_url                                                       String?
+  created_at                                                      DateTime?               @default(now()) @db.Timestamp(6)
+  updated_at                                                      DateTime?               @default(now()) @db.Timestamp(6)
+  meal_type                                                       String?                 @default("any") @db.VarChar(20)
+  food_allergens                                                  food_allergens[]
+  food_availability                                               food_availability[]
+  food_goal_scores                                                food_goal_scores?
+  food_interactions_food_interactions_food_idTofoods              food_interactions[]     @relation("food_interactions_food_idTofoods")
+  food_interactions_food_interactions_related_food_idTofoods      food_interactions[]     @relation("food_interactions_related_food_idTofoods")
+  food_macro_index                                                food_macro_index?
+  food_macronutrients                                             food_macronutrients?
+  food_meal_suitability                                           food_meal_suitability[]
+  food_micronutrients                                             food_micronutrients?
+  food_portions                                                   food_portions[]
+  food_prices                                                     food_prices[]
+  food_quality_metrics                                            food_quality_metrics?
+  food_substitutions_food_substitutions_food_idTofoods            food_substitutions[]    @relation("food_substitutions_food_idTofoods")
+  food_substitutions_food_substitutions_substitute_food_idTofoods food_substitutions[]    @relation("food_substitutions_substitute_food_idTofoods")
+  food_tag_map                                                    food_tag_map[]
+  food_usage_stats                                                food_usage_stats?
+  food_categories                                                 food_categories?        @relation(fields: [category_id], references: [category_id], onUpdate: NoAction)
+  meal_combo_items                                                meal_combo_items[]
+  recipe_ingredients                                              recipe_ingredients[]
+  recipes                                                         recipes?
+
+  @@index([category_id], map: "idx_food_category")
+  @@index([name], map: "idx_food_name")
+}
+
+model meal_combo_items {
+  combo_id    String      @db.Uuid
+  food_id     String      @db.Uuid
+  meal_combos meal_combos @relation(fields: [combo_id], references: [combo_id], onDelete: Cascade, onUpdate: NoAction)
+  foods       foods       @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([combo_id, food_id])
+}
+
+model meal_combos {
+  combo_id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String             @unique @db.VarChar(150)
+  description      String?
+  created_at       DateTime?          @default(now()) @db.Timestamp(6)
+  meal_combo_items meal_combo_items[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model meal_templates {
+  template_id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  meal_type          String?   @db.VarChar(20)
+  protein_category   String?   @db.VarChar(100)
+  carb_category      String?   @db.VarChar(100)
+  fat_category       String?   @db.VarChar(100)
+  vegetable_category String?   @db.VarChar(100)
+  created_at         DateTime? @default(now()) @db.Timestamp(6)
+}
+
+model meal_types {
+  meal_type_id          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                  String                  @unique @db.VarChar(50)
+  food_meal_suitability food_meal_suitability[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recipe_ingredients {
+  ingredient_id    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipe_id        String?  @db.Uuid
+  food_id          String?  @db.Uuid
+  quantity         Float
+  unit             String?  @db.VarChar(20)
+  grams_equivalent Float?   @default(0)
+  role             String?  @default("base") @db.VarChar(20)
+  foods            foods?   @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  recipes          recipes? @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model recipe_nutrition_summary {
+  recipe_id     String  @id @db.Uuid
+  calories_kcal Float?  @default(0)
+  protein_g     Float?  @default(0)
+  carbs_g       Float?  @default(0)
+  fat_g         Float?  @default(0)
+  fiber_g       Float?  @default(0)
+  sugar_g       Float?  @default(0)
+  sodium_mg     Float?  @default(0)
+  recipes       recipes @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model recipe_steps {
+  step_id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipe_id        String?  @db.Uuid
+  step_number      Int
+  instruction      String
+  duration_minutes Int?     @default(0)
+  recipes          recipes? @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recipes {
+  recipe_id                String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  food_id                  String?                   @unique @db.Uuid
+  servings                 Int?                      @default(1)
+  prep_time_min            Int?                      @default(0)
+  cook_time_min            Int?                      @default(0)
+  difficulty               String?                   @default("easy") @db.VarChar(10)
+  recipe_ingredients       recipe_ingredients[]
+  recipe_nutrition_summary recipe_nutrition_summary?
+  recipe_steps             recipe_steps[]
+  foods                    foods?                    @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model user_ai_plans {
+  user_id    String    @id @db.Uuid
+  plan_data  Json
+  goal       String?   @db.VarChar(30)
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  app_users  app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model user_feedback {
+  feedback_id String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id     String    @db.Uuid
+  item_type   String    @db.VarChar(10)
+  item_id     String    @db.VarChar(50)
+  reaction    String    @db.VarChar(10)
+  created_at  DateTime? @default(now()) @db.Timestamptz(6)
+  app_users   app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, item_type, item_id])
+  @@index([user_id], map: "idx_feedback_user")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model user_profiles {
+  user_id            String    @id @db.Uuid
+  age                Int?
+  sex                String?   @default("male") @db.VarChar(10)
+  height_cm          Float?
+  weight_kg          Float?
+  target_weight_kg   Float?
+  waist_cm           Float?
+  neck_cm            Float?
+  hip_cm             Float?
+  goal               String?   @default("muscle_gain") @db.VarChar(30)
+  fitness_level      Int?      @default(5)
+  training_days      String?   @default("4") @db.VarChar(5)
+  meals_per_day      String?   @default("3") @db.VarChar(5)
+  food_culture       String?   @default("global") @db.VarChar(30)
+  allergies          String[]  @default([])
+  restrictions       String[]  @default([])
+  conditions         String[]  @default([])
+  injuries           String[]  @default([])
+  disliked_foods     String[]  @default([])
+  gym_name           String?   @db.VarChar(200)
+  exercise_profiled  Boolean?  @default(false)
+  nutrition_profiled Boolean?  @default(false)
+  streak             Int?      @default(0)
+  total_workouts     Int?      @default(0)
+  updated_at         DateTime? @default(now()) @db.Timestamptz(6)
+  rest_days          String[]  @default([])
+  custom_split       Json?
+  app_users          app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model workout_logs {
+  log_id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id           String    @db.Uuid
+  exercise_name     String    @db.VarChar(200)
+  exercise_category String?   @db.VarChar(100)
+  sets_done         Int?      @default(0)
+  reps_done         String?   @db.VarChar(20)
+  weight_kg         String?   @default(dbgenerated("0")) @db.VarChar(50)
+  duration_sec      Int?      @default(0)
+  calories_burned   Float?    @default(0)
+  logged_at         DateTime? @default(now()) @db.Timestamptz(6)
+  equipment_used    String?
+  exercise_id       Int?
+  app_users         app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([logged_at], map: "idx_workout_date")
+  @@index([user_id], map: "idx_workout_user")
+}
+
+model GymAdmin {
+  id           String   @id @default(uuid())
+  gymName      String
+  email        String   @unique
+  phone        String
+  address      String
+  password     String
+  hasPaid      Boolean  @default(false)
+  maxCapacity  Int      @default(80)
+  openingTime  String   @default("06:00")
+  closingTime  String   @default("22:00")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  members      GymMember[]
+  equipments   GymEquipment[]
+  transactions GymTransaction[]
+  bills        MemberBill[]
+  plans        GymPlan[]
+  attendanceLogs GymAttendanceLog[]
+}
+
+model GymPlan {
+  id        String   @id @default(uuid())
+  gymId     String
+  gym       GymAdmin @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  name      String
+  price     Float
+  currency  String   @default("ETB")
+  duration  String   @default("1 Month")
+  features  String[] @default([])
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GymMember {
+  id               String       @id @default(uuid())
+  gymId            String
+  gym              GymAdmin     @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  name             String
+  email            String?
+  phone            String
+  status           String       @default("pending")
+  plan             String       @default("Basic")
+  planDuration     Int          @default(1)
+  verificationCode String?
+  codeExpiresAt    DateTime?
+  appUserId        String?      @db.Uuid
+  appUser          app_users?   @relation(fields: [appUserId], references: [user_id], onDelete: SetNull)
+  joinDate         DateTime     @default(now())
+  dueDate          DateTime?
+  isCheckedIn      Boolean      @default(false)
+  lastCheckIn      DateTime?
+  bills            MemberBill[]
+  attendanceLogs   GymAttendanceLog[]
+}
+
+model GymAttendanceLog {
+  id        String    @id @default(uuid())
+  memberId  String
+  member    GymMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  gymId     String
+  gym       GymAdmin  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  status    String    @default("Success") // Success or Failed
+  method    String    @default("Manual Check-in")
+  time      DateTime  @default(now())
+}
+
+model MemberBill {
+  id          String     @id @default(uuid())
+  memberId    String
+  member      GymMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  gymId       String
+  gym         GymAdmin   @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  appUserId   String?    @db.Uuid
+  appUser     app_users? @relation(fields: [appUserId], references: [user_id], onDelete: SetNull)
+  amount      Float
+  plan        String
+  duration    Int
+  gymName     String     @default("")
+  status      String     @default("pending")
+  dueDate     DateTime   @default(now())
+  paidAt      DateTime?
+  createdAt   DateTime   @default(now())
+}
+
+model GymEquipment {
+  id             String    @id @default(uuid())
+  gymId          String
+  gym            GymAdmin  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  name           String
+  category       String
+  status         String    @default("active")
+  lastMaintained DateTime?
+}
+
+model GymTransaction {
+  id          String   @id @default(uuid())
+  gymId       String
+  gym         GymAdmin @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  amount      Float
+  currency    String   @default("ETB")
+  type        String   @default("subscription")
+  status      String   @default("completed")
+  createdAt   DateTime @default(now())
+}
