@@ -83,6 +83,21 @@ let MembersController = class MembersController {
     async getMobileUserProfile(contact) {
         return this.membersService.getMobileUserProfile(contact);
     }
+    async updateMobileUserProfile(contact, name, email) {
+        return this.membersService.updateMobileUserProfile(contact, { name, email });
+    }
+    async updateBiometrics(contact, data) {
+        return this.membersService.updateBiometrics(contact, data);
+    }
+    async updateWeeklySchedule(contact, schedule) {
+        return this.membersService.updateWeeklySchedule(contact, schedule);
+    }
+    async updateBirthday(contact, dateOfBirth) {
+        return this.membersService.updateBirthday(contact, dateOfBirth);
+    }
+    async updateAvatarColor(contact, avatarColor) {
+        return this.membersService.updateAvatarColor(contact, avatarColor);
+    }
     async initializeChapaPayment(billId, returnUrl) {
         return this.membersService.initializeChapaPayment(billId, returnUrl);
     }
@@ -290,6 +305,47 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "getMobileUserProfile", null);
+__decorate([
+    (0, common_1.Put)('mobile-profile/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __param(1, (0, common_1.Body)('name')),
+    __param(2, (0, common_1.Body)('email')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String, String]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "updateMobileUserProfile", null);
+__decorate([
+    (0, common_1.Put)('biometrics/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "updateBiometrics", null);
+__decorate([
+    (0, common_1.Put)('schedule/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "updateWeeklySchedule", null);
+__decorate([
+    (0, common_1.Put)('birthday/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __param(1, (0, common_1.Body)('dateOfBirth')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "updateBirthday", null);
+__decorate([
+    (0, common_1.Put)('avatar-color/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __param(1, (0, common_1.Body)('avatarColor')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "updateAvatarColor", null);
 __decorate([
     (0, common_1.Post)('bills/:billId/pay-chapa'),
     __param(0, (0, common_1.Param)('billId')),

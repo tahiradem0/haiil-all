@@ -18,6 +18,26 @@ import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { MOCK_USER, MOCK_INVOICES } from '../data/mockData';
 import { useNotification } from '../components/NotificationProvider';
 
+// ── Deterministic avatar color from name ────────────────────────────────────
+const AVATAR_COLORS = [
+  '#FF6B6B', '#845EF7', '#339AF0', '#20C997', '#FCC419',
+  '#FF922B', '#F06595', '#5C7CFA', '#22B8CF', '#51CF66',
+  '#E64980', '#7950F2', '#4C6EF5', '#15AABF', '#82C91E',
+];
+const getAvatarColor = (name) => {
+  let hash = 0;
+  for (let i = 0; i < (name || '').length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+};
+const getInitials = (name) => {
+  if (!name) return '??';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.substring(0, 2).toUpperCase();
+};
+
 // ── Attendance Heat Map ────────────────────────────────────────────────────
 const HeatMap = () => {
   const { colors, userContact } = useGlobalContext();
@@ -87,8 +107,8 @@ const HeatMap = () => {
   );
 };
 
-// ── Edit Profile Modal ─────────────────────────────────────────────────────
-const EditModal = ({ visible, user, onClose, onSave }) => {
+// ── Biometrics Modal ─────────────────────────────────────────────────────────
+const BiometricsModal = ({ visible, user, onClose, onSave }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
@@ -96,51 +116,99 @@ const EditModal = ({ visible, user, onClose, onSave }) => {
     weight: String(user.stats.weight || ''),
     height: String(user.stats.height || ''),
     waist: String(user.stats.waist || ''),
-    hip: String(user.stats.hip || ''),
     chest: String(user.stats.chest || ''),
     bodyFat: String(user.stats.bodyFat || ''),
-    goal: user.stats.goal || '',
-    level: user.stats.level || ''
+    goal: user.stats.goal || 'muscle_gain',
   });
-  const slideY = useRef(new Animated.Value(600)).current;
+  const slideY = useRef(new Animated.Value(800)).current;
 
   useEffect(() => {
-    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
-    else slideY.setValue(600);
+    if (visible) Animated.spring(slideY, { toValue: 0, tension: 70, friction: 12, useNativeDriver: true }).start();
+    else slideY.setValue(800);
   }, [visible]);
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
       <View style={st.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 0, maxHeight: '90%' }]}>
+        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 0, maxHeight: '85%' }]}>
           <View style={{ flex: 1, paddingBottom: 40 }}>
             <View style={st.handle} />
-            <Text style={st.sheetTitle}>Edit Profile</Text>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-              {[
-                { key: 'weight', label: 'Weight (kg)', keyboard: 'numeric' },
-                { key: 'height', label: 'Height (cm)', keyboard: 'numeric' },
-                { key: 'waist', label: 'Waist Size (cm)', keyboard: 'numeric' },
-                { key: 'hip', label: 'Hip Size (cm)', keyboard: 'numeric' },
-                { key: 'chest', label: 'Chest Size (cm)', keyboard: 'numeric' },
-                { key: 'bodyFat', label: 'Body Fat (%)', keyboard: 'numeric' },
-                { key: 'goal', label: 'Fitness Goal', keyboard: 'default' },
-                { key: 'level', label: 'Experience Level', keyboard: 'default' },
-              ].map(f => (
-                <View key={f.key} style={st.editField}>
-                  <Text style={st.editLabel}>{f.label}</Text>
-                  <TextInput style={st.editInput}
-                    value={form[f.key]} onChangeText={t => setForm(d => ({ ...d, [f.key]: t }))}
-                    keyboardType={f.keyboard} placeholderTextColor={colors.textMuted} />
+            <Text style={[st.sheetTitle, { textAlign: 'center', marginBottom: Spacing.xl }]}>Update Biometrics</Text>
+            
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 4 }}>
+              
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                {[
+                  { key: 'weight', label: 'Weight', suffix: 'kg', icon: 'weight' },
+                  { key: 'height', label: 'Height', suffix: 'cm', icon: 'ruler-vertical' },
+                  { key: 'waist', label: 'Waist', suffix: 'cm', icon: 'child' },
+                  { key: 'chest', label: 'Chest', suffix: 'cm', icon: 'heartbeat' },
+                  { key: 'bodyFat', label: 'Body Fat', suffix: '%', icon: 'percentage' },
+                ].map((f) => (
+                  <View key={f.key} style={{ width: '48%', marginBottom: Spacing.lg }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                      <FontAwesome5 name={f.icon} size={12} color={colors.textSecondary} />
+                      <Text style={{ fontSize: 11, fontWeight: '700', textTransform: 'uppercase', color: colors.textSecondary }}>{f.label}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12 }}>
+                      <TextInput 
+                        style={{ flex: 1, height: 48, fontSize: 18, fontWeight: '600', color: colors.black, outlineStyle: 'none' }}
+                        value={form[f.key]} 
+                        onChangeText={t => setForm(d => ({ ...d, [f.key]: t }))}
+                        keyboardType="numeric" 
+                        placeholderTextColor={colors.textMuted} 
+                        placeholder="0"
+                      />
+                      <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textMuted }}>{f.suffix}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {/* Goal Selector */}
+              <View style={{ marginTop: Spacing.sm, marginBottom: Spacing.xl }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                  <FontAwesome5 name="bullseye" size={12} color={colors.textSecondary} />
+                  <Text style={{ fontSize: 11, fontWeight: '700', textTransform: 'uppercase', color: colors.textSecondary }}>Primary Goal</Text>
                 </View>
-              ))}
-              <HaiilButton title="Save Changes" onPress={() => {
-                onSave(form);
-                showNotification('Profile Updated', 'Your biometrics have been saved.');
-                onClose();
-              }} style={{ marginTop: Spacing.lg }} />
-              <HaiilButton title="Cancel" onPress={onClose} variant="ghost" style={{ marginTop: Spacing.sm }} />
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {['muscle_gain', 'fat_loss', 'endurance'].map((g) => {
+                    const isSelected = form.goal === g;
+                    return (
+                      <Pressable 
+                        key={g} 
+                        onPress={() => setForm(d => ({ ...d, goal: g }))}
+                        style={{ 
+                          paddingHorizontal: 16, paddingVertical: 10, borderRadius: Radius.full, 
+                          backgroundColor: isSelected ? colors.black : colors.bgSecondary,
+                          borderWidth: 1, borderColor: isSelected ? colors.black : colors.border
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: '600', color: isSelected ? '#FFFFFF' : colors.textSecondary }}>
+                          {g.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Pressable 
+                style={{ backgroundColor: colors.black, height: 56, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 5 }}
+                onPress={() => {
+                  onSave(form);
+                  showNotification('Biometrics Updated', 'Your physical stats have been saved.', 'success');
+                  onClose();
+                }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' }}>Save Biometrics</Text>
+              </Pressable>
+              
+              <Pressable onPress={onClose} style={{ alignItems: 'center', marginTop: 16, paddingVertical: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textMuted }}>Cancel</Text>
+              </Pressable>
+
             </ScrollView>
           </View>
         </Animated.View>
@@ -346,6 +414,92 @@ const WorkoutPlanModal = ({ visible, plan, onClose, onSave }) => {
   );
 };
 
+// ── Birthday Modal ────────────────────────────────────────────────────────
+const BirthdayModal = ({ visible, userAge, onClose, onSave }) => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  
+  const currentYear = new Date().getFullYear();
+  const autoYear = userAge ? currentYear - userAge : currentYear - 20;
+
+  const [month, setMonth] = useState('');
+  const [day, setDay] = useState('');
+  
+  const slideY = useRef(new Animated.Value(600)).current;
+
+  useEffect(() => {
+    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+    else slideY.setValue(600);
+  }, [visible]);
+
+  return (
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
+      <View style={st.overlay}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 0, maxHeight: '80%' }]}>
+          <View style={{ flex: 1, paddingBottom: 40 }}>
+            <View style={st.handle} />
+            <Text style={[st.sheetTitle, { textAlign: 'center', marginBottom: 10 }]}>Special Gift Awaits! 🎉</Text>
+            <Text style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: Spacing.xl, fontSize: 14, lineHeight: 20 }}>
+              Complete your date of birth to receive a special birthday gift from us.
+            </Text>
+            
+            <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'center', marginBottom: Spacing.xxl }}>
+              <View style={{ alignItems: 'center' }}>
+                <Text style={st.editLabel}>Month</Text>
+                <TextInput 
+                  style={[st.editInput, { width: 70, textAlign: 'center', outlineStyle: 'none' }]} 
+                  keyboardType="numeric" 
+                  maxLength={2} 
+                  placeholder="MM" 
+                  placeholderTextColor={colors.textMuted}
+                  value={month} 
+                  onChangeText={setMonth} 
+                />
+              </View>
+              <View style={{ alignItems: 'center' }}>
+                <Text style={st.editLabel}>Day</Text>
+                <TextInput 
+                  style={[st.editInput, { width: 70, textAlign: 'center', outlineStyle: 'none' }]} 
+                  keyboardType="numeric" 
+                  maxLength={2} 
+                  placeholder="DD" 
+                  placeholderTextColor={colors.textMuted}
+                  value={day} 
+                  onChangeText={setDay} 
+                />
+              </View>
+              <View style={{ alignItems: 'center' }}>
+                <Text style={st.editLabel}>Year</Text>
+                <TextInput 
+                  style={[st.editInput, { width: 90, textAlign: 'center', backgroundColor: colors.bgTertiary, outlineStyle: 'none' }]} 
+                  editable={false}
+                  value={String(autoYear)} 
+                />
+              </View>
+            </View>
+
+            <Pressable 
+              style={{ backgroundColor: colors.black, height: 56, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 5 }}
+              onPress={() => {
+                if (!month || !day) return;
+                const dobString = `${autoYear}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T00:00:00Z`;
+                onSave(dobString);
+              }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' }}>Claim My Gift</Text>
+            </Pressable>
+            
+            <Pressable onPress={onClose} style={{ alignItems: 'center', marginTop: 16, paddingVertical: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textMuted }}>Maybe Later</Text>
+            </Pressable>
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
+
 // ── PROFILE SCREEN ─────────────────────────────────────────────────────────
 export const ProfileScreen = ({ onLogout }) => {
   const { colors, userContact } = useGlobalContext();
@@ -356,6 +510,7 @@ export const ProfileScreen = ({ onLogout }) => {
   const [editVisible, setEditVisible] = useState(false);
   const [payInvoice, setPayInvoice] = useState(null);
   const [payVisible, setPayVisible] = useState(false);
+  const [birthdayVisible, setBirthdayVisible] = useState(false);
 
   const [weeklyPlan, setWeeklyPlan] = useState({
     Monday: ['Shoulders', 'Biceps'],
@@ -386,9 +541,63 @@ export const ProfileScreen = ({ onLogout }) => {
       if (res.ok) {
         const data = await res.json();
         setUser(data);
+        if (data.schedule && data.schedule.customSplit) {
+          setWeeklyPlan(data.schedule.customSplit);
+        }
+        
+        // Sync or generate avatar color
+        if (!data.personal?.avatarColor) {
+          const generatedColor = getAvatarColor(data.name);
+          setUser(prev => ({ ...prev, personal: { ...prev.personal, avatarColor: generatedColor } }));
+          // Save to backend quietly
+          fetch(`http://localhost:4000/members/avatar-color/${encodeURIComponent(currentContact)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ avatarColor: generatedColor }),
+          }).catch(console.error);
+        }
+
+        // Check if we should show birthday popup
+        if (!data.personal?.dateOfBirth) {
+          const hasSeen = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@has_seen_birthday_popup'));
+          if (!hasSeen && Math.random() < 0.3) {
+            setBirthdayVisible(true);
+          }
+        }
       }
     } catch (err) {
       console.log('Failed to fetch real profile', err);
+    }
+  };
+
+  const handleBirthdayDismiss = async () => {
+    setBirthdayVisible(false);
+    await import('@react-native-async-storage/async-storage').then(m => m.default.setItem('@has_seen_birthday_popup', 'true'));
+  };
+
+  const handleBirthdaySave = async (dobString) => {
+    try {
+      let currentContact = userContact;
+      if (!currentContact) {
+        currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+      }
+      if (!currentContact) return;
+
+      const res = await fetch(`http://localhost:4000/members/birthday/${encodeURIComponent(currentContact)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dateOfBirth: dobString }),
+      });
+
+      if (res.ok) {
+        showNotification('Gift Unlocked!', 'Your birthday has been saved.', 'success');
+        handleBirthdayDismiss();
+        fetchProfile();
+      } else {
+        console.error('Failed to update birthday');
+      }
+    } catch (error) {
+      console.error('Network error updating birthday:', error);
     }
   };
 
@@ -406,6 +615,63 @@ export const ProfileScreen = ({ onLogout }) => {
       }
     } catch (err) {
       console.log('Failed to fetch real bills', err);
+    }
+  };
+
+  const handleBiometricsSave = async (form) => {
+    try {
+      let currentContact = userContact;
+      if (!currentContact) {
+        currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+      }
+      if (!currentContact) return;
+      
+      const payload = {
+        weight: form.weight ? Number(form.weight) : null,
+        height: form.height ? Number(form.height) : null,
+        waist: form.waist ? Number(form.waist) : null,
+        chest: form.chest ? Number(form.chest) : null,
+        bodyFat: form.bodyFat ? Number(form.bodyFat) : null,
+        goal: form.goal,
+      };
+
+      const res = await fetch(`http://localhost:4000/members/biometrics/${encodeURIComponent(currentContact)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        fetchProfile();
+      } else {
+        console.error('Failed to update biometrics on backend');
+      }
+    } catch (error) {
+      console.error('Network error updating biometrics:', error);
+    }
+  };
+
+  const handleScheduleSave = async (form) => {
+    try {
+      let currentContact = userContact;
+      if (!currentContact) {
+        currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+      }
+      if (!currentContact) return;
+
+      const res = await fetch(`http://localhost:4000/members/schedule/${encodeURIComponent(currentContact)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+
+      if (res.ok) {
+        fetchProfile();
+      } else {
+        console.error('Failed to update schedule on backend');
+      }
+    } catch (error) {
+      console.error('Network error updating schedule:', error);
     }
   };
 
@@ -510,15 +776,30 @@ export const ProfileScreen = ({ onLogout }) => {
 
   return (
     <>
-      <EditModal visible={editVisible} user={user} onClose={() => setEditVisible(false)}
-        onSave={form => setUser(u => ({ ...u, stats: { ...u.stats, ...form, weight: Number(form.weight), height: Number(form.height) } }))} />
+      <BiometricsModal visible={editVisible} user={user} onClose={() => setEditVisible(false)}
+        onSave={handleBiometricsSave} />
       <PaymentModal 
         visible={payVisible} 
         invoice={payInvoice} 
         onClose={() => setPayVisible(false)} 
         onConfirm={(method) => handlePaymentConfirm(payInvoice, method)}
       />
-      <WorkoutPlanModal visible={planVisible} plan={weeklyPlan} onClose={() => setPlanVisible(false)} onSave={setWeeklyPlan} />
+      <WorkoutPlanModal 
+        visible={planVisible} 
+        plan={weeklyPlan} 
+        onClose={() => setPlanVisible(false)} 
+        onSave={(newPlan) => {
+          setWeeklyPlan(newPlan);
+          handleScheduleSave(newPlan);
+          setPlanVisible(false);
+        }} 
+      />
+      <BirthdayModal 
+        visible={birthdayVisible} 
+        userAge={user?.personal?.age || 21} 
+        onClose={handleBirthdayDismiss} 
+        onSave={handleBirthdaySave} 
+      />
 
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
         <Animated.ScrollView style={[st.screen, { opacity }]}
@@ -526,11 +807,15 @@ export const ProfileScreen = ({ onLogout }) => {
 
           {/* Header */}
           <Animated.View style={[st.profileHeader, { transform: [{ translateY: slideY }] }]}>
-            <View style={st.avatar}><Text style={st.avatarText}>{user.name[0]}</Text></View>
+            <View style={[st.avatar, { backgroundColor: user.personal?.avatarColor || getAvatarColor(user.name) }]}>
+              <Text style={st.avatarText}>{getInitials(user.name)}</Text>
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={st.profileName}>{user.name}</Text>
               <Text style={st.profileGym}>{user.gym.name}</Text>
-              <View style={st.memberBadge}><Text style={st.memberBadgeText}>{user.gym.membershipType}</Text></View>
+              <View style={[st.memberBadge, { backgroundColor: (user.personal?.avatarColor || colors.bgTertiary) + '20' }]}>
+                <Text style={[st.memberBadgeText, { color: user.personal?.avatarColor || colors.textSecondary }]}>{user.gym.membershipType}</Text>
+              </View>
             </View>
             <Pressable style={st.editBtn} onPress={() => navigation.navigate('EditProfile', { user })}>
               <Text style={st.editBtnText}>Edit</Text>
@@ -544,16 +829,16 @@ export const ProfileScreen = ({ onLogout }) => {
                 <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs, fontWeight: Typography.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Current Streak</Text>
                 <Text style={{ color: colors.white, fontSize: Typography.xxxl, fontWeight: Typography.black_w }}>{user.stats.streak} Days</Text>
               </View>
-              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255, 94, 94, 0.15)', alignItems: 'center', justifyContent: 'center' }}>
-                <FontAwesome5 name="fire" size={24} color="#FF5E5E" />
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: (user.personal?.avatarColor || '#FF5E5E') + '25', alignItems: 'center', justifyContent: 'center' }}>
+                <FontAwesome5 name="fire" size={24} color={user.personal?.avatarColor || "#FF5E5E"} />
               </View>
             </View>
             <View style={{ marginTop: Spacing.lg }}>
               <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
-                {30 - (user.stats.streak % 30)} days left to unlock <Text style={{ color: '#FFB703', fontWeight: Typography.bold }}>Free Whey Protein</Text>!
+                {30 - (user.stats.streak % 30)} days left to unlock <Text style={{ color: user.personal?.avatarColor || '#FFB703', fontWeight: Typography.bold }}>Free Whey Protein</Text>!
               </Text>
               <View style={{ width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
-                <Animated.View style={{ width: `${(user.stats.streak % 30) / 30 * 100}%`, height: '100%', backgroundColor: '#FFB703', borderRadius: Radius.full }} />
+                <Animated.View style={{ width: `${(user.stats.streak % 30) / 30 * 100}%`, height: '100%', backgroundColor: user.personal?.avatarColor || '#FFB703', borderRadius: Radius.full }} />
               </View>
             </View>
           </HaiilCard>
@@ -625,7 +910,7 @@ export const ProfileScreen = ({ onLogout }) => {
                       </View>
                     ))}
                   </View>
-                  <Pressable style={[st.editBtn, { alignSelf: 'center', marginTop: Spacing.lg, width: '100%', alignItems: 'center' }]} onPress={() => navigation.navigate('EditProfile', { user })}>
+                  <Pressable style={[st.editBtn, { alignSelf: 'center', marginTop: Spacing.lg, width: '100%', alignItems: 'center' }]} onPress={() => setEditVisible(true)}>
                     <Text style={st.editBtnText}>Update Biometrics</Text>
                   </Pressable>
                 </View>
@@ -774,8 +1059,8 @@ const getStyles = (colors) => StyleSheet.create({
 
   actionBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', shadowColor: colors.black, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 },
   profileHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.lg },
-  avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.white },
+  avatar: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 4 },
+  avatarText: { fontSize: 22, fontWeight: '900', color: '#FFFFFF', letterSpacing: 1 },
   profileName: { fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5 },
   profileGym: { fontSize: Typography.sm, color: colors.textTertiary, marginTop: 2 },
   memberBadge: { alignSelf: 'flex-start', backgroundColor: colors.bgTertiary, paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.full, marginTop: 6 },

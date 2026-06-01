@@ -4,7 +4,7 @@ import { Download, Plus, Edit3, Trash2, X, ToggleLeft, ToggleRight, Banknote, Ch
 import { useGym } from '../context/GymContext';
 
 const Billing = () => {
-  const { transactions, fetchRealTransactions, subscriptionPlans, addPlan, updatePlan, deletePlan, addTransaction, members } = useGym();
+  const { transactions, fetchRealTransactions, subscriptionPlans, addPlan, updatePlan, deletePlan, addTransaction, processManualPayment, members } = useGym();
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
   const [planForm, setPlanForm] = useState({ name: '', price: '', duration: '1 Month', features: '' });
@@ -54,28 +54,33 @@ const Billing = () => {
   };
 
   // Record cash payment
-  const handleRecordPayment = () => {
-    if (!payForm.memberName.trim() || !payForm.amount) { toast.error('Name and amount required.'); return; }
-    if (!payForm.cashReceived) { toast.error('Please confirm cash received.'); return; }
-    const months = parseInt(payForm.months, 10) || 1;
-    const now = new Date();
-    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const selectedPlan = subscriptionPlans.find(p => p.id === payForm.planId);
-    addTransaction({
-      id: `TRX-${Date.now()}`,
-      member: payForm.memberName,
-      phone: payForm.phone,
-      amount: parseInt(payForm.amount, 10),
-      type: selectedPlan ? selectedPlan.name : 'Manual Payment',
-      duration: `${months} Month${months > 1 ? 's' : ''}`,
-      date: now.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' }),
-      month: monthKey,
-      status: 'Success',
-      method: 'Cash',
-      planId: payForm.planId,
-      months: months
+  const openPaymentModal = (trx) => {
+    if (trx.status === 'Success') return; // Only allow payment for pending bills
+    setPayForm({ 
+      id: trx.id,
+      memberName: trx.member, 
+      phone: trx.phone || '', 
+      planId: trx.planId || '', 
+      planName: trx.type || 'Manual Payment',
+      months: String(trx.months || 1), 
+      amount: String(trx.amount || ''), 
+      cashReceived: false 
     });
-    toast.success(`Payment of ${parseInt(payForm.amount, 10).toLocaleString()} ETB recorded for ${payForm.memberName}!`);
+    setShowPaymentModal(true);
+  };
+
+  const handleRecordPayment = async () => {
+    if (!payForm.cashReceived) { toast.error('Please confirm cash received.'); return; }
+    
+    if (payForm.id) {
+      const success = await processManualPayment(payForm.id);
+      if (success) {
+        toast.success(`Payment of ${parseInt(payForm.amount, 10).toLocaleString()} ETB recorded for ${payForm.memberName}!`);
+      } else {
+        toast.error('Failed to record payment on the server.');
+      }
+    }
+    
     setPayForm({ memberName: '', phone: '', planId: '', months: '1', amount: '', cashReceived: false });
     setShowPaymentModal(false);
   };
@@ -106,11 +111,8 @@ const Billing = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 800 }}>Billing & Payments</h1>
-          <p style={{ color: 'var(--text-secondary)' }}>Record cash payments and manage subscription plans.</p>
+          <p style={{ color: 'var(--text-secondary)' }}>Click on a pending bill below to record a cash payment.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowPaymentModal(true)}>
-          <Banknote size={16} /> Record Cash Payment
-        </button>
       </div>
 
       {/* Transactions Table */}
@@ -133,7 +135,15 @@ const Billing = () => {
           </thead>
           <tbody>
             {transactions.map((trx) => (
-              <tr key={trx.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+              <tr 
+                key={trx.id} 
+                style={{ 
+                  borderBottom: '1px solid var(--border-color)',
+                  cursor: trx.status === 'Pending' ? 'pointer' : 'default',
+                  backgroundColor: trx.status === 'Pending' ? 'var(--bg-hover)' : 'transparent'
+                }}
+                onClick={() => trx.status === 'Pending' && openPaymentModal(trx)}
+              >
                 <td style={{ padding: '16px 20px', color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '12px' }}>{trx.id?.substring(0, 8)}…</td>
                 <td>
                   <div>
@@ -143,10 +153,10 @@ const Billing = () => {
                 </td>
                 <td style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>{trx.type}</td>
                 <td style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{trx.duration || '—'}</td>
-                <td style={{ fontWeight: 700, color: 'var(--success)' }}>{typeof trx.amount === 'number' ? trx.amount.toLocaleString() : trx.amount} ETB</td>
+                <td style={{ fontWeight: 700, color: trx.status === 'Success' ? 'var(--success)' : 'var(--text-primary)' }}>{typeof trx.amount === 'number' ? trx.amount.toLocaleString() : trx.amount} ETB</td>
                 <td style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>{trx.date}</td>
                 <td>
-                  <span className={`badge ${trx.method === 'Cash' ? 'badge-warning' : trx.method === 'Chapa' ? 'badge-primary' : 'badge-success'}`} style={{ fontSize: '10px' }}>{trx.method || '—'}</span>
+                  <span className={`badge ${trx.method === 'Cash' ? 'badge-warning' : trx.method === 'Chapa' ? 'badge-primary' : 'badge-secondary'}`} style={{ fontSize: '10px' }}>{trx.method || '—'}</span>
                 </td>
                 <td>
                   <span className={`badge ${trx.status === 'Success' ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: '10px' }}>{trx.status}</span>
@@ -208,37 +218,26 @@ const Billing = () => {
               <button className="icon-btn" onClick={() => setShowPaymentModal(false)} style={{ border: 'none', boxShadow: 'none' }}><X size={16} /></button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="form-group">
                 <label>Member Name</label>
-                <input type="text" className="input-field" placeholder="e.g. Abebe Kebede" value={payForm.memberName} onChange={(e) => setPayForm({ ...payForm, memberName: e.target.value })} list="member-names" />
-                <datalist id="member-names">
-                  {members.map(m => <option key={m.id} value={m.name} />)}
-                </datalist>
+                <input type="text" className="input-field" value={payForm.memberName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
               </div>
               <div className="form-group">
                 <label>Phone Number</label>
-                <input type="tel" className="input-field" placeholder="+251 9XX XXX XXX" value={payForm.phone} onChange={(e) => setPayForm({ ...payForm, phone: e.target.value })} />
+                <input type="tel" className="input-field" value={payForm.phone} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
               </div>
               <div className="form-group">
                 <label>Subscription Plan</label>
-                <select className="input-field" value={payForm.planId} onChange={(e) => handlePlanSelect(e.target.value)}>
-                  <option value="">Select plan (optional)...</option>
-                  {activePlans.map(p => <option key={p.id} value={p.id}>{p.name} — {p.price.toLocaleString()} ETB/{p.duration}</option>)}
-                </select>
+                <input type="text" className="input-field" value={payForm.planName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
               </div>
               <div className="form-group">
                 <label>Subscription Length</label>
-                <select className="input-field" value={payForm.months} onChange={(e) => handleMonthsChange(e.target.value)}>
-                  <option value="1">1 Month</option>
-                  <option value="3">3 Months</option>
-                  <option value="6">6 Months</option>
-                  <option value="12">12 Months</option>
-                </select>
+                <input type="text" className="input-field" value={`${payForm.months} Month${parseInt(payForm.months, 10) > 1 ? 's' : ''}`} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
               </div>
               <div className="form-group">
                 <label>Amount Paid (ETB)</label>
-                <input type="number" className="input-field" placeholder="2500" value={payForm.amount} onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} style={{ fontSize: '18px', fontWeight: 700 }} />
+                <input type="number" className="input-field" value={payForm.amount} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '18px', fontWeight: 700 }} />
               </div>
 
               {/* Cash Received Checkbox */}

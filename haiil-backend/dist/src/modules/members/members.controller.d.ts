@@ -54,11 +54,14 @@ export declare class MembersController {
         profile: {
             user_id: string;
             age: number | null;
+            date_of_birth: Date | null;
             sex: string | null;
             height_cm: number | null;
             weight_kg: number | null;
             target_weight_kg: number | null;
             waist_cm: number | null;
+            chest_cm: number | null;
+            body_fat_percentage: number | null;
             neck_cm: number | null;
             hip_cm: number | null;
             goal: string | null;
@@ -72,6 +75,7 @@ export declare class MembersController {
             injuries: string[];
             disliked_foods: string[];
             gym_name: string | null;
+            avatar_color: string | null;
             exercise_profiled: boolean | null;
             nutrition_profiled: boolean | null;
             streak: number | null;
@@ -135,9 +139,9 @@ export declare class MembersController {
         id: string;
         gymId: string;
         name: string;
-        active: boolean;
         createdAt: Date;
         updatedAt: Date;
+        active: boolean;
         currency: string;
         price: number;
         duration: string;
@@ -147,9 +151,9 @@ export declare class MembersController {
         id: string;
         gymId: string;
         name: string;
-        active: boolean;
         createdAt: Date;
         updatedAt: Date;
+        active: boolean;
         currency: string;
         price: number;
         duration: string;
@@ -159,9 +163,9 @@ export declare class MembersController {
         id: string;
         gymId: string;
         name: string;
-        active: boolean;
         createdAt: Date;
         updatedAt: Date;
+        active: boolean;
         currency: string;
         price: number;
         duration: string;
@@ -179,7 +183,18 @@ export declare class MembersController {
             weight: number | null;
             height: number | null;
             waist: number | null;
+            chest: any;
+            bodyFat: any;
             goal: string | null;
+        };
+        schedule: {
+            customSplit: any;
+            trainingDays: any;
+        };
+        personal: {
+            age: number | null;
+            dateOfBirth: any;
+            avatarColor: any;
         };
         gym: {
             name: any;
@@ -187,7 +202,49 @@ export declare class MembersController {
             memberSince: string;
             monthlyFee: number;
             nextPaymentDate: string;
+            capacity: number;
+            maxCapacity: number;
         };
+    }>;
+    updateMobileUserProfile(contact: string, name?: string, email?: string): Promise<{
+        message: string;
+        user: {
+            id: string;
+            name: string;
+            email: string;
+            phone: string | null;
+        };
+    }>;
+    updateBiometrics(contact: string, data: {
+        weight?: number;
+        height?: number;
+        waist?: number;
+        chest?: number;
+        bodyFat?: number;
+        goal?: string;
+    }): Promise<{
+        message: string;
+        stats: {
+            weight: number | null;
+            height: number | null;
+            waist: number | null;
+            chest: number | null;
+            bodyFat: number | null;
+            goal: string | null;
+        };
+    }>;
+    updateWeeklySchedule(contact: string, schedule: any): Promise<{
+        message: string;
+        trainingDays: number;
+        restDays: string[];
+        schedule: any;
+    }>;
+    updateBirthday(contact: string, dateOfBirth: string): Promise<{
+        message: string;
+        age: number;
+    }>;
+    updateAvatarColor(contact: string, avatarColor: string): Promise<{
+        success: boolean;
     }>;
     initializeChapaPayment(billId: string, returnUrl: string): Promise<{
         checkout_url: any;

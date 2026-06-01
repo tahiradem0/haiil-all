@@ -266,8 +266,10 @@ let MembersService = MembersService_1 = class MembersService {
                 billAmount: latestBill?.amount || 0,
                 billPlan: latestBill?.plan || m.plan,
                 paidAt: latestBill?.paidAt ? latestBill.paidAt.toISOString().split('T')[0] : null,
-                checkedIn: (m.appUser?.attendance_logs?.length ?? 0) > 0,
-                lastCheckIn: (m.appUser?.attendance_logs?.length ?? 0) > 0 ? 'Today' : '—',
+                checkedIn: m.isCheckedIn,
+                lastCheckIn: m.lastCheckIn
+                    ? (m.lastCheckIn.toDateString() === new Date().toDateString() ? 'Today' : m.lastCheckIn.toISOString().split('T')[0])
+                    : '—',
             };
         });
     }
@@ -757,6 +759,8 @@ let MembersService = MembersService_1 = class MembersService {
             neck_cm: 0,
             hip_cm: 0,
             goal: '',
+            age: 0,
+            date_of_birth: null,
         };
         const thirtyDaysAgo = new Date();
         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -767,6 +771,14 @@ let MembersService = MembersService_1 = class MembersService {
             }
         });
         const attendancePercentage = Math.round((logs / 30) * 100);
+        let capacity = 0;
+        let maxCapacity = 0;
+        if (member?.gymId) {
+            capacity = await this.prisma.gymMember.count({
+                where: { gymId: member.gymId, isCheckedIn: true }
+            });
+            maxCapacity = member.gym?.maxCapacity || 100;
+        }
         return {
             id: appUser.user_id,
             name: member?.name || appUser.name,
@@ -779,16 +791,169 @@ let MembersService = MembersService_1 = class MembersService {
                 weight: profile.weight_kg,
                 height: profile.height_cm,
                 waist: profile.waist_cm,
+                chest: profile.chest_cm,
+                bodyFat: profile.body_fat_percentage,
                 goal: profile.goal,
+            },
+            schedule: {
+                customSplit: profile.custom_split,
+                trainingDays: profile.training_days,
+            },
+            personal: {
+                age: profile.age,
+                dateOfBirth: profile.date_of_birth,
+                avatarColor: profile.avatar_color,
             },
             gym: {
                 name: member?.gym?.gymName || profile.gym_name || 'Not Enrolled',
                 membershipType: member?.plan || 'N/A',
                 memberSince: member?.joinDate ? member.joinDate.toISOString().split('T')[0] : 'N/A',
                 monthlyFee: 0,
-                nextPaymentDate: 'N/A'
+                nextPaymentDate: 'N/A',
+                capacity,
+                maxCapacity
             }
         };
+    }
+    async updateMobileUserProfile(contact, data) {
+        const appUser = await this.prisma.app_users.findFirst({
+            where: { OR: [{ phone: contact }, { email: contact }] },
+        });
+        if (!appUser) {
+            throw new common_1.NotFoundException('User not found in app users');
+        }
+        const updateData = {};
+        if (data.name)
+            updateData.name = data.name;
+        if (data.email)
+            updateData.email = data.email;
+        const updatedUser = await this.prisma.app_users.update({
+            where: { user_id: appUser.user_id },
+            data: updateData,
+        });
+        if (data.name || data.email) {
+            const memberUpdate = {};
+            if (data.name)
+                memberUpdate.name = data.name;
+            if (data.email)
+                memberUpdate.email = data.email;
+            await this.prisma.gymMember.updateMany({
+                where: { appUserId: appUser.user_id },
+                data: memberUpdate,
+            });
+        }
+        return {
+            message: 'Profile updated successfully',
+            user: {
+                id: updatedUser.user_id,
+                name: updatedUser.name,
+                email: updatedUser.email,
+                phone: updatedUser.phone,
+            }
+        };
+    }
+    async updateBiometrics(contact, data) {
+        const appUser = await this.prisma.app_users.findFirst({
+            where: { OR: [{ phone: contact }, { email: contact }] },
+        });
+        if (!appUser) {
+            throw new common_1.NotFoundException('User not found');
+        }
+        const upsertedProfile = await this.prisma.user_profiles.upsert({
+            where: { user_id: appUser.user_id },
+            update: {
+                weight_kg: data.weight,
+                height_cm: data.height,
+                waist_cm: data.waist,
+                chest_cm: data.chest,
+                body_fat_percentage: data.bodyFat,
+                goal: data.goal,
+                updated_at: new Date()
+            },
+            create: {
+                user_id: appUser.user_id,
+                weight_kg: data.weight,
+                height_cm: data.height,
+                waist_cm: data.waist,
+                chest_cm: data.chest,
+                body_fat_percentage: data.bodyFat,
+                goal: data.goal || 'muscle_gain',
+            }
+        });
+        return {
+            message: 'Biometrics updated successfully',
+            stats: {
+                weight: upsertedProfile.weight_kg,
+                height: upsertedProfile.height_cm,
+                waist: upsertedProfile.waist_cm,
+                chest: upsertedProfile.chest_cm,
+                bodyFat: upsertedProfile.body_fat_percentage,
+                goal: upsertedProfile.goal
+            }
+        };
+    }
+    async updateWeeklySchedule(contact, schedule) {
+        const appUser = await this.prisma.app_users.findFirst({
+            where: { OR: [{ phone: contact }, { email: contact }] },
+        });
+        if (!appUser) {
+            throw new common_1.NotFoundException('User not found');
+        }
+        let restDays = [];
+        for (const [day, parts] of Object.entries(schedule)) {
+            if (Array.isArray(parts) && (parts.includes('Rest') || parts.length === 0)) {
+                restDays.push(day);
+            }
+            else if (typeof parts === 'string' && parts.toLowerCase() === 'rest') {
+                restDays.push(day);
+            }
+        }
+        const trainingDaysCount = 7 - restDays.length;
+        await this.prisma.user_profiles.upsert({
+            where: { user_id: appUser.user_id },
+            update: {
+                custom_split: schedule,
+                rest_days: restDays,
+                training_days: String(trainingDaysCount),
+            },
+            create: {
+                user_id: appUser.user_id,
+                custom_split: schedule,
+                rest_days: restDays,
+                training_days: String(trainingDaysCount),
+            }
+        });
+        return {
+            message: 'Schedule updated successfully',
+            trainingDays: trainingDaysCount,
+            restDays,
+            schedule
+        };
+    }
+    async updateBirthday(contact, dateOfBirth) {
+        const appUser = await this.prisma.app_users.findFirst({
+            where: { OR: [{ phone: contact }, { email: contact }] },
+        });
+        if (!appUser) {
+            throw new common_1.NotFoundException('User not found');
+        }
+        const dob = new Date(dateOfBirth);
+        const ageDifMs = Date.now() - dob.getTime();
+        const ageDate = new Date(ageDifMs);
+        const calculatedAge = Math.abs(ageDate.getUTCFullYear() - 1970);
+        await this.prisma.user_profiles.upsert({
+            where: { user_id: appUser.user_id },
+            update: {
+                date_of_birth: dob,
+                age: calculatedAge
+            },
+            create: {
+                user_id: appUser.user_id,
+                date_of_birth: dob,
+                age: calculatedAge
+            }
+        });
+        return { message: 'Birthday saved successfully', age: calculatedAge };
     }
     async initializeChapaPayment(billId, returnUrl) {
         const bill = await this.prisma.memberBill.findUnique({
@@ -927,8 +1092,14 @@ let MembersService = MembersService_1 = class MembersService {
         }
         if (!member)
             throw new common_1.NotFoundException('Member not found');
+        const orConditions = [];
+        if (member.phone)
+            orConditions.push({ phone: member.phone });
+        if (member.email)
+            orConditions.push({ email: member.email });
         const appUser = await this.prisma.app_users.findFirst({
-            where: { OR: [{ phone: member.phone }, { email: member.email }] }
+            where: { OR: orConditions },
+            include: { user_profiles: true }
         });
         if (appUser) {
             const today = new Date();
@@ -944,9 +1115,30 @@ let MembersService = MembersService_1 = class MembersService {
                         status: 'attended'
                     }
                 });
+                const currentStreak = appUser.user_profiles?.streak || 0;
+                const currentTotal = appUser.user_profiles?.total_workouts || 0;
+                await this.prisma.user_profiles.upsert({
+                    where: { user_id: appUser.user_id },
+                    update: { streak: currentStreak + 1, total_workouts: currentTotal + 1 },
+                    create: { user_id: appUser.user_id, streak: currentStreak + 1, total_workouts: currentTotal + 1 }
+                });
             }
         }
         return { success: true, member };
+    }
+    async updateAvatarColor(contact, avatarColor) {
+        const appUser = await this.prisma.app_users.findFirst({
+            where: { OR: [{ phone: contact }, { email: contact }] },
+        });
+        if (!appUser) {
+            throw new common_1.NotFoundException('User not found');
+        }
+        await this.prisma.user_profiles.upsert({
+            where: { user_id: appUser.user_id },
+            update: { avatar_color: avatarColor },
+            create: { user_id: appUser.user_id, avatar_color: avatarColor }
+        });
+        return { success: true };
     }
     async getAttendanceLogs(contact) {
         const appUser = await this.prisma.app_users.findFirst({
@@ -1082,6 +1274,34 @@ let MembersService = MembersService_1 = class MembersService {
                     method: 'Manual Check-in'
                 }
             });
+            const orConditions = [];
+            if (member.phone)
+                orConditions.push({ phone: member.phone });
+            if (member.email)
+                orConditions.push({ email: member.email });
+            const appUser = await this.prisma.app_users.findFirst({
+                where: { OR: orConditions },
+                include: { user_profiles: true }
+            });
+            if (appUser) {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const existing = await this.prisma.attendance_logs.findFirst({
+                    where: { user_id: appUser.user_id, attended_date: today }
+                });
+                if (!existing) {
+                    await this.prisma.attendance_logs.create({
+                        data: { user_id: appUser.user_id, attended_date: today, status: 'attended' }
+                    });
+                    const currentStreak = appUser.user_profiles?.streak || 0;
+                    const currentTotal = appUser.user_profiles?.total_workouts || 0;
+                    await this.prisma.user_profiles.upsert({
+                        where: { user_id: appUser.user_id },
+                        update: { streak: currentStreak + 1, total_workouts: currentTotal + 1 },
+                        create: { user_id: appUser.user_id, streak: currentStreak + 1, total_workouts: currentTotal + 1 }
+                    });
+                }
+            }
         }
         return { memberId, isCheckedIn: newCheckedIn };
     }

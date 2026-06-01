@@ -14,7 +14,7 @@ import { useTranslation } from '../i18n';
 const { width } = Dimensions.get('window');
 
 // ── QR Modal (Gym Entry Key) ─────────────────────────────────────────────
-const QRModal = ({ visible, onClose }) => {
+const QRModal = ({ visible, onClose, user }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
   const scale = useRef(new Animated.Value(0.85)).current;
@@ -79,18 +79,18 @@ const QRModal = ({ visible, onClose }) => {
             <View style={st.qrBox}>
               <QRGrid />
               <View style={st.qrCenterLogo}>
-                <Text style={st.qrCenterText} numberOfLines={1}>{MOCK_USER.gym.name}</Text>
+                <Text style={st.qrCenterText} numberOfLines={1}>{user.gym?.name || 'GYM'}</Text>
               </View>
             </View>
             
             <View style={st.qrMemberRow}>
               <View style={st.qrMemberCol}>
                 <Text style={st.qrMemberLabel}>Member</Text>
-                <Text style={st.qrMemberName}>{MOCK_USER.name}</Text>
+                <Text style={st.qrMemberName}>{user.name}</Text>
               </View>
               <View style={[st.qrMemberCol, { alignItems: 'flex-end' }]}>
                 <Text style={st.qrMemberLabel}>Tier</Text>
-                <Text style={st.qrMemberName}>{MOCK_USER.gym.membershipType}</Text>
+                <Text style={st.qrMemberName}>{user.gym?.membershipType}</Text>
               </View>
             </View>
             
@@ -108,10 +108,14 @@ const QRModal = ({ visible, onClose }) => {
 };
 
 // ── Gym Radar Widget ─────────────────────────────────────────────────────
-const GymRadar = () => {
+const GymRadar = ({ user }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
-  const pct = Math.round((MOCK_GYM_RADAR.capacity / MOCK_GYM_RADAR.maxCapacity) * 100);
+  
+  const cap = user.gym?.capacity || 0;
+  const maxCap = user.gym?.maxCapacity || 100;
+  const pct = maxCap > 0 ? Math.round((cap / maxCap) * 100) : 0;
+  
   const status = pct < 30
     ? { label: 'Quiet', color: colors.success }
     : pct < 65
@@ -130,7 +134,7 @@ const GymRadar = () => {
     <HaiilCard style={st.radarCard}>
       <View style={st.radarTop}>
         <View>
-          <Text style={st.radarGym}>{MOCK_USER.gym.name}</Text>
+          <Text style={st.radarGym}>{user.gym?.name || MOCK_GYM_RADAR.name}</Text>
           <Text style={st.radarSub}>Live Gym Radar</Text>
         </View>
         <View style={st.radarStatusWrap}>
@@ -143,27 +147,15 @@ const GymRadar = () => {
         <View style={[st.radarFill, { width: `${pct}%`, backgroundColor: status.color }]} />
       </View>
       <View style={st.radarMeta}>
-        <Text style={st.radarMetaLeft}>{MOCK_GYM_RADAR.capacity} / {MOCK_GYM_RADAR.maxCapacity} members</Text>
+        <Text style={st.radarMetaLeft}>{cap} / {maxCap} members</Text>
         <Text style={st.radarMetaRight}>{pct}% full</Text>
       </View>
-      {MOCK_GYM_RADAR.zones.map(z => {
-        const zPct = Math.round((z.used / z.total) * 100);
-        return (
-          <View key={z.name} style={st.zoneRow}>
-            <Text style={st.zoneName}>{z.name}</Text>
-            <View style={st.zoneBar}>
-              <View style={[st.zoneFill, { width: `${zPct}%` }]} />
-            </View>
-            <Text style={st.zonePct}>{zPct}%</Text>
-          </View>
-        );
-      })}
     </HaiilCard>
   );
 };
 
 // ── Streak Card ──────────────────────────────────────────────────────────
-const StreakCard = () => {
+const StreakCard = ({ user }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
   const flame = useRef(new Animated.Value(1)).current;
@@ -174,15 +166,16 @@ const StreakCard = () => {
     ])).start();
   }, []);
 
-  const daysLeft = 30 - (MOCK_USER.stats.streak % 30);
-  const progressPct = (MOCK_USER.stats.streak % 30) / 30 * 100;
+  const streak = user.stats?.streak || 0;
+  const daysLeft = 30 - (streak % 30);
+  const progressPct = (streak % 30) / 30 * 100;
 
   return (
     <View style={st.streakCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.md }}>
         <Animated.Text style={[st.streakFlame, { transform: [{ scale: flame }] }]}>🔥</Animated.Text>
         <View style={{ flex: 1 }}>
-          <Text style={st.streakCount}>{MOCK_USER.stats.streak} Day Streak</Text>
+          <Text style={st.streakCount}>{streak} Day Streak</Text>
           <Text style={st.streakSub}>Keep it up — you're on fire!</Text>
         </View>
       </View>
@@ -230,21 +223,19 @@ const ActivityRings = () => {
 };
 
 // ── Today Workout Card ───────────────────────────────────────────────────
-const TodayWorkout = ({ onStart }) => {
+const TodayWorkout = ({ onStart, user }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
-  const w = MOCK_WORKOUTS[0];
+  
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const todayName = dayNames[new Date().getDay()];
+  const todaysExercises = user.schedule?.customSplit?.[todayName] || ['Rest'];
+  
   return (
     <HaiilCard onPress={onStart} style={st.todayCard}>
-      <View style={st.aiBadge}><Text style={st.aiBadgeText}>AI Generated</Text></View>
-      <Text style={st.todayTitle}>{w.name}</Text>
-      <View style={st.todayMeta}>
-        <Text style={st.todayMetaItem}>⏱ {w.duration} min</Text>
-        <Text style={st.todayMetaItem}>🔥 {w.calories} kcal</Text>
-        <Text style={st.todayMetaItem}>💪 {w.exerciseCount} exercises</Text>
-      </View>
+      <Text style={st.todayTitle}>{todayName}'s Plan</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>
-        {w.muscleGroups.map(m => <Tag key={m} label={m} />)}
+        {todaysExercises.map(m => <Tag key={m} label={m} />)}
       </View>
       <View style={st.startRow}><Text style={st.startText}>Start Workout  →</Text></View>
     </HaiilCard>
@@ -288,10 +279,12 @@ const NextMealCard = ({ onPress }) => {
 
 // ── HOME SCREEN ──────────────────────────────────────────────────────────
 export const HomeScreen = ({ navigation, onLogout }) => {
-  const { colors } = useGlobalContext();
+  const { colors, userContact } = useGlobalContext();
   const st = getStyles(colors);
   const { t } = useTranslation();
   const [qrVisible, setQrVisible] = useState(false);
+  const [user, setUser] = useState(MOCK_USER);
+  
   const onStartWorkout = () => navigation.navigate('Workout');
   const onViewNutrition = () => navigation.navigate('Nutrition');
 
@@ -303,14 +296,32 @@ export const HomeScreen = ({ navigation, onLogout }) => {
       Animated.timing(opacity, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }),
     ]).start();
-  }, []);
+    
+    const fetchUser = async () => {
+      try {
+        let currentContact = userContact;
+        if (!currentContact) {
+          currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+        }
+        if (!currentContact) return;
+        const res = await fetch(`http://localhost:4000/members/mobile-profile/${encodeURIComponent(currentContact)}`);
+        if (res.ok) {
+          const data = await res.json();
+          setUser(data);
+        }
+      } catch (err) {
+        console.log('Failed to fetch user data on home', err);
+      }
+    };
+    fetchUser();
+  }, [userContact]);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
-      <QRModal visible={qrVisible} onClose={() => setQrVisible(false)} />
+      <QRModal visible={qrVisible} onClose={() => setQrVisible(false)} user={user} />
       <Animated.ScrollView
         style={{ flex: 1, backgroundColor: colors.bgSecondary }}
         contentContainerStyle={st.scroll}
@@ -319,8 +330,8 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         {/* Header */}
         <Animated.View style={[st.header, { opacity, transform: [{ translateY: slideY }] }]}>
           <View>
-            <Text style={st.greeting}>{t('home.greeting')},</Text>
-            <Text style={st.userName}>{MOCK_USER.name}</Text>
+            <Text style={st.greeting}>{greeting},</Text>
+            <Text style={st.userName}>{user.name}</Text>
           </View>
           <Pressable style={st.qrBtn} onPress={() => setQrVisible(true)}>
             <Ionicons name="qr-code-outline" size={18} color={colors.white} />
@@ -328,13 +339,13 @@ export const HomeScreen = ({ navigation, onLogout }) => {
           </Pressable>
         </Animated.View>
 
-        <StreakCard />
+        <StreakCard user={user} />
         <SectionHeader title="Today's Plan" action="See All" onAction={onStartWorkout} />
-        <TodayWorkout onStart={onStartWorkout} />
+        <TodayWorkout onStart={onStartWorkout} user={user} />
         <SectionHeader title="Activity" subtitle="Today" />
         <ActivityRings />
         <SectionHeader title="Gym Radar" subtitle="Live" />
-        <GymRadar />
+        <GymRadar user={user} />
         <SectionHeader title="Next Meal" action="All Meals" onAction={onViewNutrition} />
         <NextMealCard onPress={onViewNutrition} />
       </Animated.ScrollView>

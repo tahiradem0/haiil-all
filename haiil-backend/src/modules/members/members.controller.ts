@@ -181,6 +181,47 @@ export class MembersController {
     return this.membersService.getMobileUserProfile(contact);
   }
 
+  @Put('mobile-profile/:contact')
+  async updateMobileUserProfile(
+    @Param('contact') contact: string,
+    @Body('name') name?: string,
+    @Body('email') email?: string,
+  ) {
+    return this.membersService.updateMobileUserProfile(contact, { name, email });
+  }
+
+  @Put('biometrics/:contact')
+  async updateBiometrics(
+    @Param('contact') contact: string,
+    @Body() data: { weight?: number, height?: number, waist?: number, chest?: number, bodyFat?: number, goal?: string }
+  ) {
+    return this.membersService.updateBiometrics(contact, data);
+  }
+
+  @Put('schedule/:contact')
+  async updateWeeklySchedule(
+    @Param('contact') contact: string,
+    @Body() schedule: any
+  ) {
+    return this.membersService.updateWeeklySchedule(contact, schedule);
+  }
+
+  @Put('birthday/:contact')
+  async updateBirthday(
+    @Param('contact') contact: string,
+    @Body('dateOfBirth') dateOfBirth: string
+  ) {
+    return this.membersService.updateBirthday(contact, dateOfBirth);
+  }
+
+  @Put('avatar-color/:contact')
+  async updateAvatarColor(
+    @Param('contact') contact: string,
+    @Body('avatarColor') avatarColor: string
+  ) {
+    return this.membersService.updateAvatarColor(contact, avatarColor);
+  }
+
   @Post('bills/:billId/pay-chapa')
   async initializeChapaPayment(
     @Param('billId') billId: string,

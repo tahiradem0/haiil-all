@@ -329,6 +329,27 @@ export function GymProvider({ children }) {
     [adminId, fetchRealTransactions, fetchRealMembers]
   );
 
+  // --- Process Manual Payment (Cash) ---
+  const processManualPayment = useCallback(
+    async (billId) => {
+      try {
+        const res = await fetch(`http://localhost:4000/members/bills/${billId}/pay`, {
+          method: 'POST',
+        });
+        if (res.ok) {
+          fetchRealTransactions();
+          fetchRealMembers();
+          return true;
+        }
+        return false;
+      } catch (err) {
+        console.error('Failed to process manual payment:', err);
+        return false;
+      }
+    },
+    [fetchRealTransactions, fetchRealMembers]
+  );
+
   // --- Subscription Plans ---
   const addPlan = useCallback(
     async (plan) => {
@@ -592,7 +613,7 @@ export function GymProvider({ children }) {
     gymFullSignal, appLinkedCount, busyEquipmentCount, idleEquipmentCount,
     monthlyRevenue,
     isAuthenticated, hasPaid,
-    login, signup, processPayment, logout,
+    login, signup, processPayment, processManualPayment, logout,
     fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions, adminId,
     fetchAttendanceLogs, fetchMembersCheckIn
   };

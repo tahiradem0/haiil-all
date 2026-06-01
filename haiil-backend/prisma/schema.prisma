@@ -452,11 +452,14 @@ model user_feedback {
 model user_profiles {
   user_id            String    @id @db.Uuid
   age                Int?
+  date_of_birth      DateTime? @db.Date
   sex                String?   @default("male") @db.VarChar(10)
   height_cm          Float?
   weight_kg          Float?
   target_weight_kg   Float?
   waist_cm           Float?
+  chest_cm           Float?
+  body_fat_percentage Float?
   neck_cm            Float?
   hip_cm             Float?
   goal               String?   @default("muscle_gain") @db.VarChar(30)
@@ -470,6 +473,7 @@ model user_profiles {
   injuries           String[]  @default([])
   disliked_foods     String[]  @default([])
   gym_name           String?   @db.VarChar(200)
+  avatar_color       String?   @db.VarChar(10)
   exercise_profiled  Boolean?  @default(false)
   nutrition_profiled Boolean?  @default(false)
   streak             Int?      @default(0)

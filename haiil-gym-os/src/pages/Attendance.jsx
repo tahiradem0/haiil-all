@@ -135,25 +135,52 @@ const Attendance = () => {
 
       {/* Right Sidebar — Entry Log */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div className="card glass-panel" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <div className="card glass-panel" style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', borderBottom: '1px solid var(--border-color)', paddingBottom: '20px', marginBottom: '20px' }}>
             <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--success)', animation: 'pulse 2s infinite' }}></div>
             <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Entry Log</h3>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, overflowY: 'auto' }}>
-            {liveLogs.map((log, i) => (
-              <div key={log.id || i} style={{ padding: '16px', borderRadius: 'var(--radius-md)', background: 'var(--bg-hover)', borderLeft: `4px solid ${log.status === 'Success' ? 'var(--success)' : 'var(--danger)'}` }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <span style={{ fontWeight: 700, fontSize: '14px' }}>{log.member}</span>
-                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}><Clock size={12} style={{ display: 'inline', marginRight: 4, position: 'relative', top: 2 }}/>{log.time}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{log.method}</span>
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: log.status === 'Success' ? 'var(--success)' : 'var(--danger)' }}>{log.status}</span>
-                </div>
+          <div style={{ maxHeight: 'calc(100vh - 250px)', overflowY: 'auto', paddingRight: '8px' }} className="custom-scrollbar">
+            {liveLogs.length === 0 ? (
+              <p style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px', padding: '20px 0' }}>No entries today.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {liveLogs.map((log, i) => (
+                  <div key={log.id || i} style={{ 
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between', 
+                    padding: '12px', background: 'var(--bg-hover)', borderRadius: '12px',
+                    transition: 'all 0.2s ease', cursor: 'default'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ 
+                        width: 36, height: 36, borderRadius: '10px', 
+                        background: log.status === 'Success' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', 
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', 
+                        fontWeight: 700, color: log.status === 'Success' ? 'var(--success)' : 'var(--danger)', fontSize: '14px' 
+                      }}>
+                        {(log.member || '?').charAt(0)}
+                      </div>
+                      <div>
+                        <p style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text-primary)' }}>{log.member}</p>
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '2px' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{log.time}</span>
+                          <span style={{ width: 4, height: 4, borderRadius: 2, background: 'var(--border-color)' }} />
+                          <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{log.method}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      {log.status === 'Success' ? (
+                        <div style={{ background: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)', padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 600 }}>Granted</div>
+                      ) : (
+                        <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', padding: '4px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 600 }}>Denied</div>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         </div>
       </div>
