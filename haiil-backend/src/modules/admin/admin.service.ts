@@ -4,76 +4,152 @@ import { PrismaService } from '../../prisma.service';
 @Injectable()
 export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
-
-  async getGymOsStats() {
-    const totalTenants = await this.prisma.gymAdmin.count();
-    const activeTenants = await this.prisma.gymAdmin.count({ where: { hasPaid: true } });
-    
-    const totalMembers = await this.prisma.gymMember.count();
-    const newMembersThisMonth = await this.prisma.gymMember.count({
-      where: {
-        joinDate: {
-          gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-        }
-      }
-    });
-
-    const totalEquipment = await this.prisma.gymEquipment.count();
-    
-    // Calculate total MRR from completed subscription transactions this month
-    const thisMonthTransactions = await this.prisma.gymTransaction.findMany({
-      where: {
-        type: 'subscription',
-        status: 'completed',
-        createdAt: {
-          gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-        }
-      }
-    });
-    
-    const platformMrr = thisMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
-
-    // Revenue by Gym for charting
-    const gymsWithTransactions = await this.prisma.gymAdmin.findMany({
-      include: {
-        transactions: {
-          where: {
-            type: 'subscription',
-            status: 'completed',
-            createdAt: {
-              gte: new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-            }
-          }
+  async getAllGyms() {
+    return this.prisma.gymAdmin.findMany({
+      select: {
+        id: true,
+        gymName: true,
+        email: true,
+        phone: true,
+        additionalPhones: true,
+        additionalEmails: true,
+        address: true,
+        maxCapacity: true,
+        openingTime: true,
+        closingTime: true,
+        logoUrl: true,
+        gallery: true,
+        latitude: true,
+        longitude: true,
+        hasPaid: true,
+        plans: true,
+        _count: {
+          select: { members: true }
         }
       },
-      take: 6
-    });
-
-    const revenueByGym = gymsWithTransactions.map(gym => ({
-      name: gym.gymName.split(' ')[0], // Short name for chart
-      revenue: gym.transactions.reduce((sum, t) => sum + t.amount, 0)
-    }));
-    
-    revenueByGym.sort((a, b) => b.revenue - a.revenue);
-    const topGym = revenueByGym.length > 0 ? revenueByGym[0].name : 'N/A';
-
-    // Data for Tenants Tab
-    const tenantsQuery = await this.prisma.gymAdmin.findMany({
-      include: {
-        _count: { select: { members: true, equipments: true } },
-        transactions: { where: { status: 'completed' } }
-      },
-      take: 50,
       orderBy: { createdAt: 'desc' }
     });
+  }
 
-    const gymTenantsList = tenantsQuery.map(t => ({
+  async getGymOsStats() {
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    // ── TENANTS ──
+    const totalTenants = await this.prisma.gymAdmin.count();
+    const activeTenants = await this.prisma.gymAdmin.count({ where: { hasPaid: true } });
+
+    // ── MEMBERS ──
+    const totalMembers = await this.prisma.gymMember.count();
+    const newMembersThisMonth = await this.prisma.gymMember.count({
+      where: { joinDate: { gte: thisMonthStart } }
+    });
+
+    // ── APP USERS (Platform MRR source) ──
+    const totalAppUsers = await this.prisma.app_users.count();
+
+    // ── TRANSACTIONS: this month vs last month ──
+    const thisMonthTxns = await this.prisma.gymTransaction.findMany({
+      where: { status: 'completed', createdAt: { gte: thisMonthStart } }
+    });
+    const lastMonthTxns = await this.prisma.gymTransaction.findMany({
+      where: { status: 'completed', createdAt: { gte: lastMonthStart, lt: thisMonthStart } }
+    });
+
+    const platformMrr = thisMonthTxns.reduce((sum, t) => sum + t.amount, 0);
+    const lastMonthMrr = lastMonthTxns.reduce((sum, t) => sum + t.amount, 0);
+    const mrrGrowthPercent = lastMonthMrr > 0
+      ? Math.round(((platformMrr - lastMonthMrr) / lastMonthMrr) * 100)
+      : (platformMrr > 0 ? 100 : 0);
+
+    // ── BILLS (cross-gym payment ledger) ──
+    const allBills = await this.prisma.memberBill.findMany({
+      include: {
+        member: { select: { name: true } },
+        gym: { select: { gymName: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50
+    });
+
+    const totalCollected = allBills
+      .filter(b => b.status === 'paid')
+      .reduce((sum, b) => sum + b.amount, 0);
+
+    const todaysTxns = allBills.filter(b => b.createdAt >= todayStart).length;
+    const pendingBills = allBills.filter(b => b.status === 'pending').length;
+
+    // Growth from last month total transactions
+    const lastMonthBills = await this.prisma.memberBill.count({
+      where: { createdAt: { gte: lastMonthStart, lt: thisMonthStart } }
+    });
+    const thisMonthBills = await this.prisma.memberBill.count({
+      where: { createdAt: { gte: thisMonthStart } }
+    });
+    const billGrowthPercent = lastMonthBills > 0
+      ? Math.round(((thisMonthBills - lastMonthBills) / lastMonthBills) * 100)
+      : (thisMonthBills > 0 ? 100 : 0);
+
+    const paymentsList = allBills.map(b => ({
+      id: b.id.substring(0, 8),
+      gym: b.gym.gymName,
+      type: b.plan,
+      member: b.member.name,
+      amount: b.status === 'paid' ? `+${b.amount.toLocaleString()}` : `${b.amount.toLocaleString()}`,
+      status: b.status === 'paid' ? 'success' : b.status === 'pending' ? 'pending' : 'failed',
+      date: b.createdAt.toLocaleDateString()
+    }));
+
+    // ── REVENUE BY GYM (chart data) ──
+    const gymsWithBills = await this.prisma.gymAdmin.findMany({
+      include: {
+        bills: {
+          where: { status: 'paid' }
+        },
+        _count: { select: { members: true, equipments: true } },
+        transactions: { where: { status: 'completed' } }
+      }
+    });
+
+    const revenueByGym = gymsWithBills
+      .map(gym => ({
+        name: gym.gymName.length > 12 ? gym.gymName.substring(0, 12) : gym.gymName,
+        revenue: gym.bills.reduce((sum, b) => sum + b.amount, 0)
+      }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 6);
+
+    const topGym = revenueByGym.length > 0 ? revenueByGym[0].name : 'N/A';
+
+    // ── MONTHLY GROWTH (last 6 months member count) ──
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthlyGrowth: any[] = [];
+    for (let i = 5; i >= 0; i--) {
+      const mDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const mEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      const membersUntil = await this.prisma.gymMember.count({
+        where: { joinDate: { lt: mEnd } }
+      });
+      const gymsUntil = await this.prisma.gymAdmin.count({
+        where: { createdAt: { lt: mEnd } }
+      });
+      monthlyGrowth.push({
+        m: monthNames[mDate.getMonth()],
+        members: membersUntil,
+        gyms: gymsUntil
+      });
+    }
+
+    // ── TENANTS LIST ──
+    const gymTenantsList = gymsWithBills.map(t => ({
       id: t.id.substring(0, 8),
       name: t.gymName,
       location: t.address,
       plan: t.hasPaid ? 'Premium' : 'Basic',
       members: t._count.members,
-      revenue: t.transactions.reduce((sum, txn) => sum + txn.amount, 0),
+      revenue: t.bills.reduce((sum, b) => sum + b.amount, 0),
       status: t.hasPaid ? 'active' : 'pending',
       admins: [t.email],
       uptime: 99.8,
@@ -81,9 +157,9 @@ export class AdminService {
       modules: ['Members', 'Payments', 'Equipment', 'Analytics']
     }));
 
-    // Data for Members/Admins Tab
+    // ── GYM ADMINS LIST ──
     const gymAdminsList = await this.prisma.gymAdmin.findMany({
-      select: { id: true, gymName: true, email: true },
+      select: { id: true, gymName: true, email: true, phone: true, hasPaid: true },
       take: 50
     }).then(admins => admins.map(a => ({
       id: a.id.substring(0, 8),
@@ -91,11 +167,11 @@ export class AdminService {
       email: a.email,
       gym: a.gymName,
       role: 'Owner',
-      status: 'online',
+      status: a.hasPaid ? 'online' : 'away',
       lastActive: 'Today'
     })));
 
-    // Data for Equipment Tab
+    // ── EQUIPMENT ACROSS ALL GYMS ──
     const equipmentList = await this.prisma.gymEquipment.findMany({
       include: { gym: { select: { gymName: true } } },
       orderBy: { lastMaintained: 'desc' },
@@ -109,21 +185,6 @@ export class AdminService {
       status: e.status
     })));
 
-    // Data for Payments Tab
-    const paymentsList = await this.prisma.gymTransaction.findMany({
-      include: { gym: { select: { gymName: true } } },
-      orderBy: { createdAt: 'desc' },
-      take: 50
-    }).then(txns => txns.map(t => ({
-      id: t.id.substring(0, 8),
-      gym: t.gym.gymName,
-      type: t.type,
-      member: 'Tenant', // Transactions are currently tenant subscriptions
-      amount: `+${t.amount.toLocaleString()}`,
-      status: t.status === 'completed' ? 'success' : 'pending',
-      date: t.createdAt.toLocaleDateString()
-    })));
-
     return {
       tenants: {
         active: activeTenants,
@@ -135,14 +196,21 @@ export class AdminService {
       },
       revenue: {
         mrr: platformMrr,
-        growthPercent: 8, // Mocked 
+        growthPercent: mrrGrowthPercent,
         topGym: topGym
       },
       system: {
         uptime: 99.2
       },
+      payments: {
+        totalCollected,
+        todaysTxns,
+        pending: pendingBills,
+        growthPercent: billGrowthPercent
+      },
       charts: {
-        revenueByGym: revenueByGym
+        revenueByGym,
+        monthlyGrowth
       },
       lists: {
         gymTenants: gymTenantsList,
@@ -154,14 +222,56 @@ export class AdminService {
   }
 
   async getDashboardStats() {
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
     const totalGyms = await this.prisma.gymAdmin.count();
     const activeGyms = await this.prisma.gymAdmin.count({ where: { hasPaid: true } });
     const totalAppUsers = await this.prisma.app_users.count();
-    
+
     const transactions = await this.prisma.gymTransaction.findMany({
       where: { status: 'completed' }
     });
     const mrr = transactions.reduce((sum, t) => sum + t.amount, 0);
+
+    // Real active-now data from today's check-ins per gym
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const checkedInByGym = await this.prisma.gymAdmin.findMany({
+      select: {
+        gymName: true,
+        maxCapacity: true,
+        _count: {
+          select: {
+            members: { where: { isCheckedIn: true } }
+          }
+        }
+      }
+    });
+
+    const activeNow = checkedInByGym.map(g => ({
+      gym: g.gymName,
+      users: g._count.members,
+      capacity: g.maxCapacity
+    }));
+
+    // Recent transactions from bills
+    const recentBills = await this.prisma.memberBill.findMany({
+      include: {
+        member: { select: { name: true } },
+        gym: { select: { gymName: true } }
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 5
+    });
+
+    const recentTx = recentBills.map((b, i) => ({
+      id: `TXN-${b.id.substring(0, 4)}`,
+      type: 'Gym Sub',
+      user: b.member.name,
+      amount: b.status === 'paid' ? `+${b.amount.toLocaleString()}` : `${b.amount.toLocaleString()}`,
+      status: b.status === 'paid' ? 'success' : b.status === 'pending' ? 'warning' : 'error',
+      time: `${(i + 1) * 5}m`
+    }));
 
     return {
       activeGyms,
@@ -191,18 +301,162 @@ export class AdminService {
           {name:'Supplements',value:42,color:'#7C3AED'},{name:'Equipment',value:28,color:'#10B981'},
           {name:'Apparel',value:18,color:'#F59E0B'},{name:'Food',value:12,color:'#EC4899'},
         ],
-        activeNow: [
-          {gym:'Iron Wolf Fitness',users:34,capacity:120},{gym:'FitZone Addis',users:18,capacity:80},
-          {gym:'Alpha Gym',users:52,capacity:100},{gym:'Power House Gym',users:9,capacity:60},
-        ],
-        recentTx: [
-          {id:'TXN-8841',type:'Gym Sub',user:'Iron Wolf Fitness',amount:'+3,000',status:'success',time:'2m'},
-          {id:'TXN-8840',type:'Market Sale',user:'Tahir Adem',amount:'+850',status:'success',time:'8m'},
-          {id:'TXN-8839',type:'Payout',user:'NutriKitchen',amount:'-12,500',status:'warning',time:'15m'},
-          {id:'TXN-8838',type:'Failed',user:'Meron Tsegaye',amount:'450',status:'error',time:'22m'},
-          {id:'TXN-8837',type:'Gym Sub',user:'FitZone Addis',amount:'+2,500',status:'success',time:'34m'},
-        ]
+        activeNow,
+        recentTx
       }
     };
+  }
+
+  async getUsersAppStats() {
+    const now = new Date();
+    const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    
+    // Total Users from app_users
+    const totalUsers = await this.prisma.app_users.count();
+
+    // Active Users - in this context, let's say users who have a gym membership
+    // or we can count all active gym members
+    const activeUsers = await this.prisma.gymMember.count({
+      where: { status: 'Active', appUserId: { not: null } }
+    });
+
+    // Users this month for growth calculation
+    const usersCreatedThisMonth = await this.prisma.app_users.count({
+      where: { created_at: { gte: thisMonthStart } }
+    });
+    const usersBeforeThisMonth = totalUsers - usersCreatedThisMonth;
+    const growthPercent = usersBeforeThisMonth > 0 
+      ? Math.round((usersCreatedThisMonth / usersBeforeThisMonth) * 100) 
+      : (totalUsers > 0 ? 100 : 0);
+
+    // User Growth Area Chart (last 5 months)
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const userGrowth: any[] = [];
+    for (let i = 4; i >= 0; i--) {
+      const mDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const mEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      const usersUntil = await this.prisma.app_users.count({
+        where: { created_at: { lt: mEnd } }
+      });
+      userGrowth.push({
+        m: monthNames[mDate.getMonth()],
+        users: usersUntil
+      });
+    }
+
+    // Platform Split (hardcoded to 0 as requested)
+    const platformPie = [
+      { name: 'iOS', value: 0, color: '#7C3AED' },
+      { name: 'Android', value: 0, color: '#10B981' },
+    ];
+
+    // User Registry table data
+    // Fetch users along with their gym member info if any
+    const allUsers = await this.prisma.app_users.findMany({
+      include: {
+        gym_members: {
+          include: {
+            gym: { select: { gymName: true } }
+          }
+        }
+      },
+      orderBy: { created_at: 'desc' },
+      take: 50 // Limit for UI performance
+    });
+
+    const userRegistry = allUsers.map(u => {
+      const memberRecord = u.gym_members && u.gym_members.length > 0 ? u.gym_members[0] : null;
+      return {
+        id: `H-${u.user_id.substring(0, 4).toUpperCase()}`,
+        name: u.name,
+        email: u.email,
+        appVer: 'v0.0.0', // Zero/default value
+        gym: memberRecord ? memberRecord.gym.gymName : 'None',
+        timeSpent: '0h 0m', // Zero value
+        status: memberRecord ? memberRecord.status : 'Active'
+      };
+    });
+
+    return {
+      totalUsers,
+      activeUsers,
+      growthPercent,
+      thisMonthGrowth: usersCreatedThisMonth,
+      latestAppPercent: 0, // Mocked to 0
+      dau: 0, // Mocked to 0
+      charts: {
+        userGrowth,
+        platformPie
+      },
+      userRegistry
+    };
+  }
+
+  // Equipment CRUD
+  async getGymEquipment(gymId: string) {
+    const eqs = await this.prisma.gymEquipment.findMany({
+      where: { gymId },
+      orderBy: { lastMaintained: 'desc' }
+    });
+    return eqs.map(e => ({
+      id: e.id,
+      name: e.name,
+      category: e.category,
+      status: e.status === 'active' ? 'Active' : e.status === 'offline' ? 'Offline' : 'Maintenance',
+      busyStatus: e.status === 'active' ? 'Idle' : 'Offline',
+      lastMaint: e.lastMaintained ? e.lastMaintained.toLocaleDateString() : 'New',
+      maintenanceLogs: [],
+      price: e.price || '0 ETB',
+      img: e.img || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48',
+      quantity: e.quantity || 1
+    }));
+  }
+
+  async addGymEquipment(gymId: string, body: any) {
+    const qty = parseInt(body.quantity, 10) || 1;
+    await this.prisma.gymEquipment.create({
+      data: {
+        gymId,
+        name: body.name,
+        category: body.category || 'Strength',
+        status: body.status === 'Offline' ? 'offline' : 'active',
+        lastMaintained: new Date(),
+        price: body.price || '0 ETB',
+        img: body.img || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48',
+        quantity: qty
+      }
+    });
+    return { success: true };
+  }
+
+  async updateEquipmentStatus(id: string, body: any) {
+    const newStatus = body.status === 'Active' ? 'active' : body.status === 'Offline' ? 'offline' : 'maintenance';
+    return this.prisma.gymEquipment.update({
+      where: { id },
+      data: { status: newStatus, lastMaintained: new Date() }
+    });
+  }
+
+  async deleteEquipment(id: string) {
+    return this.prisma.gymEquipment.delete({
+      where: { id }
+    });
+  }
+
+  async seedIronFitness() {
+    const gym = await this.prisma.gymAdmin.findFirst({
+      where: { gymName: 'Iron Fitness' }
+    });
+    if (!gym) return { success: false, message: 'Gym not found' };
+
+    await this.prisma.gymEquipment.createMany({
+      data: [
+        { gymId: gym.id, name: 'Adjustable Dumbbell (30kg)', category: 'Free Weights', status: 'active', lastMaintained: new Date() },
+        { gymId: gym.id, name: 'Adjustable Dumbbell (30kg)', category: 'Free Weights', status: 'active', lastMaintained: new Date() },
+        { gymId: gym.id, name: 'Elliptical Trainer', category: 'Cardio', status: 'active', lastMaintained: new Date() },
+        { gymId: gym.id, name: 'Smith Machine', category: 'Strength', status: 'active', lastMaintained: new Date() }
+      ]
+    });
+    return { success: true };
   }
 }

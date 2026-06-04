@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { gyms, products, pricingPlans } from './data/mockData';
+import { useState, useEffect } from 'react';
+import { pricingPlans } from './data/mockData';
 import HomePage from './pages/HomePage';
 import MarketPlace from './pages/MarketPlace';
 import GymDetail from './pages/GymDetail';
@@ -9,6 +9,7 @@ import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import PricingPage from './pages/PricingPage';
 import CartPage from './pages/CartPage';
+import PaymentVerify from './pages/PaymentVerify';
 
 // Haiil Logo SVG (from landing page)
 const HaiilLogo = () => (
@@ -54,15 +55,126 @@ const Icons = {
 export { Icons, HaiilLogo };
 
 export default function App() {
-  const [page, setPage] = useState('home');
-  const [selectedGym, setSelectedGym] = useState(null);
-  const [selectedProduct, setSelectedProduct] = useState(null);
+  // --- URL-based routing ---
+  const BASE = '/marketplace';
+
+  const getRouteFromURL = () => {
+    const path = window.location.pathname.replace(BASE, '').replace(/^\/+/, '').replace(/\/+$/, '') || 'home';
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tx_ref')) return 'verify';
+    // Reverse map URL paths to internal page IDs
+    const urlToPage = {
+      '': 'home',
+      'home': 'home',
+      'gyms': 'marketplace',
+      'gym': 'gymDetail',
+      'shop': 'shop',
+      'product': 'productDetail',
+      'about': 'about',
+      'contact': 'contact',
+      'pricing': 'pricing',
+      'cart': 'cart',
+      'verify': 'verify',
+    };
+    return urlToPage[path] || 'home';
+  };
+
+  const [page, setPage] = useState(getRouteFromURL);
+  const [selectedGym, setSelectedGym] = useState(() => {
+    const route = getRouteFromURL();
+    if (route === 'gymDetail') {
+      const saved = sessionStorage.getItem('haiil_selected_gym');
+      return saved ? JSON.parse(saved) : null;
+    }
+    return null;
+  });
+  const [selectedProduct, setSelectedProduct] = useState(() => {
+    const route = getRouteFromURL();
+    if (route === 'productDetail') {
+      const saved = sessionStorage.getItem('haiil_selected_product');
+      return saved ? JSON.parse(saved) : null;
+    }
+    return null;
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [favorites, setFavorites] = useState([]);
   const [cart, setCart] = useState([]);
+  const [marketProducts, setMarketProducts] = useState([]);
+  const [dynamicGyms, setDynamicGyms] = useState([]);
   const [locationGranted, setLocationGranted] = useState(() => {
-    return localStorage.getItem('haiil_location_prompted') ? true : null; // 'true' here just means we don't show the popup
+    return localStorage.getItem('haiil_location_prompted') ? true : null;
   });
+
+  // Listen to browser back/forward
+  useEffect(() => {
+    const onPopState = () => {
+      const route = getRouteFromURL();
+      setPage(route);
+      // Restore detail data from sessionStorage if navigating back
+      if (route === 'gymDetail') {
+        const gymData = sessionStorage.getItem('haiil_selected_gym');
+        if (gymData) setSelectedGym(JSON.parse(gymData));
+      } else if (route === 'productDetail') {
+        const prodData = sessionStorage.getItem('haiil_selected_product');
+        if (prodData) setSelectedProduct(JSON.parse(prodData));
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    fetch('http://localhost:4000/market/products')
+      .then(res => res.json())
+      .then(data => {
+        const mappedProducts = data.map(p => ({
+          id: p.id,
+          name: p.title,
+          category: p.category,
+          price: p.price,
+          image: p.imageUrls && p.imageUrls.length > 0 ? p.imageUrls[0] : 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?w=800&q=80',
+          rating: 4.8,
+          sold: 120,
+          description: p.description || 'Premium Haiil product.',
+          isB2BOnly: p.isB2BOnly
+        }));
+        setMarketProducts(mappedProducts.filter(p => !p.isB2BOnly));
+      })
+      .catch(err => console.error('Error fetching market products:', err));
+
+    fetch('http://localhost:4000/admin/gyms')
+      .then(res => res.json())
+      .then(data => {
+        const mappedGyms = data.map(g => ({
+          id: g.id,
+          name: g.gymName,
+          tagline: "Haiil Integrated Gym",
+          description: "Premium fitness facility powered by Haiil OS.",
+          rating: 4.8,
+          reviews: 0,
+          distance: "0.0 km",
+          capacity: g.maxCapacity > 0 ? Math.round(((g._count?.members || 0) / g.maxCapacity) * 100) : 0,
+          membersCount: g._count?.members || 0,
+          maxCapacity: g.maxCapacity,
+          location: g.address,
+          latitude: g.latitude,
+          longitude: g.longitude,
+          phone: g.phone || "",
+          email: g.email || "",
+          additionalPhones: g.additionalPhones || [],
+          additionalEmails: g.additionalEmails || [],
+          openHours: `${g.openingTime} - ${g.closingTime}`,
+          haiilIntegrated: true,
+          images: g.gallery?.length > 0 ? g.gallery : ["https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&h=500&fit=crop&q=80"],
+          logo: g.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(g.gymName)}&background=111111&color=ffffff&size=200`,
+          amenities: ["WiFi", "Showers"],
+          tags: ["Haiil Gym"],
+          plans: g.plans ? g.plans.map(pl => ({ name: pl.name, price: pl.price, period: pl.duration })) : []
+        }));
+        setDynamicGyms(mappedGyms);
+      })
+      .catch(err => console.error('Error fetching gyms:', err));
+  }, []);
 
   const handleLocationSubmit = () => {
     localStorage.setItem('haiil_location_prompted', 'yes');
@@ -78,12 +190,35 @@ export default function App() {
     });
   };
 
+  // Route map: page id -> URL path
+  const routeMap = {
+    home: '',
+    marketplace: 'gyms',
+    gymDetail: 'gym',
+    shop: 'shop',
+    productDetail: 'product',
+    about: 'about',
+    contact: 'contact',
+    pricing: 'pricing',
+    cart: 'cart',
+    verify: 'verify',
+  };
+
   const navigate = (pg, data) => {
-    if (pg === 'gymDetail') { setSelectedGym(data); }
-    else if (pg === 'productDetail') { setSelectedProduct(data); }
-    else { setSelectedGym(null); setSelectedProduct(null); }
+    if (pg === 'gymDetail') {
+      setSelectedGym(data);
+      sessionStorage.setItem('haiil_selected_gym', JSON.stringify(data));
+    } else if (pg === 'productDetail') {
+      setSelectedProduct(data);
+      sessionStorage.setItem('haiil_selected_product', JSON.stringify(data));
+    } else {
+      setSelectedGym(null);
+      setSelectedProduct(null);
+    }
+    const urlPath = routeMap[pg] || pg;
     setPage(pg);
     setMenuOpen(false);
+    window.history.pushState({}, '', `${BASE}/${urlPath}`);
     window.scrollTo(0, 0);
   };
 
@@ -97,16 +232,17 @@ export default function App() {
 
   const renderPage = () => {
     switch (page) {
-      case 'home': return <HomePage navigate={navigate} gyms={gyms} products={products} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />;
-      case 'marketplace': return <MarketPlace navigate={navigate} gyms={gyms} favorites={favorites} toggleFav={toggleFav} Icons={Icons} />;
+      case 'home': return <HomePage navigate={navigate} gyms={dynamicGyms} products={marketProducts} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />;
+      case 'marketplace': return <MarketPlace navigate={navigate} gyms={dynamicGyms} favorites={favorites} toggleFav={toggleFav} Icons={Icons} />;
       case 'gymDetail': return <GymDetail gym={selectedGym} navigate={navigate} Icons={Icons} />;
-      case 'shop': return <ShopPage navigate={navigate} products={products} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />;
+      case 'shop': return <ShopPage navigate={navigate} products={marketProducts} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />;
       case 'productDetail': return <ProductDetail product={selectedProduct} navigate={navigate} addToCart={addToCart} Icons={Icons} />;
       case 'about': return <AboutPage Icons={Icons} />;
       case 'contact': return <ContactPage Icons={Icons} />;
       case 'pricing': return <PricingPage plans={pricingPlans} Icons={Icons} />;
       case 'cart': return <CartPage cart={cart} setCart={setCart} navigate={navigate} Icons={Icons} />;
-      default: return <HomePage navigate={navigate} gyms={gyms} products={products} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />;
+      case 'verify': return <PaymentVerify navigate={navigate} />;
+      default: return <HomePage navigate={navigate} gyms={dynamicGyms} products={marketProducts} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />;
     }
   };
 

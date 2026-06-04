@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 export default function CartPage({ cart, setCart, navigate, Icons }) {
   const [payStep, setPayStep] = useState('cart'); // cart | checkout | processing | success
-  const [selectedGateway, setSelectedGateway] = useState(null);
   const [receiptData, setReceiptData] = useState(null);
+  const [deliveryInfo, setDeliveryInfo] = useState({ name: '', phone: '', address: '' });
 
   const updateQty = (id, delta) => {
     setCart(prev => prev.map(item => {
@@ -15,13 +15,6 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
     }).filter(item => item.qty > 0));
   };
 
-  const gateways = [
-    { id: 'chapa', name: 'Chapa', desc: 'Digital payments' },
-    { id: 'telebirr', name: 'Telebirr', desc: 'Mobile money' },
-    { id: 'cbe', name: 'CBE', desc: 'Bank transfer' },
-    { id: 'cash', name: 'Cash on Delivery', desc: 'Pay when delivered' },
-  ];
-
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const delivery = subtotal > 0 ? (subtotal > 50000 ? 0 : 500) : 0;
   const total = subtotal + delivery;
@@ -31,13 +24,54 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
     setPayStep('checkout');
   };
 
-  const handlePay = () => {
+  const handlePlaceOrder = async () => {
+    if (!deliveryInfo.name || !deliveryInfo.phone || !deliveryInfo.address) {
+      alert('Please fill out all delivery details.');
+      return;
+    }
+
     setPayStep('processing');
-    setTimeout(() => {
-      setPayStep('success');
-      setReceiptData({ items: [...cart], subtotal, delivery, total, gateway: selectedGateway, orderId: `HL-${Math.floor(100000 + Math.random() * 900000)}`, date: new Date().toLocaleDateString() });
-      setCart([]); // Clear cart after success
-    }, 2500);
+    
+    try {
+      const res = await fetch('http://localhost:4000/market/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buyerType: 'User',
+          buyerId: deliveryInfo.name,
+          items: cart.map(c => ({ productId: c.id, quantity: c.qty })),
+          shippingAddress: deliveryInfo.address,
+          contactPhone: deliveryInfo.phone,
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        
+        if (data.checkout_url) {
+          window.location.href = data.checkout_url;
+        } else {
+          // Fallback if Chapa didn't initialize but order created
+          const orderId = data.order?.id || data.id || 'N/A';
+          setTimeout(() => {
+            setPayStep('success');
+            setReceiptData({ 
+              items: [...cart], subtotal, delivery, total, 
+              orderId: orderId.slice(0, 8).toUpperCase(), 
+              date: new Date().toLocaleDateString() 
+            });
+            setCart([]);
+          }, 1500);
+        }
+      } else {
+        alert('Failed to place your order. Please try again.');
+        setPayStep('checkout');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Something went wrong. Please try again.');
+      setPayStep('checkout');
+    }
   };
 
   return (
@@ -89,32 +123,23 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
               </div>
             )}
 
-            {/* CHECKOUT FLOW */}
+            {/* CHECKOUT - Delivery Details Form */}
             {payStep === 'checkout' && (
               <div className="fade-up" style={{ background: 'var(--white)', padding: 24, borderRadius: 'var(--radius-sm)', border: '1px solid var(--gray-100)' }}>
-                <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 20 }}>Payment Method</h3>
-                <div className="gateway-grid">
-                  {gateways.map(gw => (
-                    <div key={gw.id} className={`gateway-card ${selectedGateway?.id === gw.id ? 'selected' : ''}`} onClick={() => setSelectedGateway(gw)}>
-                      <div className="gateway-name">{gw.name}</div>
-                      <div className="gateway-sub">{gw.desc}</div>
-                    </div>
-                  ))}
-                </div>
-                
-                <h3 style={{ fontSize: 20, fontWeight: 700, margin: '28px 0 20px' }}>Delivery Details</h3>
+                <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 6 }}>Where should we deliver?</h3>
+                <p style={{ fontSize: 14, color: 'var(--gray-400)', margin: '0 0 24px' }}>We'll deliver your order directly to your address.</p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label className="form-label">Full Name</label>
-                    <input className="form-input" placeholder="Your name" />
+                    <label className="form-label">Full Name *</label>
+                    <input className="form-input" placeholder="Your full name" value={deliveryInfo.name} onChange={e => setDeliveryInfo({...deliveryInfo, name: e.target.value})} />
                   </div>
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label className="form-label">Phone Number</label>
-                    <input className="form-input" placeholder="+251 9XX XXX XXX" />
+                    <label className="form-label">Phone Number *</label>
+                    <input className="form-input" placeholder="+251 9XX XXX XXX" value={deliveryInfo.phone} onChange={e => setDeliveryInfo({...deliveryInfo, phone: e.target.value})} />
                   </div>
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label className="form-label">Delivery Address</label>
-                    <textarea className="form-textarea" placeholder="City, Sub City, Woreda, Specific location..." style={{ minHeight: 80 }} />
+                    <label className="form-label">Delivery Address *</label>
+                    <textarea className="form-textarea" placeholder="City, Sub City, Woreda, Specific location..." style={{ minHeight: 80 }} value={deliveryInfo.address} onChange={e => setDeliveryInfo({...deliveryInfo, address: e.target.value})} />
                   </div>
                 </div>
                 
@@ -131,26 +156,24 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
                   width: 56, height: 56, border: '4px solid var(--gray-100)', borderTopColor: 'var(--purple)',
                   borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 24px',
                 }} />
-                <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Processing Payment...</div>
-                <div style={{ fontSize: 15, color: 'var(--gray-400)' }}>Please do not close this window</div>
+                <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Placing your order...</div>
+                <div style={{ fontSize: 15, color: 'var(--gray-400)' }}>Please wait a moment</div>
                 <style>{`@keyframes spin { to { transform:rotate(360deg); } }`}</style>
               </div>
             )}
 
-            {/* SUCCESS & RECEIPT UI */}
+            {/* SUCCESS & RECEIPT */}
             {payStep === 'success' && receiptData && (
               <div className="fade-up" style={{ textAlign: 'center', margin: '0 auto', maxWidth: 480, width: '100%' }}>
-                
-                {/* Receipt Ticket */}
                 <div style={{ background: 'var(--white)', borderRadius: '16px 16px 0 0', border: '1px solid var(--gray-200)', borderBottom: '2px dashed var(--gray-300)', padding: '32px 24px', position: 'relative' }}>
                   <div style={{ width: 64, height: 64, borderRadius: 20, background: 'rgba(52, 199, 89, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
                     <Icons.Check width={32} height={32} style={{ color: 'var(--green)' }} />
                   </div>
-                  <h2 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4, color: 'var(--green)' }}>Payment Successful</h2>
-                  <div style={{ fontSize: 14, color: 'var(--gray-400)', marginBottom: 32 }}>Order #{receiptData.orderId}</div>
+                  <h2 style={{ fontSize: 24, fontWeight: 800, marginBottom: 4, color: 'var(--green)' }}>Order Placed!</h2>
+                  <div style={{ fontSize: 14, color: 'var(--gray-400)', marginBottom: 32 }}>Order #{receiptData.orderId} — We'll deliver it to you soon!</div>
 
                   <div style={{ textAlign: 'left', marginBottom: 24 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', color: 'var(--gray-400)', letterSpacing: 1, marginBottom: 12 }}>Items Purchased</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', color: 'var(--gray-400)', letterSpacing: 1, marginBottom: 12 }}>Items Ordered</div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {receiptData.items.map(item => (
                         <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
@@ -169,7 +192,7 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
                       <span>Delivery Fee</span><span>{receiptData.delivery === 0 ? 'Free' : `${receiptData.delivery.toLocaleString()} ETB`}</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 18, fontWeight: 800 }}>
-                      <span>Total Paid</span><span>{receiptData.total.toLocaleString()} ETB</span>
+                      <span>Total</span><span>{receiptData.total.toLocaleString()} ETB</span>
                     </div>
                   </div>
                   
@@ -177,25 +200,21 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
                   <div style={{ position: 'absolute', bottom: -12, right: -12, width: 24, height: 24, borderRadius: '50%', background: 'var(--gray-50)', borderLeft: '1px solid var(--gray-200)' }}></div>
                 </div>
 
-                {/* Receipt Bottom */}
                 <div style={{ background: 'var(--gray-50)', borderRadius: '0 0 16px 16px', border: '1px solid var(--gray-200)', borderTop: 'none', padding: '24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--gray-500)' }}>
                     <span>Date: {receiptData.date}</span>
-                    <span>Via: {receiptData.gateway?.name}</span>
+                    <span>Pay on Delivery</span>
                   </div>
                   <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
-                    <button className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => alert('Receipt downloaded to your device.')}>
-                      Download Receipt
-                    </button>
                     <button className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => navigate('shop')}>
-                      Continue
+                      Continue Shopping
                     </button>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* ORDER SUMMARY */}
+            {/* ORDER SUMMARY SIDEBAR */}
             {(payStep === 'cart' || payStep === 'checkout') && (
               <div style={{ background: 'var(--gray-50)', padding: 24, borderRadius: 'var(--radius)', border: '1px solid var(--gray-100)', alignSelf: 'start' }}>
                 <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>Order Summary</h3>
@@ -217,15 +236,15 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
                     Proceed to Checkout <Icons.ArrowRight width={16} height={16} />
                   </button>
                 ) : (
-                  <button className="btn btn-primary btn-lg" style={{ width: '100%', justifyContent: 'center' }} disabled={!selectedGateway} onClick={handlePay}>
-                    Pay {total.toLocaleString()} ETB
+                  <button className="btn btn-primary btn-lg" style={{ width: '100%', justifyContent: 'center' }} disabled={!deliveryInfo.name || !deliveryInfo.phone || !deliveryInfo.address} onClick={handlePlaceOrder}>
+                    Place Order — {total.toLocaleString()} ETB
                   </button>
                 )}
                 
                 {payStep === 'checkout' && (
                   <div style={{ textAlign: 'center', marginTop: 16, fontSize: 12, color: 'var(--gray-400)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                     <Icons.Shield width={14} height={14} style={{ color: 'var(--green)' }} />
-                    Secured by {selectedGateway?.name || 'Haiil'} — 256-bit SSL
+                    Pay on delivery · Free returns
                   </div>
                 )}
               </div>

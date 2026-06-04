@@ -8,6 +8,9 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AdminController = void 0;
 const common_1 = require("@nestjs/common");
@@ -20,8 +23,26 @@ let AdminController = class AdminController {
     getGymOsStats() {
         return this.adminService.getGymOsStats();
     }
+    getAllGyms() {
+        return this.adminService.getAllGyms();
+    }
     getDashboardStats() {
         return this.adminService.getDashboardStats();
+    }
+    getUsersAppStats() {
+        return this.adminService.getUsersAppStats();
+    }
+    getGymEquipment(gymId) {
+        return this.adminService.getGymEquipment(gymId);
+    }
+    addGymEquipment(gymId, body) {
+        return this.adminService.addGymEquipment(gymId, body);
+    }
+    updateEquipmentStatus(id, body) {
+        return this.adminService.updateEquipmentStatus(id, body);
+    }
+    deleteEquipment(id) {
+        return this.adminService.deleteEquipment(id);
     }
 };
 exports.AdminController = AdminController;
@@ -32,11 +53,53 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "getGymOsStats", null);
 __decorate([
+    (0, common_1.Get)('gyms'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getAllGyms", null);
+__decorate([
     (0, common_1.Get)('dashboard'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "getDashboardStats", null);
+__decorate([
+    (0, common_1.Get)('users-app-stats'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getUsersAppStats", null);
+__decorate([
+    (0, common_1.Get)('gym/:gymId/equipment'),
+    __param(0, (0, common_1.Param)('gymId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getGymEquipment", null);
+__decorate([
+    (0, common_1.Post)('gym/:gymId/equipment'),
+    __param(0, (0, common_1.Param)('gymId')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "addGymEquipment", null);
+__decorate([
+    (0, common_1.Put)('equipment/:id/status'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "updateEquipmentStatus", null);
+__decorate([
+    (0, common_1.Delete)('equipment/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "deleteEquipment", null);
 exports.AdminController = AdminController = __decorate([
     (0, common_1.Controller)('admin'),
     __metadata("design:paramtypes", [admin_service_1.AdminService])

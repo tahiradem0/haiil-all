@@ -18,41 +18,19 @@ import AIVisionLog from './pages/AIVisionLog';
 import InvoiceManager from './pages/InvoiceManager';
 import Login from './pages/Login';
 import GlobalActionModal from './components/GlobalActionModal';
+import Orders from './pages/Orders';
 
-function App() {
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+
+function AppContent() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return localStorage.getItem('haiil_admin_auth') === 'true';
   });
   const [theme, setTheme] = useState('light');
-  const [activePage, setActivePage] = useState('Dashboard');
-  const [prevPage, setPrevPage] = useState('Dashboard');
 
   React.useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
-
-  const navigate = (page) => { setPrevPage(activePage); setActivePage(page); };
-
-  const renderPage = () => {
-    switch(activePage) {
-      case 'Dashboard': return <Dashboard />;
-      case 'Gym OS': return <GymOS />;
-      case 'Users App': return <UsersApp onNavigate={navigate} />;
-      case 'Marketplace': return <Marketplace />;
-      case 'Food Hub': return <FoodDelivery />;
-      case 'Gamification': return <Gamification />;
-      case 'Content Hub': return <ContentAdmin />;
-      case 'AI Vision': return <AIVisionLog />;
-      case 'Hardware': return <Hardware />;
-      case 'Operations': return <OperationsHub />;
-      case 'Finance': return <FinancePage />;
-      case 'Invoices': return <InvoiceManager />;
-      case 'Settings': return <Settings />;
-      case 'Notifications': return <NotificationsPage onBack={() => setActivePage(prevPage)} />;
-      case 'Messaging': return <MessagingPage onBack={() => setActivePage(prevPage)} />;
-      default: return <Dashboard />;
-    }
-  };
 
   const handleLogin = () => {
     localStorage.setItem('haiil_admin_auth', 'true');
@@ -71,17 +49,38 @@ function App() {
   return (
     <div className="app-container">
       <GlobalActionModal />
-      <Sidebar theme={theme} setTheme={setTheme} activePage={activePage} setActivePage={setActivePage} onLogout={handleLogout} />
+      <Sidebar theme={theme} setTheme={setTheme} onLogout={handleLogout} />
       <div className="main-content">
-        <Header
-          activePage={activePage}
-          setActivePage={setActivePage}
-          prevPage={prevPage}
-          setPrevPage={setPrevPage}
-        />
-        {renderPage()}
+        <Header />
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/gym-os" element={<GymOS />} />
+          <Route path="/users-app" element={<UsersApp />} />
+          <Route path="/marketplace" element={<Marketplace />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/food-hub" element={<FoodDelivery />} />
+          <Route path="/gamification" element={<Gamification />} />
+          <Route path="/content-hub" element={<ContentAdmin />} />
+          <Route path="/ai-vision" element={<AIVisionLog />} />
+          <Route path="/hardware" element={<Hardware />} />
+          <Route path="/operations" element={<OperationsHub />} />
+          <Route path="/finance" element={<FinancePage />} />
+          <Route path="/invoices" element={<InvoiceManager />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/messaging" element={<MessagingPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </div>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter basename="/general-admin">
+      <AppContent />
+    </BrowserRouter>
   );
 }
 

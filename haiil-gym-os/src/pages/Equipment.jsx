@@ -1,17 +1,18 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { PenTool, Wrench, Circle, Plus, ShoppingCart, X, Search, Send, Package } from 'lucide-react';
+import { PenTool, Wrench, Circle, Plus, ShoppingCart, X, Search, Send, Package, Trash2 } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 import { haiilMachineDatabase } from '../data/mockData';
 
 const Equipment = () => {
   const location = useLocation();
   const highlightId = location.state?.highlightId;
-  const { equipment, addMaintenanceLog, toggleEquipmentBusy, addEquipment, addEquipmentRequest } = useGym();
+  const { equipment, deleteEquipment, addMaintenanceLog, toggleEquipmentBusy, toggleMaintenanceStatus, addEquipment, addEquipmentRequest } = useGym();
   const [maintModal, setMaintModal] = useState(null);
   const [maintNote, setMaintNote] = useState('');
   const [logsModal, setLogsModal] = useState(null);
+  const [deleteModal, setDeleteModal] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showRequestModal, setShowRequestModal] = useState(false);
 
@@ -25,6 +26,7 @@ const Equipment = () => {
   const [reqName, setReqName] = useState('');
   const [reqType, setReqType] = useState('Strength');
   const [reqNote, setReqNote] = useState('');
+  const [reqImage, setReqImage] = useState(null);
 
   const filteredMachines = haiilMachineDatabase.filter(m =>
     m.name.toLowerCase().includes(machineSearch.toLowerCase()) ||
@@ -69,16 +71,19 @@ const Equipment = () => {
 
   const handleSubmitRequest = () => {
     if (!reqName.trim()) { toast.error('Enter the machine name.'); return; }
+    if (!reqImage) { toast.error('Please attach a picture of the machine.'); return; }
     addEquipmentRequest({
       id: `REQ-${Date.now()}`,
       machineName: reqName,
       type: reqType,
       status: 'Pending',
       submittedDate: new Date().toISOString().split('T')[0],
+      hasImage: true
     });
     toast.success(`Request for "${reqName}" submitted to Haiil Central!`);
     setReqName('');
     setReqNote('');
+    setReqImage(null);
     setShowRequestModal(false);
   };
 
@@ -154,14 +159,26 @@ const Equipment = () => {
                       {eq.busyStatus === 'Busy' ? 'Mark Idle' : 'Mark Busy'}
                     </button>
                   )}
+                  {eq.status === 'Maintenance' ? (
+                    <button className="btn btn-primary" style={{ flex: 1, padding: '8px', fontSize: '12px', background: 'var(--success)', border: 'none' }} onClick={() => toggleMaintenanceStatus(eq.id)}>
+                      Resolve Issue
+                    </button>
+                  ) : (
+                    <button className="btn btn-secondary" style={{ flex: 1, padding: '8px', fontSize: '12px' }} onClick={() => toggleMaintenanceStatus(eq.id)}>
+                      Set Offline
+                    </button>
+                  )}
                   <button className="btn btn-secondary" style={{ flex: 1, padding: '8px', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }} onClick={() => setMaintModal(eq.id)}>
-                    <Wrench size={12} /> Maintenance
+                    <Wrench size={12} /> {eq.status === 'Maintenance' ? 'Log' : 'Service'}
                   </button>
                   {eq.maintenanceLogs && eq.maintenanceLogs.length > 0 && (
                     <button className="btn btn-secondary" style={{ padding: '8px', fontSize: '12px' }} onClick={() => setLogsModal(eq)} title="View logs">
                       <PenTool size={12} />
                     </button>
                   )}
+                  <button className="btn btn-secondary" style={{ padding: '8px', fontSize: '12px', color: 'var(--danger)' }} onClick={() => setDeleteModal(eq)} title="Delete Machine">
+                    <Trash2 size={12} />
+                  </button>
                 </div>
               </div>
             </div>
@@ -172,69 +189,101 @@ const Equipment = () => {
       {/* Add Machine Modal */}
       {showAddModal && (
         <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
-          <div className="modal-content" style={{ width: '540px' }} onClick={e => e.stopPropagation()}>
+          <div className="modal-content" style={{ width: '850px' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
-              <h2 style={{ fontSize: '20px', fontWeight: 800 }}>Add Machine to Gym</h2>
+              <div>
+                <h2 style={{ fontSize: '20px', fontWeight: 800 }}>Add Machine to Gym</h2>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                  Select a machine from Haiil's database to suggest exercises to members.
+                </p>
+              </div>
               <button className="icon-btn" onClick={() => setShowAddModal(false)} style={{ border: 'none', boxShadow: 'none' }}><X size={16} /></button>
             </div>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
-              Select a machine from Haiil's database. We use this to suggest exercises to your members via the Haiil app.
-            </p>
 
-            {/* Machine Search */}
-            <div className="form-group" style={{ position: 'relative' }}>
-              <label>Search Machine</label>
-              <div style={{ position: 'relative' }}>
-                <Search size={16} style={{ position: 'absolute', left: '12px', top: '14px', color: 'var(--text-muted)' }} />
-                <input type="text" className="input-field" placeholder="Search by name or category..." value={machineSearch} onChange={(e) => setMachineSearch(e.target.value)} style={{ paddingLeft: '36px' }} />
-              </div>
-            </div>
-
-            {/* Machine List */}
-            <div style={{ maxHeight: '200px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '8px' }}>
-              {filteredMachines.map(m => (
-                <button
-                  key={m.id}
-                  onClick={() => setSelectedMachineId(m.id)}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px',
-                    background: selectedMachineId === m.id ? 'var(--primary-faint)' : 'transparent',
-                    border: selectedMachineId === m.id ? '1px solid var(--primary-light)' : '1px solid transparent',
-                    borderRadius: 'var(--radius-sm)', cursor: 'pointer', textAlign: 'left', width: '100%',
-                  }}
-                >
-                  <img src={m.img} alt={m.name} style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }} />
-                  <div>
-                    <p style={{ fontWeight: 600, fontSize: '13px' }}>{m.name}</p>
-                    <p style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{m.category}</p>
+            <div style={{ display: 'flex', gap: '24px' }}>
+              {/* Left Column - Form & List */}
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                <div className="form-group" style={{ position: 'relative' }}>
+                  <label>Search Machine</label>
+                  <div style={{ position: 'relative' }}>
+                    <Search size={16} style={{ position: 'absolute', left: '12px', top: '14px', color: 'var(--text-muted)' }} />
+                    <input type="text" className="input-field" placeholder="Search by name or category..." value={machineSearch} onChange={(e) => setMachineSearch(e.target.value)} style={{ paddingLeft: '36px' }} />
                   </div>
-                  {selectedMachineId === m.id && <span style={{ marginLeft: 'auto', color: 'var(--primary-light)', fontWeight: 700, fontSize: '14px' }}>✓</span>}
-                </button>
-              ))}
-              {filteredMachines.length === 0 && (
-                <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>
-                  <p style={{ marginBottom: '8px' }}>Machine not found in our database</p>
-                  <button className="btn btn-secondary" style={{ fontSize: '12px' }} onClick={() => { setShowAddModal(false); setShowRequestModal(true); }}>
-                    <Send size={12} /> Request Haiil to add it
-                  </button>
                 </div>
-              )}
-            </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <div className="form-group">
-                <label>Quantity</label>
-                <input type="number" className="input-field" min="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} />
+                <div style={{ flex: 1, maxHeight: '280px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '8px' }}>
+                  {filteredMachines.map(m => (
+                    <button
+                      key={m.id}
+                      onClick={() => setSelectedMachineId(m.id)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px',
+                        background: selectedMachineId === m.id ? 'var(--primary-faint)' : 'transparent',
+                        border: selectedMachineId === m.id ? '1px solid var(--primary-light)' : '1px solid transparent',
+                        borderRadius: 'var(--radius-sm)', cursor: 'pointer', textAlign: 'left', width: '100%',
+                      }}
+                    >
+                      <img src={m.img} alt={m.name} style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }} />
+                      <div>
+                        <p style={{ fontWeight: 600, fontSize: '13px' }}>{m.name}</p>
+                        <p style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{m.category}</p>
+                      </div>
+                      {selectedMachineId === m.id && <span style={{ marginLeft: 'auto', color: 'var(--primary-light)', fontWeight: 700, fontSize: '14px' }}>✓</span>}
+                    </button>
+                  ))}
+                  {filteredMachines.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>
+                      <p style={{ marginBottom: '8px' }}>Machine not found in our database</p>
+                    </div>
+                  ) : null}
+                  <div style={{ textAlign: 'center', padding: '10px', borderTop: '1px solid var(--border-color)', marginTop: '4px' }}>
+                    <p style={{ fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '8px' }}>Can't find it?</p>
+                    <button className="btn btn-secondary" style={{ fontSize: '12px' }} onClick={() => { setShowAddModal(false); setShowRequestModal(true); }}>
+                      <Send size={12} /> Request Haiil to add it
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                  <div className="form-group">
+                    <label>Quantity</label>
+                    <input type="number" className="input-field" min="1" value={addQty} onChange={(e) => setAddQty(e.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label>Price (ETB)</label>
+                    <input type="number" className="input-field" placeholder="120000" value={addPrice} onChange={(e) => setAddPrice(e.target.value)} />
+                  </div>
+                </div>
+
+                <button className="btn btn-primary" style={{ width: '100%', marginTop: '16px' }} onClick={handleAddMachine}>
+                  <Package size={16} /> Add to Equipment
+                </button>
               </div>
-              <div className="form-group">
-                <label>Price (ETB)</label>
-                <input type="number" className="input-field" placeholder="120000" value={addPrice} onChange={(e) => setAddPrice(e.target.value)} />
+
+              {/* Right Column - Large Image Preview */}
+              <div style={{ width: '380px', background: 'var(--bg-hover)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                {(() => {
+                   const m = haiilMachineDatabase.find(x => x.id === selectedMachineId);
+                   return m ? (
+                     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%' }}>
+                       <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-card)' }}>
+                         <h3 style={{ fontSize: '16px', fontWeight: 800 }}>{m.name}</h3>
+                         <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{m.category}</p>
+                       </div>
+                       <div style={{ flex: 1, padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                         <img src={m.img} alt={m.name} style={{ width: '100%', maxHeight: '350px', objectFit: 'contain', borderRadius: '8px' }} />
+                       </div>
+                     </div>
+                   ) : (
+                     <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                       <Package size={48} style={{ opacity: 0.2, marginBottom: '16px', margin: '0 auto' }} />
+                       <p style={{ fontSize: '14px', fontWeight: 600 }}>Select a machine</p>
+                       <p style={{ fontSize: '12px' }}>Preview will appear here</p>
+                     </div>
+                   );
+                })()}
               </div>
             </div>
-
-            <button className="btn btn-primary" style={{ width: '100%', marginTop: '16px' }} onClick={handleAddMachine}>
-              <Package size={16} /> Add to Equipment
-            </button>
           </div>
         </div>
       )}
@@ -263,6 +312,15 @@ const Equipment = () => {
             <div className="form-group">
               <label>Additional Notes (optional)</label>
               <textarea className="input-field" rows={3} placeholder="Describe the machine, brand, model..." value={reqNote} onChange={(e) => setReqNote(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>Machine Picture</label>
+              <div style={{ border: '2px dashed var(--border-color)', borderRadius: 'var(--radius-md)', padding: '16px', textAlign: 'center', cursor: 'pointer', background: 'var(--bg-hover)', transition: 'all 0.2s' }}>
+                <input type="file" accept="image/*" onChange={(e) => setReqImage(e.target.files[0])} style={{ display: 'none' }} id="machine-img-upload" />
+                <label htmlFor="machine-img-upload" style={{ cursor: 'pointer', color: reqImage ? 'var(--success)' : 'var(--text-secondary)', display: 'block', fontWeight: 600 }}>
+                  {reqImage ? `✓ ${reqImage.name}` : 'Click to upload a picture'}
+                </label>
+              </div>
             </div>
             <button className="btn btn-primary" style={{ width: '100%', marginTop: '16px' }} onClick={handleSubmitRequest}>
               <Send size={16} /> Submit Request to Haiil
@@ -309,6 +367,30 @@ const Equipment = () => {
                   <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>By: {log.by}</p>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Delete Confirmation Modal */}
+      {deleteModal && (
+        <div className="modal-overlay" onClick={() => setDeleteModal(null)}>
+          <div className="modal-content" style={{ width: '400px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+            <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
+              <Trash2 size={24} />
+            </div>
+            <h2 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '8px' }}>Delete {deleteModal.name}?</h2>
+            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '24px' }}>
+              Are you sure you want to permanently delete this machine from your gym's inventory? This action cannot be undone.
+            </p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setDeleteModal(null)}>Cancel</button>
+              <button className="btn btn-primary" style={{ flex: 1, background: 'var(--danger)', border: 'none' }} onClick={() => {
+                deleteEquipment(deleteModal.id);
+                toast.success(`${deleteModal.name} deleted.`);
+                setDeleteModal(null);
+              }}>
+                Yes, Delete It
+              </button>
             </div>
           </div>
         </div>

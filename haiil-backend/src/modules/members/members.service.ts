@@ -496,6 +496,12 @@ export class MembersService {
       maxCapacity: gym.maxCapacity,
       openingTime: gym.openingTime,
       closingTime: gym.closingTime,
+      logoUrl: gym.logoUrl,
+      gallery: gym.gallery,
+      additionalPhones: gym.additionalPhones || [],
+      additionalEmails: gym.additionalEmails || [],
+      latitude: gym.latitude,
+      longitude: gym.longitude,
     };
   }
 
@@ -507,6 +513,12 @@ export class MembersService {
     maxCapacity: number,
     openingTime: string,
     closingTime: string,
+    logoUrl?: string,
+    gallery?: string[],
+    additionalPhones?: string[],
+    additionalEmails?: string[],
+    latitude?: number,
+    longitude?: number,
   ) {
     let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
     
@@ -524,17 +536,30 @@ export class MembersService {
         maxCapacity: Number(maxCapacity),
         openingTime,
         closingTime,
+        ...(logoUrl !== undefined && { logoUrl }),
+        ...(gallery !== undefined && { gallery }),
+        ...(additionalPhones !== undefined && { additionalPhones }),
+        ...(additionalEmails !== undefined && { additionalEmails }),
+        ...(latitude !== undefined && { latitude: Number(latitude) }),
+        ...(longitude !== undefined && { longitude: Number(longitude) }),
       }
     });
 
     return {
-      message: 'Profile updated successfully',
+      id: updated.id,
       gymName: updated.gymName,
+      email: updated.email,
       phone: updated.phone,
       address: updated.address,
       maxCapacity: updated.maxCapacity,
       openingTime: updated.openingTime,
       closingTime: updated.closingTime,
+      logoUrl: updated.logoUrl,
+      gallery: updated.gallery,
+      additionalPhones: updated.additionalPhones,
+      additionalEmails: updated.additionalEmails,
+      latitude: updated.latitude,
+      longitude: updated.longitude,
     };
   }
 
@@ -1394,6 +1419,66 @@ export class MembersService {
     }
   }
 
+  @Cron('59 23 * * *')
+  async handleDailyStreakCheck() {
+    this.logger.log('Running daily streak tolerance and destruction check...');
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    const dayName = today.toLocaleDateString('en-US', { weekday: 'long' });
+    const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
+
+    // Get all user profiles that have a streak > 0
+    const profiles = await this.prisma.user_profiles.findMany({
+      where: { streak: { gt: 0 } }
+    });
+
+    for (const profile of profiles) {
+      // If today is a rest day, their streak is safe
+      const restDays = profile.rest_days || [];
+      if (restDays.includes(dayName) || restDays.includes('Rest')) continue;
+
+      // Check if they attended today
+      const attendedToday = await this.prisma.attendance_logs.findFirst({
+        where: { user_id: profile.user_id, attended_date: today }
+      });
+
+      if (!attendedToday) {
+        // User missed a scheduled workout!
+        let missedCount = profile.missed_days_this_month || 0;
+        
+        // Reset count if it's a new month
+        if (profile.last_miss_month !== currentMonthStr) {
+          missedCount = 0;
+        }
+
+        missedCount += 1;
+
+        if (missedCount > 2) {
+          // Tolerance exceeded! Destroy streak
+          await this.prisma.user_profiles.update({
+            where: { user_id: profile.user_id },
+            data: {
+              streak: 0,
+              missed_days_this_month: 0,
+              last_miss_month: currentMonthStr
+            }
+          });
+          this.logger.log(`Streak destroyed for user ${profile.user_id} (Missed > 2 days)`);
+        } else {
+          // Spared by tolerance
+          await this.prisma.user_profiles.update({
+            where: { user_id: profile.user_id },
+            data: {
+              missed_days_this_month: missedCount,
+              last_miss_month: currentMonthStr
+            }
+          });
+          this.logger.log(`Streak spared for user ${profile.user_id} (Tolerance used: ${missedCount}/2)`);
+        }
+      }
+    }
+  }
+
   // Send SMS using Afromessage API
   private async sendSmsViaAfromessage(to: string, message: string) {
     const apiKey = process.env.AFROMESSAGE_API_KEY;
@@ -1475,11 +1560,41 @@ export class MembersService {
           });
           const currentStreak = appUser.user_profiles?.streak || 0;
           const currentTotal = appUser.user_profiles?.total_workouts || 0;
+          const newStreak = currentStreak + 1;
           await this.prisma.user_profiles.upsert({
             where: { user_id: appUser.user_id },
-            update: { streak: currentStreak + 1, total_workouts: currentTotal + 1 },
-            create: { user_id: appUser.user_id, streak: currentStreak + 1, total_workouts: currentTotal + 1 }
+            update: { streak: newStreak, total_workouts: currentTotal + 1 },
+            create: { user_id: appUser.user_id, streak: newStreak, total_workouts: currentTotal + 1 }
           });
+
+          // Check if the new streak triggers any active Gamification Rules
+          const activeRules = await this.prisma.gamificationRule.findMany({
+            where: { status: 'Active', targetDays: newStreak }
+          });
+
+          for (const rule of activeRules) {
+            // Ensure this exact user/rule combination hasn't been logged today to prevent duplicates
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            
+            const existingLog = await this.prisma.rewardLog.findFirst({
+              where: {
+                userId: appUser.user_id,
+                ruleId: rule.id,
+                issuedAt: { gte: today }
+              }
+            });
+
+            if (!existingLog) {
+              await this.prisma.rewardLog.create({
+                data: {
+                  userId: appUser.user_id,
+                  gymId: member.gymId,
+                  ruleId: rule.id
+                }
+              });
+            }
+          }
         }
       }
     }

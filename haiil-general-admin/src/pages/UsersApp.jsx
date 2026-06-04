@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate as useRouterNavigate } from 'react-router-dom';
 import { Smartphone, Ban, ShieldAlert, MoreVertical, Users, UserCheck, ArrowUpRight, TrendingUp, Clock, Eye, Trash2, Key, Send, X, Check, ShoppingBag, Activity, Utensils, CheckCircle2, MapPin, ChevronLeft } from 'lucide-react';
 import {
   AreaChart, Area, PieChart, Pie, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, BarChart, Bar
@@ -6,15 +7,7 @@ import {
 import { useGlobalState } from '../context/GlobalState';
 import Modal from '../components/Modal';
 
-const userGrowth = [
-  { m: 'Jan', users: 2800 }, { m: 'Feb', users: 3200 }, { m: 'Mar', users: 3600 },
-  { m: 'Apr', users: 4100 }, { m: 'May', users: 4820 },
-];
-const platformPie = [
-  { name: 'iOS', value: 58, color: '#7C3AED' },
-  { name: 'Android', value: 42, color: '#10B981' },
-];
-
+// Data is now fetched dynamically from backend
 const TIME_SPENT_DATA = {
   'H-9281': '14h 32m', 'H-9282': '8h 15m', 'H-9283': '0h 45m', 'H-9284': '22h 10m',
 };
@@ -39,12 +32,24 @@ const GlowDot = ({ cx, cy, fill }) => (
   <g><circle cx={cx} cy={cy} r={8} fill={fill} opacity={0.15} /><circle cx={cx} cy={cy} r={4} fill={fill} stroke="white" strokeWidth={2} /></g>
 );
 
-const UsersApp = ({ onNavigate }) => {
+const UsersApp = () => {
+  const routerNavigate = useRouterNavigate();
   const { users, setUsers } = useGlobalState();
   const [confirmModal, setConfirmModal] = useState(null); // {type, userId, userName}
   const [actionMenu, setActionMenu] = useState(null); // userId
   const [toast, setToast] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [stats, setStats] = useState(null);
+
+  React.useEffect(() => {
+    fetch('http://localhost:4000/admin/users-app-stats')
+      .then(res => res.json())
+      .then(data => {
+        setStats(data);
+        setUsers(data.userRegistry);
+      })
+      .catch(console.error);
+  }, [setUsers]);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
@@ -77,6 +82,8 @@ const UsersApp = ({ onNavigate }) => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, overflowY: 'auto', position: 'relative' }}>
+      {!stats ? <div className="page-loading"><div className="spinner"></div></div> : (
+        <>
       {/* Toast */}
       {toast && (
         <div style={{ position: 'fixed', top: 24, right: 24, zIndex: 1001, background: '#10B981', color: 'white', padding: '12px 20px', borderRadius: 12, fontSize: 13, fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,0.15)', display: 'flex', alignItems: 'center', gap: 8, animation: 'chartFadeIn 0.3s ease' }}>
@@ -228,7 +235,7 @@ const UsersApp = ({ onNavigate }) => {
             <h2 className="page-title">Mobile App Users (Global Identity)</h2>
             <div className="page-actions">
               <button className="btn-primary" style={{ background: 'var(--bg-hover)', color: 'var(--text-primary)' }}>Force App Update</button>
-              <button className="btn-primary" onClick={() => onNavigate && onNavigate('Notifications')}>
+              <button className="btn-primary" onClick={() => routerNavigate('/notifications')}>
                 <Send size={14} style={{ marginRight: 6 }} />Send Global Push
               </button>
             </div>
@@ -240,22 +247,22 @@ const UsersApp = ({ onNavigate }) => {
           <div>
             <p className="ops-kpi-label">Total Users</p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="ops-kpi-value">4,820</span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: 2 }}><ArrowUpRight size={11} />12%</span>
+              <span className="ops-kpi-value">{stats.totalUsers.toLocaleString()}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: 2 }}><ArrowUpRight size={11} />{stats.growthPercent}%</span>
             </div>
           </div>
         </div>
         <div className="ops-kpi">
           <div className="ops-kpi-icon" style={{ background: '#10B98112', color: '#10B981' }}><UserCheck size={18} /></div>
-          <div><p className="ops-kpi-label">Active</p><span className="ops-kpi-value">{activeCount}</span></div>
+          <div><p className="ops-kpi-label">Active</p><span className="ops-kpi-value">{stats.activeUsers.toLocaleString()}</span></div>
         </div>
         <div className="ops-kpi">
           <div className="ops-kpi-icon" style={{ background: '#0EA5E912', color: '#0EA5E9' }}><Smartphone size={18} /></div>
-          <div><p className="ops-kpi-label">On Latest App</p><span className="ops-kpi-value">78%</span></div>
+          <div><p className="ops-kpi-label">On Latest App</p><span className="ops-kpi-value">{stats.latestAppPercent}%</span></div>
         </div>
         <div className="ops-kpi">
           <div className="ops-kpi-icon" style={{ background: '#F59E0B12', color: '#F59E0B' }}><TrendingUp size={18} /></div>
-          <div><p className="ops-kpi-label">DAU</p><span className="ops-kpi-value">1,240</span></div>
+          <div><p className="ops-kpi-label">DAU</p><span className="ops-kpi-value">{stats.dau}</span></div>
         </div>
       </div>
 
@@ -273,7 +280,7 @@ const UsersApp = ({ onNavigate }) => {
             </div>
           </div>
           <ResponsiveContainer width="100%" height={200}>
-            <AreaChart data={userGrowth} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
+            <AreaChart data={stats.charts.userGrowth} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
               <defs>
                 <linearGradient id="userGrowthGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#6D28D9" stopOpacity={0.4} />
@@ -289,9 +296,9 @@ const UsersApp = ({ onNavigate }) => {
             </AreaChart>
           </ResponsiveContainer>
           <div className="chart-metrics-strip">
-            <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#6D28D9' }} /><div><p className="chart-metric-label">Total</p><p className="chart-metric-value">4,820</p></div></div>
-            <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Growth</p><p className="chart-metric-value">+72%</p></div></div>
-            <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#F59E0B' }} /><div><p className="chart-metric-label">This Month</p><p className="chart-metric-value">+720</p></div></div>
+            <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#6D28D9' }} /><div><p className="chart-metric-label">Total</p><p className="chart-metric-value">{stats.totalUsers.toLocaleString()}</p></div></div>
+            <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Growth</p><p className="chart-metric-value">+{stats.growthPercent}%</p></div></div>
+            <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#F59E0B' }} /><div><p className="chart-metric-label">This Month</p><p className="chart-metric-value">+{stats.thisMonthGrowth}</p></div></div>
           </div>
         </div>
 
@@ -303,26 +310,26 @@ const UsersApp = ({ onNavigate }) => {
             <ResponsiveContainer width="100%" height={140}>
               <PieChart>
                 <defs>
-                  {platformPie.map((d, i) => (
+                  {stats.charts.platformPie.map((d, i) => (
                     <linearGradient key={i} id={`platPie${i}`} x1="0" y1="0" x2="1" y2="1">
                       <stop offset="0%" stopColor={d.color} stopOpacity={1} />
                       <stop offset="100%" stopColor={d.color} stopOpacity={0.7} />
                     </linearGradient>
                   ))}
                 </defs>
-                <Pie data={platformPie} cx="50%" cy="50%" innerRadius={38} outerRadius={56} dataKey="value" strokeWidth={0} paddingAngle={4} cornerRadius={5}>
-                  {platformPie.map((d, i) => <Cell key={i} fill={`url(#platPie${i})`} />)}
+                <Pie data={stats.charts.platformPie} cx="50%" cy="50%" innerRadius={38} outerRadius={56} dataKey="value" strokeWidth={0} paddingAngle={4} cornerRadius={5}>
+                  {stats.charts.platformPie.map((d, i) => <Cell key={i} fill={`url(#platPie${i})`} />)}
                 </Pie>
                 <Tooltip formatter={v => `${v}%`} contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 12, fontSize: 12, boxShadow: '0 12px 32px rgba(0,0,0,0.12)' }} />
               </PieChart>
             </ResponsiveContainer>
             <div className="donut-center">
-              <p className="donut-center-value">4.8K</p>
+              <p className="donut-center-value">0K</p>
               <p className="donut-center-label">Users</p>
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', marginTop: 6 }}>
-            {platformPie.map(d => (
+            {stats.charts.platformPie.map(d => (
               <div key={d.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                 <span className="legend-item-premium"><span className="legend-dot-premium" style={{ background: d.color }} />{d.name}</span>
                 <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontFamily: "'Outfit','Inter',sans-serif" }}>{d.value}%</span>
@@ -405,6 +412,8 @@ const UsersApp = ({ onNavigate }) => {
         </table>
       </div>
         </>
+      )}
+      </>
       )}
     </div>
   );

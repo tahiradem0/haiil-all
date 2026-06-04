@@ -62,8 +62,8 @@ let MembersController = class MembersController {
     async getGymProfile(gymId) {
         return this.membersService.getGymProfile(gymId);
     }
-    async updateGymProfile(gymId, gymName, phone, address, maxCapacity, openingTime, closingTime) {
-        return this.membersService.updateGymProfile(gymId, gymName, phone, address, maxCapacity, openingTime, closingTime);
+    async updateGymProfile(gymId, gymName, phone, address, maxCapacity, openingTime, closingTime, logoUrl, gallery, additionalPhones, additionalEmails, latitude, longitude) {
+        return this.membersService.updateGymProfile(gymId, gymName, phone, address, maxCapacity, openingTime, closingTime, logoUrl, gallery, additionalPhones, additionalEmails, latitude, longitude);
     }
     async getTransactionsByGym(gymId) {
         return this.membersService.getTransactionsByGym(gymId);
@@ -243,8 +243,14 @@ __decorate([
     __param(4, (0, common_1.Body)('maxCapacity')),
     __param(5, (0, common_1.Body)('openingTime')),
     __param(6, (0, common_1.Body)('closingTime')),
+    __param(7, (0, common_1.Body)('logoUrl')),
+    __param(8, (0, common_1.Body)('gallery')),
+    __param(9, (0, common_1.Body)('additionalPhones')),
+    __param(10, (0, common_1.Body)('additionalEmails')),
+    __param(11, (0, common_1.Body)('latitude')),
+    __param(12, (0, common_1.Body)('longitude')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, String, String, Number, String, String]),
+    __metadata("design:paramtypes", [String, String, String, String, Number, String, String, String, Array, Array, Array, Number, Number]),
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "updateGymProfile", null);
 __decorate([

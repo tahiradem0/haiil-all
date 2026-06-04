@@ -57,8 +57,17 @@ export default function GymDetail({ gym, navigate, Icons }) {
 
       {/* Content */}
       <div className="detail-content">
-        <div className="detail-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+        <div className="detail-header" style={{ position: 'relative' }}>
+          <img 
+            src={gym.logo} 
+            alt={`${gym.name} Logo`} 
+            style={{ 
+              position: 'absolute', right: 0, top: 0, width: 64, height: 64, 
+              borderRadius: '12px', objectFit: 'cover', border: '1px solid var(--border-color)',
+              background: 'white', padding: 2
+            }} 
+          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, paddingRight: 80 }}>
             <Icons.Star width={16} height={16} style={{ color: '#F59E0B' }} />
             <span style={{ fontWeight: 700 }}>{gym.rating}</span>
             <span style={{ color: 'var(--gray-400)', fontSize: 14 }}>({gym.reviews} reviews)</span>
@@ -102,28 +111,33 @@ export default function GymDetail({ gym, navigate, Icons }) {
             <Icons.MapPin width={18} height={18} style={{ color: 'var(--purple)' }} />
             <span style={{ fontWeight: 700, fontSize: 15 }}>{gym.location}</span>
           </div>
-          <div style={{
-            width: '100%', height: 180, borderRadius: 'var(--radius-sm)',
-            background: 'var(--gray-100)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'var(--gray-400)', fontSize: 14, fontWeight: 600, marginBottom: 12,
-          }}>
-            🗺️ Map View
+          <div style={{ width: '100%', height: 180, borderRadius: 'var(--radius-sm)', overflow: 'hidden', marginBottom: 12 }}>
+            <iframe 
+              width="100%" 
+              height="100%" 
+              frameBorder="0" 
+              style={{ border: 0 }} 
+              referrerPolicy="no-referrer-when-downgrade" 
+              src={`https://maps.google.com/maps?q=${gym.latitude && gym.longitude ? `${gym.latitude},${gym.longitude}` : encodeURIComponent(gym.name + ', ' + gym.location)}&t=&z=16&ie=UTF8&iwloc=&output=embed`} 
+              allowFullScreen>
+            </iframe>
           </div>
-          <button className="btn btn-outline" style={{ width: '100%', justifyContent: 'center' }}>
-            <Icons.MapPin width={16} height={16} /> Get Directions
-          </button>
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${gym.latitude && gym.longitude ? `${gym.latitude},${gym.longitude}` : encodeURIComponent(gym.location)}`} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', display: 'block' }}>
+            <button className="btn btn-outline" style={{ width: '100%', justifyContent: 'center' }}>
+              <Icons.MapPin width={16} height={16} /> Get Directions
+            </button>
+          </a>
         </div>
 
         {/* Subscription Plans */}
         <h3 className="detail-section-title" id="plans">Subscription Plans</h3>
-        <div style={{ padding: '16px 20px', background: 'var(--purple-light)', border: '1px solid var(--purple)', borderRadius: 'var(--radius-sm)', color: 'var(--purple)', marginBottom: 20, fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Icons.Zap width={20} height={20} style={{ flexShrink: 0 }} />
-          Ready to start? Select a subscription plan below to instantly activate your membership and access the gym.
+        <div style={{ padding: '16px 20px', background: 'var(--gray-50)', border: '1px solid var(--gray-100)', borderRadius: 'var(--radius-sm)', color: 'var(--gray-500)', marginBottom: 20, fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ fontSize: 18, flexShrink: 0 }}>ℹ️</span>
+          Visit the gym in person to register for a membership plan.
         </div>
         <div className="plans-row">
-          {gym.plans.map((plan, i) => (
-            <div key={i} className={`plan-card ${selectedPlan?.name === plan.name ? 'selected' : ''}`}
-              onClick={() => { setSelectedPlan(plan); setShowPayment(true); setPayStep('plan'); }}>
+          {(gym.plans || []).map((plan, i) => (
+            <div key={i} className="plan-card" style={{ cursor: 'default' }}>
               <div className="plan-name">{plan.name}</div>
               <div className="plan-price">{plan.price.toLocaleString()} <small>ETB</small></div>
               <div className="plan-period">per {plan.period}</div>
@@ -176,35 +190,54 @@ export default function GymDetail({ gym, navigate, Icons }) {
 
         {/* Contact Section */}
         <h3 className="detail-section-title">Contact the Gym</h3>
-        <div className="contact-row">
+        <div className="contact-row" style={{ display: 'flex', gap: 12, flexDirection: 'column' }}>
+          {/* Primary Phone */}
           <a href={`tel:${gym.phone}`} className="contact-card" style={{ textDecoration: 'none' }}>
             <div className="contact-icon"><Icons.Phone width={20} height={20} /></div>
-            <div><div className="contact-label">Call</div><div className="contact-value">{gym.phone}</div></div>
-          </a>
-          <a href={`https://wa.me/${gym.whatsapp}`} className="contact-card" target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
-            <div className="contact-icon" style={{ background: 'rgba(37,211,102,0.1)' }}>
-              <Icons.MessageCircle width={20} height={20} style={{ color: '#25D366' }} />
+            <div>
+              <div className="contact-label">Call</div>
+              <div className="contact-value">{gym.phone || 'Phone not available'}</div>
             </div>
-            <div><div className="contact-label">WhatsApp</div><div className="contact-value">Message</div></div>
           </a>
+          
+          {/* Additional Phones */}
+          {gym.additionalPhones?.map((phone, idx) => (
+            <a key={`phone-${idx}`} href={`tel:${phone}`} className="contact-card" style={{ textDecoration: 'none' }}>
+              <div className="contact-icon"><Icons.Phone width={20} height={20} /></div>
+              <div>
+                <div className="contact-label">Call (Alt)</div>
+                <div className="contact-value">{phone}</div>
+              </div>
+            </a>
+          ))}
+
+          {/* Primary Email */}
           <a href={`mailto:${gym.email}`} className="contact-card" style={{ textDecoration: 'none' }}>
             <div className="contact-icon"><Icons.Mail width={20} height={20} /></div>
-            <div><div className="contact-label">Email</div><div className="contact-value">{gym.email}</div></div>
-          </a>
-          <div className="contact-card" onClick={() => navigate('contact')}>
-            <div className="contact-icon" style={{ background: 'var(--purple-light)' }}>
-              <Icons.Users width={20} height={20} style={{ color: 'var(--purple)' }} />
+            <div>
+              <div className="contact-label">Email</div>
+              <div className="contact-value" style={{ wordBreak: 'break-all' }}>{gym.email || 'Email not available'}</div>
             </div>
-            <div><div className="contact-label">Visit</div><div className="contact-value">Schedule Tour</div></div>
-          </div>
+          </a>
+
+          {/* Additional Emails */}
+          {gym.additionalEmails?.map((email, idx) => (
+            <a key={`email-${idx}`} href={`mailto:${email}`} className="contact-card" style={{ textDecoration: 'none' }}>
+              <div className="contact-icon"><Icons.Mail width={20} height={20} /></div>
+              <div>
+                <div className="contact-label">Email (Alt)</div>
+                <div className="contact-value" style={{ wordBreak: 'break-all' }}>{email}</div>
+              </div>
+            </a>
+          ))}
         </div>
       </div>
 
       {/* ---- STICKY CTA ---- */}
       <div className="sticky-cta">
         <div>
-          <div style={{ fontSize: 12, color: 'var(--gray-400)', fontWeight: 600 }}>From</div>
-          <div style={{ fontSize: 20, fontWeight: 900 }}>{gym.plans[0].price.toLocaleString()} ETB</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Starting from</div>
+          <div style={{ fontSize: 20, fontWeight: 900 }}>{gym.plans && gym.plans.length > 0 ? gym.plans[0].price.toLocaleString() : 'N/A'} ETB</div>
         </div>
         <button className="btn btn-primary btn-lg" onClick={() => { 
           document.getElementById('plans').scrollIntoView({ behavior: 'smooth' }); 
@@ -221,8 +254,8 @@ export default function GymDetail({ gym, navigate, Icons }) {
           {payStep === 'plan' && (
             <>
               <div className="pay-title">Choose a Plan</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
-                {gym.plans.map((plan, i) => (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {(gym.plans || []).map((plan, i) => (
                   <div key={i} className={`plan-card ${selectedPlan?.name === plan.name ? 'selected' : ''}`}
                     style={{ textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
                     onClick={() => setSelectedPlan(plan)}>

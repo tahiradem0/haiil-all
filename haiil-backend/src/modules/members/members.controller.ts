@@ -113,6 +113,12 @@ export class MembersController {
     @Body('maxCapacity') maxCapacity: number,
     @Body('openingTime') openingTime: string,
     @Body('closingTime') closingTime: string,
+    @Body('logoUrl') logoUrl?: string,
+    @Body('gallery') gallery?: string[],
+    @Body('additionalPhones') additionalPhones?: string[],
+    @Body('additionalEmails') additionalEmails?: string[],
+    @Body('latitude') latitude?: number,
+    @Body('longitude') longitude?: number,
   ) {
     return this.membersService.updateGymProfile(
       gymId,
@@ -122,6 +128,12 @@ export class MembersController {
       maxCapacity,
       openingTime,
       closingTime,
+      logoUrl,
+      gallery,
+      additionalPhones,
+      additionalEmails,
+      latitude,
+      longitude,
     );
   }
 

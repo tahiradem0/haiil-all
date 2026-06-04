@@ -1,25 +1,30 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import HaiilLogo from '../components/HaiilLogo';
 import {
-  LayoutDashboard, Server, Smartphone, ShoppingBag, Database,
+  LayoutDashboard, Server, Smartphone, ShoppingBag, Database, Package,
   Cpu, Settings, Users, LogOut, Truck, DollarSign, Utensils, Award, Eye, Receipt
 } from 'lucide-react';
 
-const Sidebar = ({ theme, setTheme, activePage, setActivePage, onLogout }) => {
+const Sidebar = ({ theme, setTheme, onLogout }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const navItems = [
-    { name: 'Dashboard',    icon: <LayoutDashboard size={20} /> },
-    { name: 'Gym OS',       icon: <Server size={20} />,       badge: '5' },
-    { name: 'Users App',    icon: <Smartphone size={20} /> },
-    { name: 'Marketplace',  icon: <ShoppingBag size={20} /> },
-    { name: 'Food Hub',     icon: <Utensils size={20} /> },
-    { name: 'Gamification', icon: <Award size={20} /> },
-    { name: 'Content Hub',  icon: <Database size={20} />,     badge: '3' },
-    { name: 'AI Vision',    icon: <Eye size={20} /> },
-    { name: 'Hardware',     icon: <Cpu size={20} /> },
-    { name: 'Operations',   icon: <Truck size={20} />,        badge: '12' },
-    { name: 'Finance',      icon: <DollarSign size={20} /> },
-    { name: 'Invoices',     icon: <Receipt size={20} /> },
-    { name: 'Settings',     icon: <Settings size={20} /> },
+    { name: 'Dashboard',    path: '/',               icon: <LayoutDashboard size={20} /> },
+    { name: 'Gym OS',       path: '/gym-os',         icon: <Server size={20} />,       badge: '5' },
+    { name: 'Users App',    path: '/users-app',      icon: <Smartphone size={20} /> },
+    { name: 'Marketplace',  path: '/marketplace',    icon: <ShoppingBag size={20} /> },
+    { name: 'Orders',       path: '/orders',         icon: <Package size={20} /> },
+    { name: 'Food Hub',     path: '/food-hub',       icon: <Utensils size={20} /> },
+    { name: 'Gamification', path: '/gamification',   icon: <Award size={20} /> },
+    { name: 'Content Hub',  path: '/content-hub',    icon: <Database size={20} />,     badge: '3' },
+    { name: 'AI Vision',    path: '/ai-vision',      icon: <Eye size={20} /> },
+    { name: 'Hardware',     path: '/hardware',       icon: <Cpu size={20} /> },
+    { name: 'Operations',   path: '/operations',     icon: <Truck size={20} />,        badge: '12' },
+    { name: 'Finance',      path: '/finance',        icon: <DollarSign size={20} /> },
+    { name: 'Invoices',     path: '/invoices',       icon: <Receipt size={20} /> },
+    { name: 'Settings',     path: '/settings',       icon: <Settings size={20} /> },
   ];
 
   return (
@@ -32,8 +37,8 @@ const Sidebar = ({ theme, setTheme, activePage, setActivePage, onLogout }) => {
         {navItems.map((item) => (
           <div
             key={item.name}
-            className={`nav-item ${activePage === item.name ? 'active' : ''}`}
-            onClick={() => setActivePage(item.name)}
+            className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
+            onClick={() => navigate(item.path)}
           >
             <div className="nav-item-content">
               {item.icon}

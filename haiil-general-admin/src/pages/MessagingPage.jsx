@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Send, Users, Home, Utensils, Dumbbell,
   MessageSquare, Megaphone, Check, Mail, Phone, User,
@@ -32,7 +33,8 @@ const RECENT_MSGS = [
   { id: 4, target: 'Tahir Adem',       msg: 'Your invoice is due in 3 days.',             sent: '3 days ago', reach: 1    },
 ];
 
-const MessagingPage = ({ onBack }) => {
+const MessagingPage = () => {
+  const navigate = useNavigate();
   const [mode, setMode]                 = useState('mass');        // mass | specific
   const [selectedGroups, setSelectedGroups] = useState([]);
   const [selectedRecipients, setSelectedRecipients] = useState([]);
@@ -70,7 +72,7 @@ const MessagingPage = ({ onBack }) => {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 20 }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-        <button onClick={onBack} style={{ background: 'var(--bg-hover)', border: 'none', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-primary)' }}>
+        <button onClick={() => navigate(-1)} style={{ background: 'var(--bg-hover)', border: 'none', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-primary)' }}>
           <ArrowLeft size={18} />
         </button>
         <div>

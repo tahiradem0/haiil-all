@@ -72,15 +72,28 @@ export declare class MembersService {
         maxCapacity: number;
         openingTime: string;
         closingTime: string;
+        logoUrl: string | null;
+        gallery: string[];
+        additionalPhones: string[];
+        additionalEmails: string[];
+        latitude: number | null;
+        longitude: number | null;
     }>;
-    updateGymProfile(gymId: string, gymName: string, phone: string, address: string, maxCapacity: number, openingTime: string, closingTime: string): Promise<{
-        message: string;
+    updateGymProfile(gymId: string, gymName: string, phone: string, address: string, maxCapacity: number, openingTime: string, closingTime: string, logoUrl?: string, gallery?: string[], additionalPhones?: string[], additionalEmails?: string[], latitude?: number, longitude?: number): Promise<{
+        id: string;
         gymName: string;
+        email: string;
         phone: string;
         address: string;
         maxCapacity: number;
         openingTime: string;
         closingTime: string;
+        logoUrl: string | null;
+        gallery: string[];
+        additionalPhones: string[];
+        additionalEmails: string[];
+        latitude: number | null;
+        longitude: number | null;
     }>;
     getPlansByGym(gymId: string): Promise<{
         id: string;
@@ -89,8 +102,8 @@ export declare class MembersService {
         createdAt: Date;
         updatedAt: Date;
         active: boolean;
-        currency: string;
         price: number;
+        currency: string;
         duration: string;
         features: string[];
     }[]>;
@@ -107,8 +120,8 @@ export declare class MembersService {
         createdAt: Date;
         updatedAt: Date;
         active: boolean;
-        currency: string;
         price: number;
+        currency: string;
         duration: string;
         features: string[];
     }>;
@@ -126,8 +139,8 @@ export declare class MembersService {
         createdAt: Date;
         updatedAt: Date;
         active: boolean;
-        currency: string;
         price: number;
+        currency: string;
         duration: string;
         features: string[];
     }>;
@@ -178,9 +191,12 @@ export declare class MembersService {
             disliked_foods: string[];
             gym_name: string | null;
             avatar_color: string | null;
+            equipment_access: string[];
             exercise_profiled: boolean | null;
             nutrition_profiled: boolean | null;
             streak: number | null;
+            missed_days_this_month: number | null;
+            last_miss_month: string | null;
             total_workouts: number | null;
             updated_at: Date | null;
             rest_days: string[];
@@ -283,6 +299,7 @@ export declare class MembersService {
     }[]>;
     private readonly logger;
     handleSubscriptionExpiry(): Promise<void>;
+    handleDailyStreakCheck(): Promise<void>;
     private sendSmsViaAfromessage;
     toggleCheckIn(memberId: string): Promise<{
         memberId: string;

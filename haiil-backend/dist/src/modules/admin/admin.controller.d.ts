@@ -19,11 +19,18 @@ export declare class AdminController {
         system: {
             uptime: number;
         };
+        payments: {
+            totalCollected: number;
+            todaysTxns: number;
+            pending: number;
+            growthPercent: number;
+        };
         charts: {
             revenueByGym: {
                 name: string;
                 revenue: number;
             }[];
+            monthlyGrowth: any[];
         };
         lists: {
             gymTenants: {
@@ -67,6 +74,38 @@ export declare class AdminController {
             }[];
         };
     }>;
+    getAllGyms(): Promise<{
+        id: string;
+        email: string;
+        phone: string;
+        _count: {
+            members: number;
+        };
+        gymName: string;
+        address: string;
+        hasPaid: boolean;
+        maxCapacity: number;
+        openingTime: string;
+        closingTime: string;
+        logoUrl: string | null;
+        gallery: string[];
+        additionalPhones: string[];
+        additionalEmails: string[];
+        latitude: number | null;
+        longitude: number | null;
+        plans: {
+            id: string;
+            gymId: string;
+            name: string;
+            createdAt: Date;
+            updatedAt: Date;
+            active: boolean;
+            price: number;
+            currency: string;
+            duration: string;
+            features: string[];
+        }[];
+    }[]>;
     getDashboardStats(): Promise<{
         activeGyms: number;
         totalGyms: number;
@@ -107,5 +146,67 @@ export declare class AdminController {
                 time: string;
             }[];
         };
+    }>;
+    getUsersAppStats(): Promise<{
+        totalUsers: number;
+        activeUsers: number;
+        growthPercent: number;
+        thisMonthGrowth: number;
+        latestAppPercent: number;
+        dau: number;
+        charts: {
+            userGrowth: any[];
+            platformPie: {
+                name: string;
+                value: number;
+                color: string;
+            }[];
+        };
+        userRegistry: {
+            id: string;
+            name: string;
+            email: string;
+            appVer: string;
+            gym: string;
+            timeSpent: string;
+            status: string;
+        }[];
+    }>;
+    getGymEquipment(gymId: string): Promise<{
+        id: string;
+        name: string;
+        category: string;
+        status: string;
+        busyStatus: string;
+        lastMaint: string;
+        maintenanceLogs: never[];
+        price: string;
+        img: string;
+        quantity: number;
+    }[]>;
+    addGymEquipment(gymId: string, body: any): Promise<{
+        success: boolean;
+    }>;
+    updateEquipmentStatus(id: string, body: any): Promise<{
+        id: string;
+        gymId: string;
+        name: string;
+        status: string;
+        category: string;
+        lastMaintained: Date | null;
+        price: string | null;
+        img: string | null;
+        quantity: number;
+    }>;
+    deleteEquipment(id: string): Promise<{
+        id: string;
+        gymId: string;
+        name: string;
+        status: string;
+        category: string;
+        lastMaintained: Date | null;
+        price: string | null;
+        img: string | null;
+        quantity: number;
     }>;
 }

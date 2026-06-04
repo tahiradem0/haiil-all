@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Bell, ShoppingCart, Cpu, AlertTriangle, CreditCard, Truck,
   CheckCircle, XCircle, Info, Zap, Filter, MoreHorizontal, RefreshCw
@@ -27,7 +28,8 @@ const TYPE_STYLES = {
   info:    { color: '#8C6DFD', bg: 'rgba(140,109,253,0.1)' },
 };
 
-const NotificationsPage = ({ onBack }) => {
+const NotificationsPage = () => {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('all');
   const [notifs, setNotifs] = useState(NOTIFS);
 
@@ -42,7 +44,7 @@ const NotificationsPage = ({ onBack }) => {
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <button onClick={onBack} style={{ background: 'var(--bg-hover)', border: 'none', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-primary)' }}>
+          <button onClick={() => navigate(-1)} style={{ background: 'var(--bg-hover)', border: 'none', width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-primary)' }}>
             <ArrowLeft size={18} />
           </button>
           <div>

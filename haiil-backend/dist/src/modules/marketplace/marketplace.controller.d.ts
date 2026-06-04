@@ -1,0 +1,190 @@
+import { MarketplaceService } from './marketplace.service';
+export declare class MarketplaceController {
+    private readonly marketplaceService;
+    constructor(marketplaceService: MarketplaceService);
+    getProducts(category?: string, isB2BOnly?: string): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        price: number;
+        title: string;
+        isB2BOnly: boolean;
+        description: string | null;
+        stock: number;
+        imageUrls: string[];
+    }[]>;
+    getProduct(id: string): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        price: number;
+        title: string;
+        isB2BOnly: boolean;
+        description: string | null;
+        stock: number;
+        imageUrls: string[];
+    }>;
+    createProduct(data: any): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        price: number;
+        title: string;
+        isB2BOnly: boolean;
+        description: string | null;
+        stock: number;
+        imageUrls: string[];
+    }>;
+    updateProduct(id: string, data: any): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        price: number;
+        title: string;
+        isB2BOnly: boolean;
+        description: string | null;
+        stock: number;
+        imageUrls: string[];
+    }>;
+    deleteProduct(id: string): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        price: number;
+        title: string;
+        isB2BOnly: boolean;
+        description: string | null;
+        stock: number;
+        imageUrls: string[];
+    }>;
+    checkout(data: any): Promise<{
+        order: {
+            items: ({
+                product: {
+                    id: string;
+                    createdAt: Date;
+                    updatedAt: Date;
+                    category: string;
+                    price: number;
+                    title: string;
+                    isB2BOnly: boolean;
+                    description: string | null;
+                    stock: number;
+                    imageUrls: string[];
+                };
+            } & {
+                id: string;
+                quantity: number;
+                priceAtPurchase: number;
+                productId: string;
+                orderId: string;
+            })[];
+        } & {
+            id: string;
+            status: string;
+            createdAt: Date;
+            updatedAt: Date;
+            buyerType: string;
+            buyerId: string;
+            totalAmount: number;
+            shippingAddress: string | null;
+            contactPhone: string | null;
+        };
+        checkout_url: any;
+        tx_ref: string;
+        error?: undefined;
+    } | {
+        order: {
+            items: ({
+                product: {
+                    id: string;
+                    createdAt: Date;
+                    updatedAt: Date;
+                    category: string;
+                    price: number;
+                    title: string;
+                    isB2BOnly: boolean;
+                    description: string | null;
+                    stock: number;
+                    imageUrls: string[];
+                };
+            } & {
+                id: string;
+                quantity: number;
+                priceAtPurchase: number;
+                productId: string;
+                orderId: string;
+            })[];
+        } & {
+            id: string;
+            status: string;
+            createdAt: Date;
+            updatedAt: Date;
+            buyerType: string;
+            buyerId: string;
+            totalAmount: number;
+            shippingAddress: string | null;
+            contactPhone: string | null;
+        };
+        checkout_url: null;
+        tx_ref: string;
+        error: string;
+    }>;
+    verifyPayment(txRef: string): Promise<{
+        success: boolean;
+        orderId: string;
+        message?: undefined;
+    } | {
+        success: boolean;
+        message: string;
+        orderId?: undefined;
+    }>;
+    getOrders(buyerId?: string): Promise<({
+        items: ({
+            product: {
+                id: string;
+                createdAt: Date;
+                updatedAt: Date;
+                category: string;
+                price: number;
+                title: string;
+                isB2BOnly: boolean;
+                description: string | null;
+                stock: number;
+                imageUrls: string[];
+            };
+        } & {
+            id: string;
+            quantity: number;
+            priceAtPurchase: number;
+            productId: string;
+            orderId: string;
+        })[];
+    } & {
+        id: string;
+        status: string;
+        createdAt: Date;
+        updatedAt: Date;
+        buyerType: string;
+        buyerId: string;
+        totalAmount: number;
+        shippingAddress: string | null;
+        contactPhone: string | null;
+    })[]>;
+    updateOrderStatus(id: string, status: string): Promise<{
+        id: string;
+        status: string;
+        createdAt: Date;
+        updatedAt: Date;
+        buyerType: string;
+        buyerId: string;
+        totalAmount: number;
+        shippingAddress: string | null;
+        contactPhone: string | null;
+    }>;
+}

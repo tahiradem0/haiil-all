@@ -119,48 +119,6 @@ const AddUserForm = ({ onClose }) => {
   );
 };
 
-const AddProductForm = ({ onClose }) => {
-  const { setProducts } = useGlobalState();
-  const [form, setForm] = useState({ name:'', price:'', stock:'', description:'', vendor:'', category:'Supplements', sku:'' });
-  const [imagePreview, setImagePreview] = useState(null);
-  const handleImage = (e) => {
-    const file = e.target.files?.[0];
-    if (file) { const url = URL.createObjectURL(file); setImagePreview(url); }
-  };
-  const save = () => {
-    setProducts(prev => [...prev, { id:`PRD-${Date.now()}`, name:form.name, stock:Number(form.stock), price:Number(form.price), sales:0, status: Number(form.stock)>0?'In Stock':'Out of Stock' }]);
-    onClose();
-  };
-  return (
-    <>
-      <div style={{ display:'flex', gap:16, marginBottom:16 }}>
-        <label style={{ width:120, height:120, borderRadius:16, border:'2px dashed var(--border-color)', display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', cursor:'pointer', background:'var(--bg-hover)', flexShrink:0, overflow:'hidden' }}>
-          {imagePreview ? <img src={imagePreview} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : <><Image size={24} color="var(--text-secondary)" /><span style={{ fontSize:11, color:'var(--text-secondary)', marginTop:4 }}>Upload Image</span></>}
-          <input type="file" accept="image/*" onChange={handleImage} style={{ display:'none' }} />
-        </label>
-        <div style={{ flex:1 }}>
-          <div className="form-group" style={{ marginBottom:8 }}><label>Product Name *</label><input placeholder="e.g. Mass Gainer 5kg" value={form.name} onChange={e=>setForm({...form,name:e.target.value})} /></div>
-          <div className="form-group" style={{ marginBottom:0 }}><label>Description</label><input placeholder="Short description..." value={form.description} onChange={e=>setForm({...form,description:e.target.value})} /></div>
-        </div>
-      </div>
-      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
-        <div className="form-group"><label>Price (ETB) *</label><input type="number" placeholder="e.g. 850" value={form.price} onChange={e=>setForm({...form,price:e.target.value})} /></div>
-        <div className="form-group"><label>Initial Stock *</label><input type="number" placeholder="e.g. 100" value={form.stock} onChange={e=>setForm({...form,stock:e.target.value})} /></div>
-        <div className="form-group"><label>Vendor</label><input placeholder="e.g. NutriSupply" value={form.vendor} onChange={e=>setForm({...form,vendor:e.target.value})} /></div>
-        <div className="form-group"><label>SKU</label><input placeholder="e.g. WP-2KG-001" value={form.sku} onChange={e=>setForm({...form,sku:e.target.value})} /></div>
-        <div className="form-group" style={{ gridColumn:'span 2' }}><label>Category</label>
-          <select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>
-            <option>Supplements</option><option>Equipment</option><option>Apparel</option><option>Accessories</option><option>Food</option>
-          </select>
-        </div>
-      </div>
-      <div className="modal-actions">
-        <button className="btn-secondary" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" onClick={save} disabled={!form.name || !form.price}>Add Product</button>
-      </div>
-    </>
-  );
-};
 
 const AddRestaurantForm = ({ onClose }) => {
   const [form, setForm] = useState({ name:'', location:'', cuisine:'', phone:'', email:'', commission:'15' });
@@ -185,18 +143,21 @@ const AddRestaurantForm = ({ onClose }) => {
 const QUICK_ADD = [
   { key:'gym',        label:'New Gym House',  icon:Home,       color:'#10B981' },
   { key:'user',       label:'New User',       icon:User,       color:'#6D28D9' },
-  { key:'product',    label:'New Product',    icon:Package,    color:'#EF4444' },
   { key:'restaurant', label:'New Restaurant', icon:Utensils,   color:'#F59E0B' },
 ];
 
 // ── Header ────────────────────────────────────────────────────────────────────
-const Header = ({ activePage, setActivePage, prevPage, setPrevPage }) => {
+import { useNavigate, useLocation } from 'react-router-dom';
+
+const Header = () => {
   const [showSearch, setShowSearch] = useState(false);
   const [query, setQuery]           = useState('');
   const [activeCategory, setActiveCategory] = useState(null);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [addModal, setAddModal]     = useState(null);
   const inputRef = useRef(null);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const unreadNotifs = 4;
 
@@ -212,7 +173,16 @@ const Header = ({ activePage, setActivePage, prevPage, setPrevPage }) => {
 
   useEffect(() => { if (showSearch && inputRef.current) inputRef.current.focus(); }, [showSearch]);
 
-  const goPage = (page) => { setPrevPage(activePage); setActivePage(page); };
+  const goPage = (page) => {
+    const PATHS = {
+      'Dashboard': '/', 'Gym OS': '/gym-os', 'Users App': '/users-app',
+      'Marketplace': '/marketplace', 'Food Hub': '/food-hub', 'Gamification': '/gamification',
+      'Content Hub': '/content-hub', 'AI Vision': '/ai-vision', 'Hardware': '/hardware',
+      'Operations': '/operations', 'Finance': '/finance', 'Invoices': '/invoices',
+      'Settings': '/settings', 'Notifications': '/notifications', 'Messaging': '/messaging'
+    };
+    navigate(PATHS[page] || '/');
+  };
 
   const handleCategoryClick = (type) => {
     if (activeCategory === type) { setActiveCategory(null); setQuery(''); }
@@ -226,8 +196,8 @@ const Header = ({ activePage, setActivePage, prevPage, setPrevPage }) => {
     if (item.page) goPage(item.page);
   };
 
-  const MODAL_TITLES = { gym:'Onboard New Gym House', user:'Register New User', product:'Add New Product', restaurant:'Add New Restaurant' };
-  const MODAL_FORMS  = { gym:<AddGymForm onClose={()=>setAddModal(null)}/>, user:<AddUserForm onClose={()=>setAddModal(null)}/>, product:<AddProductForm onClose={()=>setAddModal(null)}/>, restaurant:<AddRestaurantForm onClose={()=>setAddModal(null)}/> };
+  const MODAL_TITLES = { gym:'Onboard New Gym House', user:'Register New User', restaurant:'Add New Restaurant' };
+  const MODAL_FORMS  = { gym:<AddGymForm onClose={()=>setAddModal(null)}/>, user:<AddUserForm onClose={()=>setAddModal(null)}/>, restaurant:<AddRestaurantForm onClose={()=>setAddModal(null)}/> };
 
   return (
     <>

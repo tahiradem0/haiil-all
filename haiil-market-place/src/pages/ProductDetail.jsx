@@ -36,7 +36,7 @@ export default function ProductDetail({ product, navigate, addToCart, Icons }) {
             <div style={{ marginBottom: 28 }}>
               <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 12 }}>Specifications</h3>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {product.specs.map((s, i) => (
+                {(product.specs || []).map((s, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: 'var(--gray-600)' }}>
                     <Icons.Check width={14} height={14} style={{ color: 'var(--green)', flexShrink: 0 }} /> {s}
                   </div>

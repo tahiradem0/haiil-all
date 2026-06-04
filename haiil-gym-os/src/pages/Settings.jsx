@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Save, Building, Key, CreditCard, Wifi, WifiOff, Download, Shield, ExternalLink, Dumbbell, Plus, Trash2, Edit2 } from 'lucide-react';
+import { Save, Building, Key, CreditCard, Wifi, WifiOff, Download, Shield, ExternalLink, Dumbbell, Plus, Trash2, Edit2, Image as ImageIcon, Upload } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 
 const Settings = () => {
@@ -17,6 +17,9 @@ const Settings = () => {
     openingTime: gymProfile.openingTime || '06:00',
     closingTime: gymProfile.closingTime || '22:00',
     maxCapacity: gymProfile.maxCapacity || 80,
+    logoUrl: gymProfile.logoUrl || '',
+    additionalPhones: gymProfile.additionalPhones ? gymProfile.additionalPhones.join(', ') : '',
+    additionalEmails: gymProfile.additionalEmails ? gymProfile.additionalEmails.join(', ') : '',
   });
 
   const hasInitialized = React.useRef(false);
@@ -31,6 +34,9 @@ const Settings = () => {
         openingTime: gymProfile.openingTime || '06:00',
         closingTime: gymProfile.closingTime || '22:00',
         maxCapacity: gymProfile.maxCapacity || 80,
+        logoUrl: gymProfile.logoUrl || '',
+        additionalPhones: gymProfile.additionalPhones ? gymProfile.additionalPhones.join(', ') : '',
+        additionalEmails: gymProfile.additionalEmails ? gymProfile.additionalEmails.join(', ') : '',
       });
     }
   }, [gymProfile]);
@@ -48,7 +54,17 @@ const Settings = () => {
 
   const handleSaveProfile = async () => {
     try {
-      const success = await updateGymProfile(profileForm);
+      // In a real app with Cloudinary:
+      // if (profileForm.logoUrl.startsWith('data:image')) {
+      //   const uploadedUrl = await uploadToCloudinary(profileForm.logoUrl);
+      //   profileForm.logoUrl = uploadedUrl;
+      // }
+      const payload = {
+        ...profileForm,
+        additionalPhones: profileForm.additionalPhones.split(',').map(s => s.trim()).filter(Boolean),
+        additionalEmails: profileForm.additionalEmails.split(',').map(s => s.trim()).filter(Boolean),
+      };
+      const success = await updateGymProfile(payload);
       if (success) {
         toast.success('General Profile saved successfully to database!');
         if (fetchGymCapacity) fetchGymCapacity();
@@ -125,6 +141,21 @@ const Settings = () => {
     }, 1500);
   };
 
+  const handleLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        toast.error('Image must be less than 2MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfileForm({ ...profileForm, logoUrl: reader.result });
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const sections = [
     { id: 'profile', label: 'General Profile', icon: Building, desc: 'Gym name, location, and hours', color: 'var(--primary-light)', bg: 'var(--primary-faint)' },
     { id: 'plans', label: 'Membership Plans', icon: Dumbbell, desc: 'Configure membership pricing & terms', color: '#8b5cf6', bg: 'rgba(139, 92, 246, 0.1)' },
@@ -168,14 +199,56 @@ const Settings = () => {
           {activeSection === 'profile' && (
             <div className="card glass-panel" style={{ height: '100%' }}>
               <h2 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '20px' }}>General Profile</h2>
+              
+              <div style={{ display: 'flex', gap: '24px', marginBottom: '24px', alignItems: 'flex-start' }}>
+                <div style={{ 
+                  width: 100, height: 100, borderRadius: 'var(--radius-md)', 
+                  background: 'var(--bg-hover)', border: '1px dashed var(--border-color)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  overflow: 'hidden', position: 'relative'
+                }}>
+                  {profileForm.logoUrl ? (
+                    <img src={profileForm.logoUrl} alt="Gym Logo" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <ImageIcon size={32} color="var(--text-muted)" />
+                  )}
+                </div>
+                <div style={{ flex: 1 }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Gym Logo</h3>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+                    This logo will be displayed on the public Explore Gyms map and your Gym Profile.
+                  </p>
+                  <label className="btn btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <Upload size={14} /> Upload New Logo
+                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleLogoUpload} />
+                  </label>
+                </div>
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="form-group">
+                  <label>Primary Email (Login) - <span style={{color: 'var(--text-muted)'}}>Cannot be edited</span></label>
+                  <input type="text" className="input-field" value={gymProfile.email || ''} readOnly style={{ opacity: 0.6, cursor: 'not-allowed' }} />
+                </div>
+                <div className="form-group">
+                  <label>Password - <span style={{color: 'var(--text-muted)'}}>Cannot be edited here</span></label>
+                  <input type="password" className="input-field" value="••••••••••••" readOnly style={{ opacity: 0.6, cursor: 'not-allowed' }} />
+                </div>
                 <div className="form-group">
                   <label>Gym Name</label>
                   <input type="text" className="input-field" value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} />
                 </div>
                 <div className="form-group">
-                  <label>Contact Phone</label>
+                  <label>Primary Contact Phone</label>
                   <input type="text" className="input-field" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label>Additional Phones <span style={{fontWeight: 400, color: 'var(--text-muted)'}}>(comma separated)</span></label>
+                  <input type="text" className="input-field" placeholder="+251911..., +251922..." value={profileForm.additionalPhones} onChange={(e) => setProfileForm({ ...profileForm, additionalPhones: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label>Additional Emails <span style={{fontWeight: 400, color: 'var(--text-muted)'}}>(comma separated)</span></label>
+                  <input type="text" className="input-field" placeholder="support@..., info@..." value={profileForm.additionalEmails} onChange={(e) => setProfileForm({ ...profileForm, additionalEmails: e.target.value })} />
                 </div>
                 <div className="form-group" style={{ gridColumn: 'span 2' }}>
                   <label>Physical Address</label>

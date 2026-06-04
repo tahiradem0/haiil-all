@@ -97,7 +97,20 @@ export function GymProvider({ children }) {
       if (res.ok) {
         const data = await res.json();
         setGymProfile(prev => {
-          const updated = { ...prev, maxCapacity: data.maxCapacity, name: data.gymName, phone: data.phone, address: data.address };
+          const updated = { 
+            ...prev, 
+            maxCapacity: data.maxCapacity, 
+            name: data.gymName, 
+            phone: data.phone, 
+            address: data.address,
+            logoUrl: data.logoUrl,
+            gallery: data.gallery || [],
+            additionalPhones: data.additionalPhones || [],
+            additionalEmails: data.additionalEmails || [],
+            email: data.email,
+            latitude: data.latitude,
+            longitude: data.longitude
+          };
           return updated;
         });
       }
@@ -133,11 +146,17 @@ export function GymProvider({ children }) {
   }, [adminId]);
 
   React.useEffect(() => {
-    fetchRealMembers();
-    fetchGymCapacity();
-    fetchRealPlans();
-    fetchRealTransactions();
-  }, [fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions]);
+    if (adminId) {
+      fetchRealMembers();
+      fetchGymCapacity();
+      fetchRealPlans();
+      fetchRealTransactions();
+      fetchAttendanceLogs();
+      fetchMembersCheckIn();
+      fetchRealEquipment();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminId]);
 
   // --- Members ---
   const updateMembers = useCallback(
@@ -243,6 +262,19 @@ export function GymProvider({ children }) {
     }
   }, [adminId, updateMembers]);
 
+  const fetchRealEquipment = useCallback(async () => {
+    if (!adminId) return;
+    try {
+      const res = await fetch(`http://localhost:4000/admin/gym/${adminId}/equipment`);
+      if (res.ok) {
+        const data = await res.json();
+        setEquipment(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch equipment:', err);
+    }
+  }, [adminId]);
+
   const addMember = useCallback(
     (member) => updateMembers((prev) => [...prev, member]),
     [updateMembers]
@@ -261,12 +293,41 @@ export function GymProvider({ children }) {
   );
 
   const addEquipment = useCallback(
-    (eq) => updateEquipment((prev) => [...prev, eq]),
-    [updateEquipment]
+    async (eq) => {
+      updateEquipment((prev) => [eq, ...prev]);
+      if (adminId) {
+        try {
+          await fetch(`http://localhost:4000/admin/gym/${adminId}/equipment`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: eq.name, category: eq.category, quantity: eq.quantity, status: eq.status, price: eq.price, img: eq.img })
+          });
+          fetchRealEquipment();
+        } catch (err) {
+          console.error('Failed to add equipment to backend:', err);
+        }
+      }
+    },
+    [updateEquipment, adminId, fetchRealEquipment]
+  );
+
+  const deleteEquipment = useCallback(
+    async (id) => {
+      updateEquipment((prev) => prev.filter((eq) => eq.id !== id));
+      if (adminId) {
+        try {
+          await fetch(`http://localhost:4000/admin/equipment/${id}`, { method: 'DELETE' });
+          fetchRealEquipment();
+        } catch (err) {
+          console.error('Failed to delete equipment from backend:', err);
+        }
+      }
+    },
+    [updateEquipment, adminId, fetchRealEquipment]
   );
 
   const addMaintenanceLog = useCallback(
-    (eqId, log) => {
+    async (eqId, log) => {
       updateEquipment((prev) =>
         prev.map((eq) =>
           eq.id === eqId
@@ -274,20 +335,61 @@ export function GymProvider({ children }) {
             : eq
         )
       );
+      if (adminId) {
+        try {
+          await fetch(`http://localhost:4000/admin/equipment/${eqId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'Maintenance' })
+          });
+          fetchRealEquipment();
+        } catch (err) {
+          console.error('Failed to update maintenance on backend:', err);
+        }
+      }
     },
-    [updateEquipment]
+    [updateEquipment, adminId, fetchRealEquipment]
   );
 
   const toggleEquipmentBusy = useCallback(
-    (eqId) => {
+    async (eqId) => {
       updateEquipment((prev) =>
         prev.map((eq) => {
           if (eq.id !== eqId || eq.status === 'Maintenance') return eq;
           return { ...eq, busyStatus: eq.busyStatus === 'Busy' ? 'Idle' : 'Busy' };
         })
       );
+      // NOTE: We don't sync Busy/Idle to backend to avoid spamming the DB for now.
     },
     [updateEquipment]
+  );
+
+  const toggleMaintenanceStatus = useCallback(
+    async (eqId) => {
+      let newStatus = '';
+      updateEquipment((prev) =>
+        prev.map((eq) => {
+          if (eq.id === eqId) {
+            newStatus = eq.status === 'Maintenance' ? 'Active' : 'Maintenance';
+            return { ...eq, status: newStatus };
+          }
+          return eq;
+        })
+      );
+      if (adminId) {
+        try {
+          await fetch(`http://localhost:4000/admin/equipment/${eqId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+          });
+          fetchRealEquipment();
+        } catch (err) {
+          console.error('Failed to toggle maintenance status on backend:', err);
+        }
+      }
+    },
+    [updateEquipment, adminId, fetchRealEquipment]
   );
 
   // --- Live Logs ---
@@ -432,6 +534,12 @@ export function GymProvider({ children }) {
             maxCapacity: Number(updates.maxCapacity),
             openingTime: updates.openingTime,
             closingTime: updates.closingTime,
+            logoUrl: updates.logoUrl,
+            gallery: updates.gallery,
+            additionalPhones: updates.additionalPhones,
+            additionalEmails: updates.additionalEmails,
+            latitude: updates.latitude,
+            longitude: updates.longitude,
           })
         });
         if (!res.ok) throw new Error('Failed to update gym profile on backend');
@@ -447,6 +555,10 @@ export function GymProvider({ children }) {
             maxCapacity: data.maxCapacity,
             openingTime: data.openingTime,
             closingTime: data.closingTime,
+            logoUrl: data.logoUrl,
+            gallery: data.gallery || [],
+            latitude: data.latitude,
+            longitude: data.longitude,
           };
           persist(snapshot({ gymProfile: synced }));
           return synced;
@@ -606,7 +718,7 @@ export function GymProvider({ children }) {
     updateMembers, updateEquipment, setTransactions,
     addLiveLog, addTransaction,
     deleteMember, toggleMemberFreeze, toggleCheckIn, addMember, changeMemberPlan,
-    addEquipment, addMaintenanceLog, toggleEquipmentBusy,
+    addEquipment, deleteEquipment, addMaintenanceLog, toggleEquipmentBusy, toggleMaintenanceStatus,
     addPlan, updatePlan, deletePlan,
     updateGymProfile, addEquipmentRequest,
     searchIndex, checkedInCount, maintenanceCount, activeMembers,
@@ -615,7 +727,7 @@ export function GymProvider({ children }) {
     isAuthenticated, hasPaid,
     login, signup, processPayment, processManualPayment, logout,
     fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions, adminId,
-    fetchAttendanceLogs, fetchMembersCheckIn
+    fetchAttendanceLogs, fetchMembersCheckIn, fetchRealEquipment
   };
 
   return <GymContext.Provider value={value}>{children}</GymContext.Provider>;

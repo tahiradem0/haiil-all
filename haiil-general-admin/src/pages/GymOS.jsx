@@ -70,11 +70,7 @@ const GlowDot = ({ cx, cy, fill }) => (
 
 // ── Tab: Overview ──
 const OverviewTab = ({ stats }) => {
-  const monthlyGrowth = [
-    { m: 'Jan', gyms: 28, members: 5200 }, { m: 'Feb', gyms: 30, members: 5800 },
-    { m: 'Mar', gyms: 32, members: 6400 }, { m: 'Apr', gyms: 35, members: 7200 },
-    { m: 'May', gyms: 38, members: 8240 },
-  ];
+  const monthlyGrowth = stats.charts.monthlyGrowth || [];
   return (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
     <div className="ops-kpi-grid">
@@ -112,8 +108,8 @@ const OverviewTab = ({ stats }) => {
           </AreaChart>
         </ResponsiveContainer>
         <div className="chart-metrics-strip">
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#7C3AED' }} /><div><p className="chart-metric-label">Current</p><p className="chart-metric-value">8,240</p></div></div>
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Growth</p><p className="chart-metric-value">+58%</p></div></div>
+          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#7C3AED' }} /><div><p className="chart-metric-label">Current</p><p className="chart-metric-value">{stats.members.total.toLocaleString()}</p></div></div>
+          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Growth (This Month)</p><p className="chart-metric-value">+{stats.members.growth}</p></div></div>
         </div>
       </div>
       <div className="card chart-card chart-card-premium accent-green" style={{ padding: '20px 22px' }}>
@@ -295,25 +291,29 @@ const MembersTab = ({ gymAdmins }) => (
 );
 
 // ── Tab: Payments ──
-const PaymentsTab = ({ paymentsData, gymTenants }) => (
+const PaymentsTab = ({ paymentsData, stats, gymTenants }) => {
+  const [filterGym, setFilterGym] = useState('All Gyms');
+  const filteredData = filterGym === 'All Gyms' ? paymentsData : paymentsData.filter(p => p.gym === filterGym);
+
+  return (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
     <div className="ops-kpi-grid">
-      <KPI icon={DollarSign} label="Total Collected" value="958,750 ETB" color="#10B981" />
-      <KPI icon={CreditCard} label="Today's Txns" value="142" color="#6D28D9" />
-      <KPI icon={Clock} label="Pending" value="8" color="#F59E0B" />
-      <KPI icon={TrendingUp} label="Growth" value="+12% MoM" color="#0EA5E9" />
+      <KPI icon={DollarSign} label="Total Collected" value={`${stats.totalCollected.toLocaleString()} ETB`} color="#10B981" />
+      <KPI icon={CreditCard} label="Today's Txns" value={stats.todaysTxns.toString()} color="#6D28D9" />
+      <KPI icon={Clock} label="Pending" value={stats.pending.toString()} color="#F59E0B" />
+      <KPI icon={TrendingUp} label="Growth" value={`+${stats.growthPercent}% MoM`} color="#0EA5E9" />
     </div>
     <div className="card" style={{ padding: '18px 20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
         <h4 style={{ fontSize: 13, fontWeight: 700 }}>Cross-Gym Payment Ledger</h4>
-        <select style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
-          <option>All Gyms</option>{gymTenants.map(g => <option key={g.id}>{g.name}</option>)}
+        <select value={filterGym} onChange={e => setFilterGym(e.target.value)} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
+          <option>All Gyms</option>{gymTenants.map(g => <option key={g.id} value={g.name}>{g.name}</option>)}
         </select>
       </div>
       <table className="admin-table" style={{ marginTop: 0 }}>
         <thead><tr><th>ID</th><th>Gym</th><th>Type</th><th>Member</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
         <tbody>
-          {paymentsData.map(p => (
+          {filteredData.map(p => (
             <tr key={p.id}>
               <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{p.id}</td>
               <td style={{ fontWeight: 600, fontSize: 12 }}>{p.gym}</td>
@@ -328,21 +328,26 @@ const PaymentsTab = ({ paymentsData, gymTenants }) => (
       </table>
     </div>
   </div>
-);
+  );
+};
 
 // ── Tab: Equipment ──
-const EquipmentTab = ({ equipmentData, gymTenants }) => (
+const EquipmentTab = ({ equipmentData, gymTenants }) => {
+  const [filterGym, setFilterGym] = useState('All Gyms');
+  const filteredData = filterGym === 'All Gyms' ? equipmentData : equipmentData.filter(e => e.gym === filterGym);
+
+  return (
   <div className="card" style={{ padding: '18px 20px' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
       <h4 style={{ fontSize: 13, fontWeight: 700 }}>Equipment Across All Gyms</h4>
-      <select style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
-        <option>All Gyms</option>{gymTenants.map(g => <option key={g.id}>{g.name}</option>)}
+      <select value={filterGym} onChange={e => setFilterGym(e.target.value)} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
+        <option>All Gyms</option>{gymTenants.map(g => <option key={g.id} value={g.name}>{g.name}</option>)}
       </select>
     </div>
     <table className="admin-table" style={{ marginTop: 0 }}>
       <thead><tr><th>ID</th><th>Equipment</th><th>Gym</th><th>Condition</th><th>Last Maintenance</th><th>Status</th></tr></thead>
       <tbody>
-        {equipmentData.map(e => (
+        {filteredData.map(e => (
           <tr key={e.id}>
             <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{e.id}</td>
             <td style={{ fontWeight: 600, fontSize: 12 }}>{e.name}</td>
@@ -355,25 +360,31 @@ const EquipmentTab = ({ equipmentData, gymTenants }) => (
       </tbody>
     </table>
   </div>
-);
+  );
+};
 
 // ── Tab: Marketing ──
-const MarketingTab = ({ gymTenants }) => (
+const MarketingTab = ({ gymTenants }) => {
+  const [filterGym, setFilterGym] = useState('All Gyms');
+  const campaigns = [
+    { name: 'Summer Shred Challenge', gym: 'All Gyms', type: 'Push + Email', reach: '4,200', conversions: '340', status: 'active' },
+    { name: 'Refer a Friend 2x', gym: 'Iron Wolf Fitness', type: 'In-App', reach: '1,240', conversions: '89', status: 'active' },
+    { name: 'New Year Resolution', gym: 'FitZone Addis', type: 'SMS + Push', reach: '3,100', conversions: '210', status: 'ended' },
+  ];
+  const filteredData = filterGym === 'All Gyms' ? campaigns : campaigns.filter(c => c.gym === filterGym || c.gym === 'All Gyms');
+
+  return (
   <div className="card" style={{ padding: '18px 20px' }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
       <h4 style={{ fontSize: 13, fontWeight: 700 }}>Cross-Gym Marketing Campaigns</h4>
-      <select style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
-        <option>All Gyms</option>{gymTenants.map(g => <option key={g.id}>{g.name}</option>)}
+      <select value={filterGym} onChange={e => setFilterGym(e.target.value)} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
+        <option>All Gyms</option>{gymTenants.map(g => <option key={g.id} value={g.name}>{g.name}</option>)}
       </select>
     </div>
     <table className="admin-table" style={{ marginTop: 0 }}>
       <thead><tr><th>Campaign</th><th>Gym</th><th>Type</th><th>Reach</th><th>Conversions</th><th>Status</th></tr></thead>
       <tbody>
-        {[
-          { name: 'Summer Shred Challenge', gym: 'All Gyms', type: 'Push + Email', reach: '4,200', conversions: '340', status: 'active' },
-          { name: 'Refer a Friend 2x', gym: 'Iron Wolf Fitness', type: 'In-App', reach: '1,240', conversions: '89', status: 'active' },
-          { name: 'New Year Resolution', gym: 'FitZone Addis', type: 'SMS + Push', reach: '3,100', conversions: '210', status: 'ended' },
-        ].map((c, i) => (
+        {filteredData.map((c, i) => (
           <tr key={i}>
             <td style={{ fontWeight: 600, fontSize: 12 }}>{c.name}</td>
             <td style={{ fontSize: 12 }}>{c.gym}</td>
@@ -386,7 +397,8 @@ const MarketingTab = ({ gymTenants }) => (
       </tbody>
     </table>
   </div>
-);
+  );
+};
 
 // ── Tab: Access Control ──
 const AccessTab = ({ gymAdmins }) => {
@@ -458,7 +470,7 @@ const GymOS = () => {
       {activeTab === 'overview' && <OverviewTab stats={stats} />}
       {activeTab === 'tenants' && <TenantsTab gymTenants={stats.lists.gymTenants} />}
       {activeTab === 'members' && <MembersTab gymAdmins={stats.lists.gymAdmins} />}
-      {activeTab === 'payments' && <PaymentsTab paymentsData={stats.lists.payments} gymTenants={stats.lists.gymTenants} />}
+      {activeTab === 'payments' && <PaymentsTab paymentsData={stats.lists.payments} stats={stats.payments} gymTenants={stats.lists.gymTenants} />}
       {activeTab === 'equipment' && <EquipmentTab equipmentData={stats.lists.equipment} gymTenants={stats.lists.gymTenants} />}
       {activeTab === 'marketing' && <MarketingTab gymTenants={stats.lists.gymTenants} />}
       {activeTab === 'access' && <AccessTab gymAdmins={stats.lists.gymAdmins} />}

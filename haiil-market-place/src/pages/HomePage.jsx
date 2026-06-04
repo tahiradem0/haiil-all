@@ -66,7 +66,7 @@ export default function HomePage({ navigate, gyms, products, favorites, toggleFa
               </div>
               <div className="gym-card-footer">
                 <div className="gym-card-price">
-                  {gym.plans[1].price.toLocaleString()} ETB <small>/mo</small>
+                  {gym.plans && gym.plans.length > 0 ? gym.plans[0].price.toLocaleString() : 'N/A'} ETB <small>/mo</small>
                 </div>
                 <button className="btn btn-primary btn-sm" onClick={(e) => { e.stopPropagation(); navigate('gymDetail', gym); }}>
                   Explore <Icons.ArrowRight width={14} height={14} />

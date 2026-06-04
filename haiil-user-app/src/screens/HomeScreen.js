@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
-  Animated, Modal, Dimensions,
+  Animated, Modal, Dimensions, Linking, Image
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
@@ -159,16 +159,36 @@ const StreakCard = ({ user }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
   const flame = useRef(new Animated.Value(1)).current;
+  const [rewardData, setRewardData] = useState(null);
+
   useEffect(() => {
     Animated.loop(Animated.sequence([
       Animated.timing(flame, { toValue: 1.12, duration: 600, useNativeDriver: true }),
       Animated.timing(flame, { toValue: 0.9, duration: 600, useNativeDriver: true }),
     ])).start();
-  }, []);
+    
+    const fetchRewardData = async () => {
+      // user.id comes from mobile-profile API (mapped from user_id)
+      const userId = user?.id;
+      if (!userId || userId === 'u_001') return; // skip mock user
+      try {
+        const res = await fetch(`http://localhost:4000/admin/gamification/next-reward/${userId}`);
+        if (res.ok) {
+          const data = await res.json();
+          setRewardData(data);
+        }
+      } catch (err) {
+        console.log('Failed to fetch reward data', err);
+      }
+    };
+    fetchRewardData();
+  }, [user?.id]);
 
-  const streak = user.stats?.streak || 0;
-  const daysLeft = 30 - (streak % 30);
-  const progressPct = (streak % 30) / 30 * 100;
+  const streak = rewardData ? rewardData.currentStreak : (user.stats?.streak || 0);
+  const daysLeft = rewardData?.nextRule?.daysLeft ?? (30 - (streak % 30));
+  const progressPct = rewardData?.nextRule ? (streak / rewardData.nextRule.targetDays) * 100 : (streak % 30) / 30 * 100;
+  const rewardName = rewardData?.nextRule?.reward || 'Free Whey Protein';
+  const gymContext = rewardData?.nextRule?.gymName ? ` at ${rewardData.nextRule.gymName}` : '';
 
   return (
     <View style={st.streakCard}>
@@ -180,13 +200,37 @@ const StreakCard = ({ user }) => {
         </View>
       </View>
       
-      <View style={{ backgroundColor: 'rgba(255,255,255,0.06)', padding: Spacing.md, borderRadius: Radius.lg }}>
-        <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
-          {daysLeft} days left to unlock <Text style={{ color: '#FFB703', fontWeight: Typography.bold }}>Free Whey Protein</Text>!
-        </Text>
-        <View style={{ width: '100%', height: 6, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
-          <View style={{ width: `${progressPct}%`, height: '100%', backgroundColor: '#FFB703', borderRadius: Radius.full }} />
-        </View>
+      <View style={{ backgroundColor: daysLeft === 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255,255,255,0.06)', padding: Spacing.md, borderRadius: Radius.lg, borderWidth: daysLeft === 0 ? 1 : 0, borderColor: 'rgba(16, 185, 129, 0.3)' }}>
+        {rewardData?.nextRule ? (
+          daysLeft === 0 ? (
+            <View>
+              <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
+                🎉 <Text style={{ color: '#10B981', fontWeight: Typography.black }}>Congra!</Text> We send you <Text style={{ color: '#FFB703', fontWeight: Typography.bold }}>{rewardName}</Text> into your gym!
+              </Text>
+              <View style={{ width: '100%', height: 6, backgroundColor: 'rgba(16, 185, 129, 0.2)', borderRadius: Radius.full }}>
+                <View style={{ width: '100%', height: '100%', backgroundColor: '#10B981', borderRadius: Radius.full }} />
+              </View>
+            </View>
+          ) : (
+            <View>
+              <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
+                {daysLeft} days left to unlock <Text style={{ color: '#FFB703', fontWeight: Typography.bold }}>{rewardName}</Text>{gymContext}!
+              </Text>
+              <View style={{ width: '100%', height: 6, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
+                <View style={{ width: `${Math.min(progressPct, 100)}%`, height: '100%', backgroundColor: '#FFB703', borderRadius: Radius.full }} />
+              </View>
+            </View>
+          )
+        ) : (
+          <View>
+            <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
+              Keep your streak going to unlock special rewards!
+            </Text>
+            <View style={{ width: '100%', height: 6, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
+              <View style={{ width: `${Math.min(progressPct, 100)}%`, height: '100%', backgroundColor: '#FFB703', borderRadius: Radius.full }} />
+            </View>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -277,6 +321,62 @@ const NextMealCard = ({ onPress }) => {
   );
 };
 
+// ── Marketplace Widget ───────────────────────────────────────────────────
+const MarketplaceWidget = () => {
+  const { colors } = useGlobalContext();
+  const st = getStyles(colors);
+  const [products, setProducts] = useState([]);
+
+  useEffect(() => {
+    fetch('http://localhost:4000/market/products?isB2BOnly=false')
+      .then(res => res.json())
+      .then(data => setProducts(data.slice(0, 3)))
+      .catch(err => console.log('Marketplace error:', err));
+  }, []);
+
+  const openMarketplace = (productId) => {
+    // Redirect to the web storefront. Adjust URL path if needed.
+    const url = productId ? `http://localhost:3004/shop` : `http://localhost:3004/shop`;
+    Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
+  };
+
+  return (
+    <View style={{ marginBottom: Spacing.sm }}>
+      <HaiilCard>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <View>
+            <Text style={{ fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.black }}>Haiil Store</Text>
+            <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}>Premium supplements & gear</Text>
+          </View>
+          <Pressable onPress={() => openMarketplace()} style={{ backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full }}>
+            <Text style={{ fontSize: Typography.xs, fontWeight: Typography.bold, color: colors.primary }}>Shop All</Text>
+          </Pressable>
+        </View>
+        
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+          {products.length > 0 ? products.map(p => (
+            <Pressable key={p.id} onPress={() => openMarketplace(p.id)} style={{ width: 140, backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, overflow: 'hidden' }}>
+              {p.imageUrls && p.imageUrls.length > 0 ? (
+                <Image source={{ uri: p.imageUrls[0] }} style={{ width: '100%', height: 100, resizeMode: 'cover' }} />
+              ) : (
+                <View style={{ width: '100%', height: 100, backgroundColor: colors.bgTertiary, justifyContent: 'center', alignItems: 'center' }}>
+                  <Ionicons name="cart-outline" size={24} color={colors.textMuted} />
+                </View>
+              )}
+              <View style={{ padding: 10 }}>
+                <Text style={{ fontSize: Typography.xs, fontWeight: Typography.semiBold, color: colors.black }} numberOfLines={1}>{p.title}</Text>
+                <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.primary, marginTop: 4 }}>${p.price}</Text>
+              </View>
+            </Pressable>
+          )) : (
+            <Text style={{ fontSize: Typography.sm, color: colors.textMuted }}>Loading products...</Text>
+          )}
+        </ScrollView>
+      </HaiilCard>
+    </View>
+  );
+};
+
 // ── HOME SCREEN ──────────────────────────────────────────────────────────
 export const HomeScreen = ({ navigation, onLogout }) => {
   const { colors, userContact } = useGlobalContext();
@@ -344,6 +444,8 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         <TodayWorkout onStart={onStartWorkout} user={user} />
         <SectionHeader title="Activity" subtitle="Today" />
         <ActivityRings />
+        <SectionHeader title="Haiil Marketplace" subtitle="Featured" />
+        <MarketplaceWidget />
         <SectionHeader title="Gym Radar" subtitle="Live" />
         <GymRadar user={user} />
         <SectionHeader title="Next Meal" action="All Meals" onAction={onViewNutrition} />
@@ -356,8 +458,8 @@ export const HomeScreen = ({ navigation, onLogout }) => {
 const getStyles = (colors) => StyleSheet.create({
   scroll: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: 140 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.lg },
-  greetText: { fontSize: Typography.sm, color: colors.textMuted },
-  nameText: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.8 },
+  greeting: { fontSize: 16, color: colors.textMuted, fontWeight: Typography.semiBold, letterSpacing: 0.5, marginBottom: 2 },
+  userName: { fontSize: 26, fontWeight: Typography.black_w, color: colors.black, letterSpacing: -0.5 },
   qrBtn: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, height: 40, borderRadius: Radius.full, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center', ...Shadow.md },
   qrBtnLabel: { fontSize: 12, color: colors.white, fontWeight: Typography.bold, letterSpacing: 1 },
 

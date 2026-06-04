@@ -43,12 +43,12 @@ export default function MarketPlace({ navigate, gyms, favorites, toggleFav, Icon
           <div className="gym-card fade-up" key={gym.id} style={{ animationDelay: `${i * 0.06}s` }} onClick={() => navigate('gymDetail', gym)}>
             <div style={{ position: 'relative' }}>
               <img src={gym.images[0]} alt={gym.name} className="gym-card-img" />
-              {/* Capacity badge */}
               <div style={{
                 position: 'absolute', top: 12, left: 12,
                 padding: '6px 12px', borderRadius: 'var(--radius-full)',
                 background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(8px)',
                 fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6,
+                boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
               }}>
                 <div style={{ width: 8, height: 8, borderRadius: 4, background: gym.capacity > 70 ? 'var(--red)' : 'var(--green)' }} />
                 {gym.capacity}% Full
@@ -85,7 +85,7 @@ export default function MarketPlace({ navigate, gyms, favorites, toggleFav, Icon
 
             <div className="gym-card-footer">
               <div className="gym-card-price">
-                {gym.plans[1].price.toLocaleString()} ETB <small>/mo</small>
+                {gym.plans && gym.plans.length > 0 ? gym.plans[0].price.toLocaleString() : 'N/A'} ETB <small>/mo</small>
               </div>
               <button className="btn btn-primary btn-sm" onClick={(e) => { e.stopPropagation(); navigate('gymDetail', gym); }}>
                 Explore <Icons.ArrowRight width={14} height={14} />

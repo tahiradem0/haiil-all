@@ -27,6 +27,7 @@ model app_users {
   workout_logs         workout_logs[]
   gym_members          GymMember[]
   member_bills         MemberBill[]
+  rewardLogs           RewardLog[]
 }
 
 model attendance_logs {
@@ -450,38 +451,41 @@ model user_feedback {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model user_profiles {
-  user_id            String    @id @db.Uuid
-  age                Int?
-  date_of_birth      DateTime? @db.Date
-  sex                String?   @default("male") @db.VarChar(10)
-  height_cm          Float?
-  weight_kg          Float?
-  target_weight_kg   Float?
-  waist_cm           Float?
-  chest_cm           Float?
-  body_fat_percentage Float?
-  neck_cm            Float?
-  hip_cm             Float?
-  goal               String?   @default("muscle_gain") @db.VarChar(30)
-  fitness_level      Int?      @default(5)
-  training_days      String?   @default("4") @db.VarChar(5)
-  meals_per_day      String?   @default("3") @db.VarChar(5)
-  food_culture       String?   @default("global") @db.VarChar(30)
-  allergies          String[]  @default([])
-  restrictions       String[]  @default([])
-  conditions         String[]  @default([])
-  injuries           String[]  @default([])
-  disliked_foods     String[]  @default([])
-  gym_name           String?   @db.VarChar(200)
-  avatar_color       String?   @db.VarChar(10)
-  exercise_profiled  Boolean?  @default(false)
-  nutrition_profiled Boolean?  @default(false)
-  streak             Int?      @default(0)
-  total_workouts     Int?      @default(0)
-  updated_at         DateTime? @default(now()) @db.Timestamptz(6)
-  rest_days          String[]  @default([])
-  custom_split       Json?
-  app_users          app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
+  user_id                String    @id @db.Uuid
+  age                    Int?
+  date_of_birth          DateTime? @db.Date
+  sex                    String?   @default("male") @db.VarChar(10)
+  height_cm              Float?
+  weight_kg              Float?
+  target_weight_kg       Float?
+  waist_cm               Float?
+  chest_cm               Float?
+  body_fat_percentage    Float?
+  neck_cm                Float?
+  hip_cm                 Float?
+  goal                   String?   @default("muscle_gain") @db.VarChar(30)
+  fitness_level          Int?      @default(5)
+  training_days          String?   @default("4") @db.VarChar(5)
+  meals_per_day          String?   @default("3") @db.VarChar(5)
+  food_culture           String?   @default("global") @db.VarChar(30)
+  allergies              String[]  @default([])
+  restrictions           String[]  @default([])
+  conditions             String[]  @default([])
+  injuries               String[]  @default([])
+  disliked_foods         String[]  @default([])
+  gym_name               String?   @db.VarChar(200)
+  avatar_color           String?   @db.VarChar(10)
+  equipment_access       String[]  @default([])
+  exercise_profiled      Boolean?  @default(false)
+  nutrition_profiled     Boolean?  @default(false)
+  streak                 Int?      @default(0)
+  missed_days_this_month Int?      @default(0)
+  last_miss_month        String?
+  total_workouts         Int?      @default(0)
+  updated_at             DateTime? @default(now()) @db.Timestamptz(6)
+  rest_days              String[]  @default([])
+  custom_split           Json?
+  app_users              app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 model workout_logs {
@@ -504,25 +508,33 @@ model workout_logs {
 }
 
 model GymAdmin {
-  id           String   @id @default(uuid())
-  gymName      String
-  email        String   @unique
-  phone        String
-  address      String
-  password     String
-  hasPaid      Boolean  @default(false)
-  maxCapacity  Int      @default(80)
-  openingTime  String   @default("06:00")
-  closingTime  String   @default("22:00")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  
-  members      GymMember[]
-  equipments   GymEquipment[]
-  transactions GymTransaction[]
-  bills        MemberBill[]
-  plans        GymPlan[]
-  attendanceLogs GymAttendanceLog[]
+  id               String   @id @default(uuid())
+  gymName          String
+  email            String   @unique
+  phone            String
+  address          String
+  password         String
+  hasPaid          Boolean  @default(false)
+  maxCapacity      Int      @default(80)
+  openingTime      String   @default("06:00")
+  closingTime      String   @default("22:00")
+  logoUrl          String?
+  gallery          String[] @default([])
+  additionalPhones String[] @default([])
+  additionalEmails String[] @default([])
+  latitude         Float?
+  longitude        Float?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  members           GymMember[]
+  equipments        GymEquipment[]
+  transactions      GymTransaction[]
+  bills             MemberBill[]
+  plans             GymPlan[]
+  attendanceLogs    GymAttendanceLog[]
+  rewardLogs        RewardLog[]
+  gamificationRules GamificationRule[]
 }
 
 model GymPlan {
@@ -540,54 +552,54 @@ model GymPlan {
 }
 
 model GymMember {
-  id               String       @id @default(uuid())
+  id               String             @id @default(uuid())
   gymId            String
-  gym              GymAdmin     @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  gym              GymAdmin           @relation(fields: [gymId], references: [id], onDelete: Cascade)
   name             String
   email            String?
   phone            String
-  status           String       @default("pending")
-  plan             String       @default("Basic")
-  planDuration     Int          @default(1)
+  status           String             @default("pending")
+  plan             String             @default("Basic")
+  planDuration     Int                @default(1)
   verificationCode String?
   codeExpiresAt    DateTime?
-  appUserId        String?      @db.Uuid
-  appUser          app_users?   @relation(fields: [appUserId], references: [user_id], onDelete: SetNull)
-  joinDate         DateTime     @default(now())
+  appUserId        String?            @db.Uuid
+  appUser          app_users?         @relation(fields: [appUserId], references: [user_id], onDelete: SetNull)
+  joinDate         DateTime           @default(now())
   dueDate          DateTime?
-  isCheckedIn      Boolean      @default(false)
+  isCheckedIn      Boolean            @default(false)
   lastCheckIn      DateTime?
   bills            MemberBill[]
   attendanceLogs   GymAttendanceLog[]
 }
 
 model GymAttendanceLog {
-  id        String    @id @default(uuid())
-  memberId  String
-  member    GymMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  gymId     String
-  gym       GymAdmin  @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  status    String    @default("Success") // Success or Failed
-  method    String    @default("Manual Check-in")
-  time      DateTime  @default(now())
+  id       String    @id @default(uuid())
+  memberId String
+  member   GymMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  gymId    String
+  gym      GymAdmin  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  status   String    @default("Success") // Success or Failed
+  method   String    @default("Manual Check-in")
+  time     DateTime  @default(now())
 }
 
 model MemberBill {
-  id          String     @id @default(uuid())
-  memberId    String
-  member      GymMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  gymId       String
-  gym         GymAdmin   @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  appUserId   String?    @db.Uuid
-  appUser     app_users? @relation(fields: [appUserId], references: [user_id], onDelete: SetNull)
-  amount      Float
-  plan        String
-  duration    Int
-  gymName     String     @default("")
-  status      String     @default("pending")
-  dueDate     DateTime   @default(now())
-  paidAt      DateTime?
-  createdAt   DateTime   @default(now())
+  id        String     @id @default(uuid())
+  memberId  String
+  member    GymMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  gymId     String
+  gym       GymAdmin   @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  appUserId String?    @db.Uuid
+  appUser   app_users? @relation(fields: [appUserId], references: [user_id], onDelete: SetNull)
+  amount    Float
+  plan      String
+  duration  Int
+  gymName   String     @default("")
+  status    String     @default("pending")
+  dueDate   DateTime   @default(now())
+  paidAt    DateTime?
+  createdAt DateTime   @default(now())
 }
 
 model GymEquipment {
@@ -598,15 +610,83 @@ model GymEquipment {
   category       String
   status         String    @default("active")
   lastMaintained DateTime?
+  price          String?
+  img            String?
+  quantity       Int       @default(1)
 }
 
 model GymTransaction {
+  id        String   @id @default(uuid())
+  gymId     String
+  gym       GymAdmin @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  amount    Float
+  currency  String   @default("ETB")
+  type      String   @default("subscription")
+  status    String   @default("completed")
+  createdAt DateTime @default(now())
+}
+
+model MarketProduct {
   id          String   @id @default(uuid())
-  gymId       String
-  gym         GymAdmin @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  amount      Float
-  currency    String   @default("ETB")
-  type        String   @default("subscription")
-  status      String   @default("completed")
+  title       String
+  description String?
+  price       Float
+  stock       Int      @default(0)
+  category    String   @default("General")
+  imageUrls   String[] @default([])
+  isB2BOnly   Boolean  @default(false)
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orderItems MarketOrderItem[]
+}
+
+model MarketOrder {
+  id              String   @id @default(uuid())
+  buyerType       String   @default("User") // "User" or "Gym"
+  buyerId         String // References user_id or GymAdmin.id
+  totalAmount     Float
+  status          String   @default("Pending") // Pending, Paid, Shipped, Delivered
+  shippingAddress String?
+  contactPhone    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  items MarketOrderItem[]
+}
+
+model MarketOrderItem {
+  id              String        @id @default(uuid())
+  orderId         String
+  order           MarketOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         MarketProduct @relation(fields: [productId], references: [id])
+  quantity        Int
+  priceAtPurchase Float
+}
+
+model GamificationRule {
+  id         String    @id @default(uuid())
+  title      String
+  targetDays Int
+  reward     String
+  status     String    @default("Active") // Active or Paused
+  gymId      String?
+  gym        GymAdmin? @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  logs RewardLog[]
+}
+
+model RewardLog {
+  id          String           @id @default(uuid())
+  userId      String           @db.Uuid
+  user        app_users        @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  gymId       String
+  gym         GymAdmin         @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  ruleId      String
+  rule        GamificationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  isDelivered Boolean          @default(false)
+  issuedAt    DateTime         @default(now())
 }

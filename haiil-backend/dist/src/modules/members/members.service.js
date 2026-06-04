@@ -456,9 +456,15 @@ let MembersService = MembersService_1 = class MembersService {
             maxCapacity: gym.maxCapacity,
             openingTime: gym.openingTime,
             closingTime: gym.closingTime,
+            logoUrl: gym.logoUrl,
+            gallery: gym.gallery,
+            additionalPhones: gym.additionalPhones || [],
+            additionalEmails: gym.additionalEmails || [],
+            latitude: gym.latitude,
+            longitude: gym.longitude,
         };
     }
-    async updateGymProfile(gymId, gymName, phone, address, maxCapacity, openingTime, closingTime) {
+    async updateGymProfile(gymId, gymName, phone, address, maxCapacity, openingTime, closingTime, logoUrl, gallery, additionalPhones, additionalEmails, latitude, longitude) {
         let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
         if (!gym) {
             gym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
@@ -474,16 +480,29 @@ let MembersService = MembersService_1 = class MembersService {
                 maxCapacity: Number(maxCapacity),
                 openingTime,
                 closingTime,
+                ...(logoUrl !== undefined && { logoUrl }),
+                ...(gallery !== undefined && { gallery }),
+                ...(additionalPhones !== undefined && { additionalPhones }),
+                ...(additionalEmails !== undefined && { additionalEmails }),
+                ...(latitude !== undefined && { latitude: Number(latitude) }),
+                ...(longitude !== undefined && { longitude: Number(longitude) }),
             }
         });
         return {
-            message: 'Profile updated successfully',
+            id: updated.id,
             gymName: updated.gymName,
+            email: updated.email,
             phone: updated.phone,
             address: updated.address,
             maxCapacity: updated.maxCapacity,
             openingTime: updated.openingTime,
             closingTime: updated.closingTime,
+            logoUrl: updated.logoUrl,
+            gallery: updated.gallery,
+            additionalPhones: updated.additionalPhones,
+            additionalEmails: updated.additionalEmails,
+            latitude: updated.latitude,
+            longitude: updated.longitude,
         };
     }
     async getPlansByGym(gymId) {
@@ -1223,6 +1242,52 @@ let MembersService = MembersService_1 = class MembersService {
             this.logger.log(`Expired member ${member.name} (${member.phone}) notified and set to pending.`);
         }
     }
+    async handleDailyStreakCheck() {
+        this.logger.log('Running daily streak tolerance and destruction check...');
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const dayName = today.toLocaleDateString('en-US', { weekday: 'long' });
+        const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
+        const profiles = await this.prisma.user_profiles.findMany({
+            where: { streak: { gt: 0 } }
+        });
+        for (const profile of profiles) {
+            const restDays = profile.rest_days || [];
+            if (restDays.includes(dayName) || restDays.includes('Rest'))
+                continue;
+            const attendedToday = await this.prisma.attendance_logs.findFirst({
+                where: { user_id: profile.user_id, attended_date: today }
+            });
+            if (!attendedToday) {
+                let missedCount = profile.missed_days_this_month || 0;
+                if (profile.last_miss_month !== currentMonthStr) {
+                    missedCount = 0;
+                }
+                missedCount += 1;
+                if (missedCount > 2) {
+                    await this.prisma.user_profiles.update({
+                        where: { user_id: profile.user_id },
+                        data: {
+                            streak: 0,
+                            missed_days_this_month: 0,
+                            last_miss_month: currentMonthStr
+                        }
+                    });
+                    this.logger.log(`Streak destroyed for user ${profile.user_id} (Missed > 2 days)`);
+                }
+                else {
+                    await this.prisma.user_profiles.update({
+                        where: { user_id: profile.user_id },
+                        data: {
+                            missed_days_this_month: missedCount,
+                            last_miss_month: currentMonthStr
+                        }
+                    });
+                    this.logger.log(`Streak spared for user ${profile.user_id} (Tolerance used: ${missedCount}/2)`);
+                }
+            }
+        }
+    }
     async sendSmsViaAfromessage(to, message) {
         const apiKey = process.env.AFROMESSAGE_API_KEY;
         const sender = process.env.AFROMESSAGE_SENDER || 'Haiil';
@@ -1295,11 +1360,35 @@ let MembersService = MembersService_1 = class MembersService {
                     });
                     const currentStreak = appUser.user_profiles?.streak || 0;
                     const currentTotal = appUser.user_profiles?.total_workouts || 0;
+                    const newStreak = currentStreak + 1;
                     await this.prisma.user_profiles.upsert({
                         where: { user_id: appUser.user_id },
-                        update: { streak: currentStreak + 1, total_workouts: currentTotal + 1 },
-                        create: { user_id: appUser.user_id, streak: currentStreak + 1, total_workouts: currentTotal + 1 }
+                        update: { streak: newStreak, total_workouts: currentTotal + 1 },
+                        create: { user_id: appUser.user_id, streak: newStreak, total_workouts: currentTotal + 1 }
                     });
+                    const activeRules = await this.prisma.gamificationRule.findMany({
+                        where: { status: 'Active', targetDays: newStreak }
+                    });
+                    for (const rule of activeRules) {
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const existingLog = await this.prisma.rewardLog.findFirst({
+                            where: {
+                                userId: appUser.user_id,
+                                ruleId: rule.id,
+                                issuedAt: { gte: today }
+                            }
+                        });
+                        if (!existingLog) {
+                            await this.prisma.rewardLog.create({
+                                data: {
+                                    userId: appUser.user_id,
+                                    gymId: member.gymId,
+                                    ruleId: rule.id
+                                }
+                            });
+                        }
+                    }
                 }
             }
         }
@@ -1362,6 +1451,12 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], MembersService.prototype, "handleSubscriptionExpiry", null);
+__decorate([
+    (0, schedule_1.Cron)('59 23 * * *'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], MembersService.prototype, "handleDailyStreakCheck", null);
 exports.MembersService = MembersService = MembersService_1 = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [prisma_service_1.PrismaService])
