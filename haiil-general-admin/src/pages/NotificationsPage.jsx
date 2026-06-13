@@ -20,24 +20,71 @@ const NOTIFS = [
   { id: 12, category: 'transactions', type: 'success', icon: CreditCard, title: 'Payout Processed', body: 'Restaurant "NutriKitchen" received payout of 12,500 ETB for weekly orders.', time: '2 days ago', read: true },
 ];
 
-const TABS = ['all', 'transactions', 'deliveries', 'hardware', 'products', 'alerts'];
+const TABS = ['all', 'transactions', 'deliveries', 'hardware', 'products', 'alerts', 'equipment'];
 const TYPE_STYLES = {
   success: { color: '#10B981', bg: 'rgba(16,185,129,0.1)' },
   warning: { color: '#F59E0B', bg: 'rgba(245,158,11,0.1)' },
   error:   { color: '#EF4444', bg: 'rgba(239,68,68,0.1)' },
   info:    { color: '#8C6DFD', bg: 'rgba(140,109,253,0.1)' },
+  action:  { color: '#3B82F6', bg: 'rgba(59,130,246,0.1)' },
 };
 
 const NotificationsPage = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('all');
   const [notifs, setNotifs] = useState(NOTIFS);
+  const [equipmentRequests, setEquipmentRequests] = useState([]);
 
-  const filtered = activeTab === 'all' ? notifs : notifs.filter(n => n.category === activeTab);
-  const unreadCount = notifs.filter(n => !n.read).length;
+  React.useEffect(() => {
+    fetch('http://localhost:4000/admin/equipment-requests')
+      .then(res => res.json())
+      .then(data => {
+        setEquipmentRequests(data.map(req => ({
+          id: req.id,
+          category: 'equipment',
+          type: req.status === 'Pending' ? 'action' : (req.status === 'Approved' ? 'success' : 'error'),
+          icon: req.status === 'Pending' ? AlertTriangle : (req.status === 'Approved' ? CheckCircle : XCircle),
+          title: `Equipment Request: ${req.machineName}`,
+          body: `Gym ID: ${req.gymId} requested to add ${req.machineName} (${req.type}). Note: ${req.note || 'None'}`,
+          time: new Date(req.submittedDate).toLocaleDateString(),
+          read: req.status !== 'Pending',
+          rawRequest: req
+        })));
+      })
+      .catch(err => console.error(err));
+  }, []);
+
+  const allNotifs = [...notifs, ...equipmentRequests].sort((a,b) => b.id > a.id ? 1 : -1);
+
+  const filtered = activeTab === 'all' ? allNotifs : allNotifs.filter(n => n.category === activeTab);
+  const unreadCount = allNotifs.filter(n => !n.read).length;
 
   const markAllRead = () => setNotifs(prev => prev.map(n => ({ ...n, read: true })));
   const markRead = (id) => setNotifs(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+
+  const updateRequestStatus = async (id, status) => {
+    try {
+      await fetch(`http://localhost:4000/admin/equipment-requests/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      setEquipmentRequests(prev => prev.map(req => {
+        if (req.rawRequest.id === id) {
+          return {
+            ...req,
+            type: status === 'Approved' ? 'success' : 'error',
+            icon: status === 'Approved' ? CheckCircle : XCircle,
+            read: true,
+            rawRequest: { ...req.rawRequest, status }
+          };
+        }
+        return req;
+      }));
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: 24 }}>
@@ -103,6 +150,20 @@ const NotificationsPage = () => {
                   <span style={{ fontSize: 11, color: 'var(--text-secondary)', textTransform: 'capitalize' }}>{n.category}</span>
                   {!n.read && <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--primary-color)', display: 'inline-block' }} />}
                 </div>
+                {n.category === 'equipment' && n.rawRequest?.status === 'Pending' && (
+                  <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); updateRequestStatus(n.rawRequest.id, 'Approved'); }}
+                      style={{ padding: '6px 12px', borderRadius: '6px', border: 'none', background: 'var(--primary-color)', color: 'white', fontWeight: 600, cursor: 'pointer', fontSize: '12px' }}>
+                      Approve
+                    </button>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); updateRequestStatus(n.rawRequest.id, 'Rejected'); }}
+                      style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--danger)', background: 'transparent', color: 'var(--danger)', fontWeight: 600, cursor: 'pointer', fontSize: '12px' }}>
+                      Reject
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           );

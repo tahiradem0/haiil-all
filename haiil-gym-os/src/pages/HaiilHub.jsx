@@ -7,6 +7,7 @@ const HaiilHub = () => {
   const { members, gymProfile, equipmentRequests, updateGymProfile } = useGym();
   const [activeTab, setActiveTab] = useState('listing');
   const [wholesaleProducts, setWholesaleProducts] = React.useState([]);
+  const [activeRules, setActiveRules] = React.useState([]);
 
   React.useEffect(() => {
     fetch('http://localhost:4000/market/products')
@@ -16,10 +17,19 @@ const HaiilHub = () => {
         setWholesaleProducts(data);
       })
       .catch(err => console.error(err));
+
+    fetch('http://localhost:4000/admin/gamification/rules')
+      .then(res => res.json())
+      .then(data => {
+        // Filter rules that are active
+        setActiveRules(data.filter(r => r.status === 'Active'));
+      })
+      .catch(err => console.error(err));
   }, []);
 
+  const minTarget = activeRules.length > 0 ? Math.min(...activeRules.map(r => r.targetDays)) : 7;
   const streakMembers = members
-    .filter((m) => m.workoutStats && m.workoutStats.currentStreak >= 7)
+    .filter((m) => m.workoutStats && m.workoutStats.currentStreak >= minTarget)
     .sort((a, b) => b.workoutStats.currentStreak - a.workoutStats.currentStreak);
 
   const handleGalleryUpload = async (e) => {
@@ -278,38 +288,53 @@ const HaiilHub = () => {
         {/* Right Column — Streak Milestones */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '32px' }}>
           <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 800, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Flame size={20} color="var(--warning)" /> Streak Milestones
-            </h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-              Members with 7+ day streaks. Tap to send a reward notification.
-            </p>
+            <div className="section-header" style={{ marginBottom: '24px' }}>
+              <div className="title-group" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Flame className="icon primary" size={24} color="var(--warning)" />
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Streak Milestones</h3>
+                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>Members who reached a streak milestone.</p>
+                </div>
+              </div>
+            </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
-              {streakMembers.length > 0 ? streakMembers.map((member, i) => (
-                <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px', background: 'var(--bg-hover)', borderRadius: '16px' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: i === 0 ? 'var(--warning)' : 'var(--bg-card)', color: i === 0 ? 'var(--bg-main)' : 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
-                    {member.name.charAt(0)}
+              {streakMembers.length > 0 ? streakMembers.map((member, i) => {
+                const reachedRules = activeRules.filter(r => r.targetDays <= member.workoutStats.currentStreak);
+                const highestReward = reachedRules.length > 0 
+                  ? reachedRules.reduce((prev, curr) => (prev.targetDays > curr.targetDays) ? prev : curr).reward 
+                  : null;
+
+                return (
+                  <div key={member.id} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px', background: 'var(--bg-hover)', borderRadius: '16px' }}>
+                    <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: i === 0 ? 'var(--warning)' : 'var(--bg-card)', color: i === 0 ? 'var(--bg-main)' : 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
+                      {member.name.charAt(0)}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <p style={{ fontSize: '15px', fontWeight: 700 }}>{member.name}</p>
+                      <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{member.workoutStats.totalSessions} total sessions</p>
+                    </div>
+                    <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                      <p style={{ fontSize: '16px', fontWeight: 800, color: 'var(--warning)' }}>{member.workoutStats.currentStreak} 🔥</p>
+                      {highestReward && (
+                        <span style={{ fontSize: '11px', background: 'var(--warning-faint)', color: 'var(--warning)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
+                          Reward: {highestReward}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ flex: 1 }}>
-                    <p style={{ fontSize: '15px', fontWeight: 700 }}>{member.name}</p>
-                    <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{member.workoutStats.totalSessions} total sessions</p>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <p style={{ fontSize: '16px', fontWeight: 800, color: 'var(--warning)' }}>{member.workoutStats.currentStreak} 🔥</p>
-                  </div>
-                </div>
-              )) : (
-                <div style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)' }}>
-                  <Flame size={32} style={{ margin: '0 auto 12px', opacity: 0.3 }} />
-                  <p style={{ fontSize: '14px' }}>No members with 7+ day streaks yet.</p>
+                );
+              }) : (
+                <div className="empty-state" style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)' }}>
+                  <Flame size={48} color="var(--border-color)" />
+                  <p>No members with active milestones yet.</p>
                 </div>
               )}
             </div>
 
             {streakMembers.length > 0 && (
               <button className="btn btn-primary" style={{ width: '100%', marginTop: '24px' }} onClick={() => {
-                toast.success(`Reward notification sent to ${streakMembers.length} member(s)!`);
+                toast.success(`Reward notification sent to members!`);
               }}>
                 <Award size={16} /> Send Streak Rewards
               </button>

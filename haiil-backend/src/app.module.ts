@@ -10,9 +10,10 @@ import { AdminModule } from './modules/admin/admin.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { MembersModule } from './modules/members/members.module';
 import { MarketplaceModule } from './modules/marketplace/marketplace.module';
+import { AiCoreModule } from './modules/ai-core/ai-core.module';
 
 @Module({
-  imports: [UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule],
+  imports: [UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule],
   controllers: [AppController],
   providers: [AppService],
 })

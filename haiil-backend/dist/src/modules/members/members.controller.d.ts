@@ -2,6 +2,9 @@ import { MembersService } from './members.service';
 export declare class MembersController {
     private readonly membersService;
     constructor(membersService: MembersService);
+    syncApps(): Promise<{
+        synced: number;
+    }>;
     addMember(gymId: string, name: string, phone: string, email: string, plan: string, duration: number): Promise<{
         message: string;
         memberId: string;
@@ -25,6 +28,10 @@ export declare class MembersController {
         paidAt: string | null;
         checkedIn: boolean;
         lastCheckIn: string;
+        workoutStats: {
+            currentStreak: number | null;
+            totalSessions: number | null;
+        };
     }[]>;
     deletePlan(planId: string): Promise<{
         message: string;
@@ -155,9 +162,9 @@ export declare class MembersController {
         id: string;
         gymId: string;
         name: string;
+        active: boolean;
         createdAt: Date;
         updatedAt: Date;
-        active: boolean;
         price: number;
         currency: string;
         duration: string;
@@ -167,9 +174,9 @@ export declare class MembersController {
         id: string;
         gymId: string;
         name: string;
+        active: boolean;
         createdAt: Date;
         updatedAt: Date;
-        active: boolean;
         price: number;
         currency: string;
         duration: string;
@@ -179,9 +186,9 @@ export declare class MembersController {
         id: string;
         gymId: string;
         name: string;
+        active: boolean;
         createdAt: Date;
         updatedAt: Date;
-        active: boolean;
         price: number;
         currency: string;
         duration: string;

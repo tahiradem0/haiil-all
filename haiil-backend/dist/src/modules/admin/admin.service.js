@@ -8,14 +8,49 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var AdminService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AdminService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../../prisma.service");
-let AdminService = class AdminService {
+const DEFAULT_SYSTEM_EQUIPMENT = [
+    { name: 'Treadmill Pro X', category: 'Cardio', img: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=300&q=80' },
+    { name: 'Smith Machine', category: 'Strength', img: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=300&q=80' },
+    { name: 'Adjustable Dumbbell (20kg)', category: 'Free Weights', img: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=300&q=80' },
+    { name: 'Adjustable Dumbbell (30kg)', category: 'Free Weights', img: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=300&q=80' },
+    { name: 'Lat Pulldown Machine', category: 'Strength', img: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=300&q=80' },
+    { name: 'Cable Crossover Machine', category: 'Strength', img: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=300&q=80' },
+    { name: 'Rowing Machine', category: 'Cardio', img: 'https://images.unsplash.com/photo-1519505907962-0a6cb0167c73?w=300&q=80' },
+    { name: 'Stationary Bike', category: 'Cardio', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=300&q=80' },
+    { name: 'Leg Press Machine', category: 'Strength', img: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=300&q=80' },
+    { name: 'Bench Press Station', category: 'Strength', img: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=300&q=80' },
+    { name: 'Pull-Up Bar Station', category: 'Bodyweight', img: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=300&q=80' },
+    { name: 'Elliptical Trainer', category: 'Cardio', img: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=300&q=80' },
+];
+let AdminService = AdminService_1 = class AdminService {
     prisma;
+    logger = new common_1.Logger(AdminService_1.name);
     constructor(prisma) {
         this.prisma = prisma;
+    }
+    async onModuleInit() {
+        await this.seedSystemEquipment();
+    }
+    async seedSystemEquipment() {
+        try {
+            const count = await this.prisma.systemEquipment.count();
+            if (count === 0) {
+                this.logger.log('Seeding SystemEquipment database...');
+                await this.prisma.systemEquipment.createMany({
+                    data: DEFAULT_SYSTEM_EQUIPMENT,
+                    skipDuplicates: true,
+                });
+                this.logger.log('SystemEquipment seeded successfully.');
+            }
+        }
+        catch (e) {
+            this.logger.error('Failed to seed SystemEquipment:', e);
+        }
     }
     async getAllGyms() {
         return this.prisma.gymAdmin.findMany({
@@ -409,9 +444,56 @@ let AdminService = class AdminService {
         });
         return { success: true };
     }
+    async getSystemEquipment() {
+        return this.prisma.systemEquipment.findMany({
+            orderBy: { name: 'asc' }
+        });
+    }
+    async addSystemEquipment(body) {
+        return this.prisma.systemEquipment.create({
+            data: {
+                name: body.name,
+                category: body.category || 'Strength',
+                img: body.img
+            }
+        });
+    }
+    async deleteSystemEquipment(id) {
+        return this.prisma.systemEquipment.delete({ where: { id } });
+    }
+    async getEquipmentRequestsByGym(gymId) {
+        return this.prisma.equipmentRequest.findMany({
+            where: { gymId },
+            orderBy: { submittedDate: 'desc' }
+        });
+    }
+    async getAllEquipmentRequests() {
+        return this.prisma.equipmentRequest.findMany({
+            include: { gym: { select: { gymName: true } } },
+            orderBy: { submittedDate: 'desc' }
+        });
+    }
+    async createEquipmentRequest(gymId, body) {
+        return this.prisma.equipmentRequest.create({
+            data: {
+                gymId,
+                machineName: body.machineName,
+                category: body.type || 'Strength',
+                notes: body.notes,
+                hasImage: body.hasImage || false,
+                status: 'Pending'
+            }
+        });
+    }
+    async updateEquipmentRequestStatus(id, status) {
+        return this.prisma.equipmentRequest.update({
+            where: { id },
+            data: { status }
+        });
+    }
 };
 exports.AdminService = AdminService;
-exports.AdminService = AdminService = __decorate([
+exports.AdminService = AdminService = AdminService_1 = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [prisma_service_1.PrismaService])
 ], AdminService);

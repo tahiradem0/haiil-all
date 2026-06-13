@@ -444,12 +444,12 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         <TodayWorkout onStart={onStartWorkout} user={user} />
         <SectionHeader title="Activity" subtitle="Today" />
         <ActivityRings />
-        <SectionHeader title="Haiil Marketplace" subtitle="Featured" />
-        <MarketplaceWidget />
         <SectionHeader title="Gym Radar" subtitle="Live" />
         <GymRadar user={user} />
         <SectionHeader title="Next Meal" action="All Meals" onAction={onViewNutrition} />
         <NextMealCard onPress={onViewNutrition} />
+        <SectionHeader title="Haiil Marketplace" subtitle="Featured" />
+        <MarketplaceWidget />
       </Animated.ScrollView>
     </SafeAreaView>
   );

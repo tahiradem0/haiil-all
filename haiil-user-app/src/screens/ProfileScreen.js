@@ -511,6 +511,7 @@ export const ProfileScreen = ({ onLogout }) => {
   const [payInvoice, setPayInvoice] = useState(null);
   const [payVisible, setPayVisible] = useState(false);
   const [birthdayVisible, setBirthdayVisible] = useState(false);
+  const [rewardData, setRewardData] = useState(null);
 
   const [weeklyPlan, setWeeklyPlan] = useState({
     Monday: ['Shoulders', 'Biceps'],
@@ -541,6 +542,8 @@ export const ProfileScreen = ({ onLogout }) => {
       if (res.ok) {
         const data = await res.json();
         setUser(data);
+        // Fetch dynamic gamification/streak data
+        if (data.id) fetchRewardData(data.id);
         if (data.schedule && data.schedule.customSplit) {
           setWeeklyPlan(data.schedule.customSplit);
         }
@@ -672,6 +675,19 @@ export const ProfileScreen = ({ onLogout }) => {
       }
     } catch (error) {
       console.error('Network error updating schedule:', error);
+    }
+  };
+
+  const fetchRewardData = async (userId) => {
+    if (!userId || userId === 'u_001') return;
+    try {
+      const res = await fetch(`http://localhost:4000/admin/gamification/next-reward/${userId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setRewardData(data);
+      }
+    } catch (err) {
+      console.log('Failed to fetch reward data', err);
     }
   };
 
@@ -823,31 +839,47 @@ export const ProfileScreen = ({ onLogout }) => {
           </Animated.View>
 
           {/* Streak Reward Banner */}
-          <HaiilCard style={{ backgroundColor: colors.black, marginBottom: Spacing.xl, overflow: 'hidden' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs, fontWeight: Typography.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Current Streak</Text>
-                <Text style={{ color: colors.white, fontSize: Typography.xxxl, fontWeight: Typography.black_w }}>{user.stats.streak} Days</Text>
-              </View>
-              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: (user.personal?.avatarColor || '#FF5E5E') + '25', alignItems: 'center', justifyContent: 'center' }}>
-                <FontAwesome5 name="fire" size={24} color={user.personal?.avatarColor || "#FF5E5E"} />
-              </View>
-            </View>
-            <View style={{ marginTop: Spacing.lg }}>
-              <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
-                {30 - (user.stats.streak % 30)} days left to unlock <Text style={{ color: user.personal?.avatarColor || '#FFB703', fontWeight: Typography.bold }}>Free Whey Protein</Text>!
-              </Text>
-              <View style={{ width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
-                <Animated.View style={{ width: `${(user.stats.streak % 30) / 30 * 100}%`, height: '100%', backgroundColor: user.personal?.avatarColor || '#FFB703', borderRadius: Radius.full }} />
-              </View>
-            </View>
-          </HaiilCard>
+          {(() => {
+            const dynStreak = rewardData ? rewardData.currentStreak : (user.stats.streak || 0);
+            const dynDaysLeft = rewardData?.nextRule?.daysLeft ?? (30 - (dynStreak % 30));
+            const dynProgress = rewardData?.nextRule ? Math.min((dynStreak / rewardData.nextRule.targetDays) * 100, 100) : (dynStreak % 30) / 30 * 100;
+            const dynReward = rewardData?.nextRule?.reward || 'Special Reward';
+            const accentColor = user.personal?.avatarColor || '#FF5E5E';
+            const isCompleted = dynDaysLeft === 0;
+            return (
+              <HaiilCard style={{ backgroundColor: isCompleted ? '#064E3B' : colors.black, marginBottom: Spacing.xl, overflow: 'hidden' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs, fontWeight: Typography.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Current Streak</Text>
+                    <Text style={{ color: colors.white, fontSize: Typography.xxxl, fontWeight: Typography.black_w }}>{dynStreak} Days</Text>
+                  </View>
+                  <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: (isCompleted ? '#10B981' : accentColor) + '25', alignItems: 'center', justifyContent: 'center' }}>
+                    <FontAwesome5 name={isCompleted ? 'trophy' : 'fire'} size={24} color={isCompleted ? '#10B981' : accentColor} />
+                  </View>
+                </View>
+                <View style={{ marginTop: Spacing.lg }}>
+                  {isCompleted ? (
+                    <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
+                      🎉 <Text style={{ color: '#10B981', fontWeight: Typography.bold }}>Congrats!</Text> We sent you <Text style={{ color: '#FFB703', fontWeight: Typography.bold }}>{dynReward}</Text> to your gym!
+                    </Text>
+                  ) : (
+                    <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
+                      {dynDaysLeft} days left to unlock <Text style={{ color: accentColor || '#FFB703', fontWeight: Typography.bold }}>{dynReward}</Text>!
+                    </Text>
+                  )}
+                  <View style={{ width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
+                    <Animated.View style={{ width: `${Math.min(dynProgress, 100)}%`, height: '100%', backgroundColor: isCompleted ? '#10B981' : (accentColor || '#FFB703'), borderRadius: Radius.full }} />
+                  </View>
+                </View>
+              </HaiilCard>
+            );
+          })()}
 
           {/* Stats & Analytics */}
           <HaiilCard style={{ marginBottom: Spacing.xl, padding: 0, overflow: 'hidden', elevation: 0, shadowOpacity: 0, borderWidth: 1, borderColor: colors.border }}>
             <View style={{ flexDirection: 'row', paddingVertical: Spacing.lg }}>
               {[
-                [`${user.stats.streak}d`, 'Streak'],
+                [`${rewardData ? rewardData.currentStreak : user.stats.streak}d`, 'Streak'],
                 [`${user.stats.totalWorkouts}`, 'Workouts'],
                 [`${user.stats.attendance}%`, 'Attendance'],
               ].map(([v, k], i) => (

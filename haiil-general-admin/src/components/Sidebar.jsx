@@ -3,22 +3,49 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import HaiilLogo from '../components/HaiilLogo';
 import {
   LayoutDashboard, Server, Smartphone, ShoppingBag, Database, Package,
-  Cpu, Settings, Users, LogOut, Truck, DollarSign, Utensils, Award, Eye, Receipt
+  Cpu, Settings, Users, LogOut, Truck, DollarSign, Utensils, Award, Eye, Receipt, Dumbbell
 } from 'lucide-react';
 
 const Sidebar = ({ theme, setTheme, onLogout }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const [pendingOrdersCount, setPendingOrdersCount] = React.useState(0);
+
+  React.useEffect(() => {
+    const fetchPendingOrders = async () => {
+      try {
+        const res = await fetch('http://localhost:4000/market/orders');
+        if (res.ok) {
+          const data = await res.json();
+          const pending = data.filter(o => o.status !== 'Delivered').length;
+          setPendingOrdersCount(pending);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    fetchPendingOrders();
+    // Refresh every minute
+    const interval = setInterval(fetchPendingOrders, 60000);
+    window.addEventListener('ordersUpdated', fetchPendingOrders);
+    
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('ordersUpdated', fetchPendingOrders);
+    };
+  }, []);
+
   const navItems = [
     { name: 'Dashboard',    path: '/',               icon: <LayoutDashboard size={20} /> },
     { name: 'Gym OS',       path: '/gym-os',         icon: <Server size={20} />,       badge: '5' },
     { name: 'Users App',    path: '/users-app',      icon: <Smartphone size={20} /> },
     { name: 'Marketplace',  path: '/marketplace',    icon: <ShoppingBag size={20} /> },
-    { name: 'Orders',       path: '/orders',         icon: <Package size={20} /> },
+    { name: 'Orders',       path: '/orders',         icon: <Package size={20} />,      badge: pendingOrdersCount > 0 ? pendingOrdersCount.toString() : null },
     { name: 'Food Hub',     path: '/food-hub',       icon: <Utensils size={20} /> },
     { name: 'Gamification', path: '/gamification',   icon: <Award size={20} /> },
     { name: 'Content Hub',  path: '/content-hub',    icon: <Database size={20} />,     badge: '3' },
+    { name: 'System Equip', path: '/system-equipment',icon: <Dumbbell size={20} /> },
     { name: 'AI Vision',    path: '/ai-vision',      icon: <Eye size={20} /> },
     { name: 'Hardware',     path: '/hardware',       icon: <Cpu size={20} /> },
     { name: 'Operations',   path: '/operations',     icon: <Truck size={20} />,        badge: '12' },

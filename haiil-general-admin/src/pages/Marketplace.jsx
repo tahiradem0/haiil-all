@@ -1,23 +1,12 @@
 import React, { useState } from 'react';
-import { MoreVertical, ShoppingBag, DollarSign, TrendingUp, Package, ArrowUpRight, Edit2, Snowflake, Trash2, Image as ImageIcon } from 'lucide-react';
+import { MoreVertical, ShoppingBag, DollarSign, TrendingUp, Package, ArrowUpRight, Edit2, Snowflake, Trash2, Image as ImageIcon, Check } from 'lucide-react';
 import {
   AreaChart, Area, PieChart, Pie, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid
 } from 'recharts';
 import { useGlobalState } from '../context/GlobalState';
 import Modal from '../components/Modal';
 
-const gmvTrend = [
-  { day: 'Mon', gmv: 5200 }, { day: 'Tue', gmv: 7800 }, { day: 'Wed', gmv: 6100 },
-  { day: 'Thu', gmv: 9200 }, { day: 'Fri', gmv: 8400 }, { day: 'Sat', gmv: 11200 },
-  { day: 'Sun', gmv: 8600 },
-];
-const categoryPie = [
-  { name: 'Supplements', value: 38, color: '#7C3AED' },
-  { name: 'Equipment', value: 25, color: '#10B981' },
-  { name: 'Apparel', value: 22, color: '#0EA5E9' },
-  { name: 'Accessories', value: 15, color: '#F59E0B' },
-];
-
+// Removed hardcoded data
 const PremiumTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
@@ -51,10 +40,29 @@ const Marketplace = () => {
   const [orders, setOrders] = useState([]);
   const [isOrdersModalOpen, setIsOrdersModalOpen] = useState(false);
 
+  const [analytics, setAnalytics] = useState({
+    gmvTrend: [],
+    categoryPie: [],
+    kpis: { totalMonthlyGMV: 0, growth: 0, platformCommission: 0 }
+  });
+
   React.useEffect(() => {
     fetchProducts();
     fetchOrders();
+    fetchAnalytics();
   }, []);
+
+  const fetchAnalytics = async () => {
+    try {
+      const res = await fetch('http://localhost:4000/market/admin/analytics');
+      if (res.ok) {
+        const data = await res.json();
+        setAnalytics(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch analytics', err);
+    }
+  };
 
   const fetchOrders = async () => {
     try {
@@ -163,12 +171,15 @@ const Marketplace = () => {
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
-      await fetch(`http://localhost:4000/market/admin/orders/${orderId}/status`, {
+      const res = await fetch(`http://localhost:4000/market/admin/orders/${orderId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
       });
-      fetchOrders();
+      if (res.ok) {
+        fetchOrders();
+        window.dispatchEvent(new Event('ordersUpdated'));
+      }
     } catch (err) {
       console.error('Failed to update order status', err);
     }
@@ -192,8 +203,10 @@ const Marketplace = () => {
           <div>
             <p className="ops-kpi-label">Total Monthly GMV</p>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="ops-kpi-value">$45,200</span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: 2 }}><ArrowUpRight size={11} />12%</span>
+              <span className="ops-kpi-value">${analytics.kpis.totalMonthlyGMV.toLocaleString()}</span>
+              {analytics.kpis.growth > 0 && (
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: 2 }}><ArrowUpRight size={11} />{analytics.kpis.growth}%</span>
+              )}
             </div>
           </div>
         </div>
@@ -208,21 +221,21 @@ const Marketplace = () => {
           <div className="ops-kpi-icon" style={{ background: '#6D28D912', color: '#6D28D9' }}><TrendingUp size={18} /></div>
           <div>
             <p className="ops-kpi-label">Platform Commission</p>
-            <span className="ops-kpi-value">15%</span>
+            <span className="ops-kpi-value">${analytics.kpis.platformCommission.toLocaleString()}</span>
           </div>
         </div>
         <div className="ops-kpi">
           <div className="ops-kpi-icon" style={{ background: '#0EA5E912', color: '#0EA5E9' }}><ShoppingBag size={18} /></div>
           <div>
             <p className="ops-kpi-label">Active Products</p>
-            <span className="ops-kpi-value">{products.length}</span>
+            <span className="ops-kpi-value">{products.filter(p => p.stock > 0).length}</span>
           </div>
         </div>
       </div>
 
       {/* Charts Row */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 16 }}>
-        <div className="card chart-card chart-card-premium accent-green" style={{ padding: '20px 22px' }}>
+        <div className="card chart-card chart-card-premium accent-green" style={{ padding: '20px 22px', minWidth: 0, minHeight: 0 }}>
           <div className="chart-header-premium">
             <div className="chart-header-left">
               <div className="chart-header-icon" style={{ background: '#10B98112', color: '#10B981' }}><TrendingUp size={16} /></div>
@@ -235,7 +248,7 @@ const Marketplace = () => {
             </div>
           </div>
           <ResponsiveContainer width="100%" height={200}>
-            <AreaChart data={gmvTrend} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
+            <AreaChart data={analytics.gmvTrend} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
               <defs><linearGradient id="gmvGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10B981" stopOpacity={0.18} /><stop offset="100%" stopColor="#10B981" stopOpacity={0} /></linearGradient></defs>
               <CartesianGrid vertical={false} stroke="var(--border-color)" strokeDasharray="3 3" />
               <XAxis dataKey="day" tick={{ fill: 'var(--text-secondary)', fontSize: 11, fontWeight: 600 }} axisLine={false} tickLine={false} />
@@ -246,24 +259,24 @@ const Marketplace = () => {
           </ResponsiveContainer>
         </div>
 
-        <div className="card" style={{ padding: '20px 18px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div className="card" style={{ padding: '20px 18px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, minHeight: 0 }}>
           <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>By Category</h4>
           <div style={{ position: 'relative' }}>
             <ResponsiveContainer width="100%" height={160}>
               <PieChart>
-                <Pie data={categoryPie} dataKey="value" innerRadius={48} outerRadius={68} paddingAngle={4} stroke="none">
-                  {categoryPie.map((d, i) => <Cell key={i} fill={d.color} />)}
+                <Pie data={analytics.categoryPie} dataKey="value" innerRadius={48} outerRadius={68} paddingAngle={4} stroke="none">
+                  {analytics.categoryPie.map((d, i) => <Cell key={i} fill={d.color} />)}
                 </Pie>
                 <Tooltip formatter={v => `${v}%`} contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 12, fontSize: 12, boxShadow: '0 12px 32px rgba(0,0,0,0.12)' }} />
               </PieChart>
             </ResponsiveContainer>
             <div className="donut-center">
-              <p className="donut-center-value">4</p>
+              <p className="donut-center-value">{analytics.categoryPie.length}</p>
               <p className="donut-center-label">Categories</p>
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5, width: '100%', marginTop: 4 }}>
-            {categoryPie.map(d => (
+            {analytics.categoryPie.map(d => (
               <div key={d.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
                 <span className="legend-item-premium"><span className="legend-dot-premium" style={{ background: d.color }} />{d.name}</span>
                 <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontFamily: "'Outfit','Inter',sans-serif" }}>{d.value}%</span>
@@ -314,119 +327,139 @@ const Marketplace = () => {
       <Modal isOpen={isModalOpen} onClose={closeModal} title="Product Management">
         <h2>{editingProductId ? 'Edit Product' : 'Add New Product'}</h2>
         <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>{editingProductId ? 'Update product details.' : 'Fill out the details to list a new product in the Haiil Marketplace.'}</p>
-        <form onSubmit={handleAddProduct} style={{ display: 'flex', gap: 24 }}>
+        <form onSubmit={handleAddProduct} style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '8px 0' }}>
           {/* Top row: Image + Name/Description */}
-          <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
-            <label style={{ width: 120, height: 120, borderRadius: 16, border: '2px dashed var(--border-color)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'var(--bg-hover)', flexShrink: 0, overflow: 'hidden', transition: 'border-color 0.2s' }}>
+          <div style={{ display: 'flex', gap: 20 }}>
+            <label style={{ width: 140, height: 140, borderRadius: 20, border: '2px dashed var(--border-color)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'var(--bg-main)', flexShrink: 0, overflow: 'hidden', transition: 'all 0.2s ease', position: 'relative' }}>
               {imagePreview ? (
-                <img src={imagePreview} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <>
+                  <img src={imagePreview} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0, transition: 'opacity 0.2s' }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
+                    <span style={{ color: 'white', fontSize: 12, fontWeight: 600 }}>Change Image</span>
+                  </div>
+                </>
               ) : (
                 <>
-                  <ImageIcon size={24} color="var(--text-secondary)" />
-                  <span style={{ fontSize: 11, color: 'var(--primary-color)', marginTop: 4, fontWeight: 600 }}>Upload Image</span>
+                  <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--primary-faint)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+                    <ImageIcon size={24} color="var(--primary-light)" />
+                  </div>
+                  <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>Upload Image</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>PNG, JPG up to 5MB</span>
                 </>
               )}
               <input type="file" accept="image/*" onChange={handleImageChange} style={{ display: 'none' }} />
             </label>
-            <div style={{ flex: 1 }}>
-              <div className="form-group" style={{ marginBottom: 8 }}>
-                <label>Product Name *</label>
-                <input placeholder="e.g. Mass Gainer 5kg" value={newProduct.name} onChange={e => setNewProduct({...newProduct, name: e.target.value})} required />
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Product Name *</label>
+                <input className="input-field" placeholder="e.g. Mass Gainer 5kg" value={newProduct.name} onChange={e => setNewProduct({...newProduct, name: e.target.value})} required style={{ padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border-color)', background: 'var(--bg-main)', fontSize: 14 }} />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label>Description</label>
-                <input placeholder="Short description..." value={newProduct.description} onChange={e => setNewProduct({...newProduct, description: e.target.value})} />
+                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Short Description</label>
+                <textarea className="input-field" placeholder="Highlight key features..." value={newProduct.description} onChange={e => setNewProduct({...newProduct, description: e.target.value})} style={{ padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border-color)', background: 'var(--bg-main)', fontSize: 14, minHeight: '60px', resize: 'none' }} />
               </div>
             </div>
           </div>
 
           {/* Price / Stock / Vendor / SKU grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <div className="form-group">
-              <label>Price (ETB) *</label>
-              <input type="number" step="0.01" placeholder="e.g. 850" value={newProduct.price} onChange={e => setNewProduct({...newProduct, price: e.target.value})} required />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, background: 'var(--bg-hover)', padding: 20, borderRadius: 16, border: '1px solid var(--border-color)' }}>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Price (ETB) *</label>
+              <div style={{ position: 'relative' }}>
+                <DollarSign size={16} color="var(--text-muted)" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }} />
+                <input type="number" step="0.01" className="input-field" placeholder="0.00" value={newProduct.price} onChange={e => setNewProduct({...newProduct, price: e.target.value})} required style={{ padding: '10px 16px 10px 38px', borderRadius: 10, background: 'var(--bg-card)' }} />
+              </div>
             </div>
-            <div className="form-group">
-              <label>Initial Stock *</label>
-              <input type="number" placeholder="e.g. 100" value={newProduct.stock} onChange={e => setNewProduct({...newProduct, stock: e.target.value})} required />
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Initial Stock *</label>
+              <div style={{ position: 'relative' }}>
+                <Package size={16} color="var(--text-muted)" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }} />
+                <input type="number" className="input-field" placeholder="0" value={newProduct.stock} onChange={e => setNewProduct({...newProduct, stock: e.target.value})} required style={{ padding: '10px 16px 10px 38px', borderRadius: 10, background: 'var(--bg-card)' }} />
+              </div>
             </div>
-            <div className="form-group">
-              <label>Vendor</label>
-              <input placeholder="e.g. NutriSupply" value={newProduct.vendor} onChange={e => setNewProduct({...newProduct, vendor: e.target.value})} />
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Vendor / Brand</label>
+              <input className="input-field" placeholder="e.g. NutriSupply" value={newProduct.vendor} onChange={e => setNewProduct({...newProduct, vendor: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)' }} />
             </div>
-            <div className="form-group">
-              <label>SKU</label>
-              <input placeholder="e.g. WP-2KG-001" value={newProduct.sku} onChange={e => setNewProduct({...newProduct, sku: e.target.value})} />
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>SKU / Barcode</label>
+              <input className="input-field" placeholder="e.g. WP-2KG-001" value={newProduct.sku} onChange={e => setNewProduct({...newProduct, sku: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)', fontFamily: 'monospace' }} />
             </div>
           </div>
 
-          {/* Category dropdown */}
-          <div className="form-group" style={{ marginTop: 4 }}>
-            <label>Category</label>
-            <select value={newProduct.category} onChange={e => setNewProduct({...newProduct, category: e.target.value})}>
-              {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
+          <div style={{ display: 'flex', gap: 20 }}>
+            {/* Category dropdown */}
+            <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Category</label>
+              <select className="input-field" value={newProduct.category} onChange={e => setNewProduct({...newProduct, category: e.target.value})} style={{ padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border-color)', background: 'var(--bg-main)' }}>
+                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            
+            {/* B2B toggle */}
+            <div className="form-group" style={{ flex: 1, marginBottom: 0, justifyContent: 'flex-end' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: newProduct.isB2BOnly ? 'var(--primary-faint)' : 'var(--bg-main)', border: `1px solid ${newProduct.isB2BOnly ? 'var(--primary-color)' : 'var(--border-color)'}`, borderRadius: 12, cursor: 'pointer', transition: 'all 0.2s', margin: 0, height: '43px' }}>
+                <input type="checkbox" checked={newProduct.isB2BOnly} onChange={e => setNewProduct({...newProduct, isB2BOnly: e.target.checked})} style={{ width: 18, height: 18, accentColor: 'var(--primary-color)' }} />
+                <span style={{ fontSize: 13, fontWeight: 600, color: newProduct.isB2BOnly ? 'var(--primary-light)' : 'var(--text-primary)' }}>B2B Wholesale Only</span>
+              </label>
+            </div>
           </div>
 
-          {/* B2B toggle */}
-          <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
-            <input type="checkbox" checked={newProduct.isB2BOnly} onChange={e => setNewProduct({...newProduct, isB2BOnly: e.target.checked})} id="b2b-modal" />
-            <label htmlFor="b2b-modal" style={{ margin: 0, fontWeight: 500 }}>B2B Wholesale Only (Hide from public store)</label>
-          </div>
-
-          <div className="modal-actions" style={{ marginTop: 24, padding: 0, justifyContent: 'flex-start' }}>
-            <button type="button" className="btn-secondary" onClick={closeModal}>Cancel</button>
-            <button type="submit" className="btn-primary" disabled={!newProduct.name || !newProduct.price}>
-              {editingProductId ? 'Update Product' : 'List Product'}
+          <div className="modal-actions" style={{ marginTop: 8, padding: '20px 0 0', borderTop: '1px solid var(--border-color)', justifyContent: 'flex-end' }}>
+            <button type="button" className="btn btn-secondary" onClick={closeModal} style={{ padding: '10px 24px', fontWeight: 600 }}>Cancel</button>
+            <button type="submit" className="btn btn-primary" disabled={!newProduct.name || !newProduct.price} style={{ padding: '10px 24px', fontWeight: 600 }}>
+              {editingProductId ? 'Save Changes' : 'Publish Product'}
             </button>
           </div>
         </form>
       </Modal>
-      <Modal isOpen={isOrdersModalOpen} onClose={() => setIsOrdersModalOpen(false)} title="Customer Orders">
-        <h2 style={{ marginBottom: 20 }}>Manage Orders</h2>
+      <Modal isOpen={isOrdersModalOpen} onClose={() => setIsOrdersModalOpen(false)} title="Manage Orders">
         {orders.length === 0 ? (
           <p style={{ color: 'var(--gray-500)', textAlign: 'center', padding: '40px 0' }}>No orders found.</p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxHeight: '65vh', overflowY: 'auto', paddingRight: 8 }}>
             {orders.map(order => (
-              <div key={order.id} style={{ padding: 16, border: '1px solid var(--gray-200)', borderRadius: 'var(--radius)', background: 'var(--gray-50)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
+              <div key={order.id} style={{ padding: 16, border: '1px solid var(--border-color)', borderRadius: 12, background: 'var(--bg-card)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                   <div>
-                    <div style={{ fontWeight: 700 }}>Order ID: {order.id.slice(0,8).toUpperCase()}</div>
-                    <div style={{ fontSize: 13, color: 'var(--gray-500)' }}>Date: {new Date(order.createdAt).toLocaleDateString()}</div>
+                    <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>Order #{order.id.slice(0,8).toUpperCase()}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>{new Date(order.createdAt).toLocaleDateString()}</div>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: 16 }}>{order.totalAmount.toLocaleString()} ETB</div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--primary-color)' }}>{order.totalAmount.toLocaleString()} ETB</div>
+                    <span className={`status-badge ${order.status === 'Pending' ? 'status-offline' : 'status-active'}`}>{order.status}</span>
+                  </div>
                 </div>
                 
-                <div style={{ fontSize: 14, color: 'var(--gray-700)', marginBottom: 16 }}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Delivery Info:</div>
-                  <div>Name: {order.buyerType || 'User'}</div>
-                  <div>Phone: {order.contactPhone || 'N/A'}</div>
-                  <div>Address: {order.shippingAddress || 'N/A'}</div>
-                </div>
-
-                <div style={{ marginBottom: 16 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gray-500)', marginBottom: 8, textTransform: 'uppercase' }}>Items:</div>
-                  {order.items?.map((item, idx) => (
-                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 4 }}>
-                      <span>{item.quantity}x {item.product?.title || 'Unknown Product'}</span>
-                      <span>{(item.priceAtPurchase * item.quantity).toLocaleString()} ETB</span>
+                <details style={{ cursor: 'pointer', background: 'var(--bg-main)', padding: '10px 14px', borderRadius: 8, outline: 'none' }}>
+                  <summary style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', outline: 'none' }}>View Order Details & Items</summary>
+                  <div style={{ marginTop: 12, borderTop: '1px solid var(--border-color)', paddingTop: 12 }}>
+                    <div style={{ fontSize: 13, color: 'var(--text-primary)', marginBottom: 16 }}>
+                      <div style={{ fontWeight: 700, marginBottom: 4, color: 'var(--text-secondary)' }}>Delivery Info:</div>
+                      <div><span style={{fontWeight:600}}>Name:</span> {order.buyerType || 'User'}</div>
+                      <div><span style={{fontWeight:600}}>Phone:</span> {order.contactPhone || 'N/A'}</div>
+                      <div><span style={{fontWeight:600}}>Address:</span> {order.shippingAddress || 'N/A'}</div>
                     </div>
-                  ))}
-                </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderTop: '1px solid var(--gray-200)', paddingTop: 16 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--gray-600)' }}>Status:</span>
-                  <span className={`status-badge ${order.status === 'Pending' ? 'status-offline' : 'status-active'}`}>{order.status}</span>
-                  
-                  <div style={{ flex: 1 }} />
-                  
-                  {order.status === 'Pending' && (
-                    <button className="btn btn-primary" onClick={() => handleUpdateOrderStatus(order.id, 'Delivered')} style={{ padding: '6px 12px', fontSize: 13 }}>
-                      Mark Delivered
+                    <div style={{ marginBottom: 16 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8, textTransform: 'uppercase' }}>Items:</div>
+                      {order.items?.map((item, idx) => (
+                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6, fontWeight: 500 }}>
+                          <span style={{ color: 'var(--text-primary)' }}>{item.quantity}x {item.product?.title || 'Unknown Product'}</span>
+                          <span style={{ fontWeight: 700 }}>{(item.priceAtPurchase * item.quantity).toLocaleString()} ETB</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+
+                {order.status === 'Pending' && (
+                  <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+                    <button className="btn btn-primary" onClick={() => handleUpdateOrderStatus(order.id, 'Delivered')} style={{ padding: '8px 16px', fontSize: 13, fontWeight: 600 }}>
+                      Mark as Delivered <Check size={16} style={{marginLeft: 6}} />
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

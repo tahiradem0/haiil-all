@@ -45,4 +45,41 @@ export class AdminController {
   deleteEquipment(@Param('id') id: string) {
     return this.adminService.deleteEquipment(id);
   }
+
+  // --- System Equipment ---
+  @Get('system-equipment')
+  getSystemEquipment() {
+    return this.adminService.getSystemEquipment();
+  }
+
+  @Post('system-equipment')
+  addSystemEquipment(@Body() body: any) {
+    return this.adminService.addSystemEquipment(body);
+  }
+
+  @Delete('system-equipment/:id')
+  deleteSystemEquipment(@Param('id') id: string) {
+    return this.adminService.deleteSystemEquipment(id);
+  }
+
+  // --- Equipment Requests ---
+  @Get('gym/:gymId/equipment-requests')
+  getEquipmentRequestsByGym(@Param('gymId') gymId: string) {
+    return this.adminService.getEquipmentRequestsByGym(gymId);
+  }
+
+  @Get('equipment-requests')
+  getAllEquipmentRequests() {
+    return this.adminService.getAllEquipmentRequests();
+  }
+
+  @Post('gym/:gymId/equipment-requests')
+  createEquipmentRequest(@Param('gymId') gymId: string, @Body() body: any) {
+    return this.adminService.createEquipmentRequest(gymId, body);
+  }
+
+  @Put('equipment-requests/:id/status')
+  updateEquipmentRequestStatus(@Param('id') id: string, @Body('status') status: string) {
+    return this.adminService.updateEquipmentRequestStatus(id, status);
+  }
 }

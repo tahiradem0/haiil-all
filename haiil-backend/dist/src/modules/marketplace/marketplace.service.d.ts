@@ -209,4 +209,20 @@ export declare class MarketplaceService {
         shippingAddress: string | null;
         contactPhone: string | null;
     }>;
+    getAnalytics(): Promise<{
+        gmvTrend: {
+            day: string;
+            gmv: number;
+        }[];
+        categoryPie: {
+            name: string;
+            value: number;
+            color: string;
+        }[];
+        kpis: {
+            totalMonthlyGMV: number;
+            growth: number;
+            platformCommission: number;
+        };
+    }>;
 }

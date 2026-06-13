@@ -3,12 +3,11 @@ import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { PenTool, Wrench, Circle, Plus, ShoppingCart, X, Search, Send, Package, Trash2 } from 'lucide-react';
 import { useGym } from '../context/GymContext';
-import { haiilMachineDatabase } from '../data/mockData';
 
 const Equipment = () => {
   const location = useLocation();
   const highlightId = location.state?.highlightId;
-  const { equipment, deleteEquipment, addMaintenanceLog, toggleEquipmentBusy, toggleMaintenanceStatus, addEquipment, addEquipmentRequest } = useGym();
+  const { equipment, deleteEquipment, addMaintenanceLog, toggleEquipmentBusy, toggleMaintenanceStatus, addEquipment, addEquipmentRequest, systemEquipment } = useGym();
   const [maintModal, setMaintModal] = useState(null);
   const [maintNote, setMaintNote] = useState('');
   const [logsModal, setLogsModal] = useState(null);
@@ -28,7 +27,7 @@ const Equipment = () => {
   const [reqNote, setReqNote] = useState('');
   const [reqImage, setReqImage] = useState(null);
 
-  const filteredMachines = haiilMachineDatabase.filter(m =>
+  const filteredMachines = (systemEquipment || []).filter(m =>
     m.name.toLowerCase().includes(machineSearch.toLowerCase()) ||
     m.category.toLowerCase().includes(machineSearch.toLowerCase())
   );
@@ -45,7 +44,7 @@ const Equipment = () => {
   };
 
   const handleAddMachine = () => {
-    const machine = haiilMachineDatabase.find(m => m.id === selectedMachineId);
+    const machine = (systemEquipment || []).find(m => m.id === selectedMachineId);
     if (!machine) { toast.error('Select a machine from the list.'); return; }
     if (!addPrice) { toast.error('Enter the price.'); return; }
     addEquipment({
@@ -263,7 +262,7 @@ const Equipment = () => {
               {/* Right Column - Large Image Preview */}
               <div style={{ width: '380px', background: 'var(--bg-hover)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                 {(() => {
-                   const m = haiilMachineDatabase.find(x => x.id === selectedMachineId);
+                   const m = (systemEquipment || []).find(x => x.id === selectedMachineId);
                    return m ? (
                      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%' }}>
                        <div style={{ padding: '16px', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-card)' }}>

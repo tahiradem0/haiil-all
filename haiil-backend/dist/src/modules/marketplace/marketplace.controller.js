@@ -20,6 +20,9 @@ let MarketplaceController = class MarketplaceController {
     constructor(marketplaceService) {
         this.marketplaceService = marketplaceService;
     }
+    async getAnalytics() {
+        return this.marketplaceService.getAnalytics();
+    }
     async getProducts(category, isB2BOnly) {
         const isB2B = isB2BOnly ? isB2BOnly === 'true' : undefined;
         return this.marketplaceService.getAllProducts({ category, isB2BOnly: isB2B });
@@ -50,6 +53,12 @@ let MarketplaceController = class MarketplaceController {
     }
 };
 exports.MarketplaceController = MarketplaceController;
+__decorate([
+    (0, common_1.Get)('admin/analytics'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], MarketplaceController.prototype, "getAnalytics", null);
 __decorate([
     (0, common_1.Get)('products'),
     __param(0, (0, common_1.Query)('category')),

@@ -44,6 +44,27 @@ let AdminController = class AdminController {
     deleteEquipment(id) {
         return this.adminService.deleteEquipment(id);
     }
+    getSystemEquipment() {
+        return this.adminService.getSystemEquipment();
+    }
+    addSystemEquipment(body) {
+        return this.adminService.addSystemEquipment(body);
+    }
+    deleteSystemEquipment(id) {
+        return this.adminService.deleteSystemEquipment(id);
+    }
+    getEquipmentRequestsByGym(gymId) {
+        return this.adminService.getEquipmentRequestsByGym(gymId);
+    }
+    getAllEquipmentRequests() {
+        return this.adminService.getAllEquipmentRequests();
+    }
+    createEquipmentRequest(gymId, body) {
+        return this.adminService.createEquipmentRequest(gymId, body);
+    }
+    updateEquipmentRequestStatus(id, status) {
+        return this.adminService.updateEquipmentRequestStatus(id, status);
+    }
 };
 exports.AdminController = AdminController;
 __decorate([
@@ -100,6 +121,55 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "deleteEquipment", null);
+__decorate([
+    (0, common_1.Get)('system-equipment'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getSystemEquipment", null);
+__decorate([
+    (0, common_1.Post)('system-equipment'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "addSystemEquipment", null);
+__decorate([
+    (0, common_1.Delete)('system-equipment/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "deleteSystemEquipment", null);
+__decorate([
+    (0, common_1.Get)('gym/:gymId/equipment-requests'),
+    __param(0, (0, common_1.Param)('gymId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getEquipmentRequestsByGym", null);
+__decorate([
+    (0, common_1.Get)('equipment-requests'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getAllEquipmentRequests", null);
+__decorate([
+    (0, common_1.Post)('gym/:gymId/equipment-requests'),
+    __param(0, (0, common_1.Param)('gymId')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "createEquipmentRequest", null);
+__decorate([
+    (0, common_1.Put)('equipment-requests/:id/status'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)('status')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "updateEquipmentRequestStatus", null);
 exports.AdminController = AdminController = __decorate([
     (0, common_1.Controller)('admin'),
     __metadata("design:paramtypes", [admin_service_1.AdminService])

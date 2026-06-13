@@ -20,6 +20,9 @@ let MembersController = class MembersController {
     constructor(membersService) {
         this.membersService = membersService;
     }
+    async syncApps() {
+        return this.membersService.syncAppUsers();
+    }
     async addMember(gymId, name, phone, email, plan, duration) {
         return this.membersService.addMember(gymId, name, phone, email, plan, duration);
     }
@@ -121,6 +124,12 @@ let MembersController = class MembersController {
     }
 };
 exports.MembersController = MembersController;
+__decorate([
+    (0, common_1.Get)('sync-apps'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "syncApps", null);
 __decorate([
     (0, common_1.Post)('add'),
     __param(0, (0, common_1.Body)('gymId')),

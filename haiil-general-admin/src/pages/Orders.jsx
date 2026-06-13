@@ -28,6 +28,7 @@ export default function Orders() {
         body: JSON.stringify({ status: newStatus })
       });
       fetchOrders();
+      window.dispatchEvent(new Event('ordersUpdated'));
     } catch (err) {
       console.error('Failed to update', err);
     }

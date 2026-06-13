@@ -12,6 +12,31 @@ export class MembersService {
     this.resend = new Resend(process.env.RESEND_API_KEY || 'dummy_key');
   }
 
+  async syncAppUsers() {
+    const members = await this.prisma.gymMember.findMany({
+      where: { appUserId: null }
+    });
+    let count = 0;
+    for (const member of members) {
+      const appUser = await this.prisma.app_users.findFirst({
+        where: {
+          OR: [
+            { phone: member.phone },
+            ...(member.email ? [{ email: member.email }] : [])
+          ]
+        }
+      });
+      if (appUser) {
+        await this.prisma.gymMember.update({
+          where: { id: member.id },
+          data: { appUserId: appUser.user_id }
+        });
+        count++;
+      }
+    }
+    return { synced: count };
+  }
+
   async addMember(gymId: string, name: string, phone: string, email: string | undefined, plan: string, duration: number) {
     // Determine the amount based on the plan and duration.
     // In a real app, you'd lookup the Gym's custom plan prices. We'll use defaults for now.
@@ -47,6 +72,16 @@ export class MembersService {
 
     const amount = basePrice * duration;
 
+    // Check if user already exists in the app
+    const appUser = await this.prisma.app_users.findFirst({
+      where: {
+        OR: [
+          { phone },
+          ...(email ? [{ email }] : [])
+        ]
+      }
+    });
+
     // Create the GymMember
     const member = await this.prisma.gymMember.create({
       data: {
@@ -57,6 +92,7 @@ export class MembersService {
         plan,
         planDuration: duration,
         status: 'pending',
+        appUserId: appUser?.user_id || null,
       },
     });
 
@@ -240,6 +276,7 @@ export class MembersService {
         },
         appUser: {
           include: {
+            user_profiles: true,
             attendance_logs: {
               where: { attended_date: { gte: today } }
             }
@@ -248,6 +285,32 @@ export class MembersService {
       },
       orderBy: { joinDate: 'desc' }
     });
+
+    // Check for missing reward logs based on active rules
+    const activeRules = await this.prisma.gamificationRule.findMany({
+      where: { status: 'Active', OR: [{ gymId: null }, { gymId: targetGymId }] }
+    });
+
+    for (const m of members) {
+      if (!m.appUser?.user_profiles || !m.appUserId) continue;
+      const currentStreak = m.appUser.user_profiles.streak || 0;
+      for (const rule of activeRules) {
+        if (currentStreak >= rule.targetDays) {
+          const existingLog = await this.prisma.rewardLog.findFirst({
+            where: { userId: m.appUserId, ruleId: rule.id }
+          });
+          if (!existingLog) {
+            await this.prisma.rewardLog.create({
+              data: {
+                userId: m.appUserId,
+                gymId: targetGymId,
+                ruleId: rule.id
+              }
+            });
+          }
+        }
+      }
+    }
 
     return members.map(m => {
       const expiryDate = new Date(m.joinDate);
@@ -278,8 +341,29 @@ export class MembersService {
         lastCheckIn: m.lastCheckIn 
           ? (m.lastCheckIn.toDateString() === new Date().toDateString() ? 'Today' : m.lastCheckIn.toISOString().split('T')[0]) 
           : '—',
+        workoutStats: m.appUser?.user_profiles ? {
+          currentStreak: m.appUser.user_profiles.streak,
+          totalSessions: m.appUser.user_profiles.total_workouts
+        } : { currentStreak: 0, totalSessions: 0 }
       };
     });
+  }
+
+  // ============================================================
+  // CRON JOBS
+  // ============================================================
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  async handleMidnightCheckInReset() {
+    this.logger.log('Running daily midnight check-in reset...');
+    try {
+      const result = await this.prisma.gymMember.updateMany({
+        where: { isCheckedIn: true },
+        data: { isCheckedIn: false }
+      });
+      this.logger.log(`Check-in reset complete. Updated ${result.count} members.`);
+    } catch (err) {
+      this.logger.error('Error during midnight check-in reset:', err);
+    }
   }
 
   async deleteMemberById(id: string) {
@@ -1280,12 +1364,53 @@ export class MembersService {
             status: 'attended'
           }
         });
-        const currentStreak = appUser.user_profiles?.streak || 0;
+
+        // Check if streak was broken (with 2 day tolerance)
+        let currentStreak = appUser.user_profiles?.streak || 0;
+        let missedCount = appUser.user_profiles?.missed_days_this_month || 0;
+        const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
+        let lastMissMonth = appUser.user_profiles?.last_miss_month;
+
+        if (lastMissMonth !== currentMonthStr) {
+          missedCount = 0;
+          lastMissMonth = currentMonthStr;
+        }
+
+        const lastAttendance = await this.prisma.attendance_logs.findFirst({
+          where: { user_id: appUser.user_id, attended_date: { lt: today } },
+          orderBy: { attended_date: 'desc' }
+        });
+
+        if (lastAttendance) {
+           const msInDay = 24 * 60 * 60 * 1000;
+           const diffDays = Math.round((today.getTime() - lastAttendance.attended_date.getTime()) / msInDay);
+           const daysMissed = diffDays - 1;
+           if (daysMissed > 0) {
+              missedCount += daysMissed;
+              if (missedCount > 2) {
+                 // Streak broken! Tolerance exceeded
+                 currentStreak = 0;
+                 missedCount = 0; // reset after breaking
+              }
+           }
+        }
+
         const currentTotal = appUser.user_profiles?.total_workouts || 0;
         await this.prisma.user_profiles.upsert({
           where: { user_id: appUser.user_id },
-          update: { streak: currentStreak + 1, total_workouts: currentTotal + 1 },
-          create: { user_id: appUser.user_id, streak: currentStreak + 1, total_workouts: currentTotal + 1 }
+          update: { 
+            streak: currentStreak + 1, 
+            total_workouts: currentTotal + 1,
+            missed_days_this_month: missedCount,
+            last_miss_month: lastMissMonth
+          },
+          create: { 
+            user_id: appUser.user_id, 
+            streak: currentStreak + 1, 
+            total_workouts: currentTotal + 1,
+            missed_days_this_month: missedCount,
+            last_miss_month: lastMissMonth
+          }
         });
       }
     }
@@ -1558,13 +1683,54 @@ export class MembersService {
           await this.prisma.attendance_logs.create({
             data: { user_id: appUser.user_id, attended_date: today, status: 'attended' }
           });
-          const currentStreak = appUser.user_profiles?.streak || 0;
+          // Check if streak was broken (with 2 day tolerance)
+          let currentStreak = appUser.user_profiles?.streak || 0;
+          let missedCount = appUser.user_profiles?.missed_days_this_month || 0;
+          const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
+          let lastMissMonth = appUser.user_profiles?.last_miss_month;
+
+          if (lastMissMonth !== currentMonthStr) {
+            missedCount = 0;
+            lastMissMonth = currentMonthStr;
+          }
+
+          const lastAttendance = await this.prisma.attendance_logs.findFirst({
+            where: { user_id: appUser.user_id, attended_date: { lt: today } },
+            orderBy: { attended_date: 'desc' }
+          });
+
+          if (lastAttendance) {
+             const msInDay = 24 * 60 * 60 * 1000;
+             const diffDays = Math.round((today.getTime() - lastAttendance.attended_date.getTime()) / msInDay);
+             const daysMissed = diffDays - 1;
+             if (daysMissed > 0) {
+                missedCount += daysMissed;
+                if (missedCount > 2) {
+                   // Streak broken! Tolerance exceeded
+                   currentStreak = 0;
+                   missedCount = 0;
+                }
+             }
+          }
+
           const currentTotal = appUser.user_profiles?.total_workouts || 0;
           const newStreak = currentStreak + 1;
+          
           await this.prisma.user_profiles.upsert({
             where: { user_id: appUser.user_id },
-            update: { streak: newStreak, total_workouts: currentTotal + 1 },
-            create: { user_id: appUser.user_id, streak: newStreak, total_workouts: currentTotal + 1 }
+            update: { 
+              streak: newStreak, 
+              total_workouts: currentTotal + 1,
+              missed_days_this_month: missedCount,
+              last_miss_month: lastMissMonth
+            },
+            create: { 
+              user_id: appUser.user_id, 
+              streak: newStreak, 
+              total_workouts: currentTotal + 1,
+              missed_days_this_month: missedCount,
+              last_miss_month: lastMissMonth
+            }
           });
 
           // Check if the new streak triggers any active Gamification Rules

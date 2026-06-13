@@ -535,6 +535,7 @@ model GymAdmin {
   attendanceLogs    GymAttendanceLog[]
   rewardLogs        RewardLog[]
   gamificationRules GamificationRule[]
+  equipmentRequests EquipmentRequest[]
 }
 
 model GymPlan {
@@ -689,4 +690,27 @@ model RewardLog {
   rule        GamificationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
   isDelivered Boolean          @default(false)
   issuedAt    DateTime         @default(now())
+}
+
+model SystemEquipment {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  category  String   @default("General")
+  img       String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EquipmentRequest {
+  id            String   @id @default(uuid())
+  gymId         String
+  gym           GymAdmin @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  machineName   String
+  category      String   @default("Strength")
+  notes         String?
+  status        String   @default("Pending") // Pending, Approved, Rejected
+  hasImage      Boolean  @default(false)
+  submittedDate DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }

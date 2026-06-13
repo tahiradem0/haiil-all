@@ -97,9 +97,9 @@ export declare class AdminController {
             id: string;
             gymId: string;
             name: string;
+            active: boolean;
             createdAt: Date;
             updatedAt: Date;
-            active: boolean;
             price: number;
             currency: string;
             duration: string;
@@ -208,5 +208,81 @@ export declare class AdminController {
         price: string | null;
         img: string | null;
         quantity: number;
+    }>;
+    getSystemEquipment(): Promise<{
+        id: string;
+        name: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        img: string | null;
+    }[]>;
+    addSystemEquipment(body: any): Promise<{
+        id: string;
+        name: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        img: string | null;
+    }>;
+    deleteSystemEquipment(id: string): Promise<{
+        id: string;
+        name: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        img: string | null;
+    }>;
+    getEquipmentRequestsByGym(gymId: string): Promise<{
+        id: string;
+        gymId: string;
+        status: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        machineName: string;
+        notes: string | null;
+        hasImage: boolean;
+        submittedDate: Date;
+    }[]>;
+    getAllEquipmentRequests(): Promise<({
+        gym: {
+            gymName: string;
+        };
+    } & {
+        id: string;
+        gymId: string;
+        status: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        machineName: string;
+        notes: string | null;
+        hasImage: boolean;
+        submittedDate: Date;
+    })[]>;
+    createEquipmentRequest(gymId: string, body: any): Promise<{
+        id: string;
+        gymId: string;
+        status: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        machineName: string;
+        notes: string | null;
+        hasImage: boolean;
+        submittedDate: Date;
+    }>;
+    updateEquipmentRequestStatus(id: string, status: string): Promise<{
+        id: string;
+        gymId: string;
+        status: string;
+        createdAt: Date;
+        updatedAt: Date;
+        category: string;
+        machineName: string;
+        notes: string | null;
+        hasImage: boolean;
+        submittedDate: Date;
     }>;
 }

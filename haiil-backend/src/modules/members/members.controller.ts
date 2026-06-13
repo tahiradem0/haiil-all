@@ -5,6 +5,11 @@ import { MembersService } from './members.service';
 export class MembersController {
   constructor(private readonly membersService: MembersService) {}
 
+  @Get('sync-apps')
+  async syncApps() {
+    return this.membersService.syncAppUsers();
+  }
+
   @Post('add')
   async addMember(
     @Body('gymId') gymId: string,

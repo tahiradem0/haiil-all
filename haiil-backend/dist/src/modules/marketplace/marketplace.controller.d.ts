@@ -2,6 +2,22 @@ import { MarketplaceService } from './marketplace.service';
 export declare class MarketplaceController {
     private readonly marketplaceService;
     constructor(marketplaceService: MarketplaceService);
+    getAnalytics(): Promise<{
+        gmvTrend: {
+            day: string;
+            gmv: number;
+        }[];
+        categoryPie: {
+            name: string;
+            value: number;
+            color: string;
+        }[];
+        kpis: {
+            totalMonthlyGMV: number;
+            growth: number;
+            platformCommission: number;
+        };
+    }>;
     getProducts(category?: string, isB2BOnly?: string): Promise<{
         id: string;
         createdAt: Date;

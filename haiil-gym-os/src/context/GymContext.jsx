@@ -44,7 +44,8 @@ export function GymProvider({ children }) {
   const [subscriptionPlans, setSubscriptionPlans] = useState(persisted?.subscriptionPlans ?? initialSubscriptionPlans);
   const [gymProfile, setGymProfile] = useState(persisted?.gymProfile ?? initialGymProfile);
   const [hqAnnouncements] = useState(initialHqAnnouncements);
-  const [equipmentRequests, setEquipmentRequests] = useState(persisted?.equipmentRequests ?? initialEquipmentRequests);
+  const [equipmentRequests, setEquipmentRequests] = useState(persisted?.equipmentRequests ?? []);
+  const [systemEquipment, setSystemEquipment] = useState([]);
   const [doorState, setDoorState] = useState(persisted?.doorState ?? 'locked');
   const [doorCountdown, setDoorCountdown] = useState(0);
 
@@ -154,7 +155,9 @@ export function GymProvider({ children }) {
       fetchAttendanceLogs();
       fetchMembersCheckIn();
       fetchRealEquipment();
+      fetchEquipmentRequests();
     }
+    fetchSystemEquipment();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminId]);
 
@@ -272,6 +275,31 @@ export function GymProvider({ children }) {
       }
     } catch (err) {
       console.error('Failed to fetch equipment:', err);
+    }
+  }, [adminId]);
+
+  const fetchSystemEquipment = useCallback(async () => {
+    try {
+      const res = await fetch(`http://localhost:4000/admin/system-equipment`);
+      if (res.ok) {
+        const data = await res.json();
+        setSystemEquipment(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch system equipment:', err);
+    }
+  }, []);
+
+  const fetchEquipmentRequests = useCallback(async () => {
+    if (!adminId) return;
+    try {
+      const res = await fetch(`http://localhost:4000/admin/gym/${adminId}/equipment-requests`);
+      if (res.ok) {
+        const data = await res.json();
+        setEquipmentRequests(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch equipment requests:', err);
     }
   }, [adminId]);
 
@@ -574,14 +602,20 @@ export function GymProvider({ children }) {
 
   // --- Equipment Requests ---
   const addEquipmentRequest = useCallback(
-    (req) => {
-      setEquipmentRequests((prev) => {
-        const next = [req, ...prev];
-        persist(snapshot({ equipmentRequests: next }));
-        return next;
-      });
+    async (req) => {
+      if (!adminId) return;
+      try {
+        await fetch(`http://localhost:4000/admin/gym/${adminId}/equipment-requests`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(req)
+        });
+        fetchEquipmentRequests();
+      } catch (err) {
+        console.error('Failed to submit equipment request:', err);
+      }
     },
-    [persist, snapshot]
+    [adminId, fetchEquipmentRequests]
   );
 
   // --- Door ---
@@ -727,7 +761,7 @@ export function GymProvider({ children }) {
     isAuthenticated, hasPaid,
     login, signup, processPayment, processManualPayment, logout,
     fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions, adminId,
-    fetchAttendanceLogs, fetchMembersCheckIn, fetchRealEquipment
+    fetchAttendanceLogs, fetchMembersCheckIn, fetchRealEquipment, fetchSystemEquipment, fetchEquipmentRequests, systemEquipment
   };
 
   return <GymContext.Provider value={value}>{children}</GymContext.Provider>;

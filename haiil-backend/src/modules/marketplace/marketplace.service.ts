@@ -63,6 +63,10 @@ export class MarketplaceService {
     shippingAddress?: string;
     contactPhone?: string;
   }) {
+    if (!data.buyerId) {
+      throw new Error("buyerId is required to create an order");
+    }
+
     // Calculate total amount and prepare items
     let totalAmount = 0;
     const orderItemsData: any[] = [];
@@ -203,6 +207,94 @@ export class MarketplaceService {
       where: { id },
       data: { status }
     });
+  }
+
+  // --- Analytics ---
+
+  async getAnalytics() {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    
+    // 1. GMV Trend (last 7 days)
+    const gmvTrend: { day: string; gmv: number }[] = [];
+    const sevenDaysAgo = new Date(today);
+    sevenDaysAgo.setDate(today.getDate() - 6);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    const recentOrders = await this.prisma.marketOrder.findMany({
+      where: {
+        createdAt: { gte: sevenDaysAgo },
+        status: { not: 'Pending' } // only count paid/delivered towards GMV
+      }
+    });
+
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    for (let i = 6; i >= 0; i--) {
+      const targetDate = new Date(today);
+      targetDate.setDate(today.getDate() - i);
+      const dayName = days[targetDate.getDay()];
+      
+      const dayTotal = recentOrders
+        .filter(o => new Date(o.createdAt).toDateString() === targetDate.toDateString())
+        .reduce((sum, o) => sum + o.totalAmount, 0);
+        
+      gmvTrend.push({ day: dayName, gmv: dayTotal });
+    }
+
+    // 2. Total Monthly GMV
+    const firstDayThisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const thisMonthOrders = await this.prisma.marketOrder.findMany({
+      where: {
+        createdAt: { gte: firstDayThisMonth },
+        status: { not: 'Pending' }
+      }
+    });
+    const totalMonthlyGMV = thisMonthOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+
+    const firstDayLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const lastMonthOrders = await this.prisma.marketOrder.findMany({
+      where: {
+        createdAt: { gte: firstDayLastMonth, lt: firstDayThisMonth },
+        status: { not: 'Pending' }
+      }
+    });
+    const totalLastMonthGMV = lastMonthOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+
+    let growth = 0;
+    if (totalLastMonthGMV > 0) {
+      growth = Math.round(((totalMonthlyGMV - totalLastMonthGMV) / totalLastMonthGMV) * 100);
+    } else if (totalMonthlyGMV > 0) {
+      growth = 100; // infinite growth from 0
+    }
+
+    // 3. Category Pie
+    const allProducts = await this.prisma.marketProduct.findMany();
+    const categoryMap = new Map<string, number>();
+    for (const p of allProducts) {
+      const cat = p.category || 'General';
+      categoryMap.set(cat, (categoryMap.get(cat) || 0) + 1);
+    }
+    
+    const colors = ['#7C3AED', '#10B981', '#0EA5E9', '#F59E0B', '#EC4899', '#6366F1'];
+    const totalProducts = allProducts.length || 1; // avoid div by 0
+    
+    let colorIdx = 0;
+    const categoryPie = Array.from(categoryMap.entries()).map(([name, count]) => {
+      const val = Math.round((count / totalProducts) * 100);
+      const color = colors[colorIdx % colors.length];
+      colorIdx++;
+      return { name, value: val, color };
+    });
+
+    return {
+      gmvTrend,
+      categoryPie,
+      kpis: {
+        totalMonthlyGMV,
+        growth,
+        platformCommission: Math.round(totalMonthlyGMV * 0.15)
+      }
+    };
   }
 }
 

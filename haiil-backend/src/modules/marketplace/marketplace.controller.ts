@@ -5,6 +5,11 @@ import { MarketplaceService } from './marketplace.service';
 export class MarketplaceController {
   constructor(private readonly marketplaceService: MarketplaceService) {}
 
+  @Get('admin/analytics')
+  async getAnalytics() {
+    return this.marketplaceService.getAnalytics();
+  }
+
   @Get('products')
   async getProducts(
     @Query('category') category?: string,

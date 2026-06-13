@@ -53,6 +53,12 @@ export const GlobalProvider = ({ children }) => {
     }, delay);
   };
 
+  const [contentQueue, setContentQueue] = useState([
+    { id: 'CQ-01', type: 'Exercise Video', title: 'Advanced Pushup Tutorial', submitter: 'Tahir Adem', date: 'Today, 10:45 AM' },
+    { id: 'CQ-02', type: 'Nutrition Plan', title: 'Keto Bulk 30 Days', submitter: 'Meron Tsegaye', date: 'Yesterday, 4:20 PM' },
+    { id: 'CQ-03', type: 'AI Routine', title: 'Hypertrophy Max v2', submitter: 'System', date: 'May 10, 2026' }
+  ]);
+
   return (
     <GlobalContext.Provider value={{
       gyms, setGyms,
@@ -61,6 +67,7 @@ export const GlobalProvider = ({ children }) => {
       users, setUsers,
       products, setProducts,
       outcomes, setOutcomes,
+      contentQueue, setContentQueue,
       globalAction, setGlobalAction,
       executeAction
     }}>
