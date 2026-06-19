@@ -80,7 +80,7 @@ function AppContent() {
 
 function App() {
   return (
-    <BrowserRouter basename="/general-admin">
+    <BrowserRouter>
       <AppContent />
     </BrowserRouter>
   );

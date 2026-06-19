@@ -56,7 +56,7 @@ export { Icons, HaiilLogo };
 
 export default function App() {
   // --- URL-based routing ---
-  const BASE = '/marketplace';
+  const BASE = '';
 
   const getRouteFromURL = () => {
     const path = window.location.pathname.replace(BASE, '').replace(/^\/+/, '').replace(/\/+$/, '') || 'home';

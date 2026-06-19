@@ -55,7 +55,7 @@ const AuthGuard = ({ children }) => {
 function App() {
   return (
     <GymProvider>
-    <BrowserRouter basename="/gym-os">
+    <BrowserRouter>
       <Toaster 
         position="top-center" 
         toastOptions={{
