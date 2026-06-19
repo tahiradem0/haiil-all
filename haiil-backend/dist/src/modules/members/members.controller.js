@@ -50,6 +50,9 @@ let MembersController = class MembersController {
     async setPin(contact, pin) {
         return this.membersService.setPin(contact, pin);
     }
+    async verifyPin(contact, pin) {
+        return this.membersService.verifyPin(contact, pin);
+    }
     async saveOnboardingProfile(contact, profile) {
         return this.membersService.saveOnboardingProfile(contact, profile);
     }
@@ -202,6 +205,14 @@ __decorate([
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "setPin", null);
+__decorate([
+    (0, common_1.Post)('verify-pin'),
+    __param(0, (0, common_1.Body)('contact')),
+    __param(1, (0, common_1.Body)('pin')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "verifyPin", null);
 __decorate([
     (0, common_1.Post)('onboard'),
     __param(0, (0, common_1.Body)('contact')),

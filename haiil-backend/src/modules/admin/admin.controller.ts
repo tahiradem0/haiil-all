@@ -1,9 +1,20 @@
-import { Controller, Get, Post, Put, Delete, Body, Param } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, UnauthorizedException } from '@nestjs/common';
 import { AdminService } from './admin.service';
 
 @Controller('admin')
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
+
+  @Post('super-login')
+  superLogin(@Body() body: any) {
+    const email = process.env.SUPERADMIN_EMAIL || 'admin@haiil.com';
+    const pass = process.env.SUPERADMIN_PASSWORD || 'haiil2025';
+    
+    if (body.email === email && body.password === pass) {
+      return { access_token: 'super_admin_token_mock', success: true };
+    }
+    throw new UnauthorizedException('Invalid credentials');
+  }
 
   @Get('gym-os-stats')
   getGymOsStats() {
@@ -13,6 +24,11 @@ export class AdminController {
   @Get('gyms')
   getAllGyms() {
     return this.adminService.getAllGyms();
+  }
+
+  @Put('gym/:gymId/rate')
+  rateGym(@Param('gymId') gymId: string, @Body('rating') rating: number) {
+    return this.adminService.rateGym(gymId, rating);
   }
 
   @Get('dashboard')

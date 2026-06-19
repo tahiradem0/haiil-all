@@ -22,8 +22,24 @@ export declare class AuthController {
     }>;
     markPaid(body: {
         adminId: string;
+        tier?: string;
+        price?: number;
     }): Promise<{
         success: boolean;
         hasPaid: boolean;
+    }>;
+    verifyPayment(body: {
+        adminId: string;
+        txRef: string;
+        tier?: string;
+        price?: number;
+    }): Promise<{
+        success: boolean;
+        hasPaid: boolean;
+        message?: undefined;
+    } | {
+        success: boolean;
+        message: string;
+        hasPaid?: undefined;
     }>;
 }

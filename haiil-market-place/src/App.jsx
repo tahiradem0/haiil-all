@@ -124,7 +124,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch('http://localhost:4000/market/products')
+    fetch(`${import.meta.env.VITE_API_URL}/market/products`)
       .then(res => res.json())
       .then(data => {
         const mappedProducts = data.map(p => ({
@@ -142,7 +142,7 @@ export default function App() {
       })
       .catch(err => console.error('Error fetching market products:', err));
 
-    fetch('http://localhost:4000/admin/gyms')
+    fetch(`${import.meta.env.VITE_API_URL}/admin/gyms`)
       .then(res => res.json())
       .then(data => {
         const mappedGyms = data.map(g => ({
@@ -150,8 +150,8 @@ export default function App() {
           name: g.gymName,
           tagline: "Haiil Integrated Gym",
           description: "Premium fitness facility powered by Haiil OS.",
-          rating: 4.8,
-          reviews: 0,
+          haiilRating: g.haiilRating || 0,
+          rating: g.haiilRating || 0,
           distance: "0.0 km",
           capacity: g.maxCapacity > 0 ? Math.round(((g._count?.members || 0) / g.maxCapacity) * 100) : 0,
           membersCount: g._count?.members || 0,
@@ -172,6 +172,16 @@ export default function App() {
           plans: g.plans ? g.plans.map(pl => ({ name: pl.name, price: pl.price, period: pl.duration })) : []
         }));
         setDynamicGyms(mappedGyms);
+        // Sync selectedGym with live data if we're currently viewing a gym
+        setSelectedGym(prev => {
+          if (!prev) return prev;
+          const updatedGym = mappedGyms.find(g => g.id === prev.id);
+          if (updatedGym) {
+            sessionStorage.setItem('haiil_selected_gym', JSON.stringify(updatedGym));
+            return updatedGym;
+          }
+          return prev;
+        });
       })
       .catch(err => console.error('Error fetching gyms:', err));
   }, []);

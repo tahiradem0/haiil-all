@@ -17,32 +17,11 @@ const TABS = [
 ];
 
 // ── Mock Data ──
-const marketOrders = [
-  { id: 'MKT-2841', product: 'Whey Protein 2kg', buyer: 'Tahir Adem', vendor: 'NutriSupply', amount: '2,450', status: 'delivered', date: '2h ago', qty: 1 },
-  { id: 'MKT-2840', product: 'Resistance Bands Set', buyer: 'Meron T.', vendor: 'FitGear', amount: '850', status: 'shipped', date: '4h ago', qty: 2 },
-  { id: 'MKT-2839', product: 'Gym Duffle Bag', buyer: 'Yonas B.', vendor: 'HaiilMerch', amount: '1,200', status: 'processing', date: '6h ago', qty: 1 },
-  { id: 'MKT-2838', product: 'Smart Watch Pro', buyer: 'Elena G.', vendor: 'HaiilTech', amount: '4,500', status: 'delivered', date: '8h ago', qty: 1 },
-  { id: 'MKT-2837', product: 'Creatine Monohydrate', buyer: 'Jack R.', vendor: 'NutriSupply', amount: '980', status: 'cancelled', date: '12h ago', qty: 3 },
-  { id: 'MKT-2836', product: 'Lifting Gloves', buyer: 'Sara K.', vendor: 'FitGear', amount: '650', status: 'shipped', date: '1d ago', qty: 1 },
-];
+const marketOrders = [];
 
-const hardwareRequests = [
-  { id: 'HW-REQ-041', gym: 'Iron Wolf Fitness', type: 'Smart Door v3', qty: 2, status: 'approved', priority: 'high', date: '1h ago', estimatedDelivery: 'May 12', cost: '18,000' },
-  { id: 'HW-REQ-040', gym: 'FitZone Addis', type: 'QR Scanner Module', qty: 4, status: 'pending', priority: 'medium', date: '3h ago', estimatedDelivery: 'May 15', cost: '8,400' },
-  { id: 'HW-REQ-039', gym: 'Alpha Gym', type: 'Smart Door v3', qty: 1, status: 'shipped', priority: 'high', date: '1d ago', estimatedDelivery: 'May 8', cost: '9,000' },
-  { id: 'HW-REQ-038', gym: 'Power House Gym', type: 'Solenoid Lock Unit', qty: 3, status: 'pending', priority: 'low', date: '2d ago', estimatedDelivery: 'May 20', cost: '4,500' },
-  { id: 'HW-REQ-037', gym: 'Haiil Flagship', type: 'Smart Door v3 + Camera', qty: 2, status: 'delivered', priority: 'high', date: '5d ago', estimatedDelivery: 'Delivered', cost: '24,000' },
-  { id: 'HW-REQ-036', gym: 'Zenith Fitness', type: 'Controller Board', qty: 1, status: 'rejected', priority: 'low', date: '6d ago', estimatedDelivery: '—', cost: '3,200' },
-];
+const hardwareRequests = [];
 
-const foodOrders = [
-  { id: 'FD-1204', meal: 'Grilled Chicken Salad', customer: 'Tahir Adem', restaurant: 'NutriKitchen', amount: '320', status: 'delivered', time: '25m ago', calories: 420, rating: 4.8 },
-  { id: 'FD-1203', meal: 'Protein Power Bowl', customer: 'Meron T.', restaurant: 'GreenBowl', amount: '450', status: 'preparing', time: '10m ago', calories: 580, rating: null },
-  { id: 'FD-1202', meal: 'Keto Wrap Combo', customer: 'Yonas B.', restaurant: 'NutriKitchen', amount: '280', status: 'on_the_way', time: '18m ago', calories: 340, rating: null },
-  { id: 'FD-1201', meal: 'Smoothie Trio Pack', customer: 'Elena G.', restaurant: 'FitJuice', amount: '520', status: 'delivered', time: '1h ago', calories: 290, rating: 4.5 },
-  { id: 'FD-1200', meal: 'Bulking Mega Plate', customer: 'Jack R.', restaurant: 'GreenBowl', amount: '680', status: 'delivered', time: '2h ago', calories: 920, rating: 4.9 },
-  { id: 'FD-1199', meal: 'Vegan Protein Box', customer: 'Sara K.', restaurant: 'NutriKitchen', amount: '350', status: 'cancelled', time: '3h ago', calories: 380, rating: null },
-];
+const foodOrders = [];
 
 const mktChartData = [
   { day: 'Mon', orders: 42, revenue: 38000 }, { day: 'Tue', orders: 55, revenue: 52000 },
@@ -214,6 +193,13 @@ const MarketplaceTab = () => (
       <table className="admin-table" style={{ marginTop: 0 }}>
         <thead><tr><th>Order ID</th><th>Product</th><th>Buyer</th><th>Vendor</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead>
         <tbody>
+          {marketOrders.length === 0 && (
+            <tr>
+              <td colSpan="7" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-secondary)' }}>
+                No recent marketplace orders.
+              </td>
+            </tr>
+          )}
           {marketOrders.map(o => (
             <tr key={o.id}>
               <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{o.id}</td>
@@ -250,6 +236,13 @@ const HardwareTab = () => (
       <table className="admin-table" style={{ marginTop: 0 }}>
         <thead><tr><th>Request ID</th><th>Gym</th><th>Hardware Type</th><th>Qty</th><th>Cost (ETB)</th><th>Priority</th><th>Status</th><th>Est. Delivery</th></tr></thead>
         <tbody>
+          {hardwareRequests.length === 0 && (
+            <tr>
+              <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-secondary)' }}>
+                No hardware requests in the queue.
+              </td>
+            </tr>
+          )}
           {hardwareRequests.map(r => (
             <tr key={r.id}>
               <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{r.id}</td>
@@ -315,6 +308,13 @@ const FoodTab = () => (
       <table className="admin-table" style={{ marginTop: 0 }}>
         <thead><tr><th>Order ID</th><th>Meal</th><th>Customer</th><th>Restaurant</th><th>Cal</th><th>Amount</th><th>Status</th><th>Rating</th></tr></thead>
         <tbody>
+          {foodOrders.length === 0 && (
+            <tr>
+              <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-secondary)' }}>
+                No recent food orders.
+              </td>
+            </tr>
+          )}
           {foodOrders.map(o => (
             <tr key={o.id}>
               <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{o.id}</td>

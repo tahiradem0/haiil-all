@@ -126,8 +126,8 @@ export class MarketplaceService {
       first_name: "Customer",
       last_name: "Haiil",
       tx_ref: txRef,
-      callback_url: "http://localhost:4000/market/checkout/chapa-webhook",
-      return_url: `http://localhost:3004/marketplace/verify?tx_ref=${txRef}`,
+      callback_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/market/checkout/chapa-webhook`,
+      return_url: `${process.env.FRONTEND_URL_MARKETPLACE || 'http://localhost:3004'}/marketplace/verify?tx_ref=${txRef}`,
       customization: {
         title: "Haiil Market",
         description: `Payment for Order ${order.id.slice(0, 8).toUpperCase()}`

@@ -518,12 +518,16 @@ model GymAdmin {
   maxCapacity      Int      @default(80)
   openingTime      String   @default("06:00")
   closingTime      String   @default("22:00")
+  subscriptionTier  String?   @default("Basic")
+  subscriptionPrice Float?    @default(0)
+  subscriptionPaidAt DateTime?
   logoUrl          String?
   gallery          String[] @default([])
   additionalPhones String[] @default([])
   additionalEmails String[] @default([])
   latitude         Float?
   longitude        Float?
+  haiilRating      Float?   @default(0)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

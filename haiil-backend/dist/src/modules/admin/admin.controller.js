@@ -20,11 +20,22 @@ let AdminController = class AdminController {
     constructor(adminService) {
         this.adminService = adminService;
     }
+    superLogin(body) {
+        const email = process.env.SUPERADMIN_EMAIL || 'admin@haiil.com';
+        const pass = process.env.SUPERADMIN_PASSWORD || 'haiil2025';
+        if (body.email === email && body.password === pass) {
+            return { access_token: 'super_admin_token_mock', success: true };
+        }
+        throw new common_1.UnauthorizedException('Invalid credentials');
+    }
     getGymOsStats() {
         return this.adminService.getGymOsStats();
     }
     getAllGyms() {
         return this.adminService.getAllGyms();
+    }
+    rateGym(gymId, rating) {
+        return this.adminService.rateGym(gymId, rating);
     }
     getDashboardStats() {
         return this.adminService.getDashboardStats();
@@ -68,6 +79,13 @@ let AdminController = class AdminController {
 };
 exports.AdminController = AdminController;
 __decorate([
+    (0, common_1.Post)('super-login'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "superLogin", null);
+__decorate([
     (0, common_1.Get)('gym-os-stats'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
@@ -79,6 +97,14 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "getAllGyms", null);
+__decorate([
+    (0, common_1.Put)('gym/:gymId/rate'),
+    __param(0, (0, common_1.Param)('gymId')),
+    __param(1, (0, common_1.Body)('rating')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Number]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "rateGym", null);
 __decorate([
     (0, common_1.Get)('dashboard'),
     __metadata("design:type", Function),

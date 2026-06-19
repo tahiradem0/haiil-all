@@ -17,7 +17,7 @@ export default function PaymentVerify({ navigate }) {
 
     const verifyPayment = async () => {
       try {
-        const res = await fetch(`http://localhost:4000/market/checkout/verify/${txRef}`);
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/market/checkout/verify/${txRef}`);
         const data = await res.json();
         
         if (data.success) {

@@ -13,7 +13,7 @@ const Login = ({ onLogin }) => {
     setMounted(true);
   }, []);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -22,16 +22,27 @@ const Login = ({ onLogin }) => {
       return;
     }
 
-    if (email !== 'a@a.com' || password !== '123') {
-      setError('Invalid credentials. (Hint: admin@haiil.com / haiil2025)');
-      return;
-    }
-
     setLoading(true);
-    // Simulate network request
-    setTimeout(() => {
-      onLogin();
-    }, 1500);
+    
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/super-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      
+      const data = await res.json();
+      if (res.ok && data.success) {
+        localStorage.setItem('super_admin_token', data.access_token);
+        onLogin();
+      } else {
+        setError(data.message || 'Invalid credentials.');
+      }
+    } catch (err) {
+      setError('Connection error. Please check your backend.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

@@ -2,6 +2,10 @@ import { AdminService } from './admin.service';
 export declare class AdminController {
     private readonly adminService;
     constructor(adminService: AdminService);
+    superLogin(body: any): {
+        access_token: string;
+        success: boolean;
+    };
     getGymOsStats(): Promise<{
         tenants: {
             active: number;
@@ -35,6 +39,7 @@ export declare class AdminController {
         lists: {
             gymTenants: {
                 id: string;
+                originalId: string;
                 name: string;
                 location: string;
                 plan: string;
@@ -45,6 +50,7 @@ export declare class AdminController {
                 uptime: number;
                 lastLogin: string;
                 modules: string[];
+                haiilRating: number;
             }[];
             gymAdmins: {
                 id: string;
@@ -93,19 +99,44 @@ export declare class AdminController {
         additionalEmails: string[];
         latitude: number | null;
         longitude: number | null;
+        haiilRating: number | null;
         plans: {
             id: string;
             gymId: string;
-            name: string;
-            active: boolean;
-            createdAt: Date;
-            updatedAt: Date;
-            price: number;
             currency: string;
+            createdAt: Date;
+            name: string;
+            updatedAt: Date;
+            active: boolean;
+            price: number;
             duration: string;
             features: string[];
         }[];
     }[]>;
+    rateGym(gymId: string, rating: number): Promise<{
+        id: string;
+        createdAt: Date;
+        email: string;
+        phone: string;
+        gymName: string;
+        address: string;
+        password: string;
+        hasPaid: boolean;
+        maxCapacity: number;
+        openingTime: string;
+        closingTime: string;
+        subscriptionTier: string | null;
+        subscriptionPrice: number | null;
+        subscriptionPaidAt: Date | null;
+        logoUrl: string | null;
+        gallery: string[];
+        additionalPhones: string[];
+        additionalEmails: string[];
+        latitude: number | null;
+        longitude: number | null;
+        haiilRating: number | null;
+        updatedAt: Date;
+    }>;
     getDashboardStats(): Promise<{
         activeGyms: number;
         totalGyms: number;
@@ -190,8 +221,8 @@ export declare class AdminController {
     updateEquipmentStatus(id: string, body: any): Promise<{
         id: string;
         gymId: string;
-        name: string;
         status: string;
+        name: string;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
@@ -201,8 +232,8 @@ export declare class AdminController {
     deleteEquipment(id: string): Promise<{
         id: string;
         gymId: string;
-        name: string;
         status: string;
+        name: string;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
@@ -211,24 +242,24 @@ export declare class AdminController {
     }>;
     getSystemEquipment(): Promise<{
         id: string;
-        name: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         category: string;
         img: string | null;
     }[]>;
     addSystemEquipment(body: any): Promise<{
         id: string;
-        name: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         category: string;
         img: string | null;
     }>;
     deleteSystemEquipment(id: string): Promise<{
         id: string;
-        name: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         category: string;
         img: string | null;

@@ -5,11 +5,13 @@ import { FontAwesome5 } from '@expo/vector-icons';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
 import { HaiilButton } from '../components/UIComponents';
+import { useTranslation } from 'react-i18next';
 
 const { width, height } = Dimensions.get('window');
 
 export const ScannerScreen = ({ navigation }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const [permission, requestPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(true);
@@ -69,7 +71,7 @@ export const ScannerScreen = ({ navigation }) => {
             <Text style={st.foodEmoji}>🥑</Text>
             <View style={{ flex: 1 }}>
               <Text style={st.foodName}>Avocado Toast with Egg</Text>
-              <Text style={st.foodMatch}>98% Match Confidence</Text>
+              <Text style={st.foodMatch}>98% {t('calorieTracker.matchConfidence') || 'Match Confidence'}</Text>
             </View>
           </View>
 
@@ -95,8 +97,8 @@ export const ScannerScreen = ({ navigation }) => {
             </View>
           </View>
 
-          <HaiilButton title="Log to Nutrition ✓" onPress={handleLogFood} style={{ marginTop: Spacing.xl }} />
-          <HaiilButton title="Rescan" onPress={() => setScanning(true)} variant="secondary" style={{ marginTop: Spacing.md }} />
+          <HaiilButton title={t('calorieTracker.logToNutrition') || "Log to Nutrition ✓"} onPress={handleLogFood} style={{ marginTop: Spacing.xl }} />
+          <HaiilButton title={t('calorieTracker.rescan') || "Rescan"} onPress={() => setScanning(true)} variant="secondary" style={{ marginTop: Spacing.md }} />
         </Animated.View>
       )}
     </View>
@@ -106,6 +108,7 @@ export const ScannerScreen = ({ navigation }) => {
 // Reusable overlay for both real and mock camera
 const ScannerOverlay = ({ scanning, scanLineAnim, navigation }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   return (
   <>
@@ -113,7 +116,7 @@ const ScannerOverlay = ({ scanning, scanLineAnim, navigation }) => {
       <Pressable onPress={() => navigation.goBack()} style={st.closeBtn}>
         <FontAwesome5 name="times" size={20} color={colors.white} />
       </Pressable>
-      <Text style={st.topBarTitle}>AI Food Scanner</Text>
+      <Text style={st.topBarTitle}>{t('calorieTracker.aiScanner') || 'AI Food Scanner'}</Text>
       <View style={{ width: 40 }} />
     </View>
 
@@ -128,7 +131,7 @@ const ScannerOverlay = ({ scanning, scanLineAnim, navigation }) => {
       )}
 
       <Text style={st.scanText}>
-        {scanning ? 'Analyzing food...' : 'Scan Complete!'}
+        {scanning ? (t('calorieTracker.analyzingFood') || 'Analyzing food...') : (t('calorieTracker.scanComplete') || 'Scan Complete!')}
       </Text>
     </View>
   </>

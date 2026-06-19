@@ -14,10 +14,11 @@ import { Colors, Typography, Radius, Shadow, Spacing } from './src/theme';
 import { NotificationProvider } from './src/components/NotificationProvider';
 import { DeliveryProvider } from './src/components/DeliveryProvider';
 import { GlobalProvider, useGlobalContext } from './src/context/GlobalContext';
-import { useTranslation } from './src/i18n';
+import './src/i18n';
+import { useTranslation } from 'react-i18next';
 import {
   SplashScreen, AuthScreen, OTPScreen,
-  PinSetupScreen, OnboardingScreen,
+  PinSetupScreen, OnboardingScreen, PinLoginScreen
 } from './src/screens/AuthScreens';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { WorkoutScreen } from './src/screens/WorkoutScreen';
@@ -158,9 +159,14 @@ export default function App() {
     const loadState = async () => {
       try {
         const stored = await AsyncStorage.getItem('@haiil_auth_state');
+        const contactStored = await AsyncStorage.getItem('@haiil_user_contact');
+        if (contactStored) setContact(contactStored);
+
         if (stored === 'main') {
           // If already onboarded, go straight to main to skip hassle during testing
           setAppState('main');
+        } else if (contactStored) {
+          setAppState('pinLogin');
         } else {
           setAppState('splash');
         }
@@ -171,7 +177,13 @@ export default function App() {
     loadState();
   }, []);
 
-  const handleSplashDone = () => setAppState('auth');
+  const handleSplashDone = () => {
+    if (contact) {
+      setAppState('pinLogin');
+    } else {
+      setAppState('auth');
+    }
+  };
   const handleOTPSent = (c) => { setContact(c); setAppState('otp'); };
   const handleOTPVerified = async () => {
     await AsyncStorage.setItem('@haiil_user_contact', contact);
@@ -179,7 +191,7 @@ export default function App() {
   };
   const handlePinSet = async (pin) => {
     try {
-      const res = await fetch('http://localhost:4000/members/set-pin', {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/set-pin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contact, pin })
@@ -193,7 +205,7 @@ export default function App() {
 
   const handleOnboarded = async (data) => {
     try {
-      const res = await fetch('http://localhost:4000/members/onboard', {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/onboard`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contact, profile: data })
@@ -212,9 +224,9 @@ export default function App() {
   const handleLogout = async () => {
     try { 
       await AsyncStorage.removeItem('@haiil_auth_state'); 
-      await AsyncStorage.removeItem('@haiil_user_contact');
+      // Do NOT clear contact, to allow PIN login
     } catch (e) { }
-    setAppState('auth');
+    setAppState('pinLogin');
   };
 
   if (appState === 'loading') return null;
@@ -224,6 +236,20 @@ export default function App() {
     switch (appState) {
       case 'splash': return <SplashScreen onFinish={handleSplashDone} />;
       case 'auth': return <AuthScreen onOTPSent={handleOTPSent} />;
+      case 'pinLogin': return (
+        <PinLoginScreen 
+          contact={contact} 
+          onLogin={() => {
+            AsyncStorage.setItem('@haiil_auth_state', 'main');
+            setAppState('main');
+          }} 
+          onSwitchAccount={async () => {
+            await AsyncStorage.removeItem('@haiil_user_contact');
+            setContact('');
+            setAppState('auth');
+          }} 
+        />
+      );
       case 'otp': return <OTPScreen contact={contact} onVerified={handleOTPVerified} />;
       case 'pinSetup': return <PinSetupScreen onPinSet={handlePinSet} />;
       case 'onboarding': return <OnboardingScreen onComplete={handleOnboarded} />;

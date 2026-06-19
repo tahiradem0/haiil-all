@@ -16,7 +16,12 @@ export class AuthController {
   }
 
   @Post('mark-paid')
-  async markPaid(@Body() body: { adminId: string }) {
-    return this.authService.markPaid(body.adminId);
+  async markPaid(@Body() body: { adminId: string; tier?: string; price?: number }) {
+    return this.authService.markPaid(body.adminId, body.tier, body.price);
+  }
+
+  @Post('verify-payment')
+  async verifyPayment(@Body() body: { adminId: string; txRef: string; tier?: string; price?: number }) {
+    return this.authService.verifyPayment(body.adminId, body.txRef, body.tier, body.price);
   }
 }

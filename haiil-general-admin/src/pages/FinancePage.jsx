@@ -253,6 +253,13 @@ const FinancePage = () => {
         <table className="admin-table" style={{ marginTop:0 }}>
           <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount (ETB)</th><th>Type</th><th></th></tr></thead>
           <tbody>
+            {outcomes.length === 0 && (
+              <tr>
+                <td colSpan="6" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-secondary)' }}>
+                  No recorded outcomes found. Click "Add" to create one.
+                </td>
+              </tr>
+            )}
             {outcomes.map(o => {
               const cat = outcomeCategories.find(c => c.key === o.category);
               const Icon = cat?.icon || DollarSign;

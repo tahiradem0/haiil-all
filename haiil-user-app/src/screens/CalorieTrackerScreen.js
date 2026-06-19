@@ -3,8 +3,10 @@ import { View, Text, StyleSheet, ScrollView, Pressable, Animated } from 'react-n
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Shadow, Spacing } from '../theme';
 import { HaiilCard, SectionHeader, Divider } from '../components/UIComponents';
+import { useTranslation } from 'react-i18next';
 
 export const CalorieTrackerScreen = ({ navigation }) => {
+  const { t } = useTranslation();
   const slideIn = useRef(new Animated.Value(50)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -20,9 +22,9 @@ export const CalorieTrackerScreen = ({ navigation }) => {
   const remainingCal = totalCal - consumedCal;
 
   const macros = [
-    { name: 'Protein', consumed: 110, goal: 160, color: '#FF5E5E', unit: 'g' },
-    { name: 'Carbs',   consumed: 140, goal: 200, color: '#3A86FF', unit: 'g' },
-    { name: 'Fat',     consumed: 45,  goal: 70,  color: '#FFB703', unit: 'g' },
+    { name: t('calorieTracker.protein'), consumed: 110, goal: 160, color: '#FF5E5E', unit: 'g' },
+    { name: t('calorieTracker.carbs'),   consumed: 140, goal: 200, color: '#3A86FF', unit: 'g' },
+    { name: t('calorieTracker.fat'),     consumed: 45,  goal: 70,  color: '#FFB703', unit: 'g' },
   ];
 
   const loggedFoods = [
@@ -37,7 +39,7 @@ export const CalorieTrackerScreen = ({ navigation }) => {
         <Pressable style={st.backBtn} onPress={() => navigation.goBack()}>
           <FontAwesome5 name="arrow-left" size={20} color={Colors.black} />
         </Pressable>
-        <Text style={st.headerTitle}>Daily Intake</Text>
+        <Text style={st.headerTitle}>{t('calorieTracker.title')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -47,18 +49,18 @@ export const CalorieTrackerScreen = ({ navigation }) => {
         contentContainerStyle={st.scroll}
       >
         <HaiilCard style={st.heroCard}>
-          <Text style={st.heroDate}>Today, Oct 24</Text>
+          <Text style={st.heroDate}>{t('calorieTracker.today')}, Oct 24</Text>
           <View style={st.calRow}>
             <View style={st.calBlock}>
-              <Text style={st.calLabel}>Consumed</Text>
+              <Text style={st.calLabel}>{t('calorieTracker.consumed')}</Text>
               <Text style={st.calValue}>{consumedCal}</Text>
             </View>
             <View style={st.calCircle}>
               <Text style={st.calRemaining}>{remainingCal}</Text>
-              <Text style={st.calLabel}>Left</Text>
+              <Text style={st.calLabel}>{t('calorieTracker.left')}</Text>
             </View>
             <View style={st.calBlock}>
-              <Text style={st.calLabel}>Goal</Text>
+              <Text style={st.calLabel}>{t('calorieTracker.goal')}</Text>
               <Text style={st.calValue}>{totalCal}</Text>
             </View>
           </View>
@@ -82,11 +84,11 @@ export const CalorieTrackerScreen = ({ navigation }) => {
         <View style={st.actionRow}>
           <Pressable style={st.actionBtn} onPress={() => navigation.navigate('Scanner')}>
             <FontAwesome5 name="camera" size={24} color={Colors.black} style={{ marginBottom: 8 }} />
-            <Text style={st.actionText}>Scan Meal</Text>
+            <Text style={st.actionText}>{t('calorieTracker.scanMeal')}</Text>
           </Pressable>
         </View>
 
-        <SectionHeader title="Logged Today" />
+        <SectionHeader title={t('calorieTracker.loggedToday')} />
         <View style={st.logList}>
           {loggedFoods.map(item => (
             <View key={item.id} style={st.logItem}>

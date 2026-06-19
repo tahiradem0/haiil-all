@@ -19,7 +19,7 @@ const SystemEquipmentPage = () => {
 
   const fetchEquipment = async () => {
     try {
-      const res = await fetch('http://localhost:4000/admin/system-equipment');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/system-equipment`);
       const data = await res.json();
       setEquipment(data);
       setLoading(false);
@@ -33,7 +33,7 @@ const SystemEquipmentPage = () => {
   const handleAdd = async () => {
     if (!name.trim()) return alert('Name is required');
     try {
-      await fetch('http://localhost:4000/admin/system-equipment', {
+      await fetch(`${import.meta.env.VITE_API_URL}/admin/system-equipment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, category, img })
@@ -52,7 +52,7 @@ const SystemEquipmentPage = () => {
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this machine?')) return;
     try {
-      await fetch(`http://localhost:4000/admin/system-equipment/${id}`, {
+      await fetch(`${import.meta.env.VITE_API_URL}/admin/system-equipment/${id}`, {
         method: 'DELETE'
       });
       alert('Machine deleted');
@@ -142,3 +142,4 @@ const SystemEquipmentPage = () => {
 };
 
 export default SystemEquipmentPage;
+

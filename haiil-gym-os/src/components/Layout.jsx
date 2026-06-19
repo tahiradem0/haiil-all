@@ -193,6 +193,39 @@ const Layout = () => {
           </div>
           
           <div className="header-right">
+            {/* Subscription Reminder */}
+            {gymProfile?.haiilPlan?.nextPayment && (
+              (() => {
+                const diffDays = Math.ceil((new Date(gymProfile.haiilPlan.nextPayment) - new Date()) / (1000 * 60 * 60 * 24));
+                const isExpired = diffDays <= 0;
+                const isWarning = diffDays > 0 && diffDays <= 5;
+                
+                return (
+                  <div 
+                    title="Haiil OS Subscription Status"
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '6px',
+                      padding: '8px 12px', 
+                      borderRadius: 'var(--radius-xl)', 
+                      background: isExpired ? 'rgba(239, 68, 68, 0.1)' : isWarning ? 'rgba(245, 158, 11, 0.1)' : 'var(--bg-card)', 
+                      border: `1px solid ${isExpired ? 'rgba(239, 68, 68, 0.3)' : isWarning ? 'rgba(245, 158, 11, 0.3)' : 'var(--border-color)'}`,
+                      color: isExpired ? 'var(--danger)' : isWarning ? 'var(--warning)' : 'var(--text-secondary)',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      boxShadow: 'var(--shadow-sm)',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => navigate('/settings')}
+                  >
+                    <CreditCard size={14} />
+                    {isExpired ? 'Subscription Expired' : `${diffDays} days left`}
+                  </div>
+                );
+              })()
+            )}
+
             {/* Open Door Button */}
             <div className="omni-wrapper">
               <div style={{ display: 'flex', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-xl)', overflow: 'hidden', background: isDoorOpen ? 'var(--success)' : 'var(--bg-card)', color: isDoorOpen ? 'white' : 'var(--text-primary)', transition: 'all 0.3s ease', boxShadow: isDoorOpen ? '0 0 16px rgba(16, 185, 129, 0.4)' : 'var(--shadow-sm)' }}>
@@ -301,7 +334,7 @@ const AddMemberModal = ({ adminId, subscriptionPlans, onClose, onAddSuccess }) =
       const selectedPlan = activePlans.find(p => p.id === formData.plan);
       const planName = selectedPlan ? selectedPlan.name : 'Basic';
 
-      const response = await fetch('http://localhost:4000/members/add', {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/members/add`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

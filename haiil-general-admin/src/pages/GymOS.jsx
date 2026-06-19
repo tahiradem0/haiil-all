@@ -146,10 +146,12 @@ const OverviewTab = ({ stats }) => {
 }
 
 // ── Tab: Tenants ──
-const TenantsTab = ({ gymTenants }) => {
+const TenantsTab = ({ gymTenants, refreshStats }) => {
   const [expanded, setExpanded] = useState(null);
   const [onboardModal, setOnboardModal] = useState(false);
   const [configModal, setConfigModal] = useState(null);
+  const [rateModal, setRateModal] = useState(null);
+  const [ratingInput, setRatingInput] = useState(0);
   const [viewGym, setViewGym] = useState(null);
   const [onboardForm, setOnboardForm] = useState({ name: '', location: '', plan: 'Premium', owner: '', email: '', phone: '', capacity: '', modules: ['Members', 'Payments', 'Attendance'] });
   const allMods = ['Members', 'Payments', 'Attendance', 'Equipment', 'Marketing', 'Analytics', 'Hub', 'Store'];
@@ -213,13 +215,43 @@ const TenantsTab = ({ gymTenants }) => {
           <div className="modal-actions"><button className="btn-secondary" onClick={() => setConfigModal(null)}>Cancel</button><button className="btn-primary" onClick={() => setConfigModal(null)}>Save Config</button></div>
         </div>
       </div>}
+      {/* Rate Modal */}
+      {rateModal && <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setRateModal(null)}>
+        <div style={{ width: '100%', maxWidth: 400, background: 'var(--bg-card)', borderRadius: 20, padding: 24, boxShadow: '0 24px 60px rgba(0,0,0,0.2)', border: '1px solid var(--border-color)' }} onClick={e => e.stopPropagation()}>
+          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Rate {rateModal.name}</h3>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 16 }}>Set an official Haiil rating (out of 10) for this gym.</p>
+          <div className="form-group">
+            <label>Rating (0.0 to 10.0)</label>
+            <input 
+              type="number" 
+              min="0" max="10" step="0.1" 
+              value={ratingInput} 
+              onChange={e => setRatingInput(Number(e.target.value))} 
+              style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', padding: '12px' }}
+            />
+          </div>
+          <div className="modal-actions">
+            <button className="btn-secondary" onClick={() => setRateModal(null)}>Cancel</button>
+            <button className="btn-primary" onClick={() => {
+              fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${rateModal.originalId}/rate`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ rating: ratingInput })
+              }).then(() => {
+                setRateModal(null);
+                refreshStats();
+              });
+            }}>Save Rating</button>
+          </div>
+        </div>
+      </div>}
       <div className="card" style={{ padding: '18px 20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h4 style={{ fontSize: 13, fontWeight: 700 }}>Gym OS Tenant Instances</h4>
           <button className="btn-primary" style={{ fontSize: 12, padding: '8px 18px' }} onClick={() => setOnboardModal(true)}>Onboard New Gym</button>
         </div>
         <table className="admin-table" style={{ marginTop: 0 }}>
-          <thead><tr><th></th><th>Gym ID</th><th>Name</th><th>Location</th><th>Plan</th><th>Members</th><th>Revenue</th><th>Uptime</th><th>Status</th></tr></thead>
+          <thead><tr><th></th><th>Gym ID</th><th>Name</th><th>Location</th><th>Plan</th><th>Members</th><th>Rating</th><th>Revenue</th><th>Uptime</th><th>Status</th></tr></thead>
           <tbody>
             {gymTenants.map(g => (
               <React.Fragment key={g.id}>
@@ -230,6 +262,7 @@ const TenantsTab = ({ gymTenants }) => {
                   <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{g.location}</td>
                   <td><span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700, background: g.plan === 'Enterprise' ? '#6D28D918' : '#10B98118', color: g.plan === 'Enterprise' ? '#6D28D9' : '#10B981' }}>{g.plan}</span></td>
                   <td style={{ fontWeight: 600 }}>{g.members.toLocaleString()}</td>
+                  <td style={{ fontWeight: 700, color: g.haiilRating > 0 ? '#F59E0B' : 'var(--text-secondary)' }}><Star size={12} style={{marginRight: 4, display:'inline'}}/>{g.haiilRating > 0 ? g.haiilRating.toFixed(1) + ' / 10' : 'Not rated'}</td>
                   <td style={{ fontWeight: 700 }}>{(g.revenue / 1000).toFixed(0)}K ETB</td>
                   <td style={{ fontSize: 12, fontWeight: 600, color: g.uptime > 99 ? '#10B981' : g.uptime > 95 ? '#F59E0B' : '#EF4444' }}>{g.uptime}%</td>
                   <td><span className={`status-badge status-${g.status}`}>{g.status}</span></td>
@@ -252,6 +285,7 @@ const TenantsTab = ({ gymTenants }) => {
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'flex-start' }}>
                           <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setViewGym(g.id); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Eye size={12} />View Dashboard</button>
                           <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setConfigModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Settings size={12} />Config</button>
+                          <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setRatingInput(g.haiilRating || 0); setRateModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Star size={12} />Rate</button>
                           <button className="btn-secondary" style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4, color: '#EF4444' }}><Power size={12} />Suspend</button>
                         </div>
                       </div>
@@ -442,12 +476,15 @@ const GymOS = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [stats, setStats] = useState(null);
 
-  React.useEffect(() => {
-    // Fetch stats from real backend endpoint
-    fetch('http://localhost:4000/admin/gym-os-stats')
+  const fetchData = () => {
+    fetch(`${import.meta.env.VITE_API_URL}/admin/gym-os-stats`)
       .then(res => res.json())
       .then(data => setStats(data))
       .catch(console.error);
+  };
+
+  React.useEffect(() => {
+    fetchData();
   }, []);
 
   if (!stats) return <div className="page-loading"><div className="spinner"></div></div>;
@@ -468,7 +505,7 @@ const GymOS = () => {
       </div>
 
       {activeTab === 'overview' && <OverviewTab stats={stats} />}
-      {activeTab === 'tenants' && <TenantsTab gymTenants={stats.lists.gymTenants} />}
+      {activeTab === 'tenants' && <TenantsTab gymTenants={stats.lists.gymTenants} refreshStats={fetchData} />}
       {activeTab === 'members' && <MembersTab gymAdmins={stats.lists.gymAdmins} />}
       {activeTab === 'payments' && <PaymentsTab paymentsData={stats.lists.payments} stats={stats.payments} gymTenants={stats.lists.gymTenants} />}
       {activeTab === 'equipment' && <EquipmentTab equipmentData={stats.lists.equipment} gymTenants={stats.lists.gymTenants} />}
@@ -479,3 +516,4 @@ const GymOS = () => {
 };
 
 export default GymOS;
+

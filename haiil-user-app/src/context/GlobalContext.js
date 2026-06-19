@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Colors as StaticColors } from '../theme';
+import i18n from '../i18n';
 
 const GlobalContext = createContext({});
 
@@ -56,6 +57,7 @@ export const GlobalProvider = ({ children }) => {
   const toggleAmharic = async (value) => {
     setIsAmharic(value);
     await AsyncStorage.setItem('@settings_amharic', String(value));
+    i18n.changeLanguage(value ? 'am' : 'en');
   };
 
   const toggleMute = async (value) => {

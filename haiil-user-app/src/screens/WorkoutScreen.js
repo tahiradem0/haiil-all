@@ -9,13 +9,15 @@ import { useNotification } from '../components/NotificationProvider';
 import { MuscleMap } from '../components/MuscleMap';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
+import { useTranslation } from 'react-i18next';
 
-const API_KEY = '6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa';
+const API_KEY = process.env.EXPO_PUBLIC_RAPID_API_KEY || '';
 const API_HOST = 'exercisedb.p.rapidapi.com';
 
 // ── Adaptive Rest Timer ──────────────────────────────────────────────────
 const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const adapted = intensity === 'hard' ? baseSeconds + 30 : intensity === 'easy' ? Math.max(30, baseSeconds - 15) : baseSeconds;
@@ -49,15 +51,15 @@ const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
 
   return (
     <View style={st.restWrap}>
-      <Text style={st.restHeading}>Rest Time</Text>
+      <Text style={st.restHeading}>{t('workout.restTime')}</Text>
       <Text style={st.restAdapt}>{adaptLabel}</Text>
       <Animated.Text style={[st.restCount, { transform: [{ scale: bounce }] }]}>{remaining}</Animated.Text>
-      <Text style={st.restSecs}>seconds</Text>
+      <Text style={st.restSecs}>{t('workout.seconds')}</Text>
       <View style={st.restBar}>
         <Animated.View style={[st.restFill, { width: barW }]} />
       </View>
       <Pressable style={st.skipBtn} onPress={onComplete}>
-        <Text style={st.skipText}>Skip Rest →</Text>
+        <Text style={st.skipText}>{t('workout.skipRest')}</Text>
       </Pressable>
     </View>
   );
@@ -184,7 +186,7 @@ const ExerciseVisual = ({ exercise, active }) => {
       <View style={st.gifContainer}>
           <View style={st.gifLoading}>
             <ActivityIndicator size="small" color={colors.textMuted} />
-            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 8 }}>Downloading...</Text>
+            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 8 }}>{t('workout.downloading')}</Text>
           </View>
       </View>
      );
@@ -200,6 +202,7 @@ const ExerciseVisual = ({ exercise, active }) => {
 // ── Exercise Player ──────────────────────────────────────────────────────
 const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise, onAlternative, isLast }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const [phase, setPhase] = useState('countdown'); // countdown | active | resting | done
   const [countdown, setCountdown] = useState(5);
@@ -257,9 +260,9 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
       <View style={[st.playerContainer, { justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={{ fontSize: 72, marginBottom: Spacing.md }}>✅</Text>
         <Text style={st.doneTitle}>{exercise.name}</Text>
-        <Text style={st.doneSub}>All {totalSets} sets complete!</Text>
+        <Text style={st.doneSub}>{t('workout.allSetsComplete', { count: totalSets })}</Text>
         <HaiilButton
-          title={isLast ? 'Finish Workout 🎉' : 'Next Exercise →'}
+          title={isLast ? t('workout.finishWorkout') : t('workout.nextExercise')}
           onPress={onNextExercise}
           style={{ marginTop: Spacing.xxl, width: '100%' }}
         />
@@ -271,7 +274,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
     <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={st.playerContainer} showsVerticalScrollIndicator={false}>
       {/* Set Progress */}
       <View style={st.setProgress}>
-        <Text style={st.setLabel}>Set {setNum} / {totalSets}</Text>
+        <Text style={st.setLabel}>{t('workout.set')} {setNum} / {totalSets}</Text>
         <View style={st.setDots}>
           {Array.from({ length: totalSets }).map((_, i) => (
             <View key={i} style={[st.setDot, i < setNum && st.setDotFilled]} />
@@ -287,7 +290,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
 
       {/* Metrics */}
       <View style={st.metricsRow}>
-        {[['Reps', exercise.reps], ['Weight', exercise.weight], ['Rest', `${exercise.restSeconds}s`]].map(([k, v]) => (
+        {[[t('workout.reps'), exercise.reps], [t('workout.weight'), exercise.weight], [t('workout.rest'), `${exercise.restSeconds}s`]].map(([k, v]) => (
           <View key={k} style={st.metric}>
             <Text style={st.metricVal} numberOfLines={1} adjustsFontSizeToFit>{v}</Text>
             <Text style={st.metricKey}>{k}</Text>
@@ -299,7 +302,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
       {phase === 'countdown' && (
         <View style={{ alignItems: 'center', marginVertical: Spacing.md }}>
            <Text style={{ fontSize: 64, fontWeight: '900', color: colors.black, letterSpacing: -2, lineHeight: 70 }}>{countdown}</Text>
-           <Text style={{ fontSize: Typography.sm, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 4, fontWeight: '700' }}>Get Ready</Text>
+           <Text style={{ fontSize: Typography.sm, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 4, fontWeight: '700' }}>{t('workout.getReady')}</Text>
         </View>
       )}
       {phase === 'active' && (
@@ -311,7 +314,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
       {/* Alternatives */}
       {showAlts && exercise.alternatives.length > 0 && (
         <View style={st.altSheet}>
-          <Text style={st.altTitle}>Alternative Exercises</Text>
+          <Text style={st.altTitle}>{t('workout.alternatives')}</Text>
           {exercise.alternatives.map(a => (
             <Pressable key={a.id} style={st.altRow} onPress={() => { setShowAlts(false); onAlternative(a); }}>
               <ExerciseThumbnail exercise={a} size={48} />
@@ -320,7 +323,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
                 <Text style={st.altEquip}>{a.equipment}</Text>
               </View>
               <View style={{ backgroundColor: 'rgba(0,0,0,0.05)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full }}>
-                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.black, textTransform: 'uppercase' }}>Switch</Text>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.black, textTransform: 'uppercase' }}>{t('workout.switch')}</Text>
               </View>
             </Pressable>
           ))}
@@ -348,12 +351,12 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
             >
               <Feather name={countdownPaused ? 'play' : 'pause'} size={18} color={countdownPaused ? colors.white : colors.black} />
               <Text style={{ fontSize: Typography.md, fontWeight: '700', color: countdownPaused ? colors.white : colors.black }}>
-                {countdownPaused ? 'Resume' : 'Pause'}
+                {countdownPaused ? t('workout.resume') : t('workout.pause')}
               </Text>
             </Pressable>
           )}
           {phase === 'active' && (
-            <HaiilButton title="Finish Set ✓" onPress={finishSet} variant="secondary" />
+            <HaiilButton title={t('workout.finishSet')} onPress={finishSet} variant="secondary" />
           )}
         </View>
       </View>
@@ -364,6 +367,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
 // ── Exercise Details Modal ───────────────────────────────────────────────
 const ExerciseModal = ({ exercise, visible, onClose }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   if (!exercise) return null;
   return (
@@ -382,27 +386,27 @@ const ExerciseModal = ({ exercise, visible, onClose }) => {
             <View style={st.modalMetrics}>
               <View style={st.modalMetric}>
                 <Text style={st.modalMetricVal}>{exercise.sets}</Text>
-                <Text style={st.modalMetricKey}>Sets</Text>
+                <Text style={st.modalMetricKey}>{t('workout.sets')}</Text>
               </View>
               <View style={st.modalMetric}>
                 <Text style={st.modalMetricVal}>{exercise.reps}</Text>
-                <Text style={st.modalMetricKey}>Reps</Text>
+                <Text style={st.modalMetricKey}>{t('workout.reps')}</Text>
               </View>
               <View style={st.modalMetric}>
                 <Text style={st.modalMetricVal}>{exercise.restSeconds}s</Text>
-                <Text style={st.modalMetricKey}>Rest</Text>
+                <Text style={st.modalMetricKey}>{t('workout.rest')}</Text>
               </View>
             </View>
 
-            <Text style={st.modalSectionTitle}>How to Perform</Text>
+            <Text style={st.modalSectionTitle}>{t('workout.howToPerform')}</Text>
             <Text style={st.modalDesc}>{exercise.description}</Text>
 
-            <Text style={st.modalSectionTitle}>Target Muscle</Text>
+            <Text style={st.modalSectionTitle}>{t('workout.targetMuscle')}</Text>
             <Text style={st.modalDesc}>Used for developing strength and size in the {exercise.muscleGroup}.</Text>
 
             {exercise.alternatives && exercise.alternatives.length > 0 && (
               <>
-                <Text style={st.modalSectionTitle}>Recommendations & Alternatives</Text>
+                <Text style={st.modalSectionTitle}>{t('workout.recommendations')}</Text>
                 {exercise.alternatives.map((alt, i) => (
                   <View key={i} style={st.modalAltRow}>
                     <Text style={st.modalAltName}>{alt.name}</Text>
@@ -449,7 +453,7 @@ const AltExerciseButton = ({ onPress }) => {
         <Animated.View style={{ transform: [{ rotate: spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
           <Feather name="refresh-cw" size={14} color={colors.white} />
         </Animated.View>
-        <Text style={{ color: colors.white, fontSize: 10, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' }}>Alternative</Text>
+        <Text style={{ color: colors.white, fontSize: 10, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' }}>{t('common.alternative')}</Text>
       </Animated.View>
     </Pressable>
   );
@@ -459,6 +463,7 @@ const AltExerciseButton = ({ onPress }) => {
 // ── Animated Start Button ──────────────────────────────────────────────────
 const AnimatedStartButton = ({ onStart }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const arrowAnim = useRef(new Animated.Value(0)).current;
@@ -492,7 +497,7 @@ const AnimatedStartButton = ({ onStart }) => {
         onPressOut={handlePressOut}
         onPress={onStart}
       >
-        <Text style={{ color: colors.white, fontSize: 15, fontWeight: '900', letterSpacing: 2, textTransform: 'uppercase', marginRight: 8 }}>Begin Workout</Text>
+        <Text style={{ color: colors.white, fontSize: 15, fontWeight: '900', letterSpacing: 2, textTransform: 'uppercase', marginRight: 8 }}>{t('workout.beginWorkout')}</Text>
         <Animated.View style={{ transform: [{ translateX: arrowAnim }] }}>
           <Feather name="arrow-right" size={20} color={colors.white} />
         </Animated.View>
@@ -505,6 +510,7 @@ const AnimatedStartButton = ({ onStart }) => {
 // ── Workout Overview ─────────────────────────────────────────────────────
 const WorkoutOverview = ({ workout, onStart }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const [selectedEx, setSelectedEx] = useState(null);
   const opacity = useRef(new Animated.Value(0)).current;
@@ -594,6 +600,7 @@ export const WorkoutScreen = () => {
   const [mode, setMode] = useState('overview'); // overview | player | complete
   const [exIdx, setExIdx] = useState(0);
   const [setNum, setSetNum] = useState(1);
+
 
   const ex = workout.exercises[exIdx];
   const isLast = exIdx === workout.exercises.length - 1;

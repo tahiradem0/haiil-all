@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FontAwesome5 } from '@expo/vector-icons';
 import { Typography, Radius, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
-import { useTranslation } from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 if (Platform.OS === 'android') {
   if (UIManager.setLayoutAnimationEnabledExperimental) {
@@ -42,7 +42,7 @@ export const SettingsScreen = ({ navigation, onLogout }) => {
     isMuted, toggleMute, 
     colors 
   } = useGlobalContext();
-  const { t, isAmharic: isAm } = useTranslation();
+  const { t } = useTranslation();
 
   return (
     <SafeAreaView style={[st.screen, { backgroundColor: colors.bgSecondary }]}>

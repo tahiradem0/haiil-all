@@ -57,30 +57,44 @@ export default function GymDetail({ gym, navigate, Icons }) {
 
       {/* Content */}
       <div className="detail-content">
-        <div className="detail-header" style={{ position: 'relative' }}>
-          <img 
-            src={gym.logo} 
-            alt={`${gym.name} Logo`} 
-            style={{ 
-              position: 'absolute', right: 0, top: 0, width: 64, height: 64, 
-              borderRadius: '12px', objectFit: 'cover', border: '1px solid var(--border-color)',
-              background: 'white', padding: 2
-            }} 
-          />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, paddingRight: 80 }}>
-            <Icons.Star width={16} height={16} style={{ color: '#F59E0B' }} />
-            <span style={{ fontWeight: 700 }}>{gym.rating}</span>
-            <span style={{ color: 'var(--gray-400)', fontSize: 14 }}>({gym.reviews} reviews)</span>
+        <div className="detail-header">
+          {/* Gym Name + Logo row */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 8 }}>
+            <img 
+              src={gym.logo} 
+              alt={`${gym.name} Logo`} 
+              style={{ 
+                width: 52, height: 52, 
+                borderRadius: '12px', objectFit: 'cover', border: '1px solid var(--gray-100)',
+                background: 'white', padding: 2, flexShrink: 0
+              }} 
+            />
+            <div>
+              <h1 className="detail-name" style={{ marginBottom: 2 }}>{gym.name}</h1>
+            </div>
+          </div>
+
+          {/* Rating + Badge row */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+            {gym.rating > 0 && (
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: 5,
+                padding: '5px 12px', borderRadius: 'var(--radius-full)',
+                background: '#FEF3C7', color: '#92400E',
+                fontSize: 13, fontWeight: 700,
+              }}>
+                <Icons.Star width={14} height={14} style={{ color: '#F59E0B' }} />
+                {gym.rating.toFixed(1)} / 10
+              </span>
+            )}
             {gym.haiilIntegrated && (
               <span style={{
-                padding: '4px 10px', borderRadius: 'var(--radius-full)',
+                padding: '5px 12px', borderRadius: 'var(--radius-full)',
                 background: 'var(--purple-light)', color: 'var(--purple)',
-                fontSize: 11, fontWeight: 700, marginLeft: 8,
+                fontSize: 12, fontWeight: 700,
               }}>⚡ Haiil Integrated</span>
             )}
           </div>
-          <h1 className="detail-name">{gym.name}</h1>
-          <p className="detail-tagline">{gym.tagline}</p>
 
           <div className="detail-meta">
             <div className="detail-meta-item"><Icons.MapPin width={14} height={14} /> {gym.distance} away</div>
@@ -145,47 +159,27 @@ export default function GymDetail({ gym, navigate, Icons }) {
           ))}
         </div>
 
-        {/* Reviews Section */}
-        <div style={{ marginBottom: 40, borderTop: '1px solid var(--gray-100)', paddingTop: 40 }}>
-          <h2 className="detail-section-title">Member Reviews</h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24 }}>
-            <div style={{ fontSize: 48, fontWeight: 800, letterSpacing: -2 }}>{gym.rating}</div>
-            <div>
-              <div style={{ display: 'flex', color: '#F59E0B', marginBottom: 4 }}>
-                {[1,2,3,4,5].map(i => <Icons.Star key={i} width={18} height={18} />)}
-              </div>
-              <div style={{ fontSize: 14, color: 'var(--gray-400)', fontWeight: 500 }}>Based on {gym.reviews} reviews</div>
+        {/* Haiil Rating Section */}
+        <div style={{ marginBottom: 40, borderTop: '1px solid var(--gray-100)', paddingTop: 32 }}>
+          <div style={{ 
+            background: 'linear-gradient(135deg, #F5F3FF 0%, #EDE9FE 100%)', 
+            borderRadius: 'var(--radius)', padding: '24px 28px',
+            border: '1px solid #DDD6FE'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <Icons.Shield width={18} height={18} style={{ color: 'var(--purple)' }} />
+              <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--purple)' }}>Rated by Haiil</span>
             </div>
+            {gym.rating > 0 ? (
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                <span style={{ fontSize: 40, fontWeight: 800, color: '#1F2937', letterSpacing: -1 }}>{gym.rating.toFixed(1)}</span>
+                <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--gray-400)' }}>/ 10</span>
+              </div>
+            ) : (
+              <p style={{ fontSize: 14, color: 'var(--gray-500)', fontWeight: 500 }}>This gym has not been rated yet.</p>
+            )}
+            <p style={{ fontSize: 13, color: '#6B7280', marginTop: 8, lineHeight: 1.5 }}>Official quality rating by Haiil based on facility, equipment, and experience.</p>
           </div>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Mock Review 1 */}
-            <div style={{ background: 'var(--gray-50)', padding: 20, borderRadius: 'var(--radius-sm)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>Abebe K.</div>
-                <div style={{ color: 'var(--gray-400)', fontSize: 12 }}>2 days ago</div>
-              </div>
-              <div style={{ display: 'flex', color: '#F59E0B', marginBottom: 8 }}>
-                {[1,2,3,4,5].map(i => <Icons.Star key={i} width={12} height={12} />)}
-              </div>
-              <p style={{ fontSize: 14, color: 'var(--gray-600)', lineHeight: 1.5 }}>Amazing facility! The smart door integration makes getting in so easy, and the equipment is top notch.</p>
-            </div>
-            {/* Mock Review 2 */}
-            <div style={{ background: 'var(--gray-50)', padding: 20, borderRadius: 'var(--radius-sm)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>Sara T.</div>
-                <div style={{ color: 'var(--gray-400)', fontSize: 12 }}>1 week ago</div>
-              </div>
-              <div style={{ display: 'flex', color: '#F59E0B', marginBottom: 8 }}>
-                {[1,2,3,4].map(i => <Icons.Star key={i} width={12} height={12} />)}
-              </div>
-              <p style={{ fontSize: 14, color: 'var(--gray-600)', lineHeight: 1.5 }}>Great trainers and clean showers. Can get a bit crowded around 6 PM but otherwise perfect.</p>
-            </div>
-          </div>
-          
-          <button className="btn btn-outline" style={{ width: '100%', marginTop: 16, justifyContent: 'center', borderStyle: 'dashed' }}>
-            Write a Review
-          </button>
         </div>
 
         {/* Contact Section */}

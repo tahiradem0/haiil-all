@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
-  Animated, Modal, TextInput, Platform
+  Animated, Modal, TextInput, Platform, Image, Linking
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
@@ -11,10 +11,12 @@ import { FontAwesome5, Feather, Ionicons } from '@expo/vector-icons';
 import { MOCK_MEALS, MOCK_MARKETPLACE_ITEMS } from '../data/mockData';
 import { useNotification } from '../components/NotificationProvider';
 import { useDelivery } from '../components/DeliveryProvider';
+import { useTranslation } from 'react-i18next';
 
 // ── Daily Modal ────────────────────────────────────────────────────────────
 const DailyModal = ({ visible, onClose }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const [form, setForm] = useState({ budget: '', meals: '', sickness: [] });
@@ -40,19 +42,19 @@ const DailyModal = ({ visible, onClose }) => {
         <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 40, maxHeight: '90%' }]}>
           <Pressable>
             <View style={st.handle} />
-            <Text style={st.sheetTitle}>Daily Setup</Text>
+            <Text style={st.sheetTitle}>{t('nutrition.dailySetup')}</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
               
-              <Text style={st.editLabel}>Daily Budget</Text>
+              <Text style={st.editLabel}>{t('nutrition.dailyBudget')}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
-                {['Low', 'Medium', 'High'].map(opt => (
+                {['low', 'medium', 'high'].map(opt => (
                   <Pressable key={opt} style={[st.radio, form.budget === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, budget: opt }))}>
-                    <Text style={[st.radioText, form.budget === opt && st.radioTextActive]}>{opt}</Text>
+                    <Text style={[st.radioText, form.budget === opt && st.radioTextActive]}>{t(`nutrition.${opt}`)}</Text>
                   </Pressable>
                 ))}
               </View>
 
-              <Text style={st.editLabel}>Meals Today Override</Text>
+              <Text style={st.editLabel}>{t('nutrition.mealsOverride')}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
                 {['2', '3', '4', '5', '6'].map(opt => (
                   <Pressable key={opt} style={[st.radio, form.meals === opt && st.radioActive, { marginRight: Spacing.sm }]} onPress={() => setForm(f => ({ ...f, meals: opt }))}>
@@ -61,7 +63,7 @@ const DailyModal = ({ visible, onClose }) => {
                 ))}
               </ScrollView>
 
-              <Text style={st.editLabel}>Current Sickness (Optional)</Text>
+              <Text style={st.editLabel}>{t('nutrition.currentSickness')}</Text>
               <TextInput style={st.editInput} placeholder="Search..." value={search} onChangeText={setSearch} placeholderTextColor={colors.textMuted} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.xl }}>
                 {sicknessOptions.map(opt => {
@@ -74,7 +76,7 @@ const DailyModal = ({ visible, onClose }) => {
                 })}
               </View>
 
-              <HaiilButton title="Save Daily Setup" onPress={() => {
+              <HaiilButton title={t('nutrition.saveDailySetup')} onPress={() => {
                 showNotification('Daily Setup Saved', 'Your adjustments have been recorded.');
                 onClose();
               }} />
@@ -89,6 +91,7 @@ const DailyModal = ({ visible, onClose }) => {
 // ── Weekly Modal ───────────────────────────────────────────────────────────
 const WeeklyModal = ({ visible, onClose }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const [form, setForm] = useState({ hungry: '', portion: '', lowEnergy: '', discomfort: '' });
@@ -107,10 +110,10 @@ const WeeklyModal = ({ visible, onClose }) => {
         <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 40, maxHeight: '90%' }]}>
           <Pressable>
             <View style={st.handle} />
-            <Text style={st.sheetTitle}>Weekly Feedback</Text>
+            <Text style={st.sheetTitle}>{t('nutrition.weeklyReflection')}</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
               
-              <Text style={st.editLabel}>Hungry too fast between meals?</Text>
+              <Text style={st.editLabel}>{t('nutrition.wereYouHungry') || 'Were you often hungry?'}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
                 {['Yes', 'No'].map(opt => (
                   <Pressable key={opt} style={[st.radio, form.hungry === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, hungry: opt }))}>
@@ -119,7 +122,7 @@ const WeeklyModal = ({ visible, onClose }) => {
                 ))}
               </View>
 
-              <Text style={st.editLabel}>Portion Satisfaction</Text>
+              <Text style={st.editLabel}>{t('nutrition.portionSizes') || 'Portion Sizes'}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
                 {['Too Small', 'Perfect', 'Too Large'].map(opt => (
                   <Pressable key={opt} style={[st.radio, form.portion === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, portion: opt }))}>
@@ -128,7 +131,7 @@ const WeeklyModal = ({ visible, onClose }) => {
                 ))}
               </View>
 
-              <Text style={st.editLabel}>Low Energy?</Text>
+              <Text style={st.editLabel}>{t('nutrition.lowEnergy') || 'Any low energy periods?'}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
                 {['Yes', 'No'].map(opt => (
                   <Pressable key={opt} style={[st.radio, form.lowEnergy === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, lowEnergy: opt }))}>
@@ -137,7 +140,7 @@ const WeeklyModal = ({ visible, onClose }) => {
                 ))}
               </View>
 
-              <Text style={st.editLabel}>Stomach Discomfort / Bloating?</Text>
+              <Text style={st.editLabel}>{t('nutrition.discomfort') || 'Digestive discomfort?'}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.xl }}>
                 {['Yes', 'No'].map(opt => (
                   <Pressable key={opt} style={[st.radio, form.discomfort === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, discomfort: opt }))}>
@@ -146,7 +149,7 @@ const WeeklyModal = ({ visible, onClose }) => {
                 ))}
               </View>
 
-              <HaiilButton title="Submit Weekly Feedback" onPress={() => {
+              <HaiilButton title={t('nutrition.submitWeeklyFeedback') || 'Submit Weekly Feedback'} onPress={() => {
                 showNotification('Feedback Submitted', 'AI models updated successfully.');
                 onClose();
               }} />
@@ -161,6 +164,7 @@ const WeeklyModal = ({ visible, onClose }) => {
 // ── Food Detail Modal ─────────────────────────────────────────────────────
 const FoodModal = ({ food, meal, visible, onClose, onLike, onDislike, onOrder }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const slideY = useRef(new Animated.Value(400)).current;
 
@@ -183,30 +187,30 @@ const FoodModal = ({ food, meal, visible, onClose, onLike, onDislike, onOrder })
 
               {/* Macro grid */}
               <View style={st.macroGrid}>
-                {[['Calories', food.calories, 'kcal'], ['Protein', food.protein, 'g'], ['Carbs', food.carbs, 'g'], ['Fat', food.fat, 'g']].map(([k, v, u]) => (
+                {[[t('nutrition.calories') || 'Calories', food.calories, 'kcal'], [t('nutrition.protein') || 'Protein', food.protein, 'g'], [t('nutrition.carbs') || 'Carbs', food.carbs, 'g'], [t('nutrition.fat') || 'Fat', food.fat, 'g']].map(([k, v, u]) => (
                   <View key={k} style={st.macroCard}>
                     <Text style={st.macroVal}>{v}<Text style={st.macroUnit}>{u}</Text></Text>
                     <Text style={st.macroKey}>{k}</Text>
                   </View>
                 ))}
               </View>
-              <Text style={st.serving}>Serving size: {food.servingSize}</Text>
+              <Text style={st.serving}>{t('nutrition.servingSize') || 'Serving size:'} {food.servingSize}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{food.tags.map(t => <Tag key={t} label={t} />)}</View>
 
               <Divider />
-              <Text style={st.fbTitle}>How does this look?</Text>
+              <Text style={st.fbTitle}>{t('nutrition.howDoesItLook') || 'How does this look?'}</Text>
               <View style={st.fbRow}>
                 <Pressable style={[st.fbBtn, food.liked === true && st.fbLiked]} onPress={() => { onLike(food.id); onClose(); }}>
                   <Text style={st.fbIcon}>👍</Text>
-                  <Text style={st.fbLabel}>Love it</Text>
+                  <Text style={st.fbLabel}>{t('nutrition.loveIt') || 'Love it'}</Text>
                 </Pressable>
                 <Pressable style={[st.fbBtn, food.liked === false && st.fbDisliked]} onPress={() => { onDislike(food.id); onClose(); }}>
                   <Text style={st.fbIcon}>👎</Text>
-                  <Text style={st.fbLabel}>Not for me</Text>
+                  <Text style={st.fbLabel}>{t('nutrition.notForMe') || 'Not for me'}</Text>
                 </Pressable>
               </View>
               {food.deliverable && (
-                <HaiilButton title={`Order this Meal  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
+                <HaiilButton title={`${t('nutrition.orderMeal') || 'Order this Meal'}  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
               )}
             </View>
           </Pressable>
@@ -511,9 +515,11 @@ const DeliveryModal = ({ visible, items, periodName, onClose }) => {
 // ── NUTRITION SCREEN ──────────────────────────────────────────────────────
 export const NutritionScreen = ({ navigation }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const [meals, setMeals] = useState(MOCK_MEALS);
+  const [supplements, setSupplements] = useState([]);
   const [activePeriod, setActivePeriod] = useState('Breakfast');
   const [selectedFood, setSelectedFood] = useState(null);
   const [selectedMeal, setSelectedMeal] = useState(null);
@@ -528,7 +534,21 @@ export const NutritionScreen = ({ navigation }) => {
 
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: true }).start();
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: 500,
+      useNativeDriver: true
+    }).start();
+
+    // Fetch supplement products from marketplace API
+    fetch(`${process.env.EXPO_PUBLIC_API_URL}/market/products?category=Supplements&isB2BOnly=false`)
+      .then(res => res.json())
+      .then(data => {
+        // Handle potentially different property names or just filter if category param fails
+        const supps = data.filter(p => p.category && p.category.toLowerCase().includes('supplement'));
+        setSupplements(supps.length > 0 ? supps : data); // Fallback to all if category mismatch
+      })
+      .catch(err => console.log('Marketplace error in Nutrition:', err));
   }, []);
 
   const handleFoodPress = (food, meal) => { setSelectedFood(food); setSelectedMeal(meal); setFoodVisible(true); };
@@ -570,6 +590,7 @@ export const NutritionScreen = ({ navigation }) => {
 
   const activeMeal = meals.find(m => m.period === activePeriod);
 
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#F8F8FA' }}>
       <FoodModal food={selectedFood} meal={selectedMeal} visible={foodVisible} onClose={() => setFoodVisible(false)}
@@ -583,7 +604,7 @@ export const NutritionScreen = ({ navigation }) => {
 
         <View style={st.header}>
           <View>
-            <Text style={st.screenTitle}>Nutrition</Text>
+            <Text style={st.screenTitle}>{t('nutrition.title')}</Text>
             <Text style={st.screenSub}>{totals.cal} kcal consumed today</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
@@ -703,15 +724,54 @@ export const NutritionScreen = ({ navigation }) => {
         <View style={{ marginTop: Spacing.xl }}>
           <SectionHeader title="Haiil Store" action="See All" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.lg }}>
-            {MOCK_MARKETPLACE_ITEMS.map(item => (
-              <Pressable key={item.id} style={st.marketCard}>
-                <Text style={st.marketEmoji}>{item.emoji}</Text>
-                <Text style={st.marketName}>{item.name}</Text>
-                <Text style={st.marketCat}>{item.category}</Text>
-                <Text style={st.marketPrice}>{item.price} ETB</Text>
-                <View style={st.marketAdd}><Text style={st.marketAddText}>+</Text></View>
+            {supplements.length > 0 ? supplements.map(item => {
+              const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
+              return (
+              <Pressable key={item.id} style={[st.marketCard, { padding: 0, overflow: 'hidden', width: 170, backgroundColor: colors.white }]} onPress={() => {
+                const url = item.id ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop` : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
+                Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
+              }}>
+                {/* Top Image Section */}
+                <View style={{ width: '100%', height: 160, backgroundColor: '#F8F9FA', alignItems: 'center', justifyContent: 'center' }}>
+                  {imgUrl ? (
+                    <Image source={{ uri: imgUrl }} style={{ width: '85%', height: '85%', resizeMode: 'contain' }} />
+                  ) : (
+                    <Text style={{ fontSize: 40 }}>{item.emoji || '💊'}</Text>
+                  )}
+                  {/* Favorite Button */}
+                  <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'white', borderRadius: 20, padding: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }}>
+                    <Feather name="heart" size={16} color={colors.textSecondary} />
+                  </View>
+                </View>
+
+                {/* Content Section */}
+                <View style={{ padding: Spacing.md }}>
+                  <Text style={{ fontSize: Typography.xs, color: colors.textMuted, textTransform: 'uppercase', fontWeight: Typography.bold, letterSpacing: 0.5, marginBottom: 4 }}>
+                    {item.category || 'Supplements'}
+                  </Text>
+                  <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black, marginBottom: 6, lineHeight: 18 }} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md }}>
+                    <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ 4.8</Text>
+                    <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · 120 sold</Text>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                      <Text style={{ fontSize: Typography.base, fontWeight: Typography.black_w, color: colors.black }}>{item.price ? item.price.toLocaleString() : '0'}</Text>
+                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginLeft: 2, fontWeight: Typography.semiBold }}>ETB</Text>
+                    </View>
+                    <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
+                      <Feather name="shopping-cart" size={14} color={colors.white} />
+                    </View>
+                  </View>
+                </View>
               </Pressable>
-            ))}
+            )}) : (
+              <Text style={{ color: colors.textMuted, fontSize: Typography.sm, marginTop: Spacing.sm }}>Loading supplements...</Text>
+            )}
           </ScrollView>
         </View>
 

@@ -6,7 +6,7 @@ const cors = require('cors');
 
 const proxies = {
   admin: {
-    port: 4001,
+    port: process.env.ADMIN_PROXY_PORT || 4001,
     routes: {
       '/general-admin': { target: 'http://localhost:3001', changeOrigin: true },
       '/nutrition-admin': { target: 'http://localhost:3002', changeOrigin: true },
@@ -14,7 +14,7 @@ const proxies = {
     }
   },
   public: {
-    port: 4002,
+    port: process.env.PUBLIC_PROXY_PORT || 4002,
     routes: {
       '/marketplace': { target: 'http://localhost:3004', changeOrigin: true },
       '/gym-os': { target: 'http://localhost:3005', changeOrigin: true },

@@ -15,19 +15,38 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Payment from './pages/Payment';
 import PaymentSuccess from './pages/PaymentSuccess';
+import SubscriptionExpired from './pages/SubscriptionExpired';
 import { useGym } from './context/GymContext';
 import './index.css';
 
 const AuthGuard = ({ children }) => {
-  const { isAuthenticated, hasPaid } = useGym();
+  const { isAuthenticated, hasPaid, gymProfile } = useGym();
   const location = useLocation();
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
   
-  if (!hasPaid && location.pathname !== '/payment' && location.pathname !== '/payment-success') {
+  // Allow access to payment pages regardless of subscription status
+  const paymentPaths = ['/payment', '/payment-success', '/subscription-expired'];
+  if (paymentPaths.includes(location.pathname)) {
+    return children;
+  }
+
+  // First-time signup: hasn't paid at all yet
+  if (!hasPaid) {
     return <Navigate to="/payment" replace />;
+  }
+
+  // Only check subscription expiry AFTER the real backend data has loaded
+  // (gymProfile.name is 'Loading...' until fetchGymCapacity returns)
+  const backendLoaded = gymProfile?.name && gymProfile.name !== 'Loading...';
+  if (backendLoaded && gymProfile?.haiilPlan?.nextPayment) {
+    const dueDate = new Date(gymProfile.haiilPlan.nextPayment);
+    const now = new Date();
+    if (now > dueDate) {
+      return <Navigate to="/subscription-expired" replace />;
+    }
   }
 
   return children;
@@ -62,6 +81,7 @@ function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/payment" element={<AuthGuard><Payment /></AuthGuard>} />
         <Route path="/payment-success" element={<AuthGuard><PaymentSuccess /></AuthGuard>} />
+        <Route path="/subscription-expired" element={<AuthGuard><SubscriptionExpired /></AuthGuard>} />
         
         <Route path="/" element={<AuthGuard><Layout /></AuthGuard>}>
           <Route index element={<Dashboard />} />
@@ -80,3 +100,4 @@ function App() {
 }
 
 export default App;
+

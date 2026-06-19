@@ -21,6 +21,11 @@ export declare class MembersService {
     setPin(contact: string, pin: string): Promise<{
         message: string;
     }>;
+    verifyPin(contact: string, pin: string): Promise<{
+        message: string;
+        memberId: string;
+        appUserId: string;
+    }>;
     getMembersByGym(gymId: string): Promise<{
         id: string;
         name: string;
@@ -86,6 +91,18 @@ export declare class MembersService {
         additionalEmails: string[];
         latitude: number | null;
         longitude: number | null;
+        invoices: {
+            id: string;
+            date: string;
+            amount: string;
+            status: string;
+        }[];
+        haiilPlan: {
+            tier: string;
+            price: number;
+            nextPayment: string;
+            features: string[];
+        };
     }>;
     updateGymProfile(gymId: string, gymName: string, phone: string, address: string, maxCapacity: number, openingTime: string, closingTime: string, logoUrl?: string, gallery?: string[], additionalPhones?: string[], additionalEmails?: string[], latitude?: number, longitude?: number): Promise<{
         id: string;
@@ -106,12 +123,12 @@ export declare class MembersService {
     getPlansByGym(gymId: string): Promise<{
         id: string;
         gymId: string;
-        name: string;
-        active: boolean;
-        createdAt: Date;
-        updatedAt: Date;
-        price: number;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        active: boolean;
+        price: number;
         duration: string;
         features: string[];
     }[]>;
@@ -124,12 +141,12 @@ export declare class MembersService {
     }): Promise<{
         id: string;
         gymId: string;
-        name: string;
-        active: boolean;
-        createdAt: Date;
-        updatedAt: Date;
-        price: number;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        active: boolean;
+        price: number;
         duration: string;
         features: string[];
     }>;
@@ -143,12 +160,12 @@ export declare class MembersService {
     }): Promise<{
         id: string;
         gymId: string;
-        name: string;
-        active: boolean;
-        createdAt: Date;
-        updatedAt: Date;
-        price: number;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        active: boolean;
+        price: number;
         duration: string;
         features: string[];
     }>;

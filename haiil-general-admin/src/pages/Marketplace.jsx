@@ -54,7 +54,7 @@ const Marketplace = () => {
 
   const fetchAnalytics = async () => {
     try {
-      const res = await fetch('http://localhost:4000/market/admin/analytics');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/admin/analytics`);
       if (res.ok) {
         const data = await res.json();
         setAnalytics(data);
@@ -66,7 +66,7 @@ const Marketplace = () => {
 
   const fetchOrders = async () => {
     try {
-      const res = await fetch('http://localhost:4000/market/orders');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/orders`);
       if (res.ok) {
         const data = await res.json();
         setOrders(data);
@@ -78,7 +78,7 @@ const Marketplace = () => {
 
   const fetchProducts = async () => {
     try {
-      const res = await fetch('http://localhost:4000/market/products');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/products`);
       if (res.ok) {
         const data = await res.json();
         setProducts(data);
@@ -107,8 +107,8 @@ const Marketplace = () => {
     
     try {
       const url = editingProductId 
-        ? `http://localhost:4000/market/admin/products/${editingProductId}` 
-        : 'http://localhost:4000/market/admin/products';
+        ? `${import.meta.env.VITE_API_URL}/market/admin/products/${editingProductId}` 
+        : `${import.meta.env.VITE_API_URL}/market/admin/products`;
       const method = editingProductId ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -162,7 +162,7 @@ const Marketplace = () => {
   const handleDeleteProduct = async (id, name) => {
     if (!window.confirm(`Delete ${name}?`)) return;
     try {
-      await fetch(`http://localhost:4000/market/admin/products/${id}`, { method: 'DELETE' });
+      await fetch(`${import.meta.env.VITE_API_URL}/market/admin/products/${id}`, { method: 'DELETE' });
       fetchProducts();
     } catch (err) {
       console.error(err);
@@ -171,7 +171,7 @@ const Marketplace = () => {
 
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
-      const res = await fetch(`http://localhost:4000/market/admin/orders/${orderId}/status`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/admin/orders/${orderId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })
@@ -471,3 +471,4 @@ const Marketplace = () => {
 }
 
 export default Marketplace;
+

@@ -54,7 +54,7 @@ export default function HomePage({ navigate, gyms, products, favorites, toggleFa
                   <div>
                     <div className="gym-card-name">{gym.name}</div>
                     <div className="gym-card-badge">
-                      <Icons.Star width={12} height={12} style={{ color: '#F59E0B' }} /> {gym.rating} · {gym.reviews} reviews
+                      <Icons.Star width={12} height={12} style={{ color: '#F59E0B' }} /> {gym.rating ? gym.rating.toFixed(1) : '0.0'} / 10 · Rated by Haiil
                     </div>
                   </div>
                 </div>

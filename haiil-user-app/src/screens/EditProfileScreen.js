@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Typography, Radius, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
 import { useNotification } from '../components/NotificationProvider';
+import { useTranslation } from 'react-i18next';
 
 // ── Deterministic color from name ───────────────────────────────────────────
 const AVATAR_COLORS = [
@@ -61,6 +62,7 @@ const ProfileField = ({ label, value, onChangeText, icon, editable = true, keybo
 // ── EDIT PROFILE SCREEN ─────────────────────────────────────────────────────
 export const EditProfileScreen = ({ navigation, route }) => {
   const { colors, userContact } = useGlobalContext();
+  const { t } = useTranslation();
   const { showNotification } = useNotification();
   const initialUser = route?.params?.user || {};
 
@@ -121,7 +123,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
 
     try {
       const contact = userContact || phone;
-      const res = await fetch(`http://localhost:4000/members/mobile-profile/${encodeURIComponent(contact)}`, {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(contact)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email }),
@@ -153,7 +155,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
         <Pressable onPress={() => navigation.goBack()} style={[st.backBtn, { backgroundColor: colors.white, borderColor: colors.border }]}>
           <FontAwesome5 name="arrow-left" size={16} color={colors.black} />
         </Pressable>
-        <Text style={[st.headerTitle, { color: colors.black }]}>Edit Profile</Text>
+        <Text style={[st.headerTitle, { color: colors.black }]}>{t('editProfile.title')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -178,7 +180,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
               </View>
             </Animated.View>
           </Pressable>
-          <Text style={[st.tapToChange, { color: colors.textMuted }]}>Tap to change photo</Text>
+          <Text style={[st.tapToChange, { color: colors.textMuted }]}>{t('editProfile.tapToChange')}</Text>
         </Animated.View>
 
         {/* Account Information Section */}
@@ -187,35 +189,35 @@ export const EditProfileScreen = ({ navigation, route }) => {
             <View style={[st.sectionIcon, { backgroundColor: colors.bgTertiary }]}>
               <FontAwesome5 name="user-edit" size={14} color={colors.black} />
             </View>
-            <Text style={[st.sectionTitle, { color: colors.black }]}>Account Information</Text>
+            <Text style={[st.sectionTitle, { color: colors.black }]}>{t('editProfile.accountInfo')}</Text>
           </View>
 
           <View style={[st.sectionCard, { backgroundColor: colors.white, borderColor: colors.border }]}>
             <ProfileField
-              label="FULL NAME"
+              label={t('editProfile.fullName')}
               value={name}
               onChangeText={setName}
               icon="user"
               colors={colors}
-              placeholder="Enter your full name"
+              placeholder={t('editProfile.enterName')}
             />
 
             <View style={[st.fieldDivider, { backgroundColor: colors.border }]} />
 
             <ProfileField
-              label="EMAIL ADDRESS"
+              label={t('editProfile.emailAddress')}
               value={email}
               onChangeText={setEmail}
               icon="envelope"
               keyboardType="email-address"
               colors={colors}
-              placeholder="Enter your email"
+              placeholder={t('editProfile.enterEmail')}
             />
 
             <View style={[st.fieldDivider, { backgroundColor: colors.border }]} />
 
             <ProfileField
-              label="PHONE NUMBER"
+              label={t('editProfile.phoneNumber')}
               value={phone}
               icon="phone-alt"
               editable={false}
@@ -228,7 +230,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
         <View style={[st.infoNote, { backgroundColor: colors.bgTertiary, borderColor: colors.border }]}>
           <Ionicons name="information-circle-outline" size={18} color={colors.textMuted} />
           <Text style={[st.infoNoteText, { color: colors.textMuted }]}>
-            Phone number is linked to your account and cannot be changed here. Contact support if you need to update it.
+            {t('editProfile.phoneNote')}
           </Text>
         </View>
 
@@ -251,7 +253,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
             <View style={st.saveBtnContent}>
               <Feather name="check" size={18} color={hasChanges ? '#FFFFFF' : colors.textMuted} />
               <Text style={[st.saveBtnText, { color: hasChanges ? '#FFFFFF' : colors.textMuted }]}>
-                Save Changes
+                {t('common.saveChanges')}
               </Text>
             </View>
           )}
@@ -259,7 +261,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
 
         {/* Cancel */}
         <Pressable onPress={() => navigation.goBack()} style={st.cancelBtn}>
-          <Text style={[st.cancelBtnText, { color: colors.textSecondary }]}>Cancel</Text>
+          <Text style={[st.cancelBtnText, { color: colors.textSecondary }]}>{t('common.cancel')}</Text>
         </Pressable>
       </Animated.ScrollView>
     </SafeAreaView>

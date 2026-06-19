@@ -10,7 +10,7 @@ export default function Orders() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const res = await fetch('http://localhost:4000/market/orders');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/orders`);
       if (res.ok) setOrders(await res.json());
     } catch (err) {
       console.error('Failed to fetch orders', err);
@@ -22,7 +22,7 @@ export default function Orders() {
   const toggleDelivered = async (order) => {
     const newStatus = order.status === 'Delivered' ? 'Pending' : 'Delivered';
     try {
-      await fetch(`http://localhost:4000/market/admin/orders/${order.id}/status`, {
+      await fetch(`${import.meta.env.VITE_API_URL}/market/admin/orders/${order.id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })

@@ -59,6 +59,7 @@ export class AdminService implements OnModuleInit {
         latitude: true,
         longitude: true,
         hasPaid: true,
+        haiilRating: true,
         plans: true,
         _count: {
           select: { members: true }
@@ -182,6 +183,7 @@ export class AdminService implements OnModuleInit {
     // ── TENANTS LIST ──
     const gymTenantsList = gymsWithBills.map(t => ({
       id: t.id.substring(0, 8),
+      originalId: t.id,
       name: t.gymName,
       location: t.address,
       plan: t.hasPaid ? 'Premium' : 'Basic',
@@ -191,7 +193,8 @@ export class AdminService implements OnModuleInit {
       admins: [t.email],
       uptime: 99.8,
       lastLogin: 'Active',
-      modules: ['Members', 'Payments', 'Equipment', 'Analytics']
+      modules: ['Members', 'Payments', 'Equipment', 'Analytics'],
+      haiilRating: t.haiilRating || 0
     }));
 
     // ── GYM ADMINS LIST ──
@@ -550,6 +553,13 @@ export class AdminService implements OnModuleInit {
     return this.prisma.equipmentRequest.update({
       where: { id },
       data: { status }
+    });
+  }
+
+  async rateGym(gymId: string, rating: number) {
+    return this.prisma.gymAdmin.update({
+      where: { id: gymId },
+      data: { haiilRating: rating }
     });
   }
 }

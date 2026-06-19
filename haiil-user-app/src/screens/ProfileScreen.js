@@ -15,8 +15,9 @@ import { useGlobalContext } from '../context/GlobalContext';
 import { useNavigation } from '@react-navigation/native';
 import { HaiilButton, HaiilCard, SectionHeader, Divider, SmoothCollapsible } from '../components/UIComponents';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
-import { MOCK_USER, MOCK_INVOICES } from '../data/mockData';
+import { MOCK_USER } from '../data/mockData';
 import { useNotification } from '../components/NotificationProvider';
+import { useTranslation } from 'react-i18next';
 
 // ── Deterministic avatar color from name ────────────────────────────────────
 const AVATAR_COLORS = [
@@ -46,6 +47,7 @@ const HeatMap = () => {
   const [monthIdx, setMonthIdx] = useState(new Date().getMonth());
   const [year, setYear] = useState(new Date().getFullYear());
   const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const { t } = useTranslation();
 
   useEffect(() => {
     const fetchAttendance = async () => {
@@ -55,7 +57,7 @@ const HeatMap = () => {
           currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
         }
         if (!currentContact) return;
-        const res = await fetch(`http://localhost:4000/members/attendance/${encodeURIComponent(currentContact)}`);
+        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/attendance/${encodeURIComponent(currentContact)}`);
         if (res.ok) {
           const data = await res.json();
           setAttendanceRecords(data.map(d => d.date)); // e.g., ["2026-05-31", ...]
@@ -84,7 +86,7 @@ const HeatMap = () => {
     <HaiilCard style={{ shadowOpacity: 0, elevation: 0, borderWidth: 1, borderColor: colors.border }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.lg }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5 }}>Gym Attendance</Text>
+          <Text style={{ fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5 }}>{t('profile.gymAttendance')}</Text>
           <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 }}>{new Date().getFullYear().toString()}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
@@ -100,8 +102,8 @@ const HeatMap = () => {
         ))}
       </View>
       <View style={st.heatLegend}>
-        <View style={st.heatLegendItem}><View style={[st.heatCell, st.heatOn, { width: 12, height: 12 }]} /><Text style={st.heatLegendText}>Attended</Text></View>
-        <View style={st.heatLegendItem}><View style={[st.heatCell, st.heatOff, { width: 12, height: 12 }]} /><Text style={st.heatLegendText}>Missed</Text></View>
+        <View style={st.heatLegendItem}><View style={[st.heatCell, st.heatOn, { width: 12, height: 12 }]} /><Text style={st.heatLegendText}>{t('profile.attended')}</Text></View>
+        <View style={st.heatLegendItem}><View style={[st.heatCell, st.heatOff, { width: 12, height: 12 }]} /><Text style={st.heatLegendText}>{t('profile.missed')}</Text></View>
       </View>
     </HaiilCard>
   );
@@ -110,6 +112,7 @@ const HeatMap = () => {
 // ── Biometrics Modal ─────────────────────────────────────────────────────────
 const BiometricsModal = ({ visible, user, onClose, onSave }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const [form, setForm] = useState({
@@ -134,17 +137,17 @@ const BiometricsModal = ({ visible, user, onClose, onSave }) => {
         <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 0, maxHeight: '85%' }]}>
           <View style={{ flex: 1, paddingBottom: 40 }}>
             <View style={st.handle} />
-            <Text style={[st.sheetTitle, { textAlign: 'center', marginBottom: Spacing.xl }]}>Update Biometrics</Text>
+            <Text style={[st.sheetTitle, { textAlign: 'center', marginBottom: Spacing.xl }]}>{t('profile.updateBiometrics')}</Text>
             
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 4 }}>
               
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                 {[
-                  { key: 'weight', label: 'Weight', suffix: 'kg', icon: 'weight' },
-                  { key: 'height', label: 'Height', suffix: 'cm', icon: 'ruler-vertical' },
-                  { key: 'waist', label: 'Waist', suffix: 'cm', icon: 'child' },
-                  { key: 'chest', label: 'Chest', suffix: 'cm', icon: 'heartbeat' },
-                  { key: 'bodyFat', label: 'Body Fat', suffix: '%', icon: 'percentage' },
+          { key: 'weight', label: t('profile.weightLabel'), suffix: 'kg', icon: 'weight' },
+                  { key: 'height', label: t('profile.heightLabel'), suffix: 'cm', icon: 'ruler-vertical' },
+                  { key: 'waist', label: t('profile.waistLabel'), suffix: 'cm', icon: 'child' },
+                  { key: 'chest', label: t('profile.chestLabel'), suffix: 'cm', icon: 'heartbeat' },
+                  { key: 'bodyFat', label: t('profile.bodyFatLabel'), suffix: '%', icon: 'percentage' },
                 ].map((f) => (
                   <View key={f.key} style={{ width: '48%', marginBottom: Spacing.lg }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
@@ -170,7 +173,7 @@ const BiometricsModal = ({ visible, user, onClose, onSave }) => {
               <View style={{ marginTop: Spacing.sm, marginBottom: Spacing.xl }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                   <FontAwesome5 name="bullseye" size={12} color={colors.textSecondary} />
-                  <Text style={{ fontSize: 11, fontWeight: '700', textTransform: 'uppercase', color: colors.textSecondary }}>Primary Goal</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', textTransform: 'uppercase', color: colors.textSecondary }}>{t('profile.primaryGoal')}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {['muscle_gain', 'fat_loss', 'endurance'].map((g) => {
@@ -202,11 +205,11 @@ const BiometricsModal = ({ visible, user, onClose, onSave }) => {
                   onClose();
                 }}
               >
-                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' }}>Save Biometrics</Text>
+                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#FFFFFF' }}>{t('profile.saveBiometrics')}</Text>
               </Pressable>
               
               <Pressable onPress={onClose} style={{ alignItems: 'center', marginTop: 16, paddingVertical: 8 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textMuted }}>Cancel</Text>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.textMuted }}>{t('common.cancel')}</Text>
               </Pressable>
 
             </ScrollView>
@@ -316,7 +319,7 @@ const PaymentModal = ({ visible, invoice, onClose, onConfirm }) => {
 
             {step === 'confirm' && (
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-                {[['Gym', invoice.gymName || MOCK_USER.gym.name], ['Period', invoice.month], ['Amount', `${invoice.amount} ETB`], ['Method', selected?.label]].map(([k, v]) => (
+                {[['Gym', invoice.gymName || user?.gym?.name], ['Period', invoice.month], ['Amount', `${invoice.amount} ETB`], ['Method', selected?.label]].map(([k, v]) => (
                   <View key={k} style={st.confirmRow}>
                     <Text style={st.confirmKey}>{k}</Text>
                     <Text style={[st.confirmVal, k === 'Amount' && { fontWeight: Typography.bold, fontSize: Typography.md }]}>{v}</Text>
@@ -338,7 +341,7 @@ const PaymentModal = ({ visible, invoice, onClose, onConfirm }) => {
                 <Text style={{ fontSize: 72, marginBottom: Spacing.md }}>✅</Text>
                 <Text style={st.sheetTitle}>Payment Complete</Text>
                 <Text style={st.doneSub}>Payment of {invoice.amount} ETB processed successfully.</Text>
-                <Text style={st.doneEmail}>Receipt sent to {MOCK_USER.email}</Text>
+                <Text style={st.doneEmail}>Receipt sent to {user?.email}</Text>
                 <HaiilButton title="Close" onPress={onClose} style={{ marginTop: Spacing.xl }} />
               </View>
             )}
@@ -503,6 +506,7 @@ const BirthdayModal = ({ visible, userAge, onClose, onSave }) => {
 // ── PROFILE SCREEN ─────────────────────────────────────────────────────────
 export const ProfileScreen = ({ onLogout }) => {
   const { colors, userContact } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const navigation = useNavigation();
   const { showNotification } = useNotification();
@@ -538,7 +542,7 @@ export const ProfileScreen = ({ onLogout }) => {
         currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
       }
       if (!currentContact) return;
-      const res = await fetch(`http://localhost:4000/members/mobile-profile/${encodeURIComponent(currentContact)}`);
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
       if (res.ok) {
         const data = await res.json();
         setUser(data);
@@ -553,7 +557,7 @@ export const ProfileScreen = ({ onLogout }) => {
           const generatedColor = getAvatarColor(data.name);
           setUser(prev => ({ ...prev, personal: { ...prev.personal, avatarColor: generatedColor } }));
           // Save to backend quietly
-          fetch(`http://localhost:4000/members/avatar-color/${encodeURIComponent(currentContact)}`, {
+          fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/avatar-color/${encodeURIComponent(currentContact)}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ avatarColor: generatedColor }),
@@ -586,7 +590,7 @@ export const ProfileScreen = ({ onLogout }) => {
       }
       if (!currentContact) return;
 
-      const res = await fetch(`http://localhost:4000/members/birthday/${encodeURIComponent(currentContact)}`, {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/birthday/${encodeURIComponent(currentContact)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dateOfBirth: dobString }),
@@ -611,7 +615,7 @@ export const ProfileScreen = ({ onLogout }) => {
         currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
       }
       if (!currentContact) return;
-      const res = await fetch(`http://localhost:4000/members/bills/${encodeURIComponent(currentContact)}`);
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/bills/${encodeURIComponent(currentContact)}`);
       if (res.ok) {
         const data = await res.json();
         setRealBills(data);
@@ -638,7 +642,7 @@ export const ProfileScreen = ({ onLogout }) => {
         goal: form.goal,
       };
 
-      const res = await fetch(`http://localhost:4000/members/biometrics/${encodeURIComponent(currentContact)}`, {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/biometrics/${encodeURIComponent(currentContact)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -662,7 +666,7 @@ export const ProfileScreen = ({ onLogout }) => {
       }
       if (!currentContact) return;
 
-      const res = await fetch(`http://localhost:4000/members/schedule/${encodeURIComponent(currentContact)}`, {
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/schedule/${encodeURIComponent(currentContact)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
@@ -681,7 +685,7 @@ export const ProfileScreen = ({ onLogout }) => {
   const fetchRewardData = async (userId) => {
     if (!userId || userId === 'u_001') return;
     try {
-      const res = await fetch(`http://localhost:4000/admin/gamification/next-reward/${userId}`);
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/admin/gamification/next-reward/${userId}`);
       if (res.ok) {
         const data = await res.json();
         setRewardData(data);
@@ -736,7 +740,7 @@ export const ProfileScreen = ({ onLogout }) => {
       if (method === 'chapa') {
         try {
           const returnUrl = Platform.OS === 'web' ? window.location.href : 'haiiluserapp://';
-          const res = await fetch(`http://localhost:4000/members/bills/${invoice.id}/pay-chapa`, {
+          const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/bills/${invoice.id}/pay-chapa`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ returnUrl })
@@ -754,7 +758,7 @@ export const ProfileScreen = ({ onLogout }) => {
         }
       } else {
         try {
-          await fetch(`http://localhost:4000/members/bills/${invoice.id}/pay`, {
+          await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/bills/${invoice.id}/pay`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ appUserId: user.id })
@@ -792,8 +796,6 @@ export const ProfileScreen = ({ onLogout }) => {
 
   return (
     <>
-      <BiometricsModal visible={editVisible} user={user} onClose={() => setEditVisible(false)}
-        onSave={handleBiometricsSave} />
       <PaymentModal 
         visible={payVisible} 
         invoice={payInvoice} 
@@ -810,234 +812,211 @@ export const ProfileScreen = ({ onLogout }) => {
           setPlanVisible(false);
         }} 
       />
-      <BirthdayModal 
-        visible={birthdayVisible} 
-        userAge={user?.personal?.age || 21} 
-        onClose={handleBirthdayDismiss} 
-        onSave={handleBirthdaySave} 
-      />
 
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
-        <Animated.ScrollView style={[st.screen, { opacity }]}
-          contentContainerStyle={st.scroll} showsVerticalScrollIndicator={false}>
+        <>
+            <BirthdayModal 
+              visible={birthdayVisible} 
+              userAge={user?.personal?.age || 21} 
+              onClose={handleBirthdayDismiss} 
+              onSave={handleBirthdaySave} 
+            />
+            <BiometricsModal visible={editVisible} user={user} onClose={() => setEditVisible(false)} onSave={handleBiometricsSave} />
+            
+            <Animated.ScrollView style={[st.screen, { opacity }]}
+              contentContainerStyle={st.scroll} showsVerticalScrollIndicator={false}>
 
-          {/* Header */}
-          <Animated.View style={[st.profileHeader, { transform: [{ translateY: slideY }] }]}>
-            <View style={[st.avatar, { backgroundColor: user.personal?.avatarColor || getAvatarColor(user.name) }]}>
-              <Text style={st.avatarText}>{getInitials(user.name)}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={st.profileName}>{user.name}</Text>
-              <Text style={st.profileGym}>{user.gym.name}</Text>
-              <View style={[st.memberBadge, { backgroundColor: (user.personal?.avatarColor || colors.bgTertiary) + '20' }]}>
-                <Text style={[st.memberBadgeText, { color: user.personal?.avatarColor || colors.textSecondary }]}>{user.gym.membershipType}</Text>
-              </View>
-            </View>
-            <Pressable style={st.editBtn} onPress={() => navigation.navigate('EditProfile', { user })}>
-              <Text style={st.editBtnText}>Edit</Text>
-            </Pressable>
-          </Animated.View>
-
-          {/* Streak Reward Banner */}
-          {(() => {
-            const dynStreak = rewardData ? rewardData.currentStreak : (user.stats.streak || 0);
-            const dynDaysLeft = rewardData?.nextRule?.daysLeft ?? (30 - (dynStreak % 30));
-            const dynProgress = rewardData?.nextRule ? Math.min((dynStreak / rewardData.nextRule.targetDays) * 100, 100) : (dynStreak % 30) / 30 * 100;
-            const dynReward = rewardData?.nextRule?.reward || 'Special Reward';
-            const accentColor = user.personal?.avatarColor || '#FF5E5E';
-            const isCompleted = dynDaysLeft === 0;
-            return (
-              <HaiilCard style={{ backgroundColor: isCompleted ? '#064E3B' : colors.black, marginBottom: Spacing.xl, overflow: 'hidden' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs, fontWeight: Typography.bold, textTransform: 'uppercase', letterSpacing: 1 }}>Current Streak</Text>
-                    <Text style={{ color: colors.white, fontSize: Typography.xxxl, fontWeight: Typography.black_w }}>{dynStreak} Days</Text>
-                  </View>
-                  <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: (isCompleted ? '#10B981' : accentColor) + '25', alignItems: 'center', justifyContent: 'center' }}>
-                    <FontAwesome5 name={isCompleted ? 'trophy' : 'fire'} size={24} color={isCompleted ? '#10B981' : accentColor} />
+              {/* Header */}
+              <Animated.View style={[st.profileHeader, { transform: [{ translateY: slideY }] }]}>
+                <View style={[st.avatar, { backgroundColor: user.personal?.avatarColor || getAvatarColor(user.name) }]}>
+                  <Text style={st.avatarText}>{getInitials(user.name)}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.profileName}>{user.name}</Text>
+                  <Text style={st.profileGym}>{user.gym.name}</Text>
+                  <View style={[st.memberBadge, { backgroundColor: (user.personal?.avatarColor || colors.bgTertiary) + '20' }]}>
+                    <Text style={[st.memberBadgeText, { color: user.personal?.avatarColor || colors.textSecondary }]}>{user.gym.membershipType}</Text>
                   </View>
                 </View>
-                <View style={{ marginTop: Spacing.lg }}>
-                  {isCompleted ? (
-                    <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
-                      🎉 <Text style={{ color: '#10B981', fontWeight: Typography.bold }}>Congrats!</Text> We sent you <Text style={{ color: '#FFB703', fontWeight: Typography.bold }}>{dynReward}</Text> to your gym!
-                    </Text>
-                  ) : (
-                    <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
-                      {dynDaysLeft} days left to unlock <Text style={{ color: accentColor || '#FFB703', fontWeight: Typography.bold }}>{dynReward}</Text>!
-                    </Text>
-                  )}
-                  <View style={{ width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
-                    <Animated.View style={{ width: `${Math.min(dynProgress, 100)}%`, height: '100%', backgroundColor: isCompleted ? '#10B981' : (accentColor || '#FFB703'), borderRadius: Radius.full }} />
-                  </View>
+                <Pressable style={st.editBtn} onPress={() => navigation.navigate('EditProfile', { user })}>
+                  <Text style={st.editBtnText}>{t('common.edit')}</Text>
+                </Pressable>
+              </Animated.View>
+
+              {/* Streak Reward Banner */}
+              {(() => {
+                const dynStreak = rewardData ? rewardData.currentStreak : (user.stats.streak || 0);
+                const dynDaysLeft = rewardData?.nextRule?.daysLeft ?? (30 - (dynStreak % 30));
+                const dynProgress = rewardData?.nextRule ? Math.min((dynStreak / rewardData.nextRule.targetDays) * 100, 100) : (dynStreak % 30) / 30 * 100;
+                const dynReward = rewardData?.nextRule?.reward || 'Special Reward';
+                const accentColor = user.personal?.avatarColor || '#FF5E5E';
+                const isCompleted = dynDaysLeft === 0;
+                return (
+                  <HaiilCard style={{ backgroundColor: isCompleted ? '#064E3B' : colors.black, marginBottom: Spacing.xl, overflow: 'hidden' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: Typography.xs, fontWeight: Typography.bold, textTransform: 'uppercase', letterSpacing: 1 }}>{t('profile.currentStreak')}</Text>
+                        <Text style={{ color: colors.white, fontSize: Typography.xxxl, fontWeight: Typography.black_w }}>{dynStreak} {t('profile.days')}</Text>
+                      </View>
+                      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: (isCompleted ? '#10B981' : accentColor) + '25', alignItems: 'center', justifyContent: 'center' }}>
+                        <FontAwesome5 name={isCompleted ? 'trophy' : 'fire'} size={24} color={isCompleted ? '#10B981' : accentColor} />
+                      </View>
+                    </View>
+                    <View style={{ marginTop: Spacing.lg }}>
+                      {isCompleted ? (
+                        <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
+                          🎉 <Text style={{ color: '#10B981', fontWeight: Typography.bold }}>Congrats!</Text> We sent you <Text style={{ color: '#FFB703', fontWeight: Typography.bold }}>{dynReward}</Text> to your gym!
+                        </Text>
+                      ) : (
+                        <Text style={{ color: colors.white, fontSize: Typography.sm, marginBottom: 8, fontWeight: Typography.semiBold }}>
+                          {dynDaysLeft} days left to unlock <Text style={{ color: accentColor || '#FFB703', fontWeight: Typography.bold }}>{dynReward}</Text>!
+                        </Text>
+                      )}
+                      <View style={{ width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.full }}>
+                        <Animated.View style={{ width: `${Math.min(dynProgress, 100)}%`, height: '100%', backgroundColor: isCompleted ? '#10B981' : (accentColor || '#FFB703'), borderRadius: Radius.full }} />
+                      </View>
+                    </View>
+                  </HaiilCard>
+                );
+              })()}
+
+              {/* Stats & Analytics */}
+              <HaiilCard style={{ marginBottom: Spacing.xl, padding: 0, overflow: 'hidden', elevation: 0, shadowOpacity: 0, borderWidth: 1, borderColor: colors.border }}>
+                <View style={{ flexDirection: 'row', paddingVertical: Spacing.lg }}>
+                  {[
+                    [`${rewardData ? rewardData.currentStreak : user.stats.streak}d`, t('profile.streak')],
+                    [`${user.stats.totalWorkouts}`, t('profile.workouts')],
+                    [`${user.stats.attendance}%`, t('profile.attendance')],
+                  ].map(([v, k], i) => (
+                    <View key={k} style={{ flex: 1, alignItems: 'center', borderRightWidth: i < 2 ? 1 : 0, borderColor: colors.border }}>
+                      <Text style={{ fontSize: 22, fontWeight: '900', color: colors.black, letterSpacing: -1 }}>{v}</Text>
+                      <Text style={{ fontSize: 10, color: colors.textMuted, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, marginTop: 4 }}>{k}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <Pressable
+                  style={{ padding: Spacing.md, backgroundColor: colors.bgSecondary, borderTopWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
+                  onPress={() => navigation.navigate('Analytics')}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, textTransform: 'uppercase', letterSpacing: 1 }}>{t('profile.viewAnalytics')}</Text>
+                  <FontAwesome5 name="arrow-right" size={10} color={colors.black} />
+                </Pressable>
+              </HaiilCard>
+
+              {/* Formal Settings Group (Biometrics & Schedule) */}
+              <HaiilCard style={{ padding: 0, overflow: 'hidden', marginBottom: Spacing.xl, elevation: 0, shadowOpacity: 0, borderWidth: 1, borderColor: colors.border }}>
+
+                {/* Biometrics & Profile */}
+                <View style={{ borderBottomWidth: 1, borderColor: colors.border }}>
+                  <Pressable
+                    style={{ padding: Spacing.lg, flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}
+                    onPress={toggleBio}
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.04)', alignItems: 'center', justifyContent: 'center' }}>
+                      <FontAwesome5 name="fingerprint" size={18} color={colors.black} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>{t('profile.biometrics')}</Text>
+                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 }}>{t('profile.biometricsSub')}</Text>
+                    </View>
+                    <Animated.View style={{ transform: [{ rotate: spinBio }] }}>
+                      <FontAwesome5 name="chevron-down" size={16} color={colors.textMuted} />
+                    </Animated.View>
+                  </Pressable>
+
+                  <SmoothCollapsible expanded={bioExpanded}>
+                    <View style={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg }}>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
+                        {[
+                          ['Weight', `${user.stats.weight || '-'} kg`, 'weight'],
+                          ['Height', `${user.stats.height || '-'} cm`, 'ruler-vertical'],
+                          ['Waist', `${user.stats.waist || '-'} cm`, 'child'],
+                          ['Body Fat', `${user.stats.bodyFat || '-'} %`, 'percentage'],
+                          ['Chest', `${user.stats.chest || '-'} cm`, 'heartbeat'],
+                          ['Goal', user.stats.goal || '-', 'bullseye'],
+                        ].map(([k, v, iconName]) => (
+                          <View key={k} style={{ width: '48%', backgroundColor: colors.bgSecondary, padding: 12, borderRadius: Radius.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+                              <FontAwesome5 name={iconName} size={14} color={colors.black} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontSize: 10, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>{k}</Text>
+                              <Text style={{ fontSize: 14, fontWeight: Typography.bold, color: colors.black }} numberOfLines={1}>{v}</Text>
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                      <Pressable style={[st.editBtn, { alignSelf: 'center', marginTop: Spacing.lg, width: '100%', alignItems: 'center' }]} onPress={() => setEditVisible(true)}>
+                        <Text style={st.editBtnText}>{t('profile.updateBiometrics')}</Text>
+                      </Pressable>
+                    </View>
+                  </SmoothCollapsible>
+                </View>
+
+                {/* Weekly Schedule */}
+                <View>
+                  <Pressable
+                    style={{ padding: Spacing.lg, flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}
+                    onPress={toggleSchedule}
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.04)', alignItems: 'center', justifyContent: 'center' }}>
+                      <FontAwesome5 name="calendar-alt" size={18} color={colors.black} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>{t('profile.weeklySchedule')}</Text>
+                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 }}>{t('profile.weeklyScheduleSub')}</Text>
+                    </View>
+                    <Animated.View style={{ transform: [{ rotate: spinSchedule }] }}>
+                      <FontAwesome5 name="chevron-down" size={16} color={colors.textMuted} />
+                    </Animated.View>
+                  </Pressable>
+
+                  <SmoothCollapsible expanded={scheduleExpanded}>
+                    <View style={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg }}>
+                      <Pressable style={[st.editBtn, { alignSelf: 'flex-start', marginBottom: Spacing.md }]} onPress={() => setPlanVisible(true)}>
+                        <Text style={st.editBtnText}>{t('profile.editSchedule')}</Text>
+                      </Pressable>
+                      <View style={{ backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.md }}>
+                        {Object.entries(weeklyPlan).map(([day, parts], i) => (
+                          <View key={day} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm, borderBottomWidth: i === 6 ? 0 : 1, borderColor: colors.border }}>
+                            <Text style={{ fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary }}>{day.substring(0, 3)}</Text>
+                            <Text style={{ fontSize: Typography.sm, color: colors.black }}>{parts.join(', ')}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  </SmoothCollapsible>
                 </View>
               </HaiilCard>
-            );
-          })()}
 
-          {/* Stats & Analytics */}
-          <HaiilCard style={{ marginBottom: Spacing.xl, padding: 0, overflow: 'hidden', elevation: 0, shadowOpacity: 0, borderWidth: 1, borderColor: colors.border }}>
-            <View style={{ flexDirection: 'row', paddingVertical: Spacing.lg }}>
-              {[
-                [`${rewardData ? rewardData.currentStreak : user.stats.streak}d`, 'Streak'],
-                [`${user.stats.totalWorkouts}`, 'Workouts'],
-                [`${user.stats.attendance}%`, 'Attendance'],
-              ].map(([v, k], i) => (
-                <View key={k} style={{ flex: 1, alignItems: 'center', borderRightWidth: i < 2 ? 1 : 0, borderColor: colors.border }}>
-                  <Text style={{ fontSize: 22, fontWeight: '900', color: colors.black, letterSpacing: -1 }}>{v}</Text>
-                  <Text style={{ fontSize: 10, color: colors.textMuted, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, marginTop: 4 }}>{k}</Text>
-                </View>
-              ))}
-            </View>
+              {/* Attendance Heatmap */}
+              <HeatMap />
 
-            <Pressable
-              style={{ padding: Spacing.md, backgroundColor: colors.bgSecondary, borderTopWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
-              onPress={() => navigation.navigate('Analytics')}
-            >
-              <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, textTransform: 'uppercase', letterSpacing: 1 }}>View Analytics</Text>
-              <FontAwesome5 name="arrow-right" size={10} color={colors.black} />
-            </Pressable>
-          </HaiilCard>
-
-          {/* Formal Settings Group (Biometrics & Schedule) */}
-          <HaiilCard style={{ padding: 0, overflow: 'hidden', marginBottom: Spacing.xl, elevation: 0, shadowOpacity: 0, borderWidth: 1, borderColor: colors.border }}>
-
-            {/* Biometrics & Profile */}
-            <View style={{ borderBottomWidth: 1, borderColor: colors.border }}>
-              <Pressable
-                style={{ padding: Spacing.lg, flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}
-                onPress={toggleBio}
-              >
-                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.04)', alignItems: 'center', justifyContent: 'center' }}>
-                  <FontAwesome5 name="fingerprint" size={18} color={colors.black} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>Biometrics & Profile</Text>
-                  <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 }}>Used for AI workout generation</Text>
-                </View>
-                <Animated.View style={{ transform: [{ rotate: spinBio }] }}>
-                  <FontAwesome5 name="chevron-down" size={16} color={colors.textMuted} />
-                </Animated.View>
-              </Pressable>
-
-              <SmoothCollapsible expanded={bioExpanded}>
-                <View style={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg }}>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
-                    {[
-                      ['Weight', `${user.stats.weight || '-'} kg`, 'weight'],
-                      ['Height', `${user.stats.height || '-'} cm`, 'ruler-vertical'],
-                      ['Waist', `${user.stats.waist || '-'} cm`, 'child'],
-                      ['Body Fat', `${user.stats.bodyFat || '-'} %`, 'percentage'],
-                      ['Chest', `${user.stats.chest || '-'} cm`, 'heartbeat'],
-                      ['Goal', user.stats.goal || '-', 'bullseye'],
-                    ].map(([k, v, iconName]) => (
-                      <View key={k} style={{ width: '48%', backgroundColor: colors.bgSecondary, padding: 12, borderRadius: Radius.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
-                          <FontAwesome5 name={iconName} size={14} color={colors.black} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 10, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 }}>{k}</Text>
-                          <Text style={{ fontSize: 14, fontWeight: Typography.bold, color: colors.black }} numberOfLines={1}>{v}</Text>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                  <Pressable style={[st.editBtn, { alignSelf: 'center', marginTop: Spacing.lg, width: '100%', alignItems: 'center' }]} onPress={() => setEditVisible(true)}>
-                    <Text style={st.editBtnText}>Update Biometrics</Text>
-                  </Pressable>
-                </View>
-              </SmoothCollapsible>
-            </View>
-
-            {/* Weekly Schedule */}
-            <View>
-              <Pressable
-                style={{ padding: Spacing.lg, flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}
-                onPress={toggleSchedule}
-              >
-                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.04)', alignItems: 'center', justifyContent: 'center' }}>
-                  <FontAwesome5 name="calendar-alt" size={18} color={colors.black} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>Weekly Schedule</Text>
-                  <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 }}>Your planned training splits</Text>
-                </View>
-                <Animated.View style={{ transform: [{ rotate: spinSchedule }] }}>
-                  <FontAwesome5 name="chevron-down" size={16} color={colors.textMuted} />
-                </Animated.View>
-              </Pressable>
-
-              <SmoothCollapsible expanded={scheduleExpanded}>
-                <View style={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg }}>
-                  <Pressable style={[st.editBtn, { alignSelf: 'flex-start', marginBottom: Spacing.md }]} onPress={() => setPlanVisible(true)}>
-                    <Text style={st.editBtnText}>Edit Schedule</Text>
-                  </Pressable>
-                  <View style={{ backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.md }}>
-                    {Object.entries(weeklyPlan).map(([day, parts], i) => (
-                      <View key={day} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm, borderBottomWidth: i === 6 ? 0 : 1, borderColor: colors.border }}>
-                        <Text style={{ fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary }}>{day.substring(0, 3)}</Text>
-                        <Text style={{ fontSize: Typography.sm, color: colors.black }}>{parts.join(', ')}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              </SmoothCollapsible>
-            </View>
-          </HaiilCard>
-
-          {/* Attendance Heatmap */}
-          <HeatMap />
-
-          {/* Membership Card (dark) */}
-          <View style={st.memberCard}>
-            <View style={st.memberCardTop}>
-              <View>
-                <Text style={st.memberCardLabel}>Membership</Text>
-                <Text style={st.memberCardGym}>{user.gym.name}</Text>
-                <Text style={st.memberCardType}>{user.gym.membershipType}</Text>
-              </View>
-              <View>
-                <Text style={st.memberCardSinceLabel}>Since</Text>
-                <Text style={st.memberCardSince}>{user.gym.memberSince}</Text>
-              </View>
-            </View>
-            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginVertical: Spacing.md }} />
-            <Text style={st.memberCardNext}>Next payment: {user.gym.nextPaymentDate}  ·  {user.gym.monthlyFee} ETB/mo</Text>
-          </View>
-
-          {/* Billing */}
-          <SectionHeader title="Billing" subtitle="Your invoices" />
-          <HaiilCard style={{ padding: 0, overflow: 'hidden' }}>
-
-            {/* Always show the first invoice */}
-            {combinedInvoices.slice(0, 1).map((inv, i) => (
-              <View key={inv.id} style={[{ padding: Spacing.lg, borderBottomWidth: showAllInvoices ? 1 : 0, borderColor: colors.border }, inv.status === 'Pending' ? { backgroundColor: 'rgba(245, 158, 11, 0.04)' } : {}]}>
-                <View style={st.invoiceRow}>
+              {/* Membership Card (dark) */}
+              <View style={st.memberCard}>
+                <View style={st.memberCardTop}>
                   <View>
-                    <Text style={st.invoiceMonth}>{inv.month}</Text>
-                    <Text style={st.invoiceDue}>{inv.status === 'Paid' ? `Paid ${inv.paidDate}` : `Due ${inv.dueDate}`}</Text>
+                    <Text style={st.memberCardLabel}>{t('profile.membership')}</Text>
+                    <Text style={st.memberCardGym}>{user.gym.name}</Text>
+                    <Text style={st.memberCardType}>{user.gym.membershipType}</Text>
                   </View>
-                  <View style={st.invoiceRight}>
-                    <Text style={st.invoiceAmt}>{inv.amount} ETB</Text>
-                    {inv.status === 'Pending'
-                      ? <Pressable style={st.payNowBtn} onPress={() => { setPayInvoice(inv); setPayVisible(true); }}>
-                        <Text style={st.payNowText}>Pay Now</Text>
-                      </Pressable>
-                      : <View style={st.paidBadge}><Text style={st.paidText}>✓ Paid</Text></View>
-                    }
+                  <View>
+                    <Text style={st.memberCardSinceLabel}>{t('profile.since')}</Text>
+                    <Text style={st.memberCardSince}>{user.gym.memberSince}</Text>
                   </View>
                 </View>
-                {inv.gymName && (
-                  <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Gym: {inv.gymName}</Text>
-                )}
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.15)', marginVertical: Spacing.md }} />
+                <Text style={st.memberCardNext}>{t('profile.nextPayment')}: {user.gym.nextPaymentDate}  ·  {user.gym.monthlyFee} ETB/mo</Text>
               </View>
-            ))}
 
-            {/* Smoothly expand the remaining invoices */}
-            <SmoothCollapsible expanded={showAllInvoices}>
-              <View>
-                {combinedInvoices.slice(1).map((inv, i) => (
-                  <View key={inv.id} style={[{ padding: Spacing.lg, borderBottomWidth: i === combinedInvoices.length - 2 ? 0 : 1, borderColor: colors.border }, inv.status === 'Pending' ? { backgroundColor: 'rgba(245, 158, 11, 0.04)' } : {}]}>
+              {/* Billing */}
+              <SectionHeader title={t('profile.billing')} subtitle={t('profile.yourInvoices')} />
+              <HaiilCard style={{ padding: 0, overflow: 'hidden' }}>
+
+                {/* Always show the first invoice */}
+                {combinedInvoices.slice(0, 1).map((inv, i) => (
+                  <View key={inv.id} style={[{ padding: Spacing.lg, borderBottomWidth: showAllInvoices ? 1 : 0, borderColor: colors.border }, inv.status === 'Pending' ? { backgroundColor: 'rgba(245, 158, 11, 0.04)' } : {}]}>
                     <View style={st.invoiceRow}>
                       <View>
                         <Text style={st.invoiceMonth}>{inv.month}</Text>
@@ -1058,28 +1037,56 @@ export const ProfileScreen = ({ onLogout }) => {
                     )}
                   </View>
                 ))}
-              </View>
-            </SmoothCollapsible>
 
-            {combinedInvoices.length > 1 && (
-              <Pressable
-                style={{ padding: Spacing.md, backgroundColor: colors.bgSecondary, borderTopWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
-                onPress={() => setShowAllInvoices(!showAllInvoices)}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, textTransform: 'uppercase', letterSpacing: 1 }}>{showAllInvoices ? 'Show Less' : 'See All Invoices'}</Text>
-                <FontAwesome5 name={showAllInvoices ? 'chevron-up' : 'chevron-down'} size={10} color={colors.black} />
-              </Pressable>
-            )}
-          </HaiilCard>
+                {/* Smoothly expand the remaining invoices */}
+                <SmoothCollapsible expanded={showAllInvoices}>
+                  <View>
+                    {combinedInvoices.slice(1).map((inv, i) => (
+                      <View key={inv.id} style={[{ padding: Spacing.lg, borderBottomWidth: i === combinedInvoices.length - 2 ? 0 : 1, borderColor: colors.border }, inv.status === 'Pending' ? { backgroundColor: 'rgba(245, 158, 11, 0.04)' } : {}]}>
+                        <View style={st.invoiceRow}>
+                          <View>
+                            <Text style={st.invoiceMonth}>{inv.month}</Text>
+                            <Text style={st.invoiceDue}>{inv.status === 'Paid' ? `Paid ${inv.paidDate}` : `Due ${inv.dueDate}`}</Text>
+                          </View>
+                          <View style={st.invoiceRight}>
+                            <Text style={st.invoiceAmt}>{inv.amount} ETB</Text>
+                            {inv.status === 'Pending'
+                              ? <Pressable style={st.payNowBtn} onPress={() => { setPayInvoice(inv); setPayVisible(true); }}>
+                                <Text style={st.payNowText}>Pay Now</Text>
+                              </Pressable>
+                              : <View style={st.paidBadge}><Text style={st.paidText}>✓ Paid</Text></View>
+                            }
+                          </View>
+                        </View>
+                        {inv.gymName && (
+                          <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>Gym: {inv.gymName}</Text>
+                        )}
+                      </View>
+                    ))}
+                  </View>
+                </SmoothCollapsible>
 
-          {/* Settings */}
-          <HaiilButton
-            title="Settings & Preferences"
-            variant="outline"
-            onPress={() => navigation.navigate('Settings')}
-            style={{ marginBottom: Spacing.xxl }}
-          />
-        </Animated.ScrollView>
+                {combinedInvoices.length > 1 && (
+                  <Pressable
+                    style={{ padding: Spacing.md, backgroundColor: colors.bgSecondary, borderTopWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
+                    onPress={() => setShowAllInvoices(!showAllInvoices)}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, textTransform: 'uppercase', letterSpacing: 1 }}>{showAllInvoices ? t('profile.showLess') : t('profile.seeAllInvoices')}</Text>
+                    <FontAwesome5 name={showAllInvoices ? 'chevron-up' : 'chevron-down'} size={10} color={colors.black} />
+                  </Pressable>
+                )}
+              </HaiilCard>
+
+              {/* Settings */}
+              <HaiilButton
+                title={t('settings.settingsPreferences')}
+                variant="outline"
+                onPress={() => navigation.navigate('Settings')}
+                style={{ marginBottom: Spacing.xxl }}
+              />
+              <View style={{ height: Spacing.xl }} />
+            </Animated.ScrollView>
+          </>
       </SafeAreaView>
     </>
   );

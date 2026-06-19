@@ -70,6 +70,7 @@ let AdminService = AdminService_1 = class AdminService {
                 latitude: true,
                 longitude: true,
                 hasPaid: true,
+                haiilRating: true,
                 plans: true,
                 _count: {
                     select: { members: true }
@@ -168,6 +169,7 @@ let AdminService = AdminService_1 = class AdminService {
         }
         const gymTenantsList = gymsWithBills.map(t => ({
             id: t.id.substring(0, 8),
+            originalId: t.id,
             name: t.gymName,
             location: t.address,
             plan: t.hasPaid ? 'Premium' : 'Basic',
@@ -177,7 +179,8 @@ let AdminService = AdminService_1 = class AdminService {
             admins: [t.email],
             uptime: 99.8,
             lastLogin: 'Active',
-            modules: ['Members', 'Payments', 'Equipment', 'Analytics']
+            modules: ['Members', 'Payments', 'Equipment', 'Analytics'],
+            haiilRating: t.haiilRating || 0
         }));
         const gymAdminsList = await this.prisma.gymAdmin.findMany({
             select: { id: true, gymName: true, email: true, phone: true, hasPaid: true },
@@ -489,6 +492,12 @@ let AdminService = AdminService_1 = class AdminService {
         return this.prisma.equipmentRequest.update({
             where: { id },
             data: { status }
+        });
+    }
+    async rateGym(gymId, rating) {
+        return this.prisma.gymAdmin.update({
+            where: { id: gymId },
+            data: { haiilRating: rating }
         });
     }
 };

@@ -72,6 +72,14 @@ export class MembersController {
     return this.membersService.setPin(contact, pin);
   }
 
+  @Post('verify-pin')
+  async verifyPin(
+    @Body('contact') contact: string,
+    @Body('pin') pin: string,
+  ) {
+    return this.membersService.verifyPin(contact, pin);
+  }
+
   @Post('onboard')
   async saveOnboardingProfile(
     @Body('contact') contact: string,

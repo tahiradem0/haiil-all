@@ -105,18 +105,74 @@ let AuthService = class AuthService {
             }
         };
     }
-    async markPaid(adminId) {
+    async markPaid(adminId, tier, price) {
         const existing = await this.prisma.gymAdmin.findUnique({
             where: { id: adminId },
         });
         if (!existing) {
             throw new common_1.UnauthorizedException('Admin account not found. Please log out and sign in again.');
         }
+        const now = new Date();
+        const updateData = { hasPaid: true, subscriptionPaidAt: now };
+        if (tier)
+            updateData.subscriptionTier = tier;
+        if (price !== undefined)
+            updateData.subscriptionPrice = price;
         const admin = await this.prisma.gymAdmin.update({
             where: { id: adminId },
-            data: { hasPaid: true },
+            data: updateData,
+        });
+        await this.prisma.gymTransaction.create({
+            data: {
+                gymId: adminId,
+                amount: price || admin.subscriptionPrice || 0,
+                currency: 'USD',
+                type: 'subscription',
+                status: 'completed',
+            }
         });
         return { success: true, hasPaid: admin.hasPaid };
+    }
+    async verifyPayment(adminId, txRef, tier, price) {
+        const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
+        const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+        try {
+            const response = await fetch(CHAPA_URL, {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${CHAPA_KEY}`
+                }
+            });
+            const data = await response.json();
+            console.log('Chapa verification response for txRef', txRef, ':', JSON.stringify(data, null, 2));
+            if (data.status === 'success') {
+                const now = new Date();
+                const updateData = { hasPaid: true, subscriptionPaidAt: now };
+                if (tier)
+                    updateData.subscriptionTier = tier;
+                if (price !== undefined)
+                    updateData.subscriptionPrice = price;
+                const admin = await this.prisma.gymAdmin.update({
+                    where: { id: adminId },
+                    data: updateData,
+                });
+                await this.prisma.gymTransaction.create({
+                    data: {
+                        gymId: adminId,
+                        amount: price || admin.subscriptionPrice || 0,
+                        currency: 'ETB',
+                        type: 'subscription',
+                        status: 'completed',
+                    }
+                });
+                return { success: true, hasPaid: admin.hasPaid };
+            }
+            return { success: false, message: 'Payment verification failed' };
+        }
+        catch (error) {
+            console.error('Chapa verification error:', error);
+            return { success: false, message: 'Error communicating with payment gateway' };
+        }
     }
 };
 exports.AuthService = AuthService;

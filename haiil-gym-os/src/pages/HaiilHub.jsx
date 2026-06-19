@@ -10,7 +10,7 @@ const HaiilHub = () => {
   const [activeRules, setActiveRules] = React.useState([]);
 
   React.useEffect(() => {
-    fetch('http://localhost:4000/market/products')
+    fetch(`${import.meta.env.VITE_API_URL}/market/products`)
       .then(res => res.json())
       .then(data => {
         // Show B2B products and public products to gyms
@@ -18,7 +18,7 @@ const HaiilHub = () => {
       })
       .catch(err => console.error(err));
 
-    fetch('http://localhost:4000/admin/gamification/rules')
+    fetch(`${import.meta.env.VITE_API_URL}/admin/gamification/rules`)
       .then(res => res.json())
       .then(data => {
         // Filter rules that are active
@@ -243,7 +243,7 @@ const HaiilHub = () => {
                       </p>
                       <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => {
                         // Place mock order
-                        fetch('http://localhost:4000/market/checkout', {
+                        fetch(`${import.meta.env.VITE_API_URL}/market/checkout`, {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({ buyerType: 'Gym', buyerId: gymProfile.id, items: [{ productId: product.id, quantity: 1 }] })

@@ -56,6 +56,11 @@ export declare class MembersController {
     setPin(contact: string, pin: string): Promise<{
         message: string;
     }>;
+    verifyPin(contact: string, pin: string): Promise<{
+        message: string;
+        memberId: string;
+        appUserId: string;
+    }>;
     saveOnboardingProfile(contact: string, profile: any): Promise<{
         message: string;
         profile: {
@@ -125,6 +130,18 @@ export declare class MembersController {
         additionalEmails: string[];
         latitude: number | null;
         longitude: number | null;
+        invoices: {
+            id: string;
+            date: string;
+            amount: string;
+            status: string;
+        }[];
+        haiilPlan: {
+            tier: string;
+            price: number;
+            nextPayment: string;
+            features: string[];
+        };
     }>;
     updateGymProfile(gymId: string, gymName: string, phone: string, address: string, maxCapacity: number, openingTime: string, closingTime: string, logoUrl?: string, gallery?: string[], additionalPhones?: string[], additionalEmails?: string[], latitude?: number, longitude?: number): Promise<{
         id: string;
@@ -161,36 +178,36 @@ export declare class MembersController {
     getPlansByGym(gymId: string): Promise<{
         id: string;
         gymId: string;
-        name: string;
-        active: boolean;
-        createdAt: Date;
-        updatedAt: Date;
-        price: number;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        active: boolean;
+        price: number;
         duration: string;
         features: string[];
     }[]>;
     addPlan(gymId: string, name: string, price: number, currency?: string, duration?: string, features?: string[]): Promise<{
         id: string;
         gymId: string;
-        name: string;
-        active: boolean;
-        createdAt: Date;
-        updatedAt: Date;
-        price: number;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        active: boolean;
+        price: number;
         duration: string;
         features: string[];
     }>;
     updatePlan(planId: string, name?: string, price?: number, currency?: string, duration?: string, features?: string[], active?: boolean): Promise<{
         id: string;
         gymId: string;
-        name: string;
-        active: boolean;
-        createdAt: Date;
-        updatedAt: Date;
-        price: number;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        active: boolean;
+        price: number;
         duration: string;
         features: string[];
     }>;

@@ -42,7 +42,7 @@ const UsersApp = () => {
   const [stats, setStats] = useState(null);
 
   React.useEffect(() => {
-    fetch('http://localhost:4000/admin/users-app-stats')
+    fetch(`${import.meta.env.VITE_API_URL}/admin/users-app-stats`)
       .then(res => res.json())
       .then(data => {
         setStats(data);

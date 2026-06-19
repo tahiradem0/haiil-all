@@ -146,7 +146,7 @@ const Dashboard = () => {
   }, []);
 
   useEffect(() => {
-    fetch('http://localhost:4000/admin/dashboard')
+    fetch(`${import.meta.env.VITE_API_URL}/admin/dashboard`)
       .then(res => res.json())
       .then(res => setData(res))
       .catch(console.error);

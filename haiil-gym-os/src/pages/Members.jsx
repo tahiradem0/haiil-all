@@ -62,7 +62,7 @@ const Members = () => {
         duration: parseInt(regDuration, 10)
       };
 
-      const res = await fetch('http://localhost:4000/members/add', {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/add`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -107,11 +107,11 @@ const Members = () => {
     
     try {
       if (type === 'delete') {
-        const res = await fetch(`http://localhost:4000/members/${member.id}`, { method: 'DELETE' });
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/${member.id}`, { method: 'DELETE' });
         if (!res.ok) throw new Error('Failed to delete member');
         toast.success(`${member.name}'s account has been permanently deleted.`);
       } else if (type === 'freeze') {
-        const res = await fetch(`http://localhost:4000/members/${member.id}/freeze`, { method: 'PUT' });
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/${member.id}/freeze`, { method: 'PUT' });
         if (!res.ok) throw new Error('Failed to freeze/unfreeze member');
         toast.success(`${member.name}'s account has been ${member.status === 'Frozen' ? 'unfrozen' : 'frozen'}.`);
       }
@@ -134,7 +134,7 @@ const Members = () => {
     const months = parseInt(newPlanMonths, 10) || 1;
     
     try {
-      const res = await fetch(`http://localhost:4000/members/${planChangeModal.id}/plan`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/${planChangeModal.id}/plan`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan: plan.name, duration: months })

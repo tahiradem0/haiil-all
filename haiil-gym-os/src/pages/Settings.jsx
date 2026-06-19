@@ -1,13 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Save, Building, Key, CreditCard, Wifi, WifiOff, Download, Shield, ExternalLink, Dumbbell, Plus, Trash2, Edit2, Image as ImageIcon, Upload } from 'lucide-react';
+import { Save, Building, Key, CreditCard, Wifi, WifiOff, Download, Shield, ExternalLink, Dumbbell, Plus, Trash2, Edit2, Image as ImageIcon, Upload, Wallet, LogOut } from 'lucide-react';
+import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { useGym } from '../context/GymContext';
 
 const Settings = () => {
-  const { gymProfile, updateGymProfile, fetchGymCapacity, adminId, subscriptionPlans, addPlan, updatePlan, deletePlan } = useGym();
+  const { gymProfile, updateGymProfile, fetchGymCapacity, adminId, subscriptionPlans, addPlan, updatePlan, deletePlan, processPayment, logout } = useGym();
   const [activeSection, setActiveSection] = useState('profile');
   const [showChapaModal, setShowChapaModal] = useState(false);
   const [chapaLoading, setChapaLoading] = useState(false);
+  const [subscriptionPayMethod, setSubscriptionPayMethod] = useState('chapa');
+  const navigate = useNavigate();
+
+  const { isExpired, isPaymentDue } = useMemo(() => {
+    if (!gymProfile?.haiilPlan?.nextPayment) return { isExpired: true, isPaymentDue: true };
+    const dueDate = new Date(gymProfile.haiilPlan.nextPayment);
+    const now = new Date();
+    const diffDays = Math.ceil((dueDate - now) / (1000 * 60 * 60 * 24));
+    return {
+      isExpired: diffDays <= 0,
+      isPaymentDue: diffDays <= 3
+    };
+  }, [gymProfile?.haiilPlan?.nextPayment]);
 
   // Profile form state
   const [profileForm, setProfileForm] = useState({
@@ -130,16 +145,7 @@ const Settings = () => {
     }
   };
 
-  const handleChapaPayment = () => {
-    setChapaLoading(true);
-    // Simulate Chapa payment redirect
-    setTimeout(() => {
-      setChapaLoading(false);
-      toast.success('Redirecting to Chapa payment gateway...');
-      window.open('https://chapa.co/checkout', '_blank');
-      setShowChapaModal(false);
-    }, 1500);
-  };
+  // handleChapaPayment is now a real Chapa hosted form in the modal below
 
   const handleLogoUpload = (e) => {
     const file = e.target.files[0];
@@ -192,6 +198,35 @@ const Settings = () => {
               </button>
             );
           })}
+          
+          <div style={{ marginTop: 'auto', paddingTop: '24px' }}>
+            <button
+              onClick={() => {
+                logout();
+                toast.success('Logged out successfully');
+              }}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '12px',
+                padding: '14px',
+                borderRadius: '12px',
+                border: '1px solid rgba(239, 68, 68, 0.2)',
+                background: 'rgba(239, 68, 68, 0.05)',
+                color: '#ef4444',
+                fontWeight: 600,
+                fontSize: '15px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
+              onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.05)'}
+            >
+              <LogOut size={18} /> Logout
+            </button>
+          </div>
         </div>
 
         <div style={{ flex: 2 }}>
@@ -506,23 +541,35 @@ const Settings = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Shield size={20} color="var(--primary-light)" />
-                    <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Current Plan: {gymProfile.haiilPlan.tier}</h3>
+                    <h3 style={{ fontSize: '16px', fontWeight: 700 }}>Current Plan: {gymProfile.haiilPlan?.tier || 'Basic'}</h3>
                   </div>
                 </div>
                 <h2 style={{ fontSize: '32px', fontWeight: 800, color: 'var(--primary-light)', marginBottom: '8px' }}>
-                  {gymProfile.haiilPlan.price}
+                  {typeof gymProfile.haiilPlan?.price === 'number' ? `${gymProfile.haiilPlan.price.toLocaleString()} ETB/mo` : gymProfile.haiilPlan?.price || '—'}
                 </h2>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>Next payment: {gymProfile.haiilPlan.nextPayment}</p>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>Next payment: {gymProfile.haiilPlan?.nextPayment || '—'}</p>
                 <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
-                  {gymProfile.haiilPlan.features.map((f, i) => (
+                  {(gymProfile.haiilPlan?.features || []).map((f, i) => (
                     <li key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
                       <span style={{ color: 'var(--success)' }}>✔</span> {f}
                     </li>
                   ))}
                 </ul>
-                <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => setShowChapaModal(true)}>
-                  <CreditCard size={16} /> Manage Subscription — Pay with Chapa
-                </button>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  <button 
+                    className="btn btn-primary" 
+                    style={{ flex: 1, opacity: !isPaymentDue ? 0.6 : 1, cursor: !isPaymentDue ? 'not-allowed' : 'pointer' }} 
+                    onClick={() => {
+                      if (isPaymentDue) {
+                        navigate('/payment');
+                      }
+                    }}
+                    title={!isPaymentDue ? "You have paid this month's bill" : ""}
+                    disabled={!isPaymentDue}
+                  >
+                    <CreditCard size={16} /> Manage Subscription — Pay Now
+                  </button>
+                </div>
               </div>
 
               {/* Invoice History */}
@@ -554,53 +601,113 @@ const Settings = () => {
         </div>
       </div>
 
-      {/* Chapa Payment Modal */}
+      {/* Payment Modal — Chapa + PayPal */}
       {showChapaModal && (
         <div className="modal-overlay" onClick={() => !chapaLoading && setShowChapaModal(false)}>
-          <div className="modal-content" style={{ width: '440px', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+          <div className="modal-content" style={{ width: '480px' }} onClick={e => e.stopPropagation()}>
             <div style={{ width: 64, height: 64, borderRadius: '16px', background: 'rgba(76, 175, 80, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 24px' }}>
               <CreditCard size={32} color="#4CAF50" />
             </div>
-            <h2 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '8px' }}>Pay with Chapa</h2>
-            <p style={{ color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: 1.5 }}>
-              You will be redirected to Chapa's secure payment page to complete your Haiil subscription payment.
+            <h2 style={{ fontSize: '20px', fontWeight: 800, marginBottom: '8px', textAlign: 'center' }}>Renew Subscription</h2>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: '24px', lineHeight: 1.5, textAlign: 'center' }}>
+              Pay your monthly Haiil subscription to keep managing your gym.
             </p>
 
             <div style={{ padding: '16px', background: 'var(--bg-hover)', borderRadius: 'var(--radius-md)', marginBottom: '24px', textAlign: 'left' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                 <span style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Plan</span>
-                <span style={{ fontWeight: 700, fontSize: '13px' }}>{gymProfile.haiilPlan.tier}</span>
+                <span style={{ fontWeight: 700, fontSize: '13px' }}>{gymProfile.haiilPlan?.tier || 'Basic'}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                 <span style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Amount</span>
-                <span style={{ fontWeight: 700, fontSize: '13px' }}>{gymProfile.haiilPlan.price}</span>
+                <span style={{ fontWeight: 700, fontSize: '13px' }}>
+                  {typeof gymProfile.haiilPlan?.price === 'number' ? `${gymProfile.haiilPlan.price.toLocaleString()} ETB` : gymProfile.haiilPlan?.price || '—'}
+                </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>Due Date</span>
-                <span style={{ fontWeight: 700, fontSize: '13px' }}>{gymProfile.haiilPlan.nextPayment}</span>
+                <span style={{ fontWeight: 700, fontSize: '13px' }}>{gymProfile.haiilPlan?.nextPayment || '—'}</span>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowChapaModal(false)} disabled={chapaLoading}>Cancel</button>
-              <button
-                className="btn btn-primary"
-                style={{ flex: 1, background: '#4CAF50', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                onClick={handleChapaPayment}
-                disabled={chapaLoading}
+            {/* Payment method tabs */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+              <button 
+                className={`btn ${subscriptionPayMethod === 'chapa' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ flex: 1, fontSize: '13px' }}
+                onClick={() => setSubscriptionPayMethod('chapa')}
               >
-                {chapaLoading ? (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: 'white', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-                    Processing...
-                  </span>
-                ) : (
-                  <>
-                    <ExternalLink size={16} /> Pay with Chapa
-                  </>
-                )}
+                🇪🇹 Chapa (ETB)
+              </button>
+              <button 
+                className={`btn ${subscriptionPayMethod === 'paypal' ? 'btn-primary' : 'btn-secondary'}`}
+                style={{ flex: 1, fontSize: '13px' }}
+                onClick={() => setSubscriptionPayMethod('paypal')}
+              >
+                💳 PayPal (USD)
               </button>
             </div>
+
+            {subscriptionPayMethod === 'chapa' ? (
+              <form method="POST" action="https://api.chapa.co/v1/hosted/pay" onSubmit={() => {
+                localStorage.setItem('haiil_selected_plan', JSON.stringify({
+                  tier: gymProfile.haiilPlan?.tier || 'Basic',
+                  price: gymProfile.haiilPlan?.price || 0
+                }));
+              }}>
+                <input type="hidden" name="public_key" value={import.meta.env.VITE_CHAPA_PUBLIC_KEY} />
+                <input type="hidden" name="tx_ref" value={`haiil-renew-${Date.now()}`} />
+                <input type="hidden" name="amount" value={gymProfile.haiilPlan?.price || 0} />
+                <input type="hidden" name="currency" value="ETB" />
+                <input type="hidden" name="email" value={gymProfile?.email || 'manager@gym.com'} />
+                <input type="hidden" name="first_name" value={gymProfile?.name || 'Gym'} />
+                <input type="hidden" name="last_name" value="Renewal" />
+                <input type="hidden" name="title" value={`Haiil OS ${gymProfile.haiilPlan?.tier || 'Basic'} Renewal`} />
+                <input type="hidden" name="description" value="Monthly Subscription Renewal" />
+                <input type="hidden" name="logo" value="https://chapa.link/asset/images/chapa_swirl.svg" />
+                <input type="hidden" name="return_url" value={`${window.location.origin}/gym-os/payment-success`} />
+                
+                <button type="submit" className="btn btn-primary" style={{ width: '100%', height: '48px', fontSize: '15px', fontWeight: 700, justifyContent: 'center', background: '#32D583', color: '#000', border: 'none' }}>
+                  Pay with Chapa
+                </button>
+              </form>
+            ) : (
+              <div style={{ minHeight: '120px' }}>
+                <PayPalScriptProvider options={{ "client-id": import.meta.env.VITE_PAYPAL_CLIENT_ID }}>
+                  <PayPalButtons 
+                    style={{ layout: "vertical", shape: "rect", color: "blue" }}
+                    createOrder={(data, actions) => {
+                      // Convert ETB price to approximate USD (rough estimate, or use a fixed USD price from env)
+                      const usdAmount = (gymProfile.haiilPlan?.price || 0) / 130; // ~130 ETB per USD approximate
+                      return actions.order.create({
+                        purchase_units: [{
+                          description: `Haiil OS ${gymProfile.haiilPlan?.tier || 'Basic'} Renewal`,
+                          amount: { value: Math.max(usdAmount, 1).toFixed(2) }
+                        }]
+                      });
+                    }}
+                    onApprove={async (data, actions) => {
+                      const details = await actions.order.capture();
+                      toast.success(`Renewal completed by ${details.payer.name.given_name}`);
+                      localStorage.setItem('haiil_selected_plan', JSON.stringify({
+                        tier: gymProfile.haiilPlan?.tier || 'Basic',
+                        price: gymProfile.haiilPlan?.price || 0
+                      }));
+                      await processPayment();
+                      setShowChapaModal(false);
+                    }}
+                  />
+                </PayPalScriptProvider>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '16px' }}>
+              <button className="btn btn-secondary" onClick={() => setShowChapaModal(false)}>Cancel</button>
+            </div>
+
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '16px' }}>
+              Or <a href="/gym-os/payment" style={{ color: 'var(--primary-light)', textDecoration: 'underline' }}>change your plan</a>
+            </p>
           </div>
         </div>
       )}

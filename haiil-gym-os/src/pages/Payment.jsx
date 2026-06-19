@@ -9,31 +9,31 @@ const plans = [
   {
     id: 'basic',
     name: 'Basic',
-    price: 50,
-    priceEtb: 5000,
+    price: parseFloat(import.meta.env.VITE_PLAN_BASIC_USD) || 25,
+    priceEtb: parseFloat(import.meta.env.VITE_PLAN_BASIC_ETB) || 4500,
     desc: 'Core software management',
     features: ['Member Management', 'Attendance Tracking', 'Basic Reporting']
   },
   {
     id: 'advanced',
     name: 'Advanced',
-    price: 99,
-    priceEtb: 10000,
+    price: parseFloat(import.meta.env.VITE_PLAN_ADVANCED_USD) || 52,
+    priceEtb: parseFloat(import.meta.env.VITE_PLAN_ADVANCED_ETB) || 9540,
     desc: 'Hardware + Software combo',
     features: ['Everything in Basic', 'Smart Door Access Control', 'Automated Billing', 'Live Occupancy']
   },
   {
     id: 'premium',
     name: 'Premium',
-    price: 149,
-    priceEtb: 15000,
+    price: parseFloat(import.meta.env.VITE_PLAN_PREMIUM_USD) || 64.1,
+    priceEtb: parseFloat(import.meta.env.VITE_PLAN_PREMIUM_ETB) || 11540,
     desc: 'Full Ecosystem integration',
     features: ['Everything in Advanced', 'Rank #1 on Marketplace', 'Nutrition App Integration', 'White-glove Support']
   }
 ];
 
-const PAYPAL_CLIENT_ID = "AfcNDoDMFWC7Dm5JXoDCLAP4oEtnWvN4_OKMRXrQGe46LpYU5MJUxcs11i8wIyuvfYc4NHZOADGtki9N";
-const CHAPA_PUBLIC_KEY = "CHAPUBK_TEST-2vSUkDfDz7J25J4OzZDc2pCTCrL73Tbm";
+const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
+const CHAPA_PUBLIC_KEY = import.meta.env.VITE_CHAPA_PUBLIC_KEY;
 
 const Payment = () => {
   const navigate = useNavigate();
@@ -41,20 +41,49 @@ const Payment = () => {
   
   const [selectedPlan, setSelectedPlan] = useState(plans[1]);
   const [paymentMethod, setPaymentMethod] = useState('chapa');
+  const [chapaTxRef] = useState(() => `haiil-tx-${Date.now()}`);
 
-  // Navigate to dashboard ONLY after React has committed hasPaid = true
+  // Navigate to dashboard ONLY after React has committed hasPaid = true AND subscription is active
   useEffect(() => {
-    if (hasPaid) {
+    let isExpired = false;
+    let isPaymentDue = false;
+    if (gymProfile?.haiilPlan?.nextPayment) {
+      const dueDate = new Date(gymProfile.haiilPlan.nextPayment);
+      const now = new Date();
+      const diffDays = Math.ceil((dueDate - now) / (1000 * 60 * 60 * 24));
+      
+      if (diffDays <= 0) {
+        isExpired = true;
+      }
+      if (diffDays <= 3) {
+        isPaymentDue = true;
+      }
+    }
+
+    // Only redirect away from payment page if they've paid AND their plan is NOT due for renewal
+    if (hasPaid && !isExpired && !isPaymentDue) {
       navigate('/', { replace: true });
     }
-  }, [hasPaid, navigate]);
+  }, [hasPaid, gymProfile?.haiilPlan?.nextPayment, navigate]);
+
+  // Store selected plan AND tx_ref in localStorage before Chapa redirect
+  const handleChapaSubmit = () => {
+    localStorage.setItem('haiil_selected_plan', JSON.stringify({
+      tier: selectedPlan.name,
+      price: selectedPlan.priceEtb
+    }));
+    localStorage.setItem('haiil_chapa_tx_ref', chapaTxRef);
+  };
 
   // PayPal Handlers
   const handlePayPalApprove = async (data, actions) => {
     const details = await actions.order.capture();
     toast.success(`Transaction completed by ${details.payer.name.given_name}`);
+    localStorage.setItem('haiil_selected_plan', JSON.stringify({
+      tier: selectedPlan.name,
+      price: selectedPlan.price
+    }));
     await processPayment();
-    // Don't navigate here — the useEffect above handles it after state commits
   };
 
   return (
@@ -135,7 +164,7 @@ const Payment = () => {
         <div style={{ padding: '24px', background: 'var(--bg-body)', borderRadius: 'var(--radius-lg)', marginBottom: '32px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', color: 'var(--text-secondary)', fontSize: '14px' }}>
             <span>{selectedPlan.name} Plan</span>
-            <span>{paymentMethod === 'chapa' ? `${selectedPlan.priceEtb.toLocaleString()} ETB` : `$${selectedPlan.price}.00`}</span>
+            <span>{paymentMethod === 'chapa' ? `${selectedPlan.priceEtb.toLocaleString()} ETB` : `$${selectedPlan.price}`}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px', color: 'var(--text-secondary)', fontSize: '14px' }}>
             <span>Tax (15% VAT)</span>
@@ -149,9 +178,9 @@ const Payment = () => {
         </div>
 
         {paymentMethod === 'chapa' ? (
-          <form method="POST" action="https://api.chapa.co/v1/hosted/pay">
+          <form method="POST" action="https://api.chapa.co/v1/hosted/pay" onSubmit={handleChapaSubmit}>
             <input type="hidden" name="public_key" value={CHAPA_PUBLIC_KEY} />
-            <input type="hidden" name="tx_ref" value={`haiil-tx-${Date.now()}`} />
+            <input type="hidden" name="tx_ref" value={chapaTxRef} />
             <input type="hidden" name="amount" value={selectedPlan.priceEtb * 1.15} />
             <input type="hidden" name="currency" value="ETB" />
             <input type="hidden" name="email" value={gymProfile?.email || "manager@gym.com"} />
@@ -195,3 +224,4 @@ const Payment = () => {
 };
 
 export default Payment;
+

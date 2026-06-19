@@ -1,7 +1,5 @@
-- ke the attendance and access Member Check-in List to be reset in every day like in every new day the manual check will be filled to false and also the new day will be count
-- Haiil Hub in Streak Milestones if the user have a reward for streak then we will display the name on that gym Streak Milestones 
-- in "Request Machine
-
-Can't find your machine? Tell us about it and we'll investigate and add it to the database so you can register it." section if the gym admin request it so then display the full requested data in Notifications of general admin so then we will investigate and appreve it then add a page that we can add a gym machine to display Add Machine to Gym
-Select a machine from Haiil's database to suggest exercises to members. drop down list also the sent request will be display in the gym os Haiil Hub Equipment Requests to HQ
-Track machine submissions sent to Haiil Central for exercise library integration. section 
+- i will hire 1 Nutrition Specialist and 1 Exercise Specialist in 100 dollar  for each  because we are in ethiopia every skill is chip 
+- i calculated the smart door cost and its almost 83.3 dollat for 1 door (15k in ETB)
+- Founding Team Runway and Legal & Business Incorporation may be cost around 200 dollar (36000 ETB)
+- Sales & Onboarding Operations cost is cool
+- may be i will spend more money on marketing and sales like commistion / affilate based sales and adverts also events 

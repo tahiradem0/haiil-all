@@ -1,0 +1,4 @@
+set HTTP_PROXY=http://10.76.33.205:44355
+set HTTPS_PROXY=http://10.76.33.205:44355
+set NODE_TLS_REJECT_UNAUTHORIZED=0
+"%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe"

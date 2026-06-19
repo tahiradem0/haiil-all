@@ -5,6 +5,7 @@ import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
+import { useTranslation } from 'react-i18next';
 
 const { width } = Dimensions.get('window');
 
@@ -115,6 +116,7 @@ const NativeLineChart = ({ data, color, height = 180 }) => {
 // ─── Beautiful Analytics Card ───────────────────────
 const AnalyticsCard = ({ title, primaryStat, secondaryStat, trend, trendUp, chartData, colors: chartColors, rows, isLineChart = false, lineColor = '#3B82F6' }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const [period, setPeriod] = useState('Monthly');
 
@@ -136,22 +138,22 @@ const AnalyticsCard = ({ title, primaryStat, secondaryStat, trend, trendUp, char
         <View style={{ flex: 1 }}>
           <Pressable onPress={() => setPeriod('Monthly')} style={st.tabWrap}>
             <View style={[st.tabDot, period === 'Monthly' && { backgroundColor: '#10B981' }]} />
-            <Text style={[st.tabLabel, period === 'Monthly' && st.tabLabelActive]}>Monthly</Text>
+            <Text style={[st.tabLabel, period === 'Monthly' && st.tabLabelActive]}>{t('analytics.monthly')}</Text>
           </Pressable>
           <Text style={st.primaryStatText}>{primaryStat}</Text>
           <Text style={[st.trendText, { color: trendUp ? '#10B981' : '#FF4D4D' }]}>
-            {trendUp ? '↑' : '↓'} {trend} <Text style={st.subTrend}>vs last</Text>
+            {trendUp ? '↑' : '↓'} {trend} <Text style={st.subTrend}>{t('analytics.vsLast')}</Text>
           </Text>
         </View>
 
         <View style={{ flex: 1 }}>
           <Pressable onPress={() => setPeriod('Yearly')} style={st.tabWrap}>
             <View style={[st.tabDot, period === 'Yearly' && { backgroundColor: '#F59E0B' }]} />
-            <Text style={[st.tabLabel, period === 'Yearly' && st.tabLabelActive]}>Yearly</Text>
+            <Text style={[st.tabLabel, period === 'Yearly' && st.tabLabelActive]}>{t('analytics.yearly')}</Text>
           </Pressable>
           <Text style={st.primaryStatText}>{secondaryStat}</Text>
           <Text style={[st.trendText, { color: '#10B981' }]}>
-            ↑ 12.4% <Text style={st.subTrend}>avg diff</Text>
+            ↑ 12.4% <Text style={st.subTrend}>{t('analytics.avgDiff')}</Text>
           </Text>
         </View>
       </View>
@@ -171,6 +173,7 @@ const AnalyticsCard = ({ title, primaryStat, secondaryStat, trend, trendUp, char
 
 export const AnalyticsScreen = ({ navigation }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const slideY = useRef(new Animated.Value(30)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -189,7 +192,7 @@ export const AnalyticsScreen = ({ navigation }) => {
         <Pressable onPress={() => navigation.goBack()} style={st.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.black} />
         </Pressable>
-        <Text style={st.headerTitle}>Advanced Analytics</Text>
+        <Text style={st.headerTitle}>{t('analytics.title')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -197,7 +200,7 @@ export const AnalyticsScreen = ({ navigation }) => {
         <Animated.View style={{ opacity, transform: [{ translateY: slideY }] }}>
           
           <AnalyticsCard 
-            title="Weight Statistics"
+            title={t('analytics.weightStats')}
             primaryStat="78.4 kg"
             secondaryStat="76.2 kg"
             trend="1.2%"
@@ -207,14 +210,14 @@ export const AnalyticsScreen = ({ navigation }) => {
             lineColor="#3B82F6"
             chartData={[75, 75.8, 76, 75.2, 74.5, 75.8, 76.2, 77.1, 78, 77.4, 78.4, 78.4]}
             rows={[
-              { label: 'Start Weight', val: '75.0 kg' },
-              { label: 'Current Target', val: '80.0 kg' },
-              { label: 'Muscle Mass Est.', val: '38.2 kg' }
+              { label: t('analytics.startWeight'), val: '75.0 kg' },
+              { label: t('analytics.currentTarget'), val: '80.0 kg' },
+              { label: t('analytics.muscleMassEst'), val: '38.2 kg' }
             ]}
           />
 
           <AnalyticsCard 
-            title="Body Fat Change Chart"
+            title={t('analytics.bodyFatChart')}
             primaryStat="14.2 %"
             secondaryStat="16.5 %"
             trend="2.3%"
@@ -222,14 +225,14 @@ export const AnalyticsScreen = ({ navigation }) => {
             colors={['#10B981', '#34D399']}
             chartData={[18, 17.5, 17, 16.2, 15.8, 15.0, 14.8, 14.5, 14.2, 14.2, 14.2, 14.2]}
             rows={[
-              { label: 'Fat Mass', val: '11.1 kg' },
-              { label: 'Visceral Fat Level', val: '6' },
-              { label: 'Bone Mass', val: '3.1 kg' }
+              { label: t('analytics.fatMass'), val: '11.1 kg' },
+              { label: t('analytics.visceralFat'), val: '6' },
+              { label: t('analytics.boneMass'), val: '3.1 kg' }
             ]}
           />
 
           <AnalyticsCard 
-            title="Nutrition & Hydration"
+            title={t('analytics.nutritionHydration')}
             primaryStat="3,200 kcal"
             secondaryStat="2,800 kcal"
             trend="14.2%"
@@ -237,14 +240,14 @@ export const AnalyticsScreen = ({ navigation }) => {
             colors={['#F59E0B', '#EF4444']}
             chartData={[2500, 2600, 2800, 3100, 2900, 3200, 3200, 3150, 3200, 3100, 3200, 3200]}
             rows={[
-              { label: 'Avg. Daily Protein', val: '185g' },
-              { label: 'Hydration Intake', val: '3.5L / day' },
-              { label: 'Caloric Surplus', val: '+400 kcal' }
+              { label: t('analytics.avgProtein'), val: '185g' },
+              { label: t('analytics.hydration'), val: '3.5L / day' },
+              { label: t('analytics.caloricSurplus'), val: '+400 kcal' }
             ]}
           />
 
           <AnalyticsCard 
-            title="Strength Progression"
+            title={t('analytics.strengthProgression')}
             primaryStat="12,400 kg"
             secondaryStat="9,800 kg"
             trend="26.5%"
@@ -252,9 +255,9 @@ export const AnalyticsScreen = ({ navigation }) => {
             colors={['#EC4899', '#8B5CF6']}
             chartData={[5000, 6000, 6200, 7500, 8000, 9000, 10500, 11000, 11500, 12000, 12400, 12400]}
             rows={[
-              { label: 'Max Squat', val: '140 kg' },
-              { label: 'Max Deadlift', val: '180 kg' },
-              { label: 'Max Bench', val: '105 kg' }
+              { label: t('analytics.maxSquat'), val: '140 kg' },
+              { label: t('analytics.maxDeadlift'), val: '180 kg' },
+              { label: t('analytics.maxBench'), val: '105 kg' }
             ]}
           />
 

@@ -36,7 +36,7 @@ const NotificationsPage = () => {
   const [equipmentRequests, setEquipmentRequests] = useState([]);
 
   React.useEffect(() => {
-    fetch('http://localhost:4000/admin/equipment-requests')
+    fetch(`${import.meta.env.VITE_API_URL}/admin/equipment-requests`)
       .then(res => res.json())
       .then(data => {
         setEquipmentRequests(data.map(req => ({
@@ -64,7 +64,7 @@ const NotificationsPage = () => {
 
   const updateRequestStatus = async (id, status) => {
     try {
-      await fetch(`http://localhost:4000/admin/equipment-requests/${id}/status`, {
+      await fetch(`${import.meta.env.VITE_API_URL}/admin/equipment-requests/${id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status })
@@ -174,3 +174,4 @@ const NotificationsPage = () => {
 };
 
 export default NotificationsPage;
+

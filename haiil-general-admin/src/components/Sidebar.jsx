@@ -15,7 +15,7 @@ const Sidebar = ({ theme, setTheme, onLogout }) => {
   React.useEffect(() => {
     const fetchPendingOrders = async () => {
       try {
-        const res = await fetch('http://localhost:4000/market/orders');
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/market/orders`);
         if (res.ok) {
           const data = await res.json();
           const pending = data.filter(o => o.status !== 'Delivered').length;

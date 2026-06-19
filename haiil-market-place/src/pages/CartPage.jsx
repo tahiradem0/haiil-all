@@ -33,7 +33,7 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
     setPayStep('processing');
     
     try {
-      const res = await fetch('http://localhost:4000/market/checkout', {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

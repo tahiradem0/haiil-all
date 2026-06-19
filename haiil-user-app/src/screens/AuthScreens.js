@@ -6,6 +6,8 @@ import {
 import { Colors, Typography, Radius, Shadow, Spacing } from '../theme';
 import { HaiilButton, PinDot, HaiilLogo } from '../components/UIComponents';
 import { calculateMetrics } from '../utils/calculations';
+import { useGlobalContext } from '../context/GlobalContext';
+import { useTranslation } from 'react-i18next';
 
 const { width, height } = Dimensions.get('window');
 
@@ -38,6 +40,8 @@ export const SplashScreen = ({ onFinish }) => {
 
 // ── Auth Entry ───────────────────────────────────────────────────────────
 export const AuthScreen = ({ onOTPSent }) => {
+  const { t } = useTranslation();
+  const { isAmharic, toggleAmharic, colors } = useGlobalContext();
   const [contact, setContact] = useState('');
   const [loading, setLoading] = useState(false);
   const slideY = useRef(new Animated.Value(50)).current;
@@ -54,7 +58,7 @@ export const AuthScreen = ({ onOTPSent }) => {
     if (!contact.trim()) return;
     setLoading(true);
 
-    fetch('http://localhost:4000/members/request-otp', {
+    fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/request-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contact })
@@ -74,23 +78,34 @@ export const AuthScreen = ({ onOTPSent }) => {
   return (
     <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Animated.View style={[s.container, { opacity, transform: [{ translateY: slideY }] }]}>
+        <View style={{ position: 'absolute', top: 50, right: 20, zIndex: 10 }}>
+          <Pressable 
+            onPress={() => toggleAmharic(!isAmharic)}
+            style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.border }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
+              {isAmharic ? 'English' : 'አማርኛ'}
+            </Text>
+          </Pressable>
+        </View>
+
         <View style={s.logoRow}>
           <HaiilLogo size={54} />
         </View>
-        <Text style={s.title}>Welcome to Haiil</Text>
-        <Text style={s.sub}>Enter your registered phone number or email to get started.</Text>
+        <Text style={[s.title, { color: colors.textPrimary }]}>{t('login.title')}</Text>
+        <Text style={s.sub}>{t('login.subtitle')}</Text>
         <TextInput
-          style={s.input}
+          style={[s.input, { color: colors.textPrimary, backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
           value={contact}
           onChangeText={setContact}
-          placeholder="Phone or Email"
-          placeholderTextColor={Colors.textMuted}
+          placeholder={t('login.phoneNumberPlaceholder') || "Phone or Email"}
+          placeholderTextColor={colors.textMuted}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <HaiilButton title="Send Verification Code" onPress={send} loading={loading} style={{ marginTop: Spacing.sm }} />
-        <Text style={s.note}>You must be registered at a Haiil partner gym to use this app.</Text>
+        <HaiilButton title={t('login.loginButton')} onPress={send} loading={loading} style={{ marginTop: Spacing.sm }} />
+        <Text style={s.note}>{t('login.mustBeRegistered')}</Text>
       </Animated.View>
     </KeyboardAvoidingView>
   );
@@ -98,6 +113,7 @@ export const AuthScreen = ({ onOTPSent }) => {
 
 // ── OTP ──────────────────────────────────────────────────────────────────
 export const OTPScreen = ({ contact, onVerified }) => {
+  const { t } = useTranslation();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
   const inputs = useRef([]);
@@ -124,7 +140,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
       if (next.every(d => d)) {
         setLoading(true);
         const code = next.join('');
-        fetch('http://localhost:4000/members/verify', {
+        fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/verify`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phone: contact, code })
@@ -157,7 +173,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
     if (next.every(d => d)) {
       setLoading(true);
       const code = next.join('');
-      fetch('http://localhost:4000/members/verify', {
+      fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: contact, code })
@@ -185,7 +201,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
 
   const handleResend = () => {
     setLoading(true);
-    fetch('http://localhost:4000/members/request-otp', {
+    fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/request-otp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contact })
@@ -205,8 +221,8 @@ export const OTPScreen = ({ contact, onVerified }) => {
   return (
     <Animated.View style={[s.screen, { opacity, transform: [{ translateY: slideY }] }]}>
       <View style={s.container}>
-        <Text style={s.title}>Verify Code</Text>
-        <Text style={s.sub}>We sent a 6-digit code to{'\n'}
+        <Text style={s.title}>{t('otp.verifyCode')}</Text>
+        <Text style={s.sub}>{t('otp.sentCode')}{'\n'}
           <Text style={{ fontWeight: Typography.bold, color: Colors.black }}>{contact}</Text>
         </Text>
         <View style={s.otpRow}>
@@ -221,9 +237,9 @@ export const OTPScreen = ({ contact, onVerified }) => {
             />
           ))}
         </View>
-        <HaiilButton title="Verify" onPress={() => {}} loading={loading} />
+        <HaiilButton title={t('otp.verify')} onPress={() => {}} loading={loading} />
         <Pressable style={{ alignItems: 'center', marginTop: Spacing.lg }} onPress={handleResend} disabled={loading}>
-          <Text style={s.note}>Didn't get it? <Text style={{ color: Colors.black, fontWeight: Typography.bold }}>Resend</Text></Text>
+          <Text style={s.note}>{t('otp.didntGetIt')} <Text style={{ color: Colors.black, fontWeight: Typography.bold }}>{t('otp.resend')}</Text></Text>
         </Pressable>
       </View>
     </Animated.View>
@@ -232,6 +248,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
 
 // ── PIN Setup ─────────────────────────────────────────────────────────────
 export const PinSetupScreen = ({ onPinSet }) => {
+  const { t } = useTranslation();
   const [pin, setPin] = useState([]);
   const [stage, setStage] = useState('create');
   const [firstPin, setFirstPin] = useState([]);
@@ -268,8 +285,8 @@ export const PinSetupScreen = ({ onPinSet }) => {
 
   return (
     <View style={[s.screen, s.pinScreen]}>
-      <Text style={s.title}>{stage === 'create' ? 'Create Your PIN' : 'Confirm PIN'}</Text>
-      <Text style={s.sub}>{stage === 'create' ? 'Choose a 4-digit PIN for quick login' : 'Enter the same PIN again'}</Text>
+      <Text style={s.title}>{stage === 'create' ? t('pin.createPin') : t('pin.confirmPin')}</Text>
+      <Text style={s.sub}>{stage === 'create' ? t('pin.createSub') : t('pin.confirmSub')}</Text>
       <Animated.View style={[s.dotsRow, { transform: [{ translateX: shakeX }] }]}>
         {[0,1,2,3].map(i => <PinDot key={i} filled={i < pin.length} />)}
       </Animated.View>
@@ -286,8 +303,10 @@ export const PinSetupScreen = ({ onPinSet }) => {
 };
 
 // ── PIN Login ─────────────────────────────────────────────────────────────
-export const PinLoginScreen = ({ onLogin }) => {
+export const PinLoginScreen = ({ contact, onLogin, onSwitchAccount }) => {
+  const { t } = useTranslation();
   const [pin, setPin] = useState([]);
+  const [verifying, setVerifying] = useState(false);
   const shakeX = useRef(new Animated.Value(0)).current;
 
   const shake = () => Animated.sequence([
@@ -299,21 +318,36 @@ export const PinLoginScreen = ({ onLogin }) => {
 
   const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
 
-  const tap = (k) => {
-    if (!k) return;
+  const tap = async (k) => {
+    if (!k || verifying) return;
     if (k === '⌫') { setPin(p => p.slice(0, -1)); return; }
     const next = [...pin, k]; setPin(next);
     if (next.length === 4) {
-      if (next.join('') === '1234') { onLogin(); }
-      else { shake(); setTimeout(() => setPin([]), 600); }
+      setVerifying(true);
+      try {
+        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/verify-pin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contact, pin: next.join('') })
+        });
+        if (res.ok) {
+          onLogin();
+        } else {
+          shake(); 
+          setTimeout(() => { setPin([]); setVerifying(false); }, 600);
+        }
+      } catch (err) {
+        shake();
+        setTimeout(() => { setPin([]); setVerifying(false); }, 600);
+      }
     }
   };
 
   return (
     <View style={[s.screen, s.pinScreen]}>
       <View style={s.logoRow}><HaiilLogo size={54} /></View>
-      <Text style={s.title}>Welcome back</Text>
-      <Text style={s.sub}>Enter your PIN to continue</Text>
+      <Text style={s.title}>{t('pin.welcomeBack')}</Text>
+      <Text style={s.sub}>{t('pin.enterPin')}</Text>
       <Animated.View style={[s.dotsRow, { transform: [{ translateX: shakeX }] }]}>
         {[0,1,2,3].map(i => <PinDot key={i} filled={i < pin.length} />)}
       </Animated.View>
@@ -325,13 +359,18 @@ export const PinLoginScreen = ({ onLogin }) => {
           </Pressable>
         ))}
       </View>
-      <Text style={[s.note, { marginTop: Spacing.xl }]}>Demo PIN: 1234</Text>
+      <Text style={[s.note, { marginTop: Spacing.md, opacity: verifying ? 0.5 : 0 }]}></Text>
+      
+      <Pressable onPress={onSwitchAccount} style={{ marginTop: Spacing.xl, padding: 10 }}>
+        <Text style={{ color: Colors.primary, fontWeight: Typography.bold }}>Not you? Switch account</Text>
+      </Pressable>
     </View>
   );
 };
 
 // ── Onboarding ────────────────────────────────────────────────────────────
 export const OnboardingScreen = ({ onComplete }) => {
+  const { t } = useTranslation();
   const [step, setStep] = useState(0);
   const [data, setData] = useState({
     age: '', sex: '', height_cm: '', weight_kg: '', waist_cm: '', neck_cm: '', hip_cm: '',
@@ -505,7 +544,7 @@ export const OnboardingScreen = ({ onComplete }) => {
         </ScrollView>
       </Animated.View>
       <HaiilButton
-        title={step === steps.length - 1 ? 'Complete Registration ✦' : 'Continue'}
+        title={step === steps.length - 1 ? t('onboarding.completeRegistration') : t('onboarding.continue')}
         onPress={goNext}
         style={{ margin: Spacing.xl }}
       />

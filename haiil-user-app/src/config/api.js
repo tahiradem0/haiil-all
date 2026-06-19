@@ -5,7 +5,7 @@
 export const EXERCISEDB_CONFIG = {
   BASE_URL: 'https://exercisedb.p.rapidapi.com',
   HEADERS: {
-    'X-RapidAPI-Key': '6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa',
+    'X-RapidAPI-Key': process.env.EXPO_PUBLIC_RAPID_API_KEY || '',
     'X-RapidAPI-Host': 'exercisedb.p.rapidapi.com',
   },
 };

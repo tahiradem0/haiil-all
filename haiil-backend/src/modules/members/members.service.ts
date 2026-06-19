@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, NotFoundException, BadRequestException, UnauthorizedException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
 import { Resend } from 'resend';
 import { Cron, CronExpression } from '@nestjs/schedule';
@@ -249,6 +249,33 @@ export class MembersService {
     });
 
     return { message: 'PIN set and member activated successfully' };
+  }
+
+  async verifyPin(contact: string, pin: string) {
+    const member = await this.prisma.gymMember.findFirst({
+      where: { 
+        OR: [{ phone: contact }, { email: contact }]
+      }
+    });
+
+    if (!member) {
+      throw new BadRequestException('Member not found');
+    }
+
+    const appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] }
+    });
+
+    if (!appUser || !appUser.password_hash) {
+      throw new BadRequestException('PIN not set up');
+    }
+
+    const isMatch = await bcrypt.compare(pin, appUser.password_hash);
+    if (!isMatch) {
+      throw new UnauthorizedException('Incorrect PIN');
+    }
+
+    return { message: 'PIN verified successfully', memberId: member.id, appUserId: appUser.user_id };
   }
 
   async getMembersByGym(gymId: string) {
@@ -513,7 +540,8 @@ export class MembersService {
 
   private async sendSMS(phone: string, message: string) {
     const apiKey = process.env.AFROMESSAGE_API_KEY;
-    const sender = process.env.AFROMESSAGE_SENDER || 'Haiil';
+    let sender = process.env.AFROMESSAGE_SENDER; 
+    if (sender === 'Haiil') sender = ''; // Omitting unregistered sender for test mode
     
     if (!apiKey) {
       console.log(`[MOCK SMS to ${phone}]: ${message}`);
@@ -521,7 +549,10 @@ export class MembersService {
     }
 
     try {
-      const url = `https://api.afromessage.com/api/send?sender=${encodeURIComponent(sender)}&to=${encodeURIComponent(phone)}&message=${encodeURIComponent(message)}`;
+      let url = `https://api.afromessage.com/api/send?to=${encodeURIComponent(phone)}&message=${encodeURIComponent(message)}`;
+      if (sender) {
+        url += `&from=${encodeURIComponent(sender)}`;
+      }
       
       const response = await fetch(url, {
         method: 'GET',
@@ -532,9 +563,13 @@ export class MembersService {
       
       const data = await response.json();
       console.log(`AfroMessage response:`, data);
+      
+      if (data.errors || data.acknowledge === 'error') {
+         throw new Error(data.errors?.[0] || 'Unknown AfroMessage error');
+      }
     } catch (error) {
       console.error(`Failed to send SMS to ${phone}:`, error);
-      // Don't throw so the main flow continues even if SMS fails
+      throw new InternalServerErrorException(`SMS Failed: ${error.message}`);
     }
   }
 
@@ -554,21 +589,46 @@ export class MembersService {
       });
       
       if (response.error) {
-        console.error(`Resend API Error:`, response.error);
-      } else {
-        console.log(`Email sent successfully to ${to}. ID: ${response.data?.id}`);
+         throw new Error(response.error.message);
       }
     } catch (error) {
-      console.error(`Failed to execute Resend request:`, error);
+       console.error(`Failed to send email to ${to}:`, error);
+       throw new InternalServerErrorException(`Email Failed: ${error.message}`);
     }
   }
 
   async getGymProfile(gymId: string) {
-    let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
+    let gym = await this.prisma.gymAdmin.findUnique({ 
+      where: { id: gymId },
+      include: {
+        transactions: {
+          orderBy: { createdAt: 'asc' }
+        }
+      }
+    });
     
     if (!gym) {
-      gym = await this.prisma.gymAdmin.findFirst({ orderBy: { createdAt: 'asc' } });
+      gym = await this.prisma.gymAdmin.findFirst({ 
+        orderBy: { createdAt: 'asc' },
+        include: {
+          transactions: {
+            orderBy: { createdAt: 'asc' }
+          }
+        }
+      });
       if (!gym) throw new NotFoundException('No gyms found');
+    }
+
+    // Compute next payment from the last payment date (subscriptionPaidAt + 1 month)
+    let nextPayment: string;
+    if (gym.subscriptionPaidAt) {
+      const paidAt = new Date(gym.subscriptionPaidAt);
+      const next = new Date(paidAt);
+      next.setMonth(next.getMonth() + 1);
+      nextPayment = next.toISOString().split('T')[0];
+    } else {
+      // Never paid — set to a past date so the guard will catch it
+      nextPayment = '2000-01-01';
     }
 
     return {
@@ -586,6 +646,20 @@ export class MembersService {
       additionalEmails: gym.additionalEmails || [],
       latitude: gym.latitude,
       longitude: gym.longitude,
+      invoices: (gym.transactions || []).map(tx => ({
+        id: `INV-${tx.id.substring(0, 8).toUpperCase()}`,
+        date: tx.createdAt.toISOString().split('T')[0],
+        amount: `${tx.amount.toLocaleString()} ${tx.currency} (${gym.subscriptionTier || 'Plan'})`,
+        status: tx.status === 'completed' ? 'Paid' : tx.status
+      })),
+      haiilPlan: {
+        tier: gym.subscriptionTier || 'Basic',
+        price: gym.subscriptionPrice || 0,
+        nextPayment,
+        features: gym.subscriptionTier === 'Premium' ? ['Member Management', 'Smart Door Access Control', 'Automated Billing', 'Rank #1 on Marketplace', 'Nutrition App Integration'] :
+                  gym.subscriptionTier === 'Advanced' ? ['Member Management', 'Smart Door Access Control', 'Automated Billing'] :
+                  ['Member Management', 'Attendance Tracking', 'Basic Reporting']
+      }
     };
   }
 
@@ -1204,8 +1278,8 @@ export class MembersService {
       first_name: bill.member.name.split(' ')[0] || "User",
       last_name: bill.member.name.split(' ').slice(1).join(' ') || "Name",
       tx_ref: txRef,
-      callback_url: "http://localhost:4000/members/bills/chapa-webhook",
-      return_url: `http://localhost:4000/members/bills/chapa-return?tx_ref=${txRef}&bill_id=${bill.id}&app_return_url=${encodeURIComponent(returnUrl)}`,
+      callback_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/members/bills/chapa-webhook`,
+      return_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/members/bills/chapa-return?tx_ref=${txRef}&bill_id=${bill.id}&app_return_url=${encodeURIComponent(returnUrl)}`,
       customization: {
         title: "Haiil Gym Bill",
         description: `Payment for ${bill.plan} plan at ${bill.gymName}`
@@ -1607,7 +1681,8 @@ export class MembersService {
   // Send SMS using Afromessage API
   private async sendSmsViaAfromessage(to: string, message: string) {
     const apiKey = process.env.AFROMESSAGE_API_KEY;
-    const sender = process.env.AFROMESSAGE_SENDER || 'Haiil';
+    let sender = process.env.AFROMESSAGE_SENDER || '';
+    if (sender === 'Haiil') sender = '';
     if (!apiKey) {
       this.logger.warn('AFROMESSAGE_API_KEY not set, skipping SMS.');
       return;

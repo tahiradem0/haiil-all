@@ -27,7 +27,10 @@ let AuthController = class AuthController {
         return this.authService.login(body);
     }
     async markPaid(body) {
-        return this.authService.markPaid(body.adminId);
+        return this.authService.markPaid(body.adminId, body.tier, body.price);
+    }
+    async verifyPayment(body) {
+        return this.authService.verifyPayment(body.adminId, body.txRef, body.tier, body.price);
     }
 };
 exports.AuthController = AuthController;
@@ -52,6 +55,13 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "markPaid", null);
+__decorate([
+    (0, common_1.Post)('verify-payment'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "verifyPayment", null);
 exports.AuthController = AuthController = __decorate([
     (0, common_1.Controller)('auth'),
     __metadata("design:paramtypes", [auth_service_1.AuthService])

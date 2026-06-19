@@ -13,7 +13,7 @@ const Gamification = () => {
 
   const fetchRules = async () => {
     try {
-      const res = await fetch('http://localhost:4000/admin/gamification/rules');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/gamification/rules`);
       const data = await res.json();
       setRules(data);
     } catch (e) {
@@ -23,7 +23,7 @@ const Gamification = () => {
 
   const fetchLogs = async () => {
     try {
-      const res = await fetch('http://localhost:4000/admin/gamification/logs');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/gamification/logs`);
       const data = await res.json();
       setLogs(data);
     } catch (e) {
@@ -33,7 +33,7 @@ const Gamification = () => {
 
   const fetchGyms = async () => {
     try {
-      const res = await fetch('http://localhost:4000/admin/gyms');
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/gyms`);
       const data = await res.json();
       setGyms(data);
     } catch (e) {
@@ -50,7 +50,7 @@ const Gamification = () => {
   const handleCreateRule = async (e) => {
     e.preventDefault();
     try {
-      await fetch('http://localhost:4000/admin/gamification/rules', {
+      await fetch(`${import.meta.env.VITE_API_URL}/admin/gamification/rules`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -71,7 +71,7 @@ const Gamification = () => {
 
   const handleDeleteRule = async (id) => {
     try {
-      await fetch(`http://localhost:4000/admin/gamification/rules/${id}`, { method: 'DELETE' });
+      await fetch(`${import.meta.env.VITE_API_URL}/admin/gamification/rules/${id}`, { method: 'DELETE' });
       executeAction('Delete Rule', 'Rule deleted successfully');
       fetchRules();
     } catch (e) {
@@ -81,7 +81,7 @@ const Gamification = () => {
 
   const toggleDeliveryStatus = async (logId, currentStatus) => {
     try {
-      await fetch(`http://localhost:4000/admin/gamification/logs/${logId}/delivery`, {
+      await fetch(`${import.meta.env.VITE_API_URL}/admin/gamification/logs/${logId}/delivery`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isDelivered: !currentStatus })
@@ -254,3 +254,4 @@ const Gamification = () => {
 };
 
 export default Gamification;
+

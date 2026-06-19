@@ -1,0 +1,2541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Haiil Technologies | Pre-Seed Investor Presentation</title>
+  
+  <!-- Modern Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  
+  <style>
+    /* === DESIGN SYSTEM TOKENS === */
+    :root {
+      --bg-dark: #05060b;
+      --bg-card: rgba(13, 16, 27, 0.85);
+      --bg-card-hover: rgba(20, 25, 41, 0.95);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-active: rgba(6, 182, 212, 0.3);
+      
+      /* Glowing Accents */
+      --cyan: #06b6d4;
+      --cyan-glow: rgba(6, 182, 212, 0.15);
+      --emerald: #10b981;
+      --emerald-glow: rgba(16, 185, 129, 0.15);
+      --purple: #8b5cf6;
+      --purple-glow: rgba(139, 92, 246, 0.15);
+      
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      
+      --sidebar-width: 280px;
+      --transition-speed: 0.3s;
+    }
+
+    /* === RESET & SKELETON === */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      min-height: 100vh;
+      display: flex;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle background animations/blobs */
+    .bg-orbs {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: -2;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.12;
+      animation: float-around 15s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      top: -10%;
+      left: 20%;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, var(--cyan) 0%, transparent 70%);
+    }
+
+    .orb-2 {
+      bottom: -10%;
+      right: 10%;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, var(--purple) 0%, transparent 70%);
+      animation-delay: -5s;
+    }
+
+    .orb-3 {
+      top: 40%;
+      left: 50%;
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, var(--emerald) 0%, transparent 70%);
+      animation-delay: -10s;
+    }
+
+    @keyframes float-around {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(50px, 30px) scale(1.15); }
+    }
+
+    /* Noise Texture Overlay */
+    body::after {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.02'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* === SIDEBAR NAVIGATION === */
+    aside {
+      width: var(--sidebar-width);
+      height: 100vh;
+      position: fixed;
+      top: 0;
+      left: 0;
+      background: rgba(8, 10, 19, 0.95);
+      border-right: 1px solid var(--border-color);
+      backdrop-filter: blur(12px);
+      padding: 2.5rem 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      margin-bottom: 2.5rem;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 900;
+      font-size: 20px;
+      color: #fff;
+      box-shadow: 0 4px 15px rgba(6, 182, 212, 0.3);
+    }
+
+    .brand-name {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 24px;
+      letter-spacing: 1.5px;
+      background: linear-gradient(135deg, #fff 30%, var(--cyan) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    aside ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-grow: 1;
+    }
+
+    .nav-header {
+      font-family: 'Outfit', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+      margin-top: 1.5rem;
+      margin-bottom: 0.5rem;
+      padding-left: 8px;
+    }
+
+    aside a.nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: all var(--transition-speed);
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    aside a.nav-item:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    aside a.nav-item.active {
+      color: #fff;
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.1), rgba(139, 92, 246, 0.05));
+      border-color: rgba(6, 182, 212, 0.2);
+      box-shadow: 0 4px 12px rgba(6, 182, 212, 0.05);
+    }
+
+    aside a.nav-item .icon {
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+    }
+
+    .aside-footer {
+      border-top: 1px solid var(--border-color);
+      padding-top: 1.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .aside-footer p {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .aside-footer .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .aside-footer .badge .dot {
+      width: 6px;
+      height: 6px;
+      background-color: #10b981;
+      border-radius: 50%;
+      animation: blink 2s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* === MAIN CONTENT === */
+    main {
+      margin-left: var(--sidebar-width);
+      flex: 1;
+      padding: 3rem 4rem;
+      max-width: 1400px;
+      position: relative;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* === TYPOGRAPHY & TITLES === */
+    h1, h2, h3, h4, h5, h6 {
+      font-family: 'Outfit', sans-serif;
+      color: #fff;
+    }
+
+    .page-header {
+      margin-bottom: 2.5rem;
+    }
+
+    .page-title {
+      font-size: 2.8rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(135deg, #fff, #94a3b8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .page-subtitle {
+      color: var(--text-secondary);
+      font-size: 1.1rem;
+      max-width: 800px;
+    }
+
+    /* === GLASS CARDS === */
+    .glass-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 2.5rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      position: relative;
+      overflow: hidden;
+      transition: all var(--transition-speed) ease;
+    }
+
+    .glass-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at top left, rgba(255, 255, 255, 0.02) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .glass-card:hover {
+      border-color: var(--border-active);
+      box-shadow: 0 15px 40px rgba(6, 182, 212, 0.08);
+    }
+
+    /* === TAB 1: DASHBOARD / OVERVIEW === */
+    .dash-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 1.8rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: all var(--transition-speed);
+    }
+
+    .metric-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-active);
+      box-shadow: 0 12px 25px rgba(6, 182, 212, 0.05);
+    }
+
+    .metric-icon {
+      font-size: 2.2rem;
+      margin-bottom: 1rem;
+      display: inline-block;
+    }
+
+    .metric-val {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.4rem;
+      font-weight: 800;
+      line-height: 1.2;
+      background: linear-gradient(135deg, #fff, var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 2rem;
+      margin-bottom: 2rem;
+    }
+
+    @media (max-width: 1100px) {
+      .dash-metrics { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      .dash-metrics { grid-template-columns: 1fr; }
+      body { flex-direction: column; }
+      aside { width: 100%; height: auto; position: relative; padding: 1.5rem; }
+      main { margin-left: 0; padding: 2rem 1.5rem; }
+    }
+
+    .bullet-list {
+      list-style: none;
+      margin-top: 1rem;
+    }
+
+    .bullet-list li {
+      position: relative;
+      padding-left: 24px;
+      margin-bottom: 12px;
+      color: var(--text-secondary);
+    }
+
+    .bullet-list li::before {
+      content: '✦';
+      position: absolute;
+      left: 0;
+      color: var(--cyan);
+    }
+
+    /* === TAB 2: PITCH DECK CAROUSEL === */
+    .deck-container {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .deck-viewport-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #090b15;
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 15px 45px rgba(0,0,0,0.6);
+    }
+
+    .deck-viewport {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .slide {
+      min-width: 100%;
+      height: 100%;
+      padding: 3.5rem 5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow-y: auto;
+    }
+
+    /* Slide specific components */
+    .slide-number {
+      position: absolute;
+      top: 2rem;
+      right: 2.5rem;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-size: 1.2rem;
+    }
+
+    .slide-badge {
+      display: inline-flex;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--cyan);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 4px 10px;
+      border-radius: 5px;
+      margin-bottom: 1rem;
+      align-self: flex-start;
+    }
+
+    .slide-title {
+      font-size: 2.2rem;
+      font-weight: 800;
+      margin-bottom: 1rem;
+      line-height: 1.2;
+    }
+
+    .slide-subtitle {
+      font-size: 1.2rem;
+      color: var(--cyan);
+      margin-bottom: 1.5rem;
+      font-weight: 500;
+    }
+
+    .slide-body {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .slide-footer-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255,255,255,0.05);
+      padding-top: 1rem;
+    }
+
+    /* Interactive Slide Visualizations */
+    .flow-diagram-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+    }
+
+    .flow-step {
+      flex: 1;
+      min-width: 120px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 1rem;
+      text-align: center;
+      position: relative;
+      transition: all var(--transition-speed);
+    }
+
+    .flow-step:hover {
+      border-color: var(--cyan);
+      background: rgba(6, 182, 212, 0.05);
+      transform: translateY(-2px);
+    }
+
+    .flow-step .num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--cyan);
+      color: #000;
+      font-weight: bold;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 8px;
+    }
+
+    .flow-step h4 {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .flow-step p {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    .flow-arrow {
+      color: var(--cyan);
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* TAM/SAM/SOM Visual Hierarchy */
+    .market-circles-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+    }
+
+    .market-target {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      text-align: center;
+      transition: all var(--transition-speed);
+    }
+
+    .market-tam {
+      width: 300px;
+      height: 300px;
+      background: rgba(139, 92, 246, 0.05);
+      border: 2px solid rgba(139, 92, 246, 0.3);
+    }
+
+    .market-sam {
+      width: 210px;
+      height: 210px;
+      background: rgba(6, 182, 212, 0.08);
+      border: 2px solid rgba(6, 182, 212, 0.4);
+      position: absolute;
+    }
+
+    .market-som {
+      width: 120px;
+      height: 120px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 2px solid rgba(16, 185, 129, 0.5);
+      position: absolute;
+    }
+
+    .market-text {
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      pointer-events: none;
+    }
+
+    .market-text .val {
+      font-weight: 800;
+      font-size: 1.2rem;
+    }
+
+    .market-text .lbl {
+      font-size: 9px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-secondary);
+    }
+
+    .market-circle-details {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      padding-left: 2rem;
+    }
+
+    .market-detail-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .market-color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    /* Slide Controls */
+    .deck-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 1rem;
+    }
+
+    .deck-progress-bar {
+      flex: 1;
+      height: 4px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 2px;
+      margin: 0 2rem;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .deck-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      width: 10%;
+      transition: width 0.3s ease;
+    }
+
+    .slide-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      transition: all var(--transition-speed);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slide-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+    }
+
+    .slide-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    /* Thumbnail track */
+    .deck-thumbnails {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px 0;
+      scrollbar-width: thin;
+    }
+
+    .thumb {
+      flex: 0 0 80px;
+      aspect-ratio: 16/9;
+      background: #090b15;
+      border: 2px solid var(--border-color);
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--text-muted);
+      transition: all var(--transition-speed);
+    }
+
+    .thumb.active, .thumb:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    /* Keyboard shortcut helper */
+    .keyboard-hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* === TAB 3: FUNDING & SAFE CALCULATOR === */
+    .toggle-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .btn-toggle {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-color);
+      border-radius: 30px;
+      padding: 4px;
+      display: flex;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .btn-toggle-option {
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all var(--transition-speed);
+    }
+
+    .btn-toggle-option.active {
+      background: var(--cyan);
+      color: #000;
+      box-shadow: 0 2px 8px rgba(6, 182, 212, 0.3);
+    }
+
+    .styled-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      margin-bottom: 2rem;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+
+    .styled-table th {
+      background: rgba(255,255,255,0.02);
+      padding: 16px 20px;
+      text-align: left;
+      font-family: 'Outfit', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .styled-table td {
+      padding: 16px 20px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid rgba(255,255,255,0.02);
+      vertical-align: top;
+    }
+
+    .styled-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .styled-table tr:hover td {
+      background: rgba(255,255,255,0.01);
+    }
+
+    .styled-table .cost-cell {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+
+    .styled-table .cost-cell.highlight {
+      background: linear-gradient(135deg, #fff, var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .styled-table .total-row td {
+      background: rgba(6, 182, 212, 0.03);
+      border-top: 2px solid rgba(6, 182, 212, 0.3);
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* SAFE Calculator Styles */
+    .calc-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.5rem;
+    }
+
+    .calc-inputs {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .input-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .input-label {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .input-value-badge {
+      background: rgba(6, 182, 212, 0.1);
+      border: 1px solid rgba(6, 182, 212, 0.2);
+      color: var(--cyan);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .slider-input {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.08);
+      outline: none;
+    }
+
+    .slider-input::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+      transition: transform 0.1s;
+    }
+
+    .slider-input::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    .calc-results {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .result-kpi {
+      text-align: center;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      padding-bottom: 1.5rem;
+    }
+
+    .result-val {
+      font-family: 'Outfit', sans-serif;
+      font-size: 3.2rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, #fff, var(--emerald));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1;
+    }
+
+    .result-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+
+    .roi-scenarios {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .roi-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.01);
+      font-size: 13px;
+    }
+
+    .roi-row .label {
+      color: var(--text-secondary);
+    }
+
+    .roi-row .value {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    @media (max-width: 900px) {
+      .calc-container { grid-template-columns: 1fr; }
+    }
+
+    /* === TAB 4: SPEECH PROMPTER === */
+    .prompter-layout {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .prompter-controls {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 1.2rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .prompter-btns {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .prompter-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: #fff;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: all var(--transition-speed);
+    }
+
+    .prompter-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.15);
+    }
+
+    .prompter-btn.active {
+      background: var(--cyan);
+      color: #000;
+      border-color: var(--cyan);
+    }
+
+    .speed-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .speed-slider {
+      width: 120px;
+    }
+
+    .prompter-viewport {
+      height: 450px;
+      background: #04050a;
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      overflow-y: auto;
+      padding: 3rem;
+      scroll-behavior: smooth;
+      position: relative;
+    }
+
+    /* Indicator lines for prompter reading center */
+    .prompter-viewport::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      height: 50px;
+      transform: translateY(-50%);
+      background: linear-gradient(180deg, rgba(6, 182, 212, 0.03) 0%, rgba(6, 182, 212, 0.05) 50%, rgba(6, 182, 212, 0.03) 100%);
+      border-top: 1px dashed rgba(6, 182, 212, 0.15);
+      border-bottom: 1px dashed rgba(6, 182, 212, 0.15);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .prompter-content {
+      padding: 150px 0; /* Padding allows scrolling to absolute top/bottom */
+      display: flex;
+      flex-direction: column;
+      gap: 3.5rem;
+      transition: font-size var(--transition-speed);
+    }
+
+    .prompter-phase {
+      opacity: 0.25;
+      transition: opacity 0.4s ease;
+    }
+
+    .prompter-phase.highlighted {
+      opacity: 1;
+    }
+
+    .prompter-phase-header {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .prompter-text {
+      font-size: 20px;
+      line-height: 1.8;
+      color: #fff;
+      font-weight: 400;
+    }
+
+    /* === TAB 5: Q&A SIMULATOR === */
+    .qa-container {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .qa-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: all var(--transition-speed);
+    }
+
+    .qa-item:hover {
+      border-color: var(--border-active);
+    }
+
+    .qa-trigger {
+      width: 100%;
+      padding: 1.5rem 2rem;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-family: 'Outfit', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .qa-trigger::after {
+      content: '+';
+      font-size: 20px;
+      color: var(--cyan);
+      font-weight: 300;
+      transition: transform var(--transition-speed);
+    }
+
+    .qa-item.active .qa-trigger::after {
+      transform: rotate(45deg);
+    }
+
+    .qa-panel {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+      background: rgba(0,0,0,0.15);
+    }
+
+    .qa-content {
+      padding: 0 2rem 1.8rem;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .qa-content strong {
+      color: #fff;
+    }
+
+    /* === TAB 6: TECHNICAL BLUEPRINT === */
+    .bp-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 8px;
+    }
+
+    .bp-tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      padding: 8px 16px;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all var(--transition-speed);
+    }
+
+    .bp-tab-btn:hover {
+      color: #fff;
+    }
+
+    .bp-tab-btn.active {
+      color: var(--cyan);
+      background: rgba(6, 182, 212, 0.05);
+    }
+
+    .bp-panel {
+      display: none;
+    }
+
+    .bp-panel.active {
+      display: block;
+    }
+
+    /* Markdown styling inside panels */
+    .markdown-body {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text-secondary);
+    }
+
+    .markdown-body h1, .markdown-body h2, .markdown-body h3 {
+      font-family: 'Outfit', sans-serif;
+      color: #fff;
+      margin-top: 1.5rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .markdown-body h2 {
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      padding-bottom: 5px;
+      font-size: 1.4rem;
+    }
+
+    .markdown-body ul {
+      margin-left: 1.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .markdown-body li {
+      margin-bottom: 6px;
+    }
+
+    .markdown-body code {
+      font-family: monospace;
+      background: rgba(255,255,255,0.05);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #e2e8f0;
+    }
+
+    .markdown-body blockquote {
+      border-left: 4px solid var(--cyan);
+      padding-left: 1rem;
+      margin: 1rem 0;
+      font-style: italic;
+      color: var(--text-secondary);
+    }
+
+    /* === ALERT CALLOUTS === */
+    .callout {
+      border-radius: 12px;
+      padding: 1.2rem 1.5rem;
+      margin: 1.5rem 0;
+      display: flex;
+      gap: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .callout-icon {
+      font-size: 16px;
+      margin-top: 2px;
+    }
+
+    .callout.info {
+      background: rgba(6, 182, 212, 0.05);
+      border: 1px solid rgba(6, 182, 212, 0.15);
+      color: #93c5fd;
+    }
+
+    .callout.warning {
+      background: rgba(245, 158, 11, 0.05);
+      border: 1px solid rgba(245, 158, 11, 0.15);
+      color: #fde047;
+    }
+
+    .callout.danger {
+      background: rgba(239, 68, 68, 0.05);
+      border: 1px solid rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    /* Small badge styles */
+    .chip {
+      display: inline-flex;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.05);
+      color: var(--text-secondary);
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    
+    .chip.cyan {
+      background: rgba(6, 182, 212, 0.1);
+      color: var(--cyan);
+      border-color: rgba(6, 182, 212, 0.2);
+    }
+
+    .chip.emerald {
+      background: rgba(16, 185, 129, 0.1);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background Orbs -->
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Sidebar Navigation -->
+  <aside>
+    <div>
+      <a href="#" class="brand">
+        <div class="brand-logo">H</div>
+        <div class="brand-name">HAIILL</div>
+      </a>
+      
+      <nav>
+        <div class="nav-header">Presentation</div>
+        <ul>
+          <li>
+            <a class="nav-item active" onclick="switchTab('dashboard')">
+              <span class="icon">🏠</span> Overview
+            </a>
+          </li>
+          <li>
+            <a class="nav-item" onclick="switchTab('deck')">
+              <span class="icon">📊</span> Pitch Slide Deck
+            </a>
+          </li>
+        </ul>
+
+        <div class="nav-header">Financials & Deal</div>
+        <ul>
+          <li>
+            <a class="nav-item" onclick="switchTab('funding')">
+              <span class="icon">💼</span> Funding & SAFE
+            </a>
+          </li>
+          <li>
+            <a class="nav-item" onclick="switchTab('speech')">
+              <span class="icon">🎙️</span> Speech Prompter
+            </a>
+          </li>
+        </ul>
+
+        <div class="nav-header">Support Material</div>
+        <ul>
+          <li>
+            <a class="nav-item" onclick="switchTab('qa')">
+              <span class="icon">❓</span> Investor Q&A
+            </a>
+          </li>
+          <li>
+            <a class="nav-item" onclick="switchTab('blueprint')">
+              <span class="icon">⚙️</span> Tech Blueprint
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="aside-footer">
+      <p>Target Phase: <b>MVP Pilot</b></p>
+      <div class="badge">
+        <span class="dot"></span> 90% Code Ready
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Presentation Area -->
+  <main>
+
+    <!-- ==================== TABS: DASHBOARD OVERVIEW ==================== -->
+    <section id="dashboard" class="tab-content active">
+      <div class="page-header">
+        <h1 class="page-title">Executive Summary</h1>
+        <p class="page-subtitle">Unified B2B2C Super-App and IoT Ecosystem for Human Performance — Optimized for local execution in East Africa.</p>
+      </div>
+
+      <div class="dash-metrics">
+        <div class="metric-card">
+          <div class="metric-icon">💰</div>
+          <div class="metric-val">$6,000</div>
+          <div class="metric-label">MVP Target Ask</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon">🚪</div>
+          <div class="metric-val">5</div>
+          <div class="metric-label">Pilot Smart Doors</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon">🤖</div>
+          <div class="metric-val">90%</div>
+          <div class="metric-label">Software Completed</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-icon">🚀</div>
+          <div class="metric-val">$200K</div>
+          <div class="metric-label">Pre-Seed Target Round</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="glass-card">
+          <h3 style="margin-bottom: 1.2rem; display: flex; align-items: center; gap: 10px;">
+            <span style="color: var(--cyan);">◆</span> The Core Value Proposition
+          </h3>
+          <p style="color: var(--text-secondary); margin-bottom: 1rem;">
+            Haiil is building the "Apple Ecosystem" of wellness. We unify facility entry, real-time biometrics, AI coaching, and hyper-personalized nutritional commerce into a single transaction layer.
+          </p>
+          <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+            Unlike traditional B2C fitness platforms which suffer from high Customer Acquisition Costs (CAC), our B2B2C model acquires users at <b>$0 CAC</b>. By offering gym owners a free Gym Management OS, we mandate that members download our consumer app to scan through automated door-access locks.
+          </p>
+          
+          <h4 style="margin-bottom: 0.8rem; font-size: 15px; color: #fff;">Key Operational Advantages:</h4>
+          <ul class="bullet-list">
+            <li><b>Highly Cost-Effective Specialists:</b> Compiling localized diet macros and exercise data utilizing medical/sports experts in Ethiopia ($100/month per specialist).</li>
+            <li><b>Lean IoT Hardware Build:</b> Complete smart door lock and scanner controllers assembled for just $83.3 (15,000 ETB) per door.</li>
+            <li><b>De-Risked On-Demand Assembly:</b> Fabricating only 5 test doors for the pilot, with subsequent systems built on-demand as gyms pay their setup fees.</li>
+            <li><b>Targeted Capital Allocation:</b> Shifting saved funding buffers directly into commission-based marketing, events, and gym affiliates.</li>
+          </ul>
+        </div>
+
+        <div class="glass-card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <h3 style="margin-bottom: 1.2rem; display: flex; align-items: center; gap: 10px;">
+              <span style="color: var(--purple);">◆</span> Investment Opportunity
+            </h3>
+            <p style="color: var(--text-secondary); margin-bottom: 1rem; font-size: 14px;">
+              To validate product-market fit, we are raising a micro angel round of <b>$6,000</b> (1,080,000 ETB) on a SAFE agreement.
+            </p>
+            <p style="color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 14px;">
+              This capital fully covers our 5-gym hardware pilot, data specialist stipends, server infrastructure for 12 months, and onboarding expenses.
+            </p>
+          </div>
+          
+          <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 1.2rem; border-radius: 10px;">
+            <h4 style="color: var(--cyan); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">Conversion Stats:</h4>
+            <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+              <span>Exchange Rate:</span>
+              <span style="font-weight: 700; color: #fff;">180 ETB / USD</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 13px;">
+              <span>Target Equity Stake:</span>
+              <span style="font-weight: 700; color: var(--emerald);">2% - 5% (SAFE)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ==================== TABS: PITCH DECK CAROUSEL ==================== -->
+    <section id="deck" class="tab-content">
+      <div class="page-header">
+        <h1 class="page-title">Pre-Seed Pitch Deck</h1>
+        <p class="page-subtitle">Visual presentation slides. Click the arrows below or use your Keyboard Left & Right arrows to navigate.</p>
+      </div>
+
+      <div class="deck-container">
+        <!-- Main projection viewport (16:9 ratio) -->
+        <div class="deck-viewport-wrapper">
+          <div class="deck-viewport" id="deckViewport">
+            
+            <!-- Slide 1 -->
+            <div class="slide">
+              <span class="slide-number">01 / 10</span>
+              <span class="slide-badge">The Vision</span>
+              <div>
+                <h2 class="slide-title">Reclaiming Human Potential</h2>
+                <h3 class="slide-subtitle">A Closed-Loop Health Logistics Ecosystem</h3>
+              </div>
+              <div class="slide-body">
+                <p style="color: var(--text-secondary); font-size: 1.1rem; line-height: 1.7;">
+                  Building the "Apple Ecosystem" of wellness—where facility entry, real-time biometrics, AI coaching, and hyper-personalized nutritional commerce are unified into a single transaction layer.
+                </p>
+                <div style="margin-top: 1rem; border-left: 3px solid var(--cyan); padding-left: 1.2rem; font-style: italic; color: var(--text-muted);">
+                  Visual Concept: A dark-mode slide displaying a glowing mobile screen detailing the "Neural Coach" interface, placed next to a sleek smart door entry terminal.
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 2 -->
+            <div class="slide">
+              <span class="slide-number">02 / 10</span>
+              <span class="slide-badge">The Core Problem</span>
+              <div>
+                <h2 class="slide-title">A Deeply Fragmented, $96 Billion Wellness Market</h2>
+                <h3 class="slide-subtitle">High Cognitive Load for Consumers & Churn for Gyms</h3>
+              </div>
+              <div class="slide-body" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                <div>
+                  <h4 style="color: #fff; margin-bottom: 8px; font-size: 15px;">For Consumers: Data Silos</h4>
+                  <p style="color: var(--text-secondary); font-size: 13px;">
+                    Users run 4 to 5 disconnected apps daily: Garmin for biometrics, MyFitnessPal for macros, Hevy for lifting logs, and delivery apps for healthy food. Zero automated synchronization exists.
+                  </p>
+                </div>
+                <div>
+                  <h4 style="color: #fff; margin-bottom: 8px; font-size: 15px;">For Gym Owners: Dumb Real Estate</h4>
+                  <p style="color: var(--text-secondary); font-size: 13px;">
+                    Gyms use basic booking software with no insight into active member workouts. They suffer from 50%+ annual subscriber churn and lack digital upsell channels.
+                  </p>
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 3 -->
+            <div class="slide">
+              <span class="slide-number">03 / 10</span>
+              <span class="slide-badge">The Solution</span>
+              <div>
+                <h2 class="slide-title">The Closed-Loop Multi-Sided Platform (MSP)</h2>
+                <h3 class="slide-subtitle">Capturing Data & Automating Wellness Logistics</h3>
+              </div>
+              <div class="slide-body">
+                <!-- Custom SVG Flowchart -->
+                <div class="flow-diagram-container">
+                  <div class="flow-step">
+                    <div class="num">1</div>
+                    <h4>Smart Entry Access</h4>
+                    <p>Captures user weight & attendance</p>
+                  </div>
+                  <div class="flow-arrow">➔</div>
+                  <div class="flow-step">
+                    <div class="num">2</div>
+                    <h4>Neural Coach AI</h4>
+                    <p>Syncs wearable data & adapts load</p>
+                  </div>
+                  <div class="flow-arrow">➔</div>
+                  <div class="flow-step">
+                    <div class="num">3</div>
+                    <h4>Fatigue Workout Log</h4>
+                    <p>Detects muscular recovery thresholds</p>
+                  </div>
+                  <div class="flow-arrow">➔</div>
+                  <div class="flow-step">
+                    <div class="num">4</div>
+                    <h4>Precision Delivery</h4>
+                    <p>Dispatches post-workout meals to home</p>
+                  </div>
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 4 -->
+            <div class="slide">
+              <span class="slide-number">04 / 10</span>
+              <span class="slide-badge">The Trojan Horse</span>
+              <div>
+                <h2 class="slide-title">The B2B2C Wedge</h2>
+                <h3 class="slide-subtitle">Solving the B2C Customer Acquisition Problem at Zero Cost</h3>
+              </div>
+              <div class="slide-body" style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 2rem; align-items: center;">
+                <div>
+                  <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 1rem;">
+                    B2C apps pay up to $50+ CAC on Meta/Google and retain only 5% of users. We flip this equation.
+                  </p>
+                  <p style="color: var(--text-secondary); font-size: 14px;">
+                    We offer gym owners a free Gym OS SaaS in exchange for mandatory door integrations. Gym members are forced to download the mobile Haiil app to scan through the door.
+                  </p>
+                </div>
+                <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 1.2rem; border-radius: 12px; font-family: monospace; font-size: 11px;">
+                  <div style="color: #ef4444; margin-bottom: 6px;">Traditional Apps:</div>
+                  <div style="margin-bottom: 12px; color: var(--text-muted);">High Ad Spend ➔ Consumer DL ➔ High Churn</div>
+                  <div style="color: var(--emerald); margin-bottom: 6px;">Haiil Wedge:</div>
+                  <div style="color: #fff;">Free Gym OS ➔ Mandatory Scan ➔ 100% Active User Base ($0 CAC)</div>
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 5 -->
+            <div class="slide">
+              <span class="slide-number">05 / 10</span>
+              <span class="slide-badge">Market Opportunity</span>
+              <div>
+                <h2 class="slide-title">TAM / SAM / SOM</h2>
+                <h3 class="slide-subtitle">Capturing the Digital Health and Boutique Gym Boom</h3>
+              </div>
+              <div class="slide-body" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: center;">
+                <div class="market-circles-container">
+                  <div class="market-target market-tam">
+                    <div class="market-text" style="margin-top: -190px;">
+                      <div class="val">$96B</div>
+                      <div class="lbl">Global TAM</div>
+                    </div>
+                    <div class="market-target market-sam">
+                      <div class="market-text" style="margin-top: -120px;">
+                        <div class="val">$4.8B</div>
+                        <div class="lbl">African SAM</div>
+                      </div>
+                      <div class="market-target market-som">
+                        <div class="market-text">
+                          <div class="val">$20M</div>
+                          <div class="lbl">SOM (250 Gyms)</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="market-circle-details">
+                  <div class="market-detail-row">
+                    <div class="market-color-dot" style="background-color: rgba(139, 92, 246, 0.6)"></div>
+                    <span><b>Global TAM:</b> $96 Billion global wellness industry.</span>
+                  </div>
+                  <div class="market-detail-row">
+                    <div class="market-color-dot" style="background-color: rgba(6, 182, 212, 0.6)"></div>
+                    <span><b>African SAM:</b> $4.8 Billion boutique gym and wellness tech boom.</span>
+                  </div>
+                  <div class="market-detail-row">
+                    <div class="market-color-dot" style="background-color: rgba(16, 185, 129, 0.6)"></div>
+                    <span><b>Target SOM:</b> 250 premium venues in East Africa (100k active users) ≈ $20M ARR.</span>
+                  </div>
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 6 -->
+            <div class="slide">
+              <span class="slide-number">06 / 10</span>
+              <span class="slide-badge">The AI Core</span>
+              <div>
+                <h2 class="slide-title">The "Neural Brain"</h2>
+                <h3 class="slide-subtitle">Proprietary, fine-tuned recommendation engine</h3>
+              </div>
+              <div class="slide-body" style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
+                <ul class="bullet-list">
+                  <li><b>Biometric Fatigue Adaptation:</b> Cross-references resting HRV, sleep latency, and activity logs to scale working volume to prevent physical strain.</li>
+                  <li><b>Live Machine Substitution:</b> If an IoT tag registers that the prescribed equipment is occupied, the app swaps movements instantly.</li>
+                  <li><b>Circadian Macronutrient Phasing:</b> Recommends carbohydrates and proteins during specific biological recovery windows.</li>
+                  <li><b>Enterprise Licensing:</b> API licensing to insurance partners, supplement creators, and corporate wellness grids.</li>
+                </ul>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 7 -->
+            <div class="slide">
+              <span class="slide-number">07 / 10</span>
+              <span class="slide-badge">Marketplace & Viral Loops</span>
+              <div>
+                <h2 class="slide-title">The Flywheel Mechanics</h2>
+                <h3 class="slide-subtitle">How Supply Drives Demand and Demand Drives Lock-In</h3>
+              </div>
+              <div class="slide-body">
+                <!-- SVG Loop Chart -->
+                <div class="flow-diagram-container">
+                  <div class="flow-step" style="flex:1;">
+                    <div class="num">A</div>
+                    <h4>Gym Joins Directory</h4>
+                    <p>To capture guest passes & travelers</p>
+                  </div>
+                  <div class="flow-arrow">➔</div>
+                  <div class="flow-step" style="flex:1;">
+                    <div class="num">B</div>
+                    <h4>Members DL App</h4>
+                    <p>Required for door access locks</p>
+                  </div>
+                  <div class="flow-arrow">➔</div>
+                  <div class="flow-step" style="flex:1;">
+                    <div class="num">C</div>
+                    <h4>Social Sharing</h4>
+                    <p>Post aesthetic workout metric cards</p>
+                  </div>
+                  <div class="flow-arrow">➔</div>
+                  <div class="flow-step" style="flex:1;">
+                    <div class="num">D</div>
+                    <h4>User Demand Push</h4>
+                    <p>Forces neighboring gyms to adopt</p>
+                  </div>
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 8 -->
+            <div class="slide">
+              <span class="slide-number">08 / 10</span>
+              <span class="slide-badge">Revenue Gateways</span>
+              <div>
+                <h2 class="slide-title">Diverse Monetization Profile</h2>
+                <h3 class="slide-subtitle">Six distinct revenue streams built on a single platform</h3>
+              </div>
+              <div class="slide-body" style="overflow-y: auto;">
+                <table style="width: 100%; font-size: 11px; text-align: left; border-collapse: collapse;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--cyan);">
+                      <th style="padding: 4px;">Gateway</th>
+                      <th style="padding: 4px;">Model</th>
+                      <th style="padding: 4px; text-align: center;">Margin</th>
+                      <th style="padding: 4px;">Purpose</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 6px 4px; font-weight: 700;">1. Gym OS SaaS</td>
+                      <td style="padding: 6px 4px;">$99-$299/mo paid by venues</td>
+                      <td style="padding: 6px 4px; text-align: center; color: var(--emerald); font-weight: 700;">85%</td>
+                      <td style="padding: 6px 4px; color: var(--text-secondary);">Predictable B2B ARR</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 6px 4px; font-weight: 700;">2. Per-Member Split</td>
+                      <td style="padding: 6px 4px;">$10/month split with gym</td>
+                      <td style="padding: 6px 4px; text-align: center; color: var(--emerald); font-weight: 700;">90%</td>
+                      <td style="padding: 6px 4px; color: var(--text-secondary);">Ecosystem transaction volume</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 6px 4px; font-weight: 700;">3. Premium B2C</td>
+                      <td style="padding: 6px 4px;">$9.99/mo independent user coach</td>
+                      <td style="padding: 6px 4px; text-align: center; color: var(--emerald); font-weight: 700;">88%</td>
+                      <td style="padding: 6px 4px; color: var(--text-secondary);">Direct consumer subscription LTV</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 6px 4px; font-weight: 700;">4. Ad Placements</td>
+                      <td style="padding: 6px 4px;">Gym promotion slots</td>
+                      <td style="padding: 6px 4px; text-align: center; color: var(--emerald); font-weight: 700;">95%</td>
+                      <td style="padding: 6px 4px; color: var(--text-secondary);">High-margin sponsor slots</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 6px 4px; font-weight: 700;">5. IoT Hardware</td>
+                      <td style="padding: 6px 4px;">Smart scanners and scale mats</td>
+                      <td style="padding: 6px 4px; text-align: center; color: var(--cyan); font-weight: 700;">35-50%</td>
+                      <td style="padding: 6px 4px; color: var(--text-secondary);">Upfront cash & vendor lock-in</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 6px 4px; font-weight: 700;">6. Commerce Comms</td>
+                      <td style="padding: 6px 4px;">15-20% on delivery orders</td>
+                      <td style="padding: 6px 4px; text-align: center; color: var(--cyan); font-weight: 700;">20-65%</td>
+                      <td style="padding: 6px 4px; color: var(--text-secondary);">Daily transactional volume scaling</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 9 -->
+            <div class="slide">
+              <span class="slide-number">09 / 10</span>
+              <span class="slide-badge">Roadmap</span>
+              <div>
+                <h2 class="slide-title">12-Month Go-To-Market Roadmap</h2>
+                <h3 class="slide-subtitle">Strategic Milestones</h3>
+              </div>
+              <div class="slide-body" style="font-size: 12px; color: var(--text-secondary); line-height: 1.5; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div>
+                  <h4 style="color: var(--cyan); margin-bottom: 4px;">Months 1-3: Foundation Strike</h4>
+                  <p>Launch Core Gym OS, QR access locks, deploy 5 pilot doors in Addis Ababa, manually index regional macro foods (500+ items).</p>
+                  
+                  <h4 style="color: var(--cyan); margin-top: 10px; margin-bottom: 4px;">Months 4-6: Intelligence</h4>
+                  <p>Integrate health trackers (Garmin/Apple Watch), deploy the neural coaching rules, launch member billing splits.</p>
+                </div>
+                <div>
+                  <h4 style="color: var(--purple); margin-bottom: 4px;">Months 7-9: Transactions</h4>
+                  <p>Integrate local restaurants for macro meal routing, launch search placement slots, introduce NFC identity wristbands.</p>
+                  
+                  <h4 style="color: var(--purple); margin-top: 10px; margin-bottom: 4px;">Months 10-12: Full Lock-In</h4>
+                  <p>Scale CRM tooling, exit target of 30+ active partner venues, 10,000+ monthly users, launch cloud kitchen.</p>
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+            <!-- Slide 10 -->
+            <div class="slide">
+              <span class="slide-number">10 / 10</span>
+              <span class="slide-badge">The Ask</span>
+              <div>
+                <h2 class="slide-title">Pre-Seed round Ask & Allocations</h2>
+                <h3 class="slide-subtitle">Partner with us to scale connected wellness</h3>
+              </div>
+              <div class="slide-body" style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 1.5rem; font-size: 13px;">
+                <div>
+                  <p style="color: var(--text-secondary); margin-bottom: 12px;">
+                    <b>Round Size:</b> $200,000 convertible note.
+                  </p>
+                  <p style="color: var(--text-secondary); margin-bottom: 12px;">
+                    <b>Asset Status:</b> 90% software complete, eliminating execution risk.
+                  </p>
+                  <p style="color: var(--text-secondary);">
+                    <b>Exit Targets:</b> 30+ partner gyms, 10,000+ users, and $15,000 MRR inside 12 months.
+                  </p>
+                </div>
+                <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); padding: 1rem; border-radius: 12px;">
+                  <h4 style="font-size: 13px; margin-bottom: 8px;">Use of Capital:</h4>
+                  <div style="margin-bottom: 6px;"><span class="chip cyan">40%</span> Marketing & Affiliate Commissions</div>
+                  <div style="margin-bottom: 6px;"><span class="chip cyan">30%</span> IoT Smart Door Assembly ($83.3/door)</div>
+                  <div style="margin-bottom: 6px;"><span class="chip cyan">20%</span> Specialist Database & Field Staff ($100/mo)</div>
+                  <div><span class="chip cyan">10%</span> Cloud Systems & Licenses</div>
+                </div>
+              </div>
+              <p class="slide-footer-text">Haiil Technologies — Pre-Seed Round Pitch Deck</p>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Carousel navigation dashboard footer -->
+        <div class="deck-controls">
+          <button class="slide-btn" id="prevSlideBtn" onclick="navigateSlide(-1)" disabled>
+            <span>◀</span> Prev
+          </button>
+          <div class="deck-progress-bar">
+            <div class="deck-progress-fill" id="slideProgressFill"></div>
+          </div>
+          <button class="slide-btn" id="nextSlideBtn" onclick="navigateSlide(1)">
+            Next <span>▶</span>
+          </button>
+        </div>
+
+        <!-- Thumbnails navigator -->
+        <div class="deck-thumbnails" id="deckThumbs">
+          <div class="thumb active" onclick="jumpToSlide(0)">01</div>
+          <div class="thumb" onclick="jumpToSlide(1)">02</div>
+          <div class="thumb" onclick="jumpToSlide(2)">03</div>
+          <div class="thumb" onclick="jumpToSlide(3)">04</div>
+          <div class="thumb" onclick="jumpToSlide(4)">05</div>
+          <div class="thumb" onclick="jumpToSlide(5)">06</div>
+          <div class="thumb" onclick="jumpToSlide(6)">07</div>
+          <div class="thumb" onclick="jumpToSlide(7)">08</div>
+          <div class="thumb" onclick="jumpToSlide(8)">09</div>
+          <div class="thumb" onclick="jumpToSlide(9)">10</div>
+        </div>
+        <div class="keyboard-hint">Tip: Use the Left and Right Arrow keys on your keyboard to navigate slides.</div>
+      </div>
+    </section>
+
+
+    <!-- ==================== TABS: FUNDING & SAFE CALCULATOR ==================== -->
+    <section id="funding" class="tab-content">
+      <div class="page-header">
+        <h1 class="page-title">Funding Plan & SAFE Calculator</h1>
+        <p class="page-subtitle">Granular budget details for the 5-door MVP pilot in Ethiopia and simulated returns calculator.</p>
+      </div>
+
+      <div class="glass-card">
+        <div class="toggle-container">
+          <h3 style="display: flex; align-items: center; gap: 8px;">
+            <span style="color: var(--cyan);">◆</span> The Lean MVP Funding Plan
+          </h3>
+          <!-- Currency converter switcher -->
+          <div class="btn-toggle" onclick="toggleCurrency()">
+            <div class="btn-toggle-option active" id="opt-usd">USD</div>
+            <div class="btn-toggle-option" id="opt-etb">ETB (180 Rate)</div>
+          </div>
+        </div>
+
+        <table class="styled-table">
+          <thead>
+            <tr>
+              <th>Budget Category</th>
+              <th>Sub-Allocation</th>
+              <th style="text-align: right;">Cost Allocation</th>
+              <th>Rationale</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-weight: 700; color: #fff;">Data Planting & Specialists</td>
+              <td>• 1 Nutrition Specialist (3 months)<br>• 1 Exercise Specialist (3 months)</td>
+              <td class="cost-cell cost-val-field" data-usd="200" style="text-align: right;">$200</td>
+              <td>Hire local professionals to compile, translate, and verify 500+ regional food items and 200+ detailed physical exercise movement guides. Ethiopian market offers highly competitive rates.</td>
+            </tr>
+            <tr>
+              <td style="font-weight: 700; color: #fff;">MVP IoT Hardware</td>
+              <td>• 5 Complete Smart Door Units<br>• 5 Smart Entrance Scales<br>• Local Wiring & Installation</td>
+              <td class="cost-cell cost-val-field" data-usd="416.5" style="text-align: right;">$416.50</td>
+              <td>Fabricate 5 pilot boxes (ESP32 controllers + QR scanners + magnetic locks) to test at our initial 5 partner gyms. Cost is $83.3 (15,000 ETB) per door.</td>
+            </tr>
+            <tr>
+              <td style="font-weight: 700; color: #fff;">Founding Team Runway & Inc.</td>
+              <td>• Living stipend buffer<br>• Local entity registration & contracts</td>
+              <td class="cost-cell cost-val-field" data-usd="200" style="text-align: right;">$200</td>
+              <td>Secure local corporation filings and cover basic operational stipends for the founding team during incorporation.</td>
+            </tr>
+            <tr>
+              <td style="font-weight: 700; color: #fff;">Server & Cloud Infrastructure</td>
+              <td>• Production Cloud DB (Supabase/AWS)<br>• API Credit Runway (OpenAI, Maps, SMS)<br>• Domain & App Store Licenses</td>
+              <td class="cost-cell cost-val-field" data-usd="1000" style="text-align: right;">$1,000</td>
+              <td>Cover 12 months of secure, scalable database hosting and API keys for voice-logging and notification engines.</td>
+            </tr>
+            <tr>
+              <td style="font-weight: 700; color: #fff;">Sales & Onboarding Ops</td>
+              <td>• Travel expenses to gyms<br>• Printed co-branded gym door decals</td>
+              <td class="cost-cell cost-val-field" data-usd="1000" style="text-align: right;">$1,000</td>
+              <td>Cover transportation, brochures, and physical entrance branding to turn gyms into organic billboards.</td>
+            </tr>
+            <tr>
+              <td style="font-weight: 700; color: #fff;">Marketing, Comms & Events</td>
+              <td>• Commission & affiliate sales incentives<br>• Launch events & local adverts</td>
+              <td class="cost-cell cost-val-field" data-usd="2500" style="text-align: right;">$2,500</td>
+              <td>Drive rapid adoption using commission-based gym sales, affiliate incentives, localized digital ads, and fitness events.</td>
+            </tr>
+            <tr>
+              <td style="font-weight: 700; color: #fff;">Reserve Buffer (Contingency)</td>
+              <td>• General operational cushion</td>
+              <td class="cost-cell cost-val-field" data-usd="683.5" style="text-align: right;">$683.50</td>
+              <td>Buffer for shipping costs, customs clearance of parts, or emergency server scaling.</td>
+            </tr>
+            <tr class="total-row">
+              <td colspan="2">TOTAL REQUEST</td>
+              <td class="cost-cell cost-val-field highlight" data-usd="6000" id="totalCostCell" style="text-align: right;">$6,000</td>
+              <td><b>Extremely lean seed capital to prove product-market fit due to highly cost-effective local execution.</b></td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="font-size: 11px; color: var(--text-muted);">*Note: All currency calculations are based on an exchange rate of 180 ETB per USD.</p>
+      </div>
+
+      <!-- SAFE Interactive Calculator -->
+      <div class="glass-card">
+        <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px;">
+          <span style="color: var(--purple);">◆</span> SAFE Deal Structure & ROI Simulator
+        </h3>
+        
+        <div class="calc-container">
+          <!-- Inputs -->
+          <div class="calc-inputs">
+            <div class="input-group">
+              <div class="input-label-row">
+                <label class="input-label" for="inputInvestment">Your Investment (USD)</label>
+                <span class="input-value-badge" id="valInvestment">$6,000</span>
+              </div>
+              <input type="range" class="slider-input" id="inputInvestment" min="1000" max="25000" step="500" value="6000" oninput="updateCalculator()">
+            </div>
+
+            <div class="input-group">
+              <div class="input-label-row">
+                <label class="input-label" for="inputValCap">Valuation Cap (USD)</label>
+                <span class="input-value-badge" id="valValCap">$200,000</span>
+              </div>
+              <input type="range" class="slider-input" id="inputValCap" min="100000" max="1000000" step="25000" value="200000" oninput="updateCalculator()">
+            </div>
+            
+            <div class="callout info" style="margin: 0;">
+              <span class="callout-icon">ℹ️</span>
+              <div>
+                <div class="callout-title">SAFE Agreement Mechanics</div>
+                <div style="font-size: 11px; color: var(--text-secondary);">
+                  A SAFE (Simple Agreement for Future Equity) converts into company shares during the next major priced round (e.g. Seed). A lower Valuation Cap rewards early angel investors with a higher percentage stake for the same money.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Outputs -->
+          <div class="calc-results">
+            <div class="result-kpi">
+              <div class="result-val" id="resEquity">3.00%</div>
+              <div class="result-label">Estimated Equity Stake at Conversion</div>
+            </div>
+
+            <div class="roi-scenarios">
+              <h4 style="font-size: 12px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 4px;">Potential Buyout ROI Scenarios:</h4>
+              <div class="roi-row">
+                <span class="label">Company Acquired at $5 Million:</span>
+                <span class="value" id="roi5m">$150,000 (25.0x ROI)</span>
+              </div>
+              <div class="roi-row">
+                <span class="label">Company Acquired at $10 Million:</span>
+                <span class="value" id="roi10m">$300,000 (50.0x ROI)</span>
+              </div>
+              <div class="roi-row">
+                <span class="label">Company Acquired at $25 Million:</span>
+                <span class="value" id="roi25m">$750,000 (125.0x ROI)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ==================== TABS: SPEECH PROMPTER ==================== -->
+    <section id="speech" class="tab-content">
+      <div class="page-header">
+        <h1 class="page-title">Investor Pitch Script Prompter</h1>
+        <p class="page-subtitle">Practice your pitch with this interactive teleprompter. Use the speed controls below to adjust scroll rate.</p>
+      </div>
+
+      <div class="prompter-layout">
+        <!-- Controls panel -->
+        <div class="prompter-controls">
+          <div class="prompter-btns">
+            <button class="prompter-btn" id="prompterPlayBtn" onclick="togglePrompterPlay()" title="Play/Pause">
+              <span id="playIcon">▶</span>
+            </button>
+            <button class="prompter-btn" onclick="resetPrompter()" title="Reset to Top">
+              <span>↺</span>
+            </button>
+            <button class="prompter-btn" onclick="adjustTextSize(2)" title="Increase Font Size">
+              <span>A+</span>
+            </button>
+            <button class="prompter-btn" onclick="adjustTextSize(-2)" title="Decrease Font Size">
+              <span>A-</span>
+            </button>
+          </div>
+
+          <div class="speed-slider-wrap">
+            <span>Scroll Speed:</span>
+            <input type="range" class="slider-input speed-slider" id="prompterSpeed" min="1" max="20" value="5" onchange="updatePrompterSpeed()">
+            <span id="speedLabel" style="font-weight: 700; color: var(--cyan); width: 35px;">5px/s</span>
+          </div>
+
+          <div style="font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px;">
+            <span>Timer:</span>
+            <span id="prompterTimer" style="font-family: monospace; font-size: 16px; font-weight: 700; color: #fff;">00:00</span>
+          </div>
+        </div>
+
+        <!-- Teleprompter Viewport -->
+        <div class="prompter-viewport" id="prompterViewport" onscroll="handlePrompterScroll()">
+          <div class="prompter-content" id="prompterContent" style="font-size: 20px;">
+            
+            <!-- Phase 1 -->
+            <div class="prompter-phase highlighted" id="phase-1">
+              <div class="prompter-phase-header">
+                <span>Phase 1</span> ✦ The Opening Hook (De-Risked Software)
+              </div>
+              <div class="prompter-text">
+                "Thank you for your time. Most software startups ask for funding before they have written a single line of code. We are different.<br><br>
+                <b>We have already built 90% of our software.</b> Our React Native mobile app is done, our NestJS backend database is functional, and our B2B Gym OS dashboard is ready.<br><br>
+                We are not raising money to build code. We are raising money to launch, compile our regional data, and lock in our first customers."
+              </div>
+            </div>
+
+            <!-- Phase 2 -->
+            <div class="prompter-phase" id="phase-2">
+              <div class="prompter-phase-header">
+                <span>Phase 2</span> ✦ The Wedge & Low CapEx IoT Model
+              </div>
+              <div class="prompter-text">
+                "Our distribution strategy is a Trojan Horse. We offer gym owners a free Gym Management OS. To enter the physical gym facility, members must scan a QR code using our app at the door lock. This gives us a <b>100% customer acquisition rate for $0 in ad spend.</b><br><br>
+                To de-risk our physical hardware rollout, <b>we are starting with a test pilot of just 5 gyms.</b> We will manufacture and install only 5 smart doors. For all subsequent gyms, we will assemble the IoT door units <b>on-demand</b> only after the gym signs a contract and orders the system. This keeps our upfront manufacturing costs near zero."
+              </div>
+            </div>
+
+            <!-- Phase 3 -->
+            <div class="prompter-phase" id="phase-3">
+              <div class="prompter-phase-header">
+                <span>Phase 3</span> ✦ The Data Moat & Low-Cost Leverage
+              </div>
+              <div class="prompter-text">
+                "Our primary focus is building our proprietary data engine. Global apps like MyFitnessPal completely ignore regional diets—they don't know what Injera with Shiro is. Because we are executing in Ethiopia, our operational costs are incredibly low: we are hiring a certified Nutrition Specialist and an Exercise Specialist for just $100 per specialist.<br><br>
+                This allows us to construct a massive, defensible database moat of localized nutritional data and exercise video guides for a fraction of the cost of any international competitor."
+              </div>
+            </div>
+
+            <!-- Phase 4 -->
+            <div class="prompter-phase" id="phase-4">
+              <div class="prompter-phase-header">
+                <span>Phase 4</span> ✦ The Ask & The ROI
+              </div>
+              <div class="prompter-text">
+                "We are raising an extremely lean pre-seed angel round of <b>$6,000</b> (1,080,000 ETB) using a SAFE agreement. This will cover manufacturing our first 5 smart doors at just $83.3 each, funding our specialists, and establishing our server and marketing infrastructure for 12 months.<br><br>
+                By shifting the majority of our saved capital into commission-based marketing, events, and affiliate campaigns, we will achieve rapid gym onboarding. By the end of this 3-month phase, we will have 5 active gyms and a proven, scalable subscription pipeline. We would love to have you partner with us."
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- ==================== TABS: Q&A SIMULATOR ==================== -->
+    <section id="qa" class="tab-content">
+      <div class="page-header">
+        <h1 class="page-title">Investor Q&A Simulator</h1>
+        <p class="page-subtitle">Prepare for common questions and pushbacks from prospective angels.</p>
+      </div>
+
+      <div class="qa-container">
+        
+        <div class="qa-item">
+          <button class="qa-trigger" onclick="toggleQA(this)">
+            If you only build 5 doors, how do you scale when gym #6 signs up?
+          </button>
+          <div class="qa-panel">
+            <div class="qa-content">
+              "Our smart door controllers are extremely cost-effective to manufacture, costing just <strong>$83.3 (15,000 ETB) per unit</strong>. When Gym #6 signs our contract, they pay their setup fee which fully covers this cost, and we assemble and install their specific unit within 48 hours using local components. We hold zero expensive inventory and scale with immediate positive cash flow."
+            </div>
+          </div>
+        </div>
+
+        <div class="qa-item">
+          <button class="qa-trigger" onclick="toggleQA(this)">
+            How do you guarantee the quality of the specialist database?
+          </button>
+          <div class="qa-panel">
+            <div class="qa-content">
+              "We are not using scraped internet data. The specialists we hire will manually weigh local meals and record forms. Once input, all data is validated by a licensed physician and sports scientist before appearing live in the consumer app, ensuring medical and safety compliance."
+            </div>
+          </div>
+        </div>
+
+        <div class="qa-item">
+          <button class="qa-trigger" onclick="toggleQA(this)">
+            What is the main bottleneck for Phase 1?
+          </button>
+          <div class="qa-panel">
+            <div class="qa-content">
+              "The bottleneck is not coding or hardware assembly—it is the physical onboarding. We are dedicating 15% of our resources to physically visiting the first 5 gyms to ensure their front-desk staff are perfectly trained and their members have a flawless first-tap experience."
+            </div>
+          </div>
+        </div>
+
+        <div class="qa-item">
+          <button class="qa-trigger" onclick="toggleQA(this)">
+            How do you justify $1,000 for Server & Cloud Infrastructure for a $6,000 budget?
+          </button>
+          <div class="qa-panel">
+            <div class="qa-content">
+              "This serves as a 12-month runway buffer. By fully pre-paying for hosting (Supabase, AWS nodes), domain licenses, and SMS/AI API key credits upfront, we guarantee that the technical backend remains continuously active and scalable for the entire test pilot duration without cash flow risk."
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ==================== TABS: TECHNICAL BLUEPRINT ==================== -->
+    <section id="blueprint" class="tab-content">
+      <div class="page-header">
+        <h1 class="page-title">Technical Blueprint & Walkthrough</h1>
+        <p class="page-subtitle">Prior developer documentation detailing the upgrade roadmap and operational logic revisions.</p>
+      </div>
+
+      <div class="glass-card">
+        <div class="bp-tabs">
+          <button class="bp-tab-btn active" id="btn-bp-plan" onclick="switchBlueprintTab('plan')">Implementation Plan</button>
+          <button class="bp-tab-btn" id="btn-bp-walk" onclick="switchBlueprintTab('walkthrough')">Prior Walkthrough</button>
+        </div>
+
+        <!-- Implementation Plan Panel -->
+        <div class="bp-panel active markdown-body" id="bp-panel-plan">
+          <h2>Interactive HTML Pitch Presentation</h2>
+          <p>We will build a high-fidelity, interactive HTML page presenting both the <b>Investor Pitch & Funding Guide</b> and the <b>Pre-Seed Pitch Deck</b> using a premium dark-themed design system.</p>
+          
+          <h3>Design Concept & Aesthetics</h3>
+          <ul>
+            <li><b>Theme:</b> Sleek premium dark mode with deep obsidian/charcoal background, vibrant neon accents (emerald/cyan representing growth and health), and glassmorphism cards.</li>
+            <li><b>Typography:</b> Google Fonts integration (<code>Outfit</code> for headings, <code>Inter</code> for body) to look modern and state-of-the-art.</li>
+            <li><b>Interactive Features:</b>
+              <ul>
+                <li><b>Tab Navigation:</b> Seamlessly toggle between:
+                  <ul>
+                    <li>💼 <b>MVP Funding Plan:</b> Detailed budget tables, specialist breakdown, and financial metrics.</li>
+                    <li>🎙️ <b>Investor Pitch Script:</b> An interactive speech prompter divided into phases (Hook, Wedge, Moat, Ask) with custom styling.</li>
+                    <li>📊 <b>Interactive Pitch Deck:</b> A keyboard-and-click controllable carousel of the 10 slides, styled like a professional presentation tool.</li>
+                    <li>❓ <b>Q&A Simulator:</b> A click-to-expand list of investor questions and structured responses.</li>
+                  </ul>
+                </li>
+                <li><b>Dynamic Calculations:</b> Live calculations/toggles for ETB to USD conversions and equity stakes based on Valuation Caps.</li>
+                <li><b>Charts/Diagrams:</b> Clean CSS-based SVG flowcharts replacing mermaid blocks for a polished visual finish.</li>
+              </ul>
+            </li>
+          </ul>
+
+          <h3>Proposed Files</h3>
+          <blockquote>
+            <b>[NEW] investor-presentation.html</b><br>
+            A single self-contained HTML/CSS/JS file inside the <code>haiil-business-plan</code> directory containing structured semantic HTML5 components, responsive CSS, and lightweight JS navigation.
+          </blockquote>
+        </div>
+
+        <!-- Walkthrough Panel -->
+        <div class="bp-panel markdown-body" id="bp-panel-walkthrough">
+          <h2>Summary of Upgrades & Revisions</h2>
+          <p>Successfully updated the pre-seed pitch deck and the investor funding guide to incorporate localized, highly cost-effective operational expenses for Ethiopia, and structured the budget to prioritize commission-based sales and affiliate marketing.</p>
+          
+          <h3>1. investor_pitch_and_funding_guide.md</h3>
+          <ul>
+            <li><b>Budget Updates:</b>
+              <ul>
+                <li><b>Data Planting & Specialists:</b> Adjusted to <b>$200</b> (36,000 ETB) for 1 Nutrition Specialist & 1 Exercise Specialist (3 months).</li>
+                <li><b>MVP IoT Hardware:</b> Adjusted to <b>$416.50</b> (75,000 ETB) for 5 smart doors at <b>$83.30</b> (15,000 ETB) per door lock assembly.</li>
+                <li><b>Founding Team Runway & Incorporation:</b> Combined and reduced to <b>$200</b> (36,000 ETB) due to low local startup registration overhead.</li>
+                <li><b>Marketing, Commissions & Events:</b> Allocated <b>$2,500</b> (450,000 ETB) specifically to commission/affiliate-based gym acquisition, digital ads, and launch events.</li>
+                <li><b>Total MVP Ask:</b> Reduced from $25,000 to <b>$6,000</b> (1,080,000 ETB) representing an extremely capital-efficient, de-risked pilot model.</li>
+              </ul>
+            </li>
+            <li><b>Speech Script & Q&A:</b>
+              <ul>
+                <li>Phase 3 (Data Moat) and Phase 4 (The Ask) revised to highlight the extremely low costs of local experts and hardware in Ethiopia, and the shift towards commission-based marketing.</li>
+                <li>Q&A section updated to reference the <b>$83.30</b> smart door cost and positive cash flow on onboarding.</li>
+              </ul>
+            </li>
+          </ul>
+
+          <h3>2. pre_seed_pitch_deck.md</h3>
+          <ul>
+            <li><b>Slide 10: Use of Funds:</b>
+              <ul>
+                <li>Restructured the <b>$200,000</b> pre-seed round allocation:
+                  <ul>
+                    <li><b>40% ($80,000) Marketing, Sales & Commissions:</b> Leverages commission-based sales models, affiliate structures, digital adverts, and fitness events.</li>
+                    <li><b>30% ($60,000) Physical IoT Hardware & Manufacturing:</b> Smart door units ($83.30 / 15,000 ETB each) and scales for 30+ partner venues.</li>
+                    <li><b>20% ($40,000) Operations, Local Database & Onboarding:</b> Specialist hiring ($100 each per month) and field onboarding agents.</li>
+                    <li><b>10% ($20,000) Server Infrastructure & Scaling:</b> Supabase/AWS and app store licensing.</li>
+                  </ul>
+                </li>
+                <li>Added notes referencing the cost efficiency of the local Ethiopian market ($83.30 doors, $100 specialists).</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- === INTERACTIVE LOGIC (JS) === -->
+  <script>
+    // --- TAB SWAP LOGIC ---
+    function switchTab(tabId) {
+      // Deactivate all tabs & nav links
+      document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('aside a.nav-item').forEach(link => link.classList.remove('active'));
+
+      // Activate selected tab & corresponding nav link
+      document.getElementById(tabId).classList.add('active');
+      
+      // Find the nav link that triggers this tab and make it active
+      event.currentTarget.classList.add('active');
+
+      // Stop prompter if scrolling and we navigate away
+      if (tabId !== 'speech') {
+        stopPrompter();
+      }
+    }
+
+    // --- PITCH DECK CAROUSEL LOGIC ---
+    let currentSlide = 0;
+    const totalSlides = 10;
+    const viewport = document.getElementById('deckViewport');
+    const prevBtn = document.getElementById('prevSlideBtn');
+    const nextBtn = document.getElementById('nextSlideBtn');
+    const progressFill = document.getElementById('slideProgressFill');
+    const thumbs = document.querySelectorAll('#deckThumbs .thumb');
+
+    function updateDeckUI() {
+      // Translate viewport
+      viewport.style.transform = `translateX(-${currentSlide * 100}%)`;
+      
+      // Update buttons
+      prevBtn.disabled = currentSlide === 0;
+      nextBtn.disabled = currentSlide === totalSlides - 1;
+      
+      // Update progress fill
+      const progressPercent = ((currentSlide + 1) / totalSlides) * 100;
+      progressFill.style.width = `${progressPercent}%`;
+
+      // Update thumbnails
+      thumbs.forEach((thumb, idx) => {
+        if (idx === currentSlide) {
+          thumb.classList.add('active');
+        } else {
+          thumb.classList.remove('active');
+        }
+      });
+    }
+
+    function navigateSlide(direction) {
+      currentSlide = Math.max(0, Math.min(totalSlides - 1, currentSlide + direction));
+      updateDeckUI();
+    }
+
+    function jumpToSlide(index) {
+      currentSlide = index;
+      updateDeckUI();
+    }
+
+    // Keyboard listener for carousel
+    document.addEventListener('keydown', (e) => {
+      // Only navigate if deck tab is active
+      const deckTab = document.getElementById('deck');
+      if (deckTab.classList.contains('active')) {
+        if (e.key === 'ArrowRight') {
+          navigateSlide(1);
+        } else if (e.key === 'ArrowLeft') {
+          navigateSlide(-1);
+        }
+      }
+    });
+
+    // Initialize deck progress on start
+    updateDeckUI();
+
+
+    // --- CURRENCY CONVERTER TOGGLE ---
+    let currentCurrency = 'USD';
+    const rate = 180;
+
+    function toggleCurrency() {
+      const optUsd = document.getElementById('opt-usd');
+      const optEtb = document.getElementById('opt-etb');
+      const costFields = document.querySelectorAll('.cost-val-field');
+
+      if (currentCurrency === 'USD') {
+        currentCurrency = 'ETB';
+        optUsd.classList.remove('active');
+        optEtb.classList.add('active');
+
+        // Convert values
+        costFields.forEach(field => {
+          const usdVal = parseFloat(field.getAttribute('data-usd'));
+          const etbVal = usdVal * rate;
+          field.textContent = etbVal.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' ETB';
+        });
+      } else {
+        currentCurrency = 'USD';
+        optEtb.classList.remove('active');
+        optUsd.classList.add('active');
+
+        // Revert to USD
+        costFields.forEach(field => {
+          const usdVal = parseFloat(field.getAttribute('data-usd'));
+          field.textContent = usdVal.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+        });
+      }
+    }
+
+    // Initialize table formatting as USD
+    document.querySelectorAll('.cost-val-field').forEach(field => {
+      const usdVal = parseFloat(field.getAttribute('data-usd'));
+      field.textContent = usdVal.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+    });
+
+
+    // --- SAFE INTERACTIVE CALCULATOR ---
+    function updateCalculator() {
+      const investmentSlider = document.getElementById('inputInvestment');
+      const valCapSlider = document.getElementById('inputValCap');
+      
+      const investment = parseFloat(investmentSlider.value);
+      const valCap = parseFloat(valCapSlider.value);
+
+      // Update badges
+      document.getElementById('valInvestment').textContent = investment.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+      document.getElementById('valValCap').textContent = valCap.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+      // Equity formula: Investment / Valuation Cap
+      const equityPercentage = (investment / valCap) * 100;
+      document.getElementById('resEquity').textContent = equityPercentage.toFixed(2) + '%';
+
+      // Buyout ROI projections
+      const exits = [5000000, 10000000, 25000000];
+      const roiLabels = ['roi5m', 'roi10m', 'roi25m'];
+
+      exits.forEach((exitValue, idx) => {
+        const potentialPayout = exitValue * (equityPercentage / 100);
+        const roiMultiplier = potentialPayout / investment;
+        document.getElementById(roiLabels[idx]).textContent = 
+          potentialPayout.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }) + 
+          ` (${roiMultiplier.toFixed(1)}x ROI)`;
+      });
+    }
+
+    // Run calculator on startup
+    updateCalculator();
+
+
+    // --- TELEPROMPTER SPEECH LOGIC ---
+    let prompterInterval = null;
+    let isPrompterPlaying = false;
+    let scrollSpeed = 5; // pixels per second
+    let currentFontSize = 20;
+    
+    // Timer variables
+    let timerSec = 0;
+    let timerInterval = null;
+
+    const prompterViewport = document.getElementById('prompterViewport');
+    const prompterContent = document.getElementById('prompterContent');
+    const prompterPlayBtn = document.getElementById('prompterPlayBtn');
+    const playIcon = document.getElementById('playIcon');
+    const speedInput = document.getElementById('prompterSpeed');
+    const speedLabel = document.getElementById('speedLabel');
+    const timerLabel = document.getElementById('prompterTimer');
+
+    function togglePrompterPlay() {
+      if (isPrompterPlaying) {
+        stopPrompter();
+      } else {
+        startPrompter();
+      }
+    }
+
+    function startPrompter() {
+      isPrompterPlaying = true;
+      prompterPlayBtn.classList.add('active');
+      playIcon.textContent = '⏸';
+      
+      // Start Scrolling interval
+      let lastTime = performance.now();
+      
+      prompterInterval = setInterval(() => {
+        const now = performance.now();
+        const deltaSec = (now - lastTime) / 1000;
+        lastTime = now;
+        
+        prompterViewport.scrollTop += scrollSpeed * deltaSec;
+        
+        // Stop if reached the bottom
+        if (prompterViewport.scrollHeight - prompterViewport.scrollTop <= prompterViewport.clientHeight + 10) {
+          stopPrompter();
+        }
+      }, 30); // ~33 FPS
+
+      // Start Practice Timer
+      timerInterval = setInterval(() => {
+        timerSec++;
+        const mins = Math.floor(timerSec / 60).toString().padStart(2, '0');
+        const secs = (timerSec % 60).toString().padStart(2, '0');
+        timerLabel.textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function stopPrompter() {
+      isPrompterPlaying = false;
+      prompterPlayBtn.classList.remove('active');
+      playIcon.textContent = '▶';
+      
+      if (prompterInterval) {
+        clearInterval(prompterInterval);
+        prompterInterval = null;
+      }
+      
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function resetPrompter() {
+      stopPrompter();
+      prompterViewport.scrollTop = 0;
+      
+      // Reset timer
+      timerSec = 0;
+      timerLabel.textContent = '00:00';
+      
+      // Reset highlights
+      document.querySelectorAll('.prompter-phase').forEach((p, idx) => {
+        if (idx === 0) p.classList.add('highlighted');
+        else p.classList.remove('highlighted');
+      });
+    }
+
+    function updatePrompterSpeed() {
+      scrollSpeed = parseInt(speedInput.value) * 6; // multiplier to scale
+      speedLabel.textContent = speedInput.value + 'x';
+    }
+
+    function adjustTextSize(amount) {
+      currentFontSize = Math.max(14, Math.min(36, currentFontSize + amount));
+      prompterContent.style.fontSize = currentFontSize + 'px';
+    }
+
+    // Detect which phase is in viewport and highlight it
+    function handlePrompterScroll() {
+      const viewportCenter = prompterViewport.scrollTop + (prompterViewport.clientHeight / 2);
+      const phases = document.querySelectorAll('.prompter-phase');
+      
+      phases.forEach(phase => {
+        const offsetTop = phase.offsetTop;
+        const offsetHeight = phase.offsetHeight;
+        
+        if (viewportCenter >= offsetTop && viewportCenter < offsetTop + offsetHeight) {
+          phase.classList.add('highlighted');
+        } else {
+          phase.classList.remove('highlighted');
+        }
+      });
+    }
+
+    // Set initial speed multiplier text
+    updatePrompterSpeed();
+
+
+    // --- FAQ / Q&A ACCORDION ---
+    function toggleQA(triggerBtn) {
+      const item = triggerBtn.parentElement;
+      const panel = item.querySelector('.qa-panel');
+      const isActive = item.classList.contains('active');
+
+      // Collapse all other accordion items
+      document.querySelectorAll('.qa-item').forEach(el => {
+        el.classList.remove('active');
+        el.querySelector('.qa-panel').style.maxHeight = null;
+      });
+
+      // Toggle clicked item
+      if (!isActive) {
+        item.classList.add('active');
+        panel.style.maxHeight = panel.scrollHeight + 'px';
+      }
+    }
+
+
+    // --- TECHNICAL BLUEPRINT INNER TABS ---
+    function switchBlueprintTab(bpTabId) {
+      // Deactivate bp tabs & panels
+      document.querySelectorAll('.bp-tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.bp-panel').forEach(panel => panel.classList.remove('active'));
+
+      // Activate chosen
+      if (bpTabId === 'plan') {
+        document.getElementById('btn-bp-plan').classList.add('active');
+        document.getElementById('bp-panel-plan').classList.add('active');
+      } else {
+        document.getElementById('btn-bp-walk').classList.add('active');
+        document.getElementById('bp-panel-walkthrough').classList.add('active');
+      }
+    }
+  </script>
+</body>
+</html>

@@ -25,15 +25,16 @@ export declare class AdminService implements OnModuleInit {
         additionalEmails: string[];
         latitude: number | null;
         longitude: number | null;
+        haiilRating: number | null;
         plans: {
             id: string;
             gymId: string;
-            name: string;
-            active: boolean;
-            createdAt: Date;
-            updatedAt: Date;
-            price: number;
             currency: string;
+            createdAt: Date;
+            name: string;
+            updatedAt: Date;
+            active: boolean;
+            price: number;
             duration: string;
             features: string[];
         }[];
@@ -71,6 +72,7 @@ export declare class AdminService implements OnModuleInit {
         lists: {
             gymTenants: {
                 id: string;
+                originalId: string;
                 name: string;
                 location: string;
                 plan: string;
@@ -81,6 +83,7 @@ export declare class AdminService implements OnModuleInit {
                 uptime: number;
                 lastLogin: string;
                 modules: string[];
+                haiilRating: number;
             }[];
             gymAdmins: {
                 id: string;
@@ -194,8 +197,8 @@ export declare class AdminService implements OnModuleInit {
     updateEquipmentStatus(id: string, body: any): Promise<{
         id: string;
         gymId: string;
-        name: string;
         status: string;
+        name: string;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
@@ -205,8 +208,8 @@ export declare class AdminService implements OnModuleInit {
     deleteEquipment(id: string): Promise<{
         id: string;
         gymId: string;
-        name: string;
         status: string;
+        name: string;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
@@ -222,24 +225,24 @@ export declare class AdminService implements OnModuleInit {
     }>;
     getSystemEquipment(): Promise<{
         id: string;
-        name: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         category: string;
         img: string | null;
     }[]>;
     addSystemEquipment(body: any): Promise<{
         id: string;
-        name: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         category: string;
         img: string | null;
     }>;
     deleteSystemEquipment(id: string): Promise<{
         id: string;
-        name: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         category: string;
         img: string | null;
@@ -295,5 +298,29 @@ export declare class AdminService implements OnModuleInit {
         notes: string | null;
         hasImage: boolean;
         submittedDate: Date;
+    }>;
+    rateGym(gymId: string, rating: number): Promise<{
+        id: string;
+        createdAt: Date;
+        email: string;
+        phone: string;
+        gymName: string;
+        address: string;
+        password: string;
+        hasPaid: boolean;
+        maxCapacity: number;
+        openingTime: string;
+        closingTime: string;
+        subscriptionTier: string | null;
+        subscriptionPrice: number | null;
+        subscriptionPaidAt: Date | null;
+        logoUrl: string | null;
+        gallery: string[];
+        additionalPhones: string[];
+        additionalEmails: string[];
+        latitude: number | null;
+        longitude: number | null;
+        haiilRating: number | null;
+        updatedAt: Date;
     }>;
 }
