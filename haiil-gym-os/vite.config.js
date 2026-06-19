@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/gym-os/',
+
   plugins: [react()],
   server: {
     port: 3005,
