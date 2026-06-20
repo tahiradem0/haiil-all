@@ -36,44 +36,6 @@ export default function HomePage({ navigate, gyms, products, favorites, toggleFa
         </div>
       </div>
 
-      {/* ECOSYSTEM OVERVIEW */}
-      <div style={{ padding: '80px 0', background: 'var(--white)' }}>
-        <div className="container">
-          <div style={{ textAlign: 'center', marginBottom: 48 }}>
-            <h2 style={{ fontSize: 32, fontWeight: 900, marginBottom: 16 }}>Everything You Need, Connected.</h2>
-            <p style={{ fontSize: 16, color: 'var(--gray-600)', maxWidth: 600, margin: '0 auto' }}>
-              We provide premium supplements, state-of-the-art smart gym machines, and branded clothing. 
-              Plus, we rank and list the best fitness centers right in your neighborhood.
-            </p>
-          </div>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 24 }}>
-            <div style={{ padding: 24, borderRadius: 'var(--radius-lg)', background: 'var(--bg-body)', border: '1px solid var(--gray-100)', textAlign: 'center' }}>
-              <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(124, 58, 237, 0.1)', color: 'var(--purple)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-                <Icons.Activity width={24} height={24} />
-              </div>
-              <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>Find Nearby Gyms</h3>
-              <p style={{ fontSize: 14, color: 'var(--gray-600)' }}>Using location tracking, we instantly connect you with highly-ranked gyms just minutes away.</p>
-            </div>
-            
-            <div style={{ padding: 24, borderRadius: 'var(--radius-lg)', background: 'var(--bg-body)', border: '1px solid var(--gray-100)', textAlign: 'center' }}>
-              <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(124, 58, 237, 0.1)', color: 'var(--purple)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-                <Icons.ShoppingCart width={24} height={24} />
-              </div>
-              <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>Smart Equipment</h3>
-              <p style={{ fontSize: 14, color: 'var(--gray-600)' }}>From neural treadmills to smart weight pads, upgrade your training with IoT hardware.</p>
-            </div>
-
-            <div style={{ padding: 24, borderRadius: 'var(--radius-lg)', background: 'var(--bg-body)', border: '1px solid var(--gray-100)', textAlign: 'center' }}>
-              <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'rgba(124, 58, 237, 0.1)', color: 'var(--purple)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px' }}>
-                <Icons.Star width={24} height={24} />
-              </div>
-              <h3 style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>Supplements & Gear</h3>
-              <p style={{ fontSize: 14, color: 'var(--gray-600)' }}>Fuel your gains with our AI-curated nutrition packages and shop premium athletic clothing.</p>
-            </div>
-          </div>
-        </div>
-      </div>
 
       {/* FEATURED GYMS */}
       <div style={{ marginBottom: 32 }}>
