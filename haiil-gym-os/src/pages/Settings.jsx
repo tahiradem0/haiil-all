@@ -665,7 +665,7 @@ const Settings = () => {
                 <input type="hidden" name="title" value={`Haiil OS ${gymProfile.haiilPlan?.tier || 'Basic'} Renewal`} />
                 <input type="hidden" name="description" value="Monthly Subscription Renewal" />
                 <input type="hidden" name="logo" value="https://chapa.link/asset/images/chapa_swirl.svg" />
-                <input type="hidden" name="return_url" value={`${window.location.origin}/gym-os/payment-success`} />
+                <input type="hidden" name="return_url" value={`${window.location.origin}/payment-success`} />
                 
                 <button type="submit" className="btn btn-primary" style={{ width: '100%', height: '48px', fontSize: '15px', fontWeight: 700, justifyContent: 'center', background: '#32D583', color: '#000', border: 'none' }}>
                   Pay with Chapa
@@ -706,7 +706,7 @@ const Settings = () => {
             </div>
 
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '16px' }}>
-              Or <a href="/gym-os/payment" style={{ color: 'var(--primary-light)', textDecoration: 'underline' }}>change your plan</a>
+              Or <a href="/payment" style={{ color: 'var(--primary-light)', textDecoration: 'underline' }}>change your plan</a>
             </p>
           </div>
         </div>
