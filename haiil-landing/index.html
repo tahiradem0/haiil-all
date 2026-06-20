@@ -409,34 +409,65 @@
         </div>
         <div class="showcase-visual reveal-up">
           <div class="glass-card">
-            <div class="card-header">
-              <span class="status-dot"></span>
-              <span class="card-label">AI Engine Active</span>
+            <div class="card-header" style="margin-bottom: 20px;">
+              <span class="status-dot" style="background-color: var(--primary);"></span>
+              <span class="card-label">Real-time Data Ingestion</span>
             </div>
-            <div class="card-metric">
-              <span class="metric-value">94.7<span class="metric-unit">%</span></span>
-              <span class="metric-label">Prediction Accuracy</span>
+            
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <!-- Data Source 1: Smart Watch -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                  <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(139, 92, 246, 0.1); display: flex; align-items: center; justify-content: center; color: var(--primary-light);">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+                  </div>
+                  <div>
+                    <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 2px;">Smart Watch</div>
+                    <div style="font-size: 11px; color: var(--text-secondary);">Heart Rate & Vitals</div>
+                  </div>
+                </div>
+                <div style="font-size: 16px; font-weight: 800; color: #fff;">142 <span style="font-size: 11px; font-weight: 500; color: var(--text-muted);">BPM</span></div>
+              </div>
+
+              <!-- Data Source 2: Smart Equipment -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                  <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(16, 185, 129, 0.1); display: flex; align-items: center; justify-content: center; color: #10b981;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v2h-2v-2zm0-10h2v8h-2V7z"></path></svg>
+                  </div>
+                  <div>
+                    <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 2px;">IoT Equipment</div>
+                    <div style="font-size: 11px; color: var(--text-secondary);">Treadmill telemetry</div>
+                  </div>
+                </div>
+                <div style="font-size: 13px; font-weight: 700; color: var(--text-secondary); display: flex; align-items: center; gap: 6px;">
+                  <span class="status-dot" style="background-color: #10b981; animation: none;"></span> Syncing
+                </div>
+              </div>
+
+              <!-- Data Source 3: Gym OS Access -->
+              <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                  <div style="width: 36px; height: 36px; border-radius: 10px; background: rgba(245, 158, 11, 0.1); display: flex; align-items: center; justify-content: center; color: #f59e0b;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                  </div>
+                  <div>
+                    <div style="font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 2px;">Smart Door Lock</div>
+                    <div style="font-size: 11px; color: var(--text-secondary);">Biometric Authentication</div>
+                  </div>
+                </div>
+                <div style="font-size: 13px; font-weight: 700; color: #10b981;">Verified</div>
+              </div>
             </div>
-            <div class="card-bars">
-              <div class="bar-row"><span class="bar-label">Strength</span>
-                <div class="bar-track">
-                  <div class="bar-fill" style="width:87%"></div>
-                </div><span class="bar-val">87%</span>
+
+            <!-- Progress Bar -->
+            <div style="margin-top: 24px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                <span style="font-size: 12px; color: var(--text-secondary); font-weight: 600;">Data Aggregation Pool</span>
+                <span style="font-size: 12px; color: var(--primary-light); font-weight: 800;">Processing</span>
               </div>
-              <div class="bar-row"><span class="bar-label">Cardio</span>
-                <div class="bar-track">
-                  <div class="bar-fill" style="width:72%"></div>
-                </div><span class="bar-val">72%</span>
-              </div>
-              <div class="bar-row"><span class="bar-label">Flexibility</span>
-                <div class="bar-track">
-                  <div class="bar-fill" style="width:65%"></div>
-                </div><span class="bar-val">65%</span>
-              </div>
-              <div class="bar-row"><span class="bar-label">Recovery</span>
-                <div class="bar-track">
-                  <div class="bar-fill" style="width:91%"></div>
-                </div><span class="bar-val">91%</span>
+              <div class="bar-track" style="background: rgba(255,255,255,0.05); height: 6px; border-radius: 6px; overflow: hidden;">
+                <div class="bar-fill" style="width: 100%; background: linear-gradient(90deg, transparent, var(--primary), var(--primary-light)); height: 100%; border-radius: 6px; animation: progressSweep 2s infinite linear;"></div>
               </div>
             </div>
           </div>
