@@ -130,11 +130,11 @@ const Layout = () => {
         </nav>
 
         <div className="sidebar-footer">
-          <a href="/market-place/" className="nav-link" style={{ color: 'var(--primary-color)' }}>
+          <a href="https://haiil-all.vercel.app/" className="nav-link" style={{ color: 'var(--primary-color)' }}>
             <Store size={18} strokeWidth={2.5} />
             <span>Marketplace</span>
           </a>
-          <a href="/" className="nav-link" style={{ color: 'var(--text-secondary)' }}>
+          <a href="https://haiil.vercel.app/" className="nav-link" style={{ color: 'var(--text-secondary)' }}>
             <LayoutDashboard size={18} strokeWidth={2.5} />
             <span>Main Website</span>
           </a>
