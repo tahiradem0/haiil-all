@@ -5,7 +5,6 @@ import MarketPlace from './pages/MarketPlace';
 import GymDetail from './pages/GymDetail';
 import ShopPage from './pages/ShopPage';
 import ProductDetail from './pages/ProductDetail';
-import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import PricingPage from './pages/PricingPage';
 import CartPage from './pages/CartPage';
@@ -207,7 +206,6 @@ export default function App() {
     gymDetail: 'gym',
     shop: 'shop',
     productDetail: 'product',
-    about: 'about',
     contact: 'contact',
     pricing: 'pricing',
     cart: 'cart',
@@ -235,7 +233,7 @@ export default function App() {
   const navItems = [
     { id: 'home', label: 'Home Page' },
     { id: 'marketplace', label: 'Market Place' },
-    { id: 'about', label: 'About Us' },
+    { id: 'haiil', label: 'Haiil', isExternal: true, url: 'https://haiil.vercel.app/' },
     { id: 'contact', label: 'Contact Us' },
     { id: 'pricing', label: 'Price Plans' },
   ];
@@ -247,7 +245,6 @@ export default function App() {
       case 'gymDetail': return <GymDetail gym={selectedGym} navigate={navigate} Icons={Icons} />;
       case 'shop': return <ShopPage navigate={navigate} products={marketProducts} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />;
       case 'productDetail': return <ProductDetail product={selectedProduct} navigate={navigate} addToCart={addToCart} Icons={Icons} />;
-      case 'about': return <AboutPage Icons={Icons} />;
       case 'contact': return <ContactPage Icons={Icons} />;
       case 'pricing': return <PricingPage plans={pricingPlans} Icons={Icons} />;
       case 'cart': return <CartPage cart={cart} setCart={setCart} navigate={navigate} Icons={Icons} />;
@@ -286,11 +283,20 @@ export default function App() {
         </div>
 
         <div className="nav-links">
-          {navItems.map(n => (
-            <button key={n.id} className={`nav-link ${page === n.id ? 'active' : ''}`} onClick={() => navigate(n.id)}>
-              {n.label}
-            </button>
-          ))}
+          {navItems.map(n => {
+            if (n.isExternal) {
+              return (
+                <a key={n.id} href={n.url} target="_blank" rel="noopener noreferrer" className="nav-link" style={{ textDecoration: 'none' }}>
+                  {n.label}
+                </a>
+              );
+            }
+            return (
+              <button key={n.id} className={`nav-link ${page === n.id ? 'active' : ''}`} onClick={() => navigate(n.id)}>
+                {n.label}
+              </button>
+            );
+          })}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
