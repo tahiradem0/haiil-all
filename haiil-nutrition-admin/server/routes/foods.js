@@ -22,6 +22,7 @@ const storage = new CloudinaryStorage({
         resource_type: 'auto'
     }
 });
+
 const upload = multer({
     storage,
     limits: { fileSize: 100 * 1024 * 1024 }, // 100MB for videos
@@ -182,6 +183,7 @@ router.get('/:id', async (req, res) => {
         });
     } catch (err) {
         console.error('Error fetching food:', err);
+        require('fs').appendFileSync('error.log', new Date().toISOString() + ' GET /:id Error: ' + err.message + '\n' + err.stack + '\n\n');
         res.status(500).json({ error: err.message });
     }
 });
@@ -339,7 +341,7 @@ router.put('/:id', upload.fields([
         for (const f of fields) {
             if (data[f] !== undefined) {
                 updates.push(`${f} = $${idx}`);
-                vals.push(data[f]);
+                vals.push(data[f] === '' ? null : data[f]);
                 idx++;
             }
         }

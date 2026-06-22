@@ -135,8 +135,15 @@ export default function FoodModal({ food, onClose, onSaved }) {
                     }}>{isEdit ? 'Edit Food' : 'Add New Food'}</span>
                     <span className="modal-close" onClick={onClose}>✕</span>
                 </div>
-                <div className="tabs" style={{ padding: '0 28px', pointerEvents: 'none', opacity: 0.7, fontSize: '11px' }}>
-                    {TABS.map((t, i) => <div key={t} className={`tab ${tab === i ? 'active' : ''}`} style={{ fontSize: '11px' }}>{i + 1}. {t}</div>)}
+                <div className="tabs" style={{ padding: '0 28px', fontSize: '11px', flexWrap: 'wrap', overflowX: 'auto' }}>
+                    {TABS.map((t, i) => (
+                        <div key={t} 
+                            className={`tab ${tab === i ? 'active' : ''}`} 
+                            style={{ fontSize: '11px', cursor: 'pointer', padding: '10px 14px', whiteSpace: 'nowrap' }}
+                            onClick={() => setTab(i)}>
+                            {i + 1}. {t}
+                        </div>
+                    ))}
                 </div>
                 <div className="modal-body">
                     {/* Tab 0: Basic Info */}
@@ -393,13 +400,15 @@ export default function FoodModal({ food, onClose, onSaved }) {
                     </>}
                 </div>
                 <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-                    <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+                    </div>
                     <div style={{ display: 'flex', gap: 8 }}>
                         {tab > 0 && <button className="btn btn-secondary" onClick={() => setTab(tab - 1)}>← Previous</button>}
-                        {tab < TABS.length - 1 && <button className="btn btn-primary" onClick={() => setTab(tab + 1)}>Next →</button>}
-                        {tab === TABS.length - 1 && <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                        {tab < TABS.length - 1 && <button className="btn btn-secondary" onClick={() => setTab(tab + 1)}>Next →</button>}
+                        <button className="btn btn-primary" onClick={handleSave} disabled={saving} style={{ paddingLeft: 24, paddingRight: 24, fontWeight: 600 }}>
                             {saving ? 'Saving...' : isEdit ? 'Update Food' : 'Create Food'}
-                        </button>}
+                        </button>
                     </div>
                 </div>
             </div>
