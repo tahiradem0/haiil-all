@@ -8,11 +8,11 @@ export declare class AdminService implements OnModuleInit {
     seedSystemEquipment(): Promise<void>;
     getAllGyms(): Promise<{
         id: string;
-        email: string;
-        phone: string;
         _count: {
             members: number;
         };
+        email: string;
+        phone: string;
         gymName: string;
         address: string;
         hasPaid: boolean;
@@ -199,22 +199,22 @@ export declare class AdminService implements OnModuleInit {
         gymId: string;
         status: string;
         name: string;
+        quantity: number;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
         img: string | null;
-        quantity: number;
     }>;
     deleteEquipment(id: string): Promise<{
         id: string;
         gymId: string;
         status: string;
         name: string;
+        quantity: number;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
         img: string | null;
-        quantity: number;
     }>;
     seedIronFitness(): Promise<{
         success: boolean;
@@ -302,6 +302,7 @@ export declare class AdminService implements OnModuleInit {
     rateGym(gymId: string, rating: number): Promise<{
         id: string;
         createdAt: Date;
+        updatedAt: Date;
         email: string;
         phone: string;
         gymName: string;
@@ -321,6 +322,5 @@ export declare class AdminService implements OnModuleInit {
         latitude: number | null;
         longitude: number | null;
         haiilRating: number | null;
-        updatedAt: Date;
     }>;
 }

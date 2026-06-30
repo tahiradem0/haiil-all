@@ -8,17 +8,21 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrismaService = void 0;
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
-const pg_1 = require("pg");
-const adapter_pg_1 = require("@prisma/adapter-pg");
+const serverless_1 = require("@neondatabase/serverless");
+const adapter_neon_1 = require("@prisma/adapter-neon");
+const ws_1 = __importDefault(require("ws"));
+serverless_1.neonConfig.webSocketConstructor = ws_1.default;
 let PrismaService = class PrismaService extends client_1.PrismaClient {
     constructor() {
-        const pool = new pg_1.Pool({ connectionString: process.env.DATABASE_URL });
-        const adapter = new adapter_pg_1.PrismaPg(pool);
-        super({ adapter });
+        const adapter = new adapter_neon_1.PrismaNeon({ connectionString: process.env.DATABASE_URL });
+        super({ adapter, log: ['error'] });
     }
     async onModuleInit() {
         await this.$connect();

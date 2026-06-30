@@ -109,43 +109,41 @@ router.get('/:id', async (req, res) => {
 
         if (food.rows.length === 0) return res.status(404).json({ error: 'Food not found' });
 
-        const [macros, micros, portions, goals, quality, allergens, tags, interactions, substitutions, prices, availability, mealSuitability] = await Promise.all([
-            pool.query('SELECT * FROM food_macronutrients WHERE food_id = $1', [id]),
-            pool.query('SELECT * FROM food_micronutrients WHERE food_id = $1', [id]),
-            pool.query('SELECT * FROM food_portions WHERE food_id = $1', [id]),
-            pool.query('SELECT * FROM food_goal_scores WHERE food_id = $1', [id]),
-            pool.query('SELECT * FROM food_quality_metrics WHERE food_id = $1', [id]),
-            pool.query(`
-        SELECT a.* FROM allergens a
-        JOIN food_allergens fa ON a.allergen_id = fa.allergen_id
-        WHERE fa.food_id = $1
-      `, [id]),
-            pool.query(`
-        SELECT t.* FROM food_tags t
-        JOIN food_tag_map ftm ON t.tag_id = ftm.tag_id
-        WHERE ftm.food_id = $1
-      `, [id]),
-            pool.query(`
-        SELECT fi.*, f2.name as related_food_name
-        FROM food_interactions fi
-        JOIN foods f2 ON fi.related_food_id = f2.food_id
-        WHERE fi.food_id = $1
-      `, [id]),
-            pool.query(`
-        SELECT fs.*, f2.name as substitute_name
-        FROM food_substitutions fs
-        JOIN foods f2 ON fs.substitute_food_id = f2.food_id
-        WHERE fs.food_id = $1
-      `, [id]),
-            pool.query('SELECT * FROM food_prices WHERE food_id = $1', [id]),
-            pool.query('SELECT * FROM food_availability WHERE food_id = $1', [id]),
-            pool.query(`
-        SELECT fms.*, mt.name as meal_type_name
-        FROM food_meal_suitability fms
-        JOIN meal_types mt ON fms.meal_type_id = mt.meal_type_id
-        WHERE fms.food_id = $1
-      `, [id])
-        ]);
+        const macros = await pool.query('SELECT * FROM food_macronutrients WHERE food_id = $1', [id]);
+        const micros = await pool.query('SELECT * FROM food_micronutrients WHERE food_id = $1', [id]);
+        const portions = await pool.query('SELECT * FROM food_portions WHERE food_id = $1', [id]);
+        const goals = await pool.query('SELECT * FROM food_goal_scores WHERE food_id = $1', [id]);
+        const quality = await pool.query('SELECT * FROM food_quality_metrics WHERE food_id = $1', [id]);
+        const allergens = await pool.query(`
+            SELECT a.* FROM allergens a
+            JOIN food_allergens fa ON a.allergen_id = fa.allergen_id
+            WHERE fa.food_id = $1
+        `, [id]);
+        const tags = await pool.query(`
+            SELECT t.* FROM food_tags t
+            JOIN food_tag_map ftm ON t.tag_id = ftm.tag_id
+            WHERE ftm.food_id = $1
+        `, [id]);
+        const interactions = await pool.query(`
+            SELECT fi.*, f2.name as related_food_name
+            FROM food_interactions fi
+            JOIN foods f2 ON fi.related_food_id = f2.food_id
+            WHERE fi.food_id = $1
+        `, [id]);
+        const substitutions = await pool.query(`
+            SELECT fs.*, f2.name as substitute_name
+            FROM food_substitutions fs
+            JOIN foods f2 ON fs.substitute_food_id = f2.food_id
+            WHERE fs.food_id = $1
+        `, [id]);
+        const prices = await pool.query('SELECT * FROM food_prices WHERE food_id = $1', [id]);
+        const availability = await pool.query('SELECT * FROM food_availability WHERE food_id = $1', [id]);
+        const mealSuitability = await pool.query(`
+            SELECT fms.*, mt.name as meal_type_name
+            FROM food_meal_suitability fms
+            JOIN meal_types mt ON fms.meal_type_id = mt.meal_type_id
+            WHERE fms.food_id = $1
+        `, [id]);
 
         // If it's a recipe, get recipe data
         let recipe = null;
@@ -203,14 +201,14 @@ router.post('/', upload.fields([
 
         // Insert food
         const foodResult = await client.query(`
-      INSERT INTO foods (name, scientific_name, description, food_culture, food_type, category_id, is_recipe, is_active, image_url, video_url)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      INSERT INTO foods (name, scientific_name, description, food_culture, food_type, category_id, is_recipe, is_active, image_url, video_url, in_season_months)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       RETURNING food_id
     `, [
             data.name, data.scientific_name || null, data.description || null,
             data.food_culture || 'global', data.food_type || 'raw',
             data.category_id || null, data.is_recipe || false, data.is_active !== false,
-            imageUrl, videoUrl
+            imageUrl, videoUrl, data.in_season_months || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
         ]);
         const foodId = foodResult.rows[0].food_id;
 
@@ -283,6 +281,15 @@ router.post('/', upload.fields([
             }
         }
 
+        // Insert interactions (pairings)
+        if (data.interactions && data.interactions.length > 0) {
+            for (const inter of data.interactions) {
+                await client.query(`
+          INSERT INTO food_interactions (food_id, related_food_id, rule_type, severity_score) VALUES ($1,$2,$3,$4)
+        `, [foodId, inter.related_food_id, inter.rule_type || 'pairs_with', inter.severity_score || 1]);
+            }
+        }
+
         // If recipe, insert recipe + ingredients + steps
         if (data.is_recipe && data.recipe) {
             const r = data.recipe;
@@ -337,7 +344,7 @@ router.put('/:id', upload.fields([
         const updates = [];
         const vals = [];
         let idx = 1;
-        const fields = ['name', 'scientific_name', 'description', 'food_culture', 'food_type', 'category_id', 'is_recipe', 'is_active'];
+        const fields = ['name', 'scientific_name', 'description', 'food_culture', 'food_type', 'category_id', 'is_recipe', 'is_active', 'in_season_months'];
         for (const f of fields) {
             if (data[f] !== undefined) {
                 updates.push(`${f} = $${idx}`);
@@ -442,6 +449,16 @@ router.put('/:id', upload.fields([
                 await client.query(`
           INSERT INTO food_meal_suitability (food_id, meal_type_id, suitability_score) VALUES ($1,$2,$3)
         `, [id, ms.meal_type_id, ms.suitability_score || 0]);
+            }
+        }
+
+        // Replace interactions (pairings)
+        if (data.interactions) {
+            await client.query("DELETE FROM food_interactions WHERE food_id = $1 AND rule_type = 'pairs_with'", [id]);
+            for (const inter of data.interactions) {
+                await client.query(`
+          INSERT INTO food_interactions (food_id, related_food_id, rule_type, severity_score) VALUES ($1,$2,$3,$4)
+        `, [id, inter.related_food_id, inter.rule_type || 'pairs_with', inter.severity_score || 1]);
             }
         }
 

@@ -9,9 +9,10 @@ export default function FoodsPage() {
     const [foods, setFoods] = useState([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
-    const [modal, setModal] = useState(null);
+    const [drawer, setDrawer] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [editingId, setEditingId] = useState(null);
 
     const load = useCallback(() => {
         setLoading(true);
@@ -37,17 +38,21 @@ export default function FoodsPage() {
     };
 
     const openEdit = async (id) => {
+        setDrawer({ loading: true, id }); // Open instantly
         try {
             const food = await api.getFood(id);
-            setModal(food);
-        } catch (err) { toast(err.message, 'error'); }
+            setDrawer(food);
+        } catch (err) { 
+            toast(err.message, 'error'); 
+            setDrawer(null);
+        }
     };
 
     return (
         <div>
             <div className="page-header">
                 <div><h1 className="page-title">Foods</h1><p className="page-subtitle">Manage your food database</p></div>
-                <button className="btn btn-primary" onClick={() => setModal('new')}>+ Add Food</button>
+                <button className="btn btn-primary" onClick={() => setDrawer('new')}>+ Quick Add Food</button>
             </div>
             <div className="card">
                 <div className="card-header">
@@ -84,7 +89,9 @@ export default function FoodsPage() {
                                                 <td>{f.category_name || '—'}</td>
                                                 <td>{f.is_recipe ? <span className="badge badge-success">Yes</span> : '—'}</td>
                                                 <td><div className="actions-cell">
-                                                    <button className="btn btn-ghost btn-sm" onClick={() => openEdit(f.food_id)}>✏️ Edit</button>
+                                                    <button className="btn btn-ghost btn-sm" onClick={() => openEdit(f.food_id)} disabled={editingId === f.food_id}>
+                                                        {editingId === f.food_id ? '⏳ Loading...' : '✏️ Edit'}
+                                                    </button>
                                                     <button className="btn btn-danger btn-sm" onClick={() => setDeleteTarget({ id: f.food_id, name: f.name })}>🗑️</button>
                                                 </div></td>
                                             </tr>
@@ -96,7 +103,8 @@ export default function FoodsPage() {
                     }
                 </div>
             </div>
-            {modal && <FoodModal food={modal === 'new' ? null : modal} onClose={() => setModal(null)} onSaved={() => { setModal(null); load(); }} />}
+            {drawer && drawer !== 'loading' && <FoodModal food={drawer === 'new' ? null : drawer} onClose={() => setDrawer(null)} onSaved={() => { setDrawer(null); load(); }} />}
+            {drawer === 'loading' && <div className="modal-overlay" style={{display:'flex', alignItems:'center', justifyContent:'center'}}><div className="spinner"></div></div>}
             {deleteTarget && (
                 <ConfirmDialog
                     title="Delete Food"

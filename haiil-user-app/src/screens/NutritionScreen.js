@@ -162,11 +162,17 @@ const WeeklyModal = ({ visible, onClose }) => {
 };
 
 // ── Food Detail Modal ─────────────────────────────────────────────────────
-const FoodModal = ({ food, meal, visible, onClose, onLike, onDislike, onOrder }) => {
+const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, onLike, onDislike, onOrder }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const slideY = useRef(new Animated.Value(400)).current;
+
+  // i18n fallback helper
+  const trans = (key, defaultStr) => {
+    const res = t(key);
+    return res === key ? defaultStr : res;
+  };
 
   useEffect(() => {
     if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
@@ -177,43 +183,135 @@ const FoodModal = ({ food, meal, visible, onClose, onLike, onDislike, onOrder })
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
       <Pressable style={st.overlay} onPress={onClose}>
-        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }] }]}>
-          <Pressable>
-            <View style={st.handle} />
-            <View style={st.foodVisual}><Text style={st.foodEmoji}>{food.emoji}</Text></View>
+        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }], maxHeight: '90%' }]}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.xl }}>
+            <Pressable>
+              <View style={st.handle} />
+              <View style={st.foodVisual}>
+              {food.image ? (
+                <Image source={{ uri: food.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+              ) : (
+                <Text style={st.foodEmoji}>{food.emoji}</Text>
+              )}
+            </View>
             <View style={{ padding: Spacing.xl }}>
               <Text style={st.foodName}>{food.name}</Text>
               <Text style={st.foodPeriod}>{meal?.emoji} {meal?.period}</Text>
 
               {/* Macro grid */}
               <View style={st.macroGrid}>
-                {[[t('nutrition.calories') || 'Calories', food.calories, 'kcal'], [t('nutrition.protein') || 'Protein', food.protein, 'g'], [t('nutrition.carbs') || 'Carbs', food.carbs, 'g'], [t('nutrition.fat') || 'Fat', food.fat, 'g']].map(([k, v, u]) => (
+                {[[trans('nutrition.calories', 'Calories'), food.calories, 'kcal'], 
+                  [trans('nutrition.protein', 'Protein'), food.protein, 'g'], 
+                  [trans('nutrition.carbs', 'Carbs'), food.carbs, 'g'], 
+                  [trans('nutrition.fat', 'Fat'), food.fat, 'g']].map(([k, v, u]) => (
                   <View key={k} style={st.macroCard}>
                     <Text style={st.macroVal}>{v}<Text style={st.macroUnit}>{u}</Text></Text>
                     <Text style={st.macroKey}>{k}</Text>
                   </View>
                 ))}
               </View>
-              <Text style={st.serving}>{t('nutrition.servingSize') || 'Serving size:'} {food.servingSize}</Text>
+              <Text style={st.serving}>{trans('nutrition.servingSize', 'Serving size:')} <Text style={{fontWeight: 'bold', color: colors.black}}>{food.servingSize}</Text></Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{food.tags.map(t => <Tag key={t} label={t} />)}</View>
 
+              {/* Detailed Food Loading State */}
+              {loadingFood && (
+                <View style={{ paddingVertical: Spacing.xl, alignItems: 'center' }}>
+                  <Text style={{ color: colors.textMuted, fontSize: Typography.sm }}>Loading recipe details...</Text>
+                </View>
+              )}
+
+              {/* Detailed Food Content */}
+              {!loadingFood && detailedFood && (
+                <View style={{ marginTop: Spacing.sm }}>
+                  {detailedFood.description ? (
+                    <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 22, marginBottom: Spacing.lg }}>
+                      {detailedFood.description}
+                    </Text>
+                  ) : null}
+
+                  {detailedFood.is_recipe && detailedFood.recipe && (
+                    <>
+                      {/* Ingredients */}
+                      {detailedFood.recipe.ingredients && detailedFood.recipe.ingredients.length > 0 && (
+                        <View style={{ marginBottom: Spacing.lg }}>
+                          <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Ingredients</Text>
+                          <View style={{ backgroundColor: 'rgba(0,0,0,0.03)', borderRadius: Radius.lg, padding: Spacing.md }}>
+                            {detailedFood.recipe.ingredients.map((ing, i) => (
+                              <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: i < detailedFood.recipe.ingredients.length - 1 ? 1 : 0, borderBottomColor: 'rgba(0,0,0,0.05)' }}>
+                                <Text style={{ color: colors.textSecondary, fontSize: Typography.sm }}>{ing.ingredient_name}</Text>
+                                <Text style={{ color: colors.black, fontWeight: '600', fontSize: Typography.sm }}>{ing.quantity} {ing.unit}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        </View>
+                      )}
+
+                      {/* Preparation Steps */}
+                      {detailedFood.recipe.steps && detailedFood.recipe.steps.length > 0 && (
+                        <View style={{ marginBottom: Spacing.lg }}>
+                          <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>How to Prepare</Text>
+                          <View style={{ gap: Spacing.sm }}>
+                            {detailedFood.recipe.steps.map((step, i) => (
+                              <View key={i} style={{ flexDirection: 'row', gap: Spacing.sm, backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
+                                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                                  <Text style={{ color: colors.white, fontWeight: 'bold', fontSize: 12 }}>{step.step_number}</Text>
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                  <Text style={{ color: colors.textSecondary, fontSize: Typography.sm, lineHeight: 20 }}>{step.instruction}</Text>
+                                  {step.duration_minutes > 0 && (
+                                    <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 4 }}>⏱ {step.duration_minutes} min</Text>
+                                  )}
+                                </View>
+                              </View>
+                            ))}
+                          </View>
+                        </View>
+                      )}
+                    </>
+                  )}
+
+                  {/* Pairings */}
+                  {detailedFood.pairings && detailedFood.pairings.length > 0 && (
+                    <View style={{ marginBottom: Spacing.lg, marginTop: Spacing.sm }}>
+                      <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Pairs well with</Text>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm }}>
+                        {detailedFood.pairings.map((pair, i) => (
+                          <View key={i} style={{ alignItems: 'center', backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2, width: 100 }}>
+                            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm }}>
+                              {pair.related_food_image ? (
+                                <Image source={{ uri: pair.related_food_image }} style={{ width: '100%', height: '100%', borderRadius: 24 }} resizeMode="cover" />
+                              ) : (
+                                <Text style={{ fontSize: 24 }}>🍽️</Text>
+                              )}
+                            </View>
+                            <Text style={{ fontSize: Typography.sm, fontWeight: '600', color: colors.black, textAlign: 'center' }} numberOfLines={2}>{pair.related_food_name}</Text>
+                          </View>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  )}
+                </View>
+              )}
+
               <Divider />
-              <Text style={st.fbTitle}>{t('nutrition.howDoesItLook') || 'How does this look?'}</Text>
-              <View style={st.fbRow}>
-                <Pressable style={[st.fbBtn, food.liked === true && st.fbLiked]} onPress={() => { onLike(food.id); onClose(); }}>
-                  <Text style={st.fbIcon}>👍</Text>
-                  <Text style={st.fbLabel}>{t('nutrition.loveIt') || 'Love it'}</Text>
-                </Pressable>
-                <Pressable style={[st.fbBtn, food.liked === false && st.fbDisliked]} onPress={() => { onDislike(food.id); onClose(); }}>
-                  <Text style={st.fbIcon}>👎</Text>
-                  <Text style={st.fbLabel}>{t('nutrition.notForMe') || 'Not for me'}</Text>
-                </Pressable>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md }}>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.black }}>{trans('nutrition.howDoesItLook', 'How does this look?')}</Text>
+                <View style={{ flexDirection: 'row', gap: 24 }}>
+                  <Pressable onPress={() => { onLike(food.id); onClose(); }}>
+                    <Text style={{ fontSize: 28, opacity: food.liked === true ? 1 : 0.3 }}>👍</Text>
+                  </Pressable>
+                  <Pressable onPress={() => { onDislike(food.id); onClose(); }}>
+                    <Text style={{ fontSize: 28, opacity: food.liked === false ? 1 : 0.3 }}>👎</Text>
+                  </Pressable>
+                </View>
               </View>
+              
               {food.deliverable && (
-                <HaiilButton title={`${t('nutrition.orderMeal') || 'Order this Meal'}  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
+                <HaiilButton title={`${trans('nutrition.orderMeal', 'Order this Meal')}  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
               )}
             </View>
-          </Pressable>
+            </Pressable>
+          </ScrollView>
         </Animated.View>
       </Pressable>
     </Modal>
@@ -230,7 +328,13 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
     <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable style={st.foodCard} onPress={() => onPress(food, meal)}
         onPressIn={() => spring(0.98)} onPressOut={() => spring(1)}>
-        <View style={st.foodCardImg}><Text style={{ fontSize: 28 }}>{food.emoji}</Text></View>
+        <View style={st.foodCardImg}>
+          {food.image ? (
+            <Image source={{ uri: food.image }} style={{ width: '100%', height: '100%', borderRadius: 22 }} resizeMode="cover" />
+          ) : (
+            <Text style={{ fontSize: 28 }}>{food.emoji}</Text>
+          )}
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={st.foodCardName}>{food.name}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
@@ -518,12 +622,15 @@ export const NutritionScreen = ({ navigation }) => {
   const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
-  const [meals, setMeals] = useState(MOCK_MEALS);
+  const [meals, setMeals] = useState([]);
+  const [loadingMeals, setLoadingMeals] = useState(true);
   const [supplements, setSupplements] = useState([]);
   const [activePeriod, setActivePeriod] = useState('Breakfast');
   const [selectedFood, setSelectedFood] = useState(null);
   const [selectedMeal, setSelectedMeal] = useState(null);
   const [foodVisible, setFoodVisible] = useState(false);
+  const [detailedFood, setDetailedFood] = useState(null);
+  const [loadingFood, setLoadingFood] = useState(false);
   
   const [deliveryItems, setDeliveryItems] = useState([]);
   const [deliveryPeriod, setDeliveryPeriod] = useState('');
@@ -544,16 +651,113 @@ export const NutritionScreen = ({ navigation }) => {
     fetch(`${process.env.EXPO_PUBLIC_API_URL}/market/products?category=Supplements&isB2BOnly=false`)
       .then(res => res.json())
       .then(data => {
-        // Handle potentially different property names or just filter if category param fails
         const supps = data.filter(p => p.category && p.category.toLowerCase().includes('supplement'));
-        setSupplements(supps.length > 0 ? supps : data); // Fallback to all if category mismatch
+        setSupplements(supps.length > 0 ? supps : data); 
       })
       .catch(err => console.log('Marketplace error in Nutrition:', err));
+
+    // Fetch AI Meal Plan from Backend
+    fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.plan) {
+           const rawItems = data.plan.items;
+           
+           const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'];
+           const emojis = { breakfast: '🌅', lunch: '☀️', dinner: '🌙', snack: '⚡' };
+           const labels = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
+           const times = { breakfast: '07:00', lunch: '12:30', dinner: '19:00', snack: '16:00' };
+
+           const transformedMeals = mealTypes.map((type, i) => {
+             const periodItems = rawItems.filter(item => item.mealType === type);
+             return {
+               id: `meal_gen_${i}`,
+               period: labels[type],
+               emoji: emojis[type],
+               time: times[type],
+               items: periodItems.map(item => ({
+                 id: item.id,
+                 foodId: item.foodId,
+                 name: item.foodName,
+                 calories: Math.round(item.calories),
+                 protein: Math.round(item.protein),
+                 carbs: Math.round(item.carbs),
+                 fat: Math.round(item.fat),
+                 servingSize: `${item.quantity}x ${item.portionName}`,
+                 emoji: '🥘',
+                 image: item.imageUrl,
+                 tags: ['AI Plan'],
+                 liked: null,
+                 eaten: false,
+                 deliverable: true,
+                 price: 150
+               }))
+             };
+           });
+
+           setMeals(transformedMeals);
+        } else {
+           setMeals(MOCK_MEALS);
+        }
+      })
+      .catch(err => {
+        console.error('Failed to load AI meal plan', err);
+        setMeals(MOCK_MEALS);
+      })
+      .finally(() => setLoadingMeals(false));
   }, []);
 
-  const handleFoodPress = (food, meal) => { setSelectedFood(food); setSelectedMeal(meal); setFoodVisible(true); };
-  const handleLike    = id => setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: true }  : f) })));
-  const handleDislike = id => setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: false } : f) })));
+  const handleFoodPress = async (food, meal) => { 
+    setSelectedFood(food); 
+    setSelectedMeal(meal); 
+    setDetailedFood(null);
+    setLoadingFood(true);
+    setFoodVisible(true); 
+    
+    try {
+      const fetchId = food.foodId || food.id;
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/foods/${fetchId}`);
+      const data = await res.json();
+      if (data.success && data.food) {
+        setDetailedFood(data.food);
+      }
+    } catch (err) {
+      console.log('Error fetching detailed food', err);
+    } finally {
+      setLoadingFood(false);
+    }
+  };
+  const handleLike = async id => {
+    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: true }  : f) })));
+    const meal = meals.find(m => m.items.some(f => f.id === id));
+    if (meal) {
+      const food = meal.items.find(f => f.id === id);
+      try {
+        const fetchId = food.foodId || food.id;
+        await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/feedback`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ foodId: fetchId, action: 'like' })
+        });
+      } catch(e) {}
+    }
+  };
+
+  const handleDislike = async id => {
+    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: false } : f) })));
+    const meal = meals.find(m => m.items.some(f => f.id === id));
+    if (meal) {
+      const food = meal.items.find(f => f.id === id);
+      try {
+        const fetchId = food.foodId || food.id;
+        await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/feedback`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ foodId: fetchId, action: 'dislike' })
+        });
+      } catch(e) {}
+    }
+  };
   const handleToggleEaten = id => {
     const meal = meals.find(m => m.items.some(f => f.id === id));
     if (meal) {
@@ -593,9 +797,18 @@ export const NutritionScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#F8F8FA' }}>
-      <FoodModal food={selectedFood} meal={selectedMeal} visible={foodVisible} onClose={() => setFoodVisible(false)}
-        onLike={handleLike} onDislike={handleDislike} onOrder={handleOrderSingle} />
-      <DeliveryModal visible={deliveryVisible} items={deliveryItems} periodName={deliveryPeriod} onClose={() => setDeliveryVisible(false)} />
+      <FoodModal 
+          food={selectedFood} 
+          detailedFood={detailedFood}
+          loadingFood={loadingFood}
+          meal={selectedMeal} 
+          visible={foodVisible} 
+          onClose={() => { setFoodVisible(false); setDetailedFood(null); }} 
+          onLike={handleLike} 
+          onDislike={handleDislike}
+          onOrder={handleOrderSingle}
+        />
+        <DeliveryModal visible={deliveryVisible} items={deliveryItems} periodName={deliveryPeriod} onClose={() => setDeliveryVisible(false)} />
       <DailyModal visible={dailyVisible} onClose={() => setDailyVisible(false)} />
       <WeeklyModal visible={weeklyVisible} onClose={() => setWeeklyVisible(false)} />
 
@@ -603,8 +816,8 @@ export const NutritionScreen = ({ navigation }) => {
         contentContainerStyle={st.scroll} showsVerticalScrollIndicator={false}>
 
         <View style={st.header}>
-          <View>
-            <Text style={st.screenTitle}>{t('nutrition.title')}</Text>
+          <View style={{ flex: 1, paddingRight: Spacing.md }}>
+            <Text style={st.screenTitle} numberOfLines={1} adjustsFontSizeToFit>{t('nutrition.title')}</Text>
             <Text style={st.screenSub}>{totals.cal} kcal consumed today</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
@@ -810,7 +1023,7 @@ const getStyles = (colors) => StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   foodSheet: { backgroundColor: colors.white, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, maxHeight: '90%', ...Shadow.xl },
   handle: { width: 40, height: 4, backgroundColor: colors.border, borderRadius: Radius.full, alignSelf: 'center', marginTop: Spacing.md, marginBottom: Spacing.sm },
-  foodVisual: { height: 160, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' },
+  foodVisual: { height: 220, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md },
   foodEmoji: { fontSize: 88 },
   foodName: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5, marginBottom: 4 },
   foodPeriod: { fontSize: Typography.sm, color: colors.textMuted, marginBottom: Spacing.lg },

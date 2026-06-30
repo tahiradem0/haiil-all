@@ -82,11 +82,11 @@ export declare class AdminController {
     }>;
     getAllGyms(): Promise<{
         id: string;
-        email: string;
-        phone: string;
         _count: {
             members: number;
         };
+        email: string;
+        phone: string;
         gymName: string;
         address: string;
         hasPaid: boolean;
@@ -116,6 +116,7 @@ export declare class AdminController {
     rateGym(gymId: string, rating: number): Promise<{
         id: string;
         createdAt: Date;
+        updatedAt: Date;
         email: string;
         phone: string;
         gymName: string;
@@ -135,7 +136,6 @@ export declare class AdminController {
         latitude: number | null;
         longitude: number | null;
         haiilRating: number | null;
-        updatedAt: Date;
     }>;
     getDashboardStats(): Promise<{
         activeGyms: number;
@@ -223,22 +223,22 @@ export declare class AdminController {
         gymId: string;
         status: string;
         name: string;
+        quantity: number;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
         img: string | null;
-        quantity: number;
     }>;
     deleteEquipment(id: string): Promise<{
         id: string;
         gymId: string;
         status: string;
         name: string;
+        quantity: number;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
         img: string | null;
-        quantity: number;
     }>;
     getSystemEquipment(): Promise<{
         id: string;

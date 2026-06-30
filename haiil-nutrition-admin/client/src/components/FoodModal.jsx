@@ -4,7 +4,7 @@ import { useToast } from '../App';
 
 const FOOD_TYPES = ['raw', 'cooked', 'snack', 'beverage', 'supplement'];
 const FOOD_CULTURES = ['ethiopian', 'global', 'mixed'];
-const TABS = ['Basic Info', 'Macros', 'Micros', 'Portions', 'AI Scores', 'Quality', 'Tags & Allergens', 'Meal Suitability', 'Recipe'];
+const TABS = ['Basic Info', 'Macros', 'Micros', 'Portions', 'AI Scores', 'Quality', 'Tags, Allergens & Seasons', 'Suitability & Pairings', 'Recipe'];
 const INGREDIENT_ROLES = ['base', 'protein', 'vegetable', 'sauce', 'topping', 'drink', 'side'];
 
 export default function FoodModal({ food, onClose, onSaved }) {
@@ -33,7 +33,8 @@ export default function FoodModal({ food, onClose, onSaved }) {
         portions: [],
         goal_scores: { fat_loss_score: 0, muscle_gain_score: 0, endurance_score: 0, heart_health_score: 0, diabetes_score: 0 },
         quality_metrics: { glycemic_index: 0, glycemic_load: 0, satiety_score: 0, inflammation_score: 0, nutrient_density_score: 0, protein_quality_score: 0 },
-        allergen_ids: [], tag_ids: [], meal_suitability: [],
+        allergen_ids: [], tag_ids: [], meal_suitability: [], interactions: [],
+        in_season_months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     });
 
     useEffect(() => {
@@ -55,6 +56,8 @@ export default function FoodModal({ food, onClose, onSaved }) {
                 allergen_ids: food.allergens?.map(a => a.allergen_id) || [],
                 tag_ids: food.tags?.map(t => t.tag_id) || [],
                 meal_suitability: food.meal_suitability?.map(ms => ({ meal_type_id: ms.meal_type_id, suitability_score: ms.suitability_score })) || [],
+                interactions: food.interactions || [],
+                in_season_months: food.in_season_months || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
             });
             setImagePreview(food.image_url || '');
             if (food.recipe) {
@@ -291,10 +294,30 @@ export default function FoodModal({ food, onClose, onSaved }) {
                                 ))}
                             </div>
                         </div>
+                        <div className="form-group"><label className="form-label">Seasonal Availability (Months)</label>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                                {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m, i) => {
+                                    const mId = i + 1;
+                                    const active = d.in_season_months.includes(mId);
+                                    return (
+                                        <div key={m} className="chip"
+                                            style={{
+                                                cursor: 'pointer', background: active ? undefined : 'var(--gray-100)',
+                                                color: active ? undefined : 'var(--text-tertiary)',
+                                                border: active ? undefined : '1px solid var(--gray-200)'
+                                            }}
+                                            onClick={() => toggleItem('in_season_months', mId)}>
+                                            {active ? '✓ ' : ''}{m}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
                     </>}
 
-                    {/* Tab 7: Meal Suitability */}
+                    {/* Tab 7: Meal Suitability & Pairings */}
                     {tab === 7 && <>
+                        <h4 style={{ marginTop: 0, marginBottom: 16, color: 'var(--text-secondary)' }}>Meal Suitability</h4>
                         <p className="form-hint" style={{ marginBottom: 16 }}>Select which meal types this food is suitable for and set a score.</p>
                         {mealTypes.map(mt => {
                             const ms = d.meal_suitability.find(m => m.meal_type_id === mt.meal_type_id);
@@ -311,6 +334,42 @@ export default function FoodModal({ food, onClose, onSaved }) {
                                 </div>
                             );
                         })}
+
+                        <hr style={{ border: 'none', borderTop: '1px solid var(--gray-200)', margin: '24px 0' }} />
+
+                        <h4 style={{ marginTop: 0, marginBottom: 12, color: 'var(--text-secondary)' }}>Served With (Pairings)</h4>
+                        <p className="form-hint" style={{ marginBottom: 16 }}>Automatically add these foods when this food is selected.</p>
+                        {d.interactions.map((inter, idx) => (
+                            <div key={idx} style={{ display: 'flex', gap: 12, marginBottom: 8, alignItems: 'flex-end' }}>
+                                <div className="form-group" style={{ flex: 2, marginBottom: 0 }}>
+                                    <label className="form-label">Paired Food</label>
+                                    <select className="form-select" value={inter.related_food_id} onChange={e => {
+                                        const newInts = [...d.interactions];
+                                        newInts[idx].related_food_id = e.target.value;
+                                        set('interactions', newInts);
+                                    }}>
+                                        <option value="">Select a food...</option>
+                                        {allFoods.map(f => <option key={f.food_id} value={f.food_id}>{f.name}</option>)}
+                                    </select>
+                                </div>
+                                <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                                    <label className="form-label">Quantity Ratio</label>
+                                    <input className="form-input" type="number" step="0.1" value={inter.severity_score} onChange={e => {
+                                        const newInts = [...d.interactions];
+                                        newInts[idx].severity_score = parseFloat(e.target.value) || 1;
+                                        set('interactions', newInts);
+                                    }} />
+                                </div>
+                                <div className="form-group" style={{ flex: 'none', marginBottom: 0 }}>
+                                    <button className="btn btn-ghost" style={{ padding: '8px 12px', color: 'var(--danger)', height: 42 }} onClick={() => {
+                                        set('interactions', d.interactions.filter((_, i) => i !== idx));
+                                    }}>✕</button>
+                                </div>
+                            </div>
+                        ))}
+                        <button className="btn btn-secondary btn-sm" style={{ marginTop: 4, marginBottom: 24 }} onClick={() => {
+                            set('interactions', [...d.interactions, { related_food_id: '', rule_type: 'pairs_with', severity_score: 1 }]);
+                        }}>+ Add Pairing</button>
                     </>}
 
                     {/* Tab 8: Recipe */}
