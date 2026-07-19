@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://haiil.pro.et/sitemap.xml
