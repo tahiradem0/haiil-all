@@ -42,6 +42,30 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollToPlugin.min.js"></script>
 
   <!-- Styles -->
+  <meta name="theme-color" content="#111827">
+  
+  <!-- Schema.org Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "haiil",
+    "url": "https://haiil.pro.et/",
+    "logo": "https://haiil.pro.et/assets/images/logo.png",
+    "description": "haiil is the world's most advanced AI-powered fitness ecosystem offering smart gyms, personalized nutrition, and IoT wearables in Ethiopia and beyond.",
+    "sameAs": [
+      "https://twitter.com/haiil",
+      "https://instagram.com/haiil",
+      "https://linkedin.com/company/haiil"
+    ],
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "contactType": "customer service",
+      "availableLanguage": ["English", "Amharic"]
+    }
+  }
+  </script>
+
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 
@@ -157,6 +181,7 @@
   </div>
 
   <!-- ============ HERO ============ -->
+  <main id="main-content">
   <section id="hero">
     <canvas id="heroCanvas"></canvas>
     <div class="hero-overlay"></div>
@@ -565,7 +590,7 @@
               Tracking</span><span>GPS</span></div>
         </div>
         <div class="product-hero-image">
-          <img src="assets/images/smart-watch.png" alt="haiil Smart Watch" />
+          <img src="assets/images/smart-watch.png" alt="haiil Smart Watch with NFC, GPS, and health tracking" loading="lazy" />
         </div>
       </div>
 
@@ -574,7 +599,7 @@
         <!-- Product 2 — Smart Door Lock -->
         <div class="product-card reveal-up">
           <div class="product-card-image">
-            <img src="assets/images/smart-door-lock.png" alt="ESP32 Smart Door Lock" />
+            <img src="assets/images/smart-door-lock.png" alt="haiil Smart Door Lock with biometric and NFC gym access" loading="lazy" />
           </div>
           <div class="product-card-body">
             <h3>Smart Door Lock</h3>
@@ -587,7 +612,7 @@
         <!-- Product 3 — Smart Weight Pad -->
         <div class="product-card reveal-up">
           <div class="product-card-image">
-            <img src="assets/images/smart-weight-pad.png" alt="haiil Smart Weight Pad" />
+            <img src="assets/images/smart-weight-pad.png" alt="haiil Smart Weight Pad for precise biometric tracking" loading="lazy" />
           </div>
           <div class="product-card-body">
             <h3>Smart Weight Pad</h3>
@@ -599,7 +624,7 @@
         <!-- Product 4 — Food Delivery -->
         <div class="product-card reveal-up">
           <div class="product-card-image">
-            <img src="assets/images/food-delivery.png" alt="haiil Nutrition Delivery" />
+            <img src="assets/images/food-delivery.png" alt="haiil AI-curated nutrition and daily meal delivery" loading="lazy" />
           </div>
           <div class="product-card-body">
             <h3>Nutrition Packages</h3>
@@ -612,7 +637,7 @@
         <!-- Product 5 — Gym Clothing -->
         <div class="product-card reveal-up">
           <div class="product-card-image">
-            <img src="assets/images/gym-clothing.png" alt="haiil Gym Apparel" />
+            <img src="assets/images/gym-clothing.png" alt="haiil premium performance gym apparel and clothing" loading="lazy" />
           </div>
           <div class="product-card-body">
             <h3>Performance Apparel</h3>
@@ -752,6 +777,7 @@
       </div>
     </div>
   </section>
+  </main>
 
   <!-- ============ FOOTER ============ -->
   <footer id="footer">
