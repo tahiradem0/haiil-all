@@ -118,60 +118,24 @@
             </div>
           </div>
 
-        <!-- Deep Analytics Row (New) -->
-        <div class="content-row" style="margin-top: -8px;">
-          <!-- Traffic Sources (Doughnut) -->
-          <div class="chart-section glass">
+        <!-- Deep Analytics Row (Live Integration) -->
+        <div class="content-row" style="margin-top: -8px; display: block;">
+          <div class="chart-section glass" style="width: 100%;">
             <div class="section-header">
-              <h3>Traffic Sources</h3>
+              <h3>Live SEO Analytics (Google Looker Studio)</h3>
+              <span style="font-size: 13px; color: var(--text-muted);">Real-time data from Search Console</span>
             </div>
-            <div class="doughnut-container">
-              <canvas id="sourceChart"></canvas>
+            <div class="looker-container" style="width: 100%; height: 600px; border-radius: 8px; overflow: hidden; background: var(--bg-main); border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center;">
+              
+              <!-- PASTE YOUR LOOKER STUDIO IFRAME BELOW THIS LINE -->
+              <div style="text-align: center; padding: 20px;">
+                <i data-lucide="bar-chart-3" style="width: 48px; height: 48px; color: var(--text-muted); margin-bottom: 12px;"></i>
+                <h4 style="color: var(--text-main); margin-bottom: 8px;">Waiting for Looker Studio Integration</h4>
+                <p style="color: var(--text-muted); font-size: 14px;">Follow the instructions to embed your live Google Search Console report here.</p>
+              </div>
+              <!-- PASTE YOUR LOOKER STUDIO IFRAME ABOVE THIS LINE -->
+              
             </div>
-          </div>
-
-          <!-- Keyword Performance Table -->
-          <div class="table-section glass" style="overflow-x: auto;">
-            <div class="section-header">
-              <h3>Keyword Performance</h3>
-              <span style="font-size: 13px; color: var(--text-muted);">Updated Today</span>
-            </div>
-            <table class="keyword-table">
-              <thead>
-                <tr>
-                  <th>Keyword</th>
-                  <th>Rank</th>
-                  <th>Volume</th>
-                  <th>Difficulty</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>haiil fitness</td>
-                  <td><span class="rank-badge">#1</span></td>
-                  <td>1,200</td>
-                  <td>Low</td>
-                </tr>
-                <tr>
-                  <td>smart gym ethiopia</td>
-                  <td><span class="rank-badge top-10">#4</span></td>
-                  <td>3,500</td>
-                  <td>Medium</td>
-                </tr>
-                <tr>
-                  <td>ai nutrition planner</td>
-                  <td><span class="rank-badge top-50">#28</span></td>
-                  <td>22,000</td>
-                  <td>High</td>
-                </tr>
-                <tr>
-                  <td>iot wearables gym</td>
-                  <td><span class="rank-badge top-50">#41</span></td>
-                  <td>8,100</td>
-                  <td>Medium</td>
-                </tr>
-              </tbody>
-            </table>
           </div>
         </div>
 
