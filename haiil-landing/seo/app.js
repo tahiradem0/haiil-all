@@ -142,39 +142,85 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 
-  // --- 4. Local SEO Schema Builder ---
-  const lbName = document.getElementById('lbName');
-  const lbType = document.getElementById('lbType');
-  const lbPhone = document.getElementById('lbPhone');
-  const lbStreet = document.getElementById('lbStreet');
-  const lbCity = document.getElementById('lbCity');
+  // --- 4. Local SEO Builder (JSON-LD) ---
+  const schemaInputs = ['lbName', 'lbType', 'lbPhone', 'lbStreet', 'lbCity'];
   const schemaOutput = document.getElementById('schemaOutput');
+  const schemaDeployBtn = document.getElementById('schemaDeployBtn');
+  const deployStatus = document.getElementById('deployStatus');
+  
+  let currentSchemaString = '';
 
   function generateSchema() {
     if (!schemaOutput) return;
+    const data = {};
+    schemaInputs.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) data[id] = el.value || '';
+    });
+
     const schema = {
       "@context": "https://schema.org",
-      "@type": lbType.value || "LocalBusiness",
-      "name": lbName.value || "My Business",
-      "image": "https://haiil.pro.et/assets/images/og-image.jpg",
-      "@id": "https://haiil.pro.et",
-      "url": "https://haiil.pro.et",
-      "telephone": lbPhone.value || "",
+      "@type": data.lbType || "HealthClub",
+      "name": data.lbName || "Haiil Fitness",
+      "telephone": data.lbPhone,
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": lbStreet.value || "",
-        "addressLocality": lbCity.value || "",
+        "streetAddress": data.lbStreet,
+        "addressLocality": data.lbCity,
         "addressCountry": "ET"
       }
     };
-
-    schemaOutput.textContent = `<script type="application/ld+json">\n${JSON.stringify(schema, null, 2)}\n</script>`;
+    
+    currentSchemaString = JSON.stringify(schema, null, 2);
+    schemaOutput.textContent = `<script type="application/ld+json">\n${currentSchemaString}\n</script>`;
+    
+    if (schemaDeployBtn && currentSchemaString) {
+      schemaDeployBtn.style.display = 'block';
+    }
   }
 
-  [lbName, lbType, lbPhone, lbStreet, lbCity].forEach(input => {
-    if (input) input.addEventListener('input', generateSchema);
+  schemaInputs.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', generateSchema);
   });
-  if (schemaOutput) generateSchema();
+  
+  // Initial generate
+  generateSchema();
+
+  if (schemaDeployBtn) {
+    schemaDeployBtn.addEventListener('click', async () => {
+      if (!currentSchemaString) return;
+      
+      schemaDeployBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Deploying...';
+      deployStatus.style.display = 'none';
+      
+      try {
+        const response = await fetch('http://localhost:4001/api/inject-schema', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ schemaString: currentSchemaString })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          deployStatus.innerHTML = '<i data-lucide="check-circle"></i> ' + data.message;
+          deployStatus.style.display = 'flex';
+        } else {
+          deployStatus.innerHTML = '<i data-lucide="x-circle"></i> Error: ' + data.error;
+          deployStatus.style.color = '#EF4444';
+          deployStatus.style.display = 'flex';
+        }
+      } catch (err) {
+        deployStatus.innerHTML = '<i data-lucide="x-circle"></i> Connection Failed. Is the automation server running?';
+        deployStatus.style.color = '#EF4444';
+        deployStatus.style.display = 'flex';
+      }
+      
+      schemaDeployBtn.innerHTML = '<i data-lucide="upload-cloud"></i> Deploy to Website';
+      lucide.createIcons();
+    });
+  }
 
 
   // --- 5. Google Lighthouse API Scanner (PRO) ---

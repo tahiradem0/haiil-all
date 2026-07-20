@@ -150,7 +150,13 @@
                 <h3>Generated Code</h3>
                 <p style="font-size: 14px; color: var(--text-muted);">Paste this inside the &lt;head&gt; tag of your index.html.</p>
               </div>
-              <div id="schemaOutput" class="code-block"></div>
+              <div id="schemaOutput" class="code-block" style="white-space: pre-wrap;"></div>
+              <div style="display: flex; gap: 12px; margin-top: 16px;">
+                <button id="schemaDeployBtn" class="primary-btn" style="background: var(--green); flex: 1; display: none;">
+                  <i data-lucide="upload-cloud"></i> Deploy to Website
+                </button>
+              </div>
+              <div id="deployStatus" style="font-size: 13px; color: var(--green); display: none; align-items: center; gap: 6px; margin-top: 8px;"></div>
             </div>
           </div>
         </div>
