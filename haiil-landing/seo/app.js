@@ -229,6 +229,28 @@ document.addEventListener('DOMContentLoaded', () => {
   const auditResults = document.getElementById('auditResults');
   const auditLoading = document.getElementById('auditLoading');
   const vitalsBody = document.getElementById('vitalsBody');
+  
+  const googleApiKey = document.getElementById('googleApiKey');
+  const saveApiBtn = document.getElementById('saveApiBtn');
+  
+  if (googleApiKey && saveApiBtn) {
+    const savedKey = localStorage.getItem('haiil_google_api_key');
+    if (savedKey) googleApiKey.value = savedKey;
+    
+    saveApiBtn.addEventListener('click', () => {
+      const key = googleApiKey.value.trim();
+      localStorage.setItem('haiil_google_api_key', key);
+      saveApiBtn.innerHTML = '<i data-lucide="check"></i> Saved';
+      saveApiBtn.style.color = 'var(--green)';
+      saveApiBtn.style.borderColor = 'var(--green)';
+      lucide.createIcons();
+      setTimeout(() => {
+        saveApiBtn.innerHTML = 'Save Key';
+        saveApiBtn.style.color = '';
+        saveApiBtn.style.borderColor = '';
+      }, 2000);
+    });
+  }
 
   function updateRing(id, score) {
     const circle = document.getElementById(`circle-${id}`);
@@ -265,8 +287,12 @@ document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
       
       try {
+        const apiKey = localStorage.getItem('haiil_google_api_key');
+        let keyParam = '';
+        if (apiKey) keyParam = `&key=${apiKey}`;
+        
         // Official Google PageSpeed Insights API
-        const apiUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(targetUrl)}&category=performance&category=accessibility&category=best-practices&category=seo`;
+        const apiUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(targetUrl)}&category=performance&category=accessibility&category=best-practices&category=seo${keyParam}`;
         
         const response = await fetch(apiUrl);
         if (!response.ok) {

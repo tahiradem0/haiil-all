@@ -176,6 +176,16 @@
               <h3>Google Lighthouse Audit</h3>
               <p style="font-size: 14px; color: var(--text-muted);">Powered by official PageSpeed Insights API. Live scan takes ~10 seconds.</p>
             </div>
+            
+            <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); padding: 16px; border-radius: var(--radius); margin-bottom: 24px;">
+              <h4 style="font-size: 14px; margin-bottom: 8px; color: var(--green);">Pro Mode Unlocked: API Key</h4>
+              <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Paste your Google Cloud API Key to bypass all rate limits. It will be saved securely in your browser.</p>
+              <div style="display: flex; gap: 12px;">
+                <input type="password" id="googleApiKey" class="custom-input" style="flex: 1; font-family: monospace;" placeholder="AIzaSyB-..................................">
+                <button id="saveApiBtn" class="primary-btn" style="background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);">Save Key</button>
+              </div>
+            </div>
+
             <div style="display: flex; gap: 12px; margin-bottom: 32px;">
               <input type="text" id="auditUrl" class="custom-input" style="flex: 1;" placeholder="Enter complete URL (e.g., https://haiil.pro.et)" value="https://haiil.pro.et">
               <button id="scanBtn" class="primary-btn"><i data-lucide="zap"></i> Run Lighthouse Scan</button>
