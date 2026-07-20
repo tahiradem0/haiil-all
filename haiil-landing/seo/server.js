@@ -265,7 +265,7 @@ Rules:
 
 app.post('/api/generate-social', async (req, res) => {
   try {
-    const { topic, platform, length } = req.body;
+    const { topic, platform, wordCount } = req.body;
     if (!topic || !platform) {
       return res.status(400).json({ success: false, error: 'Missing topic or platform' });
     }
@@ -275,8 +275,9 @@ app.post('/api/generate-social', async (req, res) => {
     }
     
     let lengthPrompt = "Write a standard length post (around 100 words).";
-    if (length === "Short") lengthPrompt = "Write a very short, punchy post (strictly under 50 words). Get straight to the point.";
-    if (length === "Long") lengthPrompt = "Write a long-form, storytelling post (strictly over 200 words). Be detailed and engaging.";
+    if (wordCount && !isNaN(wordCount)) {
+      lengthPrompt = `CRITICAL INSTRUCTION: You MUST strictly limit your response to approximately ${wordCount} words. Do not exceed this limit. Count your words carefully.`;
+    }
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     

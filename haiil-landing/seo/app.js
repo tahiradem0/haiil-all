@@ -913,7 +913,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const topic = socialTopic.value.trim() || 'Smart Gym Innovation';
       const platform = socialPlatform.value;
       
-      const length = document.getElementById('socialLength') ? document.getElementById('socialLength').value : 'Standard';
+      const wordCount = document.getElementById('socialLengthNum') ? document.getElementById('socialLengthNum').value : '';
       
       genSocialBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
       
@@ -921,14 +921,16 @@ document.addEventListener('DOMContentLoaded', () => {
         const response = await fetch('http://localhost:4001/api/generate-social', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, platform, length })
+          body: JSON.stringify({ topic, platform, wordCount })
         });
         
         const resData = await response.json();
         if (resData.success) {
           const { caption, tags, imagePrompts } = resData.data;
           
-          let html = `
+          let html = `<div style="display: flex; flex-direction: column; width: 100%; align-items: center; gap: 24px;">`;
+          
+          html += `
             <div class="social-mockup">
               <div class="mockup-header">
                 <div class="mockup-avatar"><i data-lucide="user" style="width: 20px; height: 20px;"></i></div>
@@ -955,11 +957,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const basePrompt = imagePrompts[0] + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
             const query = encodeURIComponent(basePrompt);
             
-            html += `<div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);">`;
+            html += `<div style="width: 100%; max-width: 450px; padding-top: 16px; border-top: 1px solid var(--border);">`;
             html += `<h4 style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);"><i data-lucide="image" style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 6px;"></i> Step 2: Choose Your Image (10 Options)</h4>`;
             html += `<p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">These are 10 unique, copyright-free, highly-realistic stock photos generated specifically for this post. Right click to save your favorite!</p>`;
             
-            html += `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;">`;
+            html += `<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">`;
             
             for(let i = 1; i <= 10; i++) {
               const seed = Math.floor(Math.random() * 1000000);
@@ -967,16 +969,26 @@ document.addEventListener('DOMContentLoaded', () => {
               
               html += `
                 <div style="border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-body); aspect-ratio: 1/1; position: relative;">
-                  <img src="${imgUrl}" alt="Option ${i}" style="width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0;" loading="lazy" onerror="this.onerror=null; this.src='https://placehold.co/1080x1080/1a1a1a/333333?text=Timeout';" />
+                  <img data-src="${imgUrl}" class="staggered-ai-img" src="https://placehold.co/1080x1080/1a1a1a/333333?text=Loading..." alt="Option ${i}" style="width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0;" onerror="this.onerror=null; this.src='https://placehold.co/1080x1080/1a1a1a/333333?text=Timeout';" />
                 </div>
               `;
             }
             html += `</div></div>`;
           }
-
+          
+          html += `</div>`; // Close the column flex wrapper
           
           socialOutput.innerHTML = html;
           if (window.lucide) window.lucide.createIcons();
+          
+          // Execute staggered loading to prevent API timeout
+          const stgImgs = socialOutput.querySelectorAll('.staggered-ai-img');
+          stgImgs.forEach((img, index) => {
+            setTimeout(() => {
+              img.src = img.getAttribute('data-src');
+            }, index * 500); // Wait 500ms between each image request
+          });
+          
         } else {
           socialOutput.textContent = 'Error: ' + resData.error;
         }
