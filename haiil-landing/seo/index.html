@@ -39,6 +39,10 @@
         <a href="#" class="nav-item" data-target="view-crm"><i data-lucide="link"></i> Backlink CRM</a>
         <a href="#" class="nav-item" data-target="view-meta"><i data-lucide="monitor"></i> Google Search Preview</a>
         <a href="#" class="nav-item" data-target="view-competitor"><i data-lucide="swords"></i> Competitor Intel</a>
+
+        <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin: 24px 0 4px 12px; letter-spacing: 0.5px;">Automation</div>
+        <a href="#" class="nav-item" data-target="view-ai"><i data-lucide="bot"></i> AI Content Writer</a>
+        <a href="#" class="nav-item" data-target="view-mass"><i data-lucide="copy"></i> Mass Page Generator</a>
       </nav>
 
       <div class="sidebar-footer">
@@ -368,6 +372,57 @@
                 <thead><tr><th>Competitor</th><th>URL</th><th>Known Weakness</th><th>Actions</th></tr></thead>
                 <tbody id="compTableBody"></tbody>
               </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW: AI CONTENT WRITER (AUTO) ================= -->
+        <div class="page-view" id="view-ai">
+          <div class="glass tool-card">
+            <div class="section-header">
+              <h3>AI SEO Article Generator</h3>
+              <p style="font-size: 14px; color: var(--text-muted);">Instantly generate a 500+ word, fully structured HTML article optimized for your keyword.</p>
+            </div>
+            
+            <div class="tracker-controls">
+              <input type="text" id="aiKeyword" placeholder="Primary Keyword (e.g., Ethiopian Smart Gym)" class="custom-input" style="flex: 2;">
+              <select id="aiAudience" class="custom-select">
+                <option value="General">General Audience</option>
+                <option value="Athletes">Athletes / Pros</option>
+                <option value="Beginners">Beginners</option>
+              </select>
+              <button id="genAiBtn" class="primary-btn"><i data-lucide="bot"></i> Generate Article</button>
+            </div>
+            
+            <div style="margin-top: 24px;">
+              <div class="group-title">Generated HTML Output</div>
+              <div id="aiOutput" class="code-block" style="white-space: pre-wrap; min-height: 200px; max-height: 500px; overflow-y: auto;">Your generated article will appear here...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW: MASS PAGE GENERATOR (AUTO) ================= -->
+        <div class="page-view" id="view-mass">
+          <div class="glass tool-card">
+            <div class="section-header">
+              <h3>Programmatic Local SEO</h3>
+              <p style="font-size: 14px; color: var(--text-muted);">Generate landing pages for multiple cities instantly to dominate local search.</p>
+            </div>
+            
+            <div style="display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px;">
+              <div>
+                <label style="font-size: 13px; font-weight: 600; margin-bottom: 4px; display: block;">Page Title Template (Use {City})</label>
+                <input type="text" id="massTitle" class="custom-input" style="width: 100%;" placeholder="Haiil: The Best Smart Gym in {City}" value="Haiil: The Best Smart Gym in {City}">
+              </div>
+              <div>
+                <label style="font-size: 13px; font-weight: 600; margin-bottom: 4px; display: block;">List of Cities (Comma separated)</label>
+                <input type="text" id="massCities" class="custom-input" style="width: 100%;" placeholder="Addis Ababa, Hawassa, Adama, Dire Dawa" value="Addis Ababa, Hawassa, Adama, Dire Dawa">
+              </div>
+              <button id="genMassBtn" class="primary-btn" style="width: max-content;"><i data-lucide="copy"></i> Generate Local Pages</button>
+            </div>
+
+            <div id="massOutputContainer" style="display: flex; flex-direction: column; gap: 16px;">
+              <!-- Generated pages go here -->
             </div>
           </div>
         </div>

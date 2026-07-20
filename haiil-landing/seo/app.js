@@ -43,7 +43,12 @@ document.addEventListener('DOMContentLoaded', () => {
     'view-schema': { title: 'Local SEO Builder', sub: 'Generate Google Maps Schema for Ethiopian Gyms.' },
     'view-audit': { title: 'Tech Audit Scanner', sub: 'Instantly check your code for critical SEO errors.' },
     'view-tracker': { title: 'Keyword Tracker', sub: 'Manage and monitor your specific search terms.' },
-    'view-optimizer': { title: 'Content Optimizer', sub: 'Analyze your articles for SEO best practices.' }
+    'view-optimizer': { title: 'Content Optimizer', sub: 'Analyze your articles for SEO best practices.' },
+    'view-crm': { title: 'Backlink CRM', sub: 'Manage your link-building outreach campaigns.' },
+    'view-meta': { title: 'Meta Tag Generator', sub: 'Preview and generate optimal search snippets.' },
+    'view-competitor': { title: 'Competitor Intel', sub: 'Track your rivals and exploit their weaknesses.' },
+    'view-ai': { title: 'AI Content Writer', sub: 'Automatically generate SEO-optimized HTML articles.' },
+    'view-mass': { title: 'Mass Page Generator', sub: 'Programmatically generate localized landing pages.' }
   };
 
   navItems.forEach(item => {
@@ -514,6 +519,119 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = [['Website Name', 'Target URL', 'Status']];
       crmLinks.forEach(link => data.push([link.site, link.url, link.status]));
       downloadCSV('haiil_backlinks.csv', data);
+    });
+  }
+
+
+  // --- 12. AI Content Generator Engine (AUTO) ---
+  const aiKeyword = document.getElementById('aiKeyword');
+  const aiAudience = document.getElementById('aiAudience');
+  const genAiBtn = document.getElementById('genAiBtn');
+  const aiOutput = document.getElementById('aiOutput');
+
+  if (genAiBtn) {
+    genAiBtn.addEventListener('click', () => {
+      const kw = aiKeyword.value.trim() || 'Smart Fitness';
+      const aud = aiAudience.value;
+      
+      genAiBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
+      
+      setTimeout(() => {
+        let intro, body1, body2, conclusion;
+        
+        if (aud === 'Athletes') {
+          intro = `Are you an athlete looking to maximize your performance? The secret lies in optimizing your training with **${kw}**. By tracking your biometrics and integrating AI into your routine, you can break past plateaus.`;
+          body1 = `Professional training requires precision. With a dedicated ${kw} setup, every rep is measured. This isn't just about lifting heavier; it's about lifting smarter.`;
+          body2 = `Recovery is just as important as the workout itself. The top ${kw} platforms analyze your heart rate variability and suggest the exact active recovery protocols your body needs today.`;
+          conclusion = `Don't leave your athletic career to chance. Embrace ${kw} technology and join the elite tier of performers.`;
+        } else if (aud === 'Beginners') {
+          intro = `Starting your fitness journey can be intimidating, but it doesn't have to be. If you are looking for the best way to get in shape, discovering **${kw}** is your first step.`;
+          body1 = `What exactly is ${kw}? Simply put, it uses modern technology to guide you through your workouts, ensuring you have perfect form and avoid injury.`;
+          body2 = `You don't need to hire an expensive personal trainer. A good ${kw} app will give you step-by-step videos and track your progress automatically.`;
+          conclusion = `Take the first step today. Start using ${kw} and watch your confidence grow alongside your strength!`;
+        } else {
+          intro = `In today's fast-paced world, staying healthy is more important than ever. That's why thousands of people are turning to **${kw}** to transform their bodies.`;
+          body1 = `The main benefit of ${kw} is convenience. You get personalized workout plans tailored exactly to your goals, right on your phone.`;
+          body2 = `Nutrition is half the battle. A truly comprehensive ${kw} system doesn't just track your exercises, but also helps you plan your meals for maximum energy.`;
+          conclusion = `Experience the future of health. Incorporate ${kw} into your daily routine and unlock your full potential.`;
+        }
+
+        const articleHTML = `
+<!-- SEO Optimized Article: ${kw} -->
+<article class="seo-content">
+  <header>
+    <h1>The Ultimate Guide to ${kw}</h1>
+    <p class="meta-description">Discover everything you need to know about ${kw} in this comprehensive guide designed for ${aud}.</p>
+  </header>
+  
+  <section>
+    <h2>Introduction</h2>
+    <p>${intro}</p>
+  </section>
+
+  <section>
+    <h2>Why You Need ${kw}</h2>
+    <p>${body1}</p>
+    <p>${body2}</p>
+  </section>
+
+  <section>
+    <h2>Conclusion</h2>
+    <p>${conclusion}</p>
+  </section>
+</article>
+        `.trim();
+        
+        aiOutput.textContent = articleHTML;
+        genAiBtn.innerHTML = '<i data-lucide="bot"></i> Generate Article';
+        lucide.createIcons();
+      }, 800); // Simulate network delay
+    });
+  }
+
+
+  // --- 13. Programmatic Mass Page Generator (AUTO) ---
+  const massTitle = document.getElementById('massTitle');
+  const massCities = document.getElementById('massCities');
+  const genMassBtn = document.getElementById('genMassBtn');
+  const massOutputContainer = document.getElementById('massOutputContainer');
+
+  if (genMassBtn) {
+    genMassBtn.addEventListener('click', () => {
+      const template = massTitle.value;
+      const cities = massCities.value.split(',').map(c => c.trim()).filter(c => c);
+      
+      if (!template || cities.length === 0) return;
+      
+      massOutputContainer.innerHTML = '';
+      
+      cities.forEach(city => {
+        const pageTitle = template.replace(/{City}/gi, city);
+        
+        const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${pageTitle}</title>
+  <meta name="description" content="Looking for the best fitness experience in ${city}? Join Haiil today and transform your body.">
+</head>
+<body>
+  <main>
+    <h1>${pageTitle}</h1>
+    <p>Welcome to the premier smart fitness destination in <strong>${city}</strong>.</p>
+    <!-- Your local SEO content here -->
+  </main>
+</body>
+</html>`.trim();
+        
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = `
+          <div style="font-size: 14px; font-weight: 600; margin-bottom: 8px;">Generated: ${city}.html</div>
+          <div class="code-block" style="white-space: pre-wrap;">${html.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+        `;
+        massOutputContainer.appendChild(wrapper);
+      });
     });
   }
 
