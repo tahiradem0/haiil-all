@@ -942,7 +942,7 @@ document.addEventListener('DOMContentLoaded', () => {
               
               <div class="mockup-body">
                 <div class="mockup-caption">${caption}</div>
-                <div class="mockup-tags">${tags.join(' ')}</div>
+                ${!caption.includes('#') ? `<div class="mockup-tags" style="margin-top: 8px;">${tags.join(' ')}</div>` : ''}
               </div>
               
               <div class="mockup-actions">

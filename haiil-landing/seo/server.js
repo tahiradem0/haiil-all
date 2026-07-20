@@ -276,7 +276,7 @@ app.post('/api/generate-social', async (req, res) => {
     
     let lengthPrompt = "Write a standard length post (around 100 words).";
     if (wordCount && !isNaN(wordCount)) {
-      lengthPrompt = `CRITICAL INSTRUCTION: You MUST strictly limit your response to approximately ${wordCount} words. Do not exceed this limit. Count your words carefully.`;
+      lengthPrompt = `CRITICAL RULE: Your caption MUST be EXACTLY OR LESS THAN ${wordCount} words. If you write more than ${wordCount} words, it will crash the system. Count your words. Keep it incredibly short if a low number is requested!`;
     }
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
