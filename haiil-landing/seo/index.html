@@ -383,7 +383,7 @@
           </div>
         </div>
 
-        <!-- ================= VIEW: AI CONTENT WRITER (AUTO) ================= -->
+        <!-- ================= VIEW: AI CONTENT WRITER (DYNAMIC) ================= -->
         <div class="page-view" id="view-ai">
           <div class="glass tool-card">
             <div class="section-header">
@@ -391,20 +391,61 @@
               <p style="font-size: 14px; color: var(--text-muted);">Instantly generate a 500+ word, fully structured HTML article optimized for your keyword.</p>
             </div>
             
-            <div class="tracker-controls">
-              <input type="text" id="aiKeyword" placeholder="Primary Keyword (e.g., Ethiopian Smart Gym)" class="custom-input" style="flex: 2;">
-              <select id="aiAudience" class="custom-select">
+            <div class="tracker-controls" style="flex-wrap: wrap;">
+              <input type="text" id="aiKeyword" placeholder="Primary Keyword (e.g., Ethiopian Smart Gym)" class="custom-input" style="flex: 2; min-width: 200px;">
+              <select id="aiAudience" class="custom-select" style="flex: 1; min-width: 140px;">
                 <option value="General">General Audience</option>
                 <option value="Athletes">Athletes / Pros</option>
                 <option value="Beginners">Beginners</option>
               </select>
+              <select id="aiTone" class="custom-select" style="flex: 1; min-width: 140px;">
+                <option value="Professional">Professional Tone</option>
+                <option value="Energetic">Energetic / Hype</option>
+                <option value="Authoritative">Authoritative</option>
+              </select>
               <button id="genAiBtn" class="primary-btn"><i data-lucide="bot"></i> Generate Article</button>
             </div>
             
-            <div style="margin-top: 24px;">
-              <div class="group-title">Generated HTML Output</div>
-              <div id="aiOutput" class="code-block" style="white-space: pre-wrap; min-height: 200px; max-height: 500px; overflow-y: auto;">Your generated article will appear here...</div>
+            <div id="aiResultArea" style="display: none; margin-top: 32px;">
+              <!-- Dynamic SEO Stats -->
+              <div style="display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap;">
+                <div class="ai-stat-card">
+                  <div class="ai-stat-label">Keyword Density</div>
+                  <div class="ai-stat-val" id="aiDensityVal">0.0%</div>
+                  <div class="ai-stat-bar"><div class="ai-stat-fill" id="aiDensityFill" style="width: 0%; background: var(--green);"></div></div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Target: 1.5% - 2.5%</div>
+                </div>
+                <div class="ai-stat-card">
+                  <div class="ai-stat-label">Word Count</div>
+                  <div class="ai-stat-val" id="aiWordCount">0</div>
+                  <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Optimal: > 300 words</div>
+                </div>
+              </div>
+
+              <!-- Split View Tabs -->
+              <div class="ai-tabs">
+                <button class="ai-tab active" data-tab="ai-preview-pane"><i data-lucide="layout"></i> Live Preview</button>
+                <button class="ai-tab" data-tab="ai-code-pane"><i data-lucide="code"></i> HTML Code</button>
+              </div>
+
+              <div class="ai-tab-content">
+                <!-- Preview Pane -->
+                <div id="ai-preview-pane" class="ai-pane active">
+                  <div id="aiLivePreview" class="live-preview-box"></div>
+                </div>
+                <!-- Code Pane -->
+                <div id="ai-code-pane" class="ai-pane" style="display: none;">
+                  <div id="aiOutput" class="code-block" style="white-space: pre-wrap; min-height: 300px; max-height: 500px; overflow-y: auto;"></div>
+                </div>
+              </div>
+
+              <!-- Export Actions -->
+              <div style="display: flex; gap: 12px; margin-top: 16px;">
+                <button id="aiCopyCodeBtn" class="btn btn-outline" style="flex: 1;"><i data-lucide="copy"></i> Copy HTML</button>
+                <button id="aiDownloadBtn" class="btn btn-primary" style="flex: 1;"><i data-lucide="download"></i> Download .html</button>
+              </div>
             </div>
+            
           </div>
         </div>
 

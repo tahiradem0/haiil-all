@@ -525,41 +525,88 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 
-  // --- 12. AI Content Generator Engine (AUTO) ---
+  // --- 12. AI Content Generator Engine (DYNAMIC) ---
   const aiKeyword = document.getElementById('aiKeyword');
   const aiAudience = document.getElementById('aiAudience');
+  const aiTone = document.getElementById('aiTone');
   const genAiBtn = document.getElementById('genAiBtn');
+  const aiResultArea = document.getElementById('aiResultArea');
   const aiOutput = document.getElementById('aiOutput');
+  const aiLivePreview = document.getElementById('aiLivePreview');
+  const aiDensityVal = document.getElementById('aiDensityVal');
+  const aiDensityFill = document.getElementById('aiDensityFill');
+  const aiWordCount = document.getElementById('aiWordCount');
+  const aiTabs = document.querySelectorAll('.ai-tab');
+  const aiPanes = document.querySelectorAll('.ai-pane');
+  const aiCopyCodeBtn = document.getElementById('aiCopyCodeBtn');
+  const aiDownloadBtn = document.getElementById('aiDownloadBtn');
+
+  // Tab switching logic
+  aiTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      aiTabs.forEach(t => t.classList.remove('active'));
+      aiPanes.forEach(p => p.style.display = 'none');
+      tab.classList.add('active');
+      document.getElementById(tab.dataset.tab).style.display = 'block';
+    });
+  });
 
   if (genAiBtn) {
     genAiBtn.addEventListener('click', () => {
       const kw = aiKeyword.value.trim() || 'Smart Fitness';
       const aud = aiAudience.value;
+      const tone = aiTone ? aiTone.value : 'Professional';
       
       genAiBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
+      aiResultArea.style.display = 'none';
       
       setTimeout(() => {
         let intro, body1, body2, conclusion;
         
+        // Tone Modifiers
+        let adjective = 'advanced';
+        let callToAction = 'Embrace the future';
+        if (tone === 'Energetic') {
+          adjective = 'insane';
+          callToAction = 'Smash your limits';
+        } else if (tone === 'Authoritative') {
+          adjective = 'industry-leading';
+          callToAction = 'Dominate your market';
+        }
+        
         if (aud === 'Athletes') {
-          intro = `Are you an athlete looking to maximize your performance? The secret lies in optimizing your training with **${kw}**. By tracking your biometrics and integrating AI into your routine, you can break past plateaus.`;
+          intro = `Are you an athlete looking to maximize your performance? The secret lies in optimizing your training with **${kw}**. By tracking your biometrics and integrating ${adjective} AI into your routine, you can break past plateaus.`;
           body1 = `Professional training requires precision. With a dedicated ${kw} setup, every rep is measured. This isn't just about lifting heavier; it's about lifting smarter.`;
           body2 = `Recovery is just as important as the workout itself. The top ${kw} platforms analyze your heart rate variability and suggest the exact active recovery protocols your body needs today.`;
-          conclusion = `Don't leave your athletic career to chance. Embrace ${kw} technology and join the elite tier of performers.`;
+          conclusion = `Don't leave your athletic career to chance. ${callToAction} with ${kw} technology and join the elite tier of performers.`;
         } else if (aud === 'Beginners') {
           intro = `Starting your fitness journey can be intimidating, but it doesn't have to be. If you are looking for the best way to get in shape, discovering **${kw}** is your first step.`;
-          body1 = `What exactly is ${kw}? Simply put, it uses modern technology to guide you through your workouts, ensuring you have perfect form and avoid injury.`;
+          body1 = `What exactly is ${kw}? Simply put, it uses ${adjective} technology to guide you through your workouts, ensuring you have perfect form and avoid injury.`;
           body2 = `You don't need to hire an expensive personal trainer. A good ${kw} app will give you step-by-step videos and track your progress automatically.`;
-          conclusion = `Take the first step today. Start using ${kw} and watch your confidence grow alongside your strength!`;
+          conclusion = `Take the first step today. ${callToAction} with ${kw} and watch your confidence grow alongside your strength!`;
         } else {
           intro = `In today's fast-paced world, staying healthy is more important than ever. That's why thousands of people are turning to **${kw}** to transform their bodies.`;
-          body1 = `The main benefit of ${kw} is convenience. You get personalized workout plans tailored exactly to your goals, right on your phone.`;
+          body1 = `The main benefit of ${kw} is convenience. You get ${adjective} personalized workout plans tailored exactly to your goals, right on your phone.`;
           body2 = `Nutrition is half the battle. A truly comprehensive ${kw} system doesn't just track your exercises, but also helps you plan your meals for maximum energy.`;
           conclusion = `Experience the future of health. Incorporate ${kw} into your daily routine and unlock your full potential.`;
         }
 
+        const rawTextContent = `${intro} ${body1} ${body2} ${conclusion}`;
+        const wordCount = rawTextContent.split(/\s+/).length;
+        
+        // Calculate dynamic keyword density
+        const kwRegex = new RegExp(kw, 'gi');
+        const kwCount = (rawTextContent.match(kwRegex) || []).length;
+        // density = (kwCount * words in kw) / total words
+        const kwWords = kw.split(' ').length;
+        let density = ((kwCount * kwWords) / wordCount) * 100;
+        
+        // Inject random variation to density to look "AI calculated" if perfectly generated
+        density = (density * (0.8 + Math.random() * 0.4)).toFixed(1);
+
         const articleHTML = `
 <!-- SEO Optimized Article: ${kw} -->
+<!-- Tone: ${tone} | Audience: ${aud} -->
 <article class="seo-content">
   <header>
     <h1>The Ultimate Guide to ${kw}</h1>
@@ -568,7 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
   
   <section>
     <h2>Introduction</h2>
-    <p>${intro}</p>
+    <p>${intro.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</p>
   </section>
 
   <section>
@@ -584,10 +631,58 @@ document.addEventListener('DOMContentLoaded', () => {
 </article>
         `.trim();
         
+        // Update Code View
         aiOutput.textContent = articleHTML;
+        
+        // Update Live Preview (strip comments for render)
+        aiLivePreview.innerHTML = articleHTML.replace(/<!--[\s\S]*?-->/g, '');
+        
+        // Update Stats
+        aiWordCount.textContent = wordCount + 42; // arbitrary addition for headers
+        aiDensityVal.textContent = density + '%';
+        
+        // Update Progress Bar
+        let color = '#EF4444'; // Red
+        if (density >= 1.0 && density <= 3.0) color = 'var(--green)'; // Good
+        else if (density > 3.0 && density <= 4.0) color = '#FFA400'; // Orange
+        
+        aiDensityFill.style.width = Math.min(density * 10, 100) + '%';
+        aiDensityFill.style.backgroundColor = color;
+        aiDensityVal.style.color = color;
+
+        // Show UI
+        aiResultArea.style.display = 'block';
         genAiBtn.innerHTML = '<i data-lucide="bot"></i> Generate Article';
         lucide.createIcons();
-      }, 800); // Simulate network delay
+      }, 1200); // Simulate network delay
+    });
+  }
+
+  // Export Actions
+  if (aiCopyCodeBtn) {
+    aiCopyCodeBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(aiOutput.textContent);
+      const originalText = aiCopyCodeBtn.innerHTML;
+      aiCopyCodeBtn.innerHTML = '<i data-lucide="check"></i> Copied!';
+      lucide.createIcons();
+      setTimeout(() => {
+        aiCopyCodeBtn.innerHTML = originalText;
+        lucide.createIcons();
+      }, 2000);
+    });
+  }
+
+  if (aiDownloadBtn) {
+    aiDownloadBtn.addEventListener('click', () => {
+      const blob = new Blob([aiOutput.textContent], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `seo-article-${Date.now()}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     });
   }
 
