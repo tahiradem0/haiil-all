@@ -64,7 +64,10 @@ body {
 .logo h2 { font-family: var(--font-body); font-weight: 600; font-size: 18px; letter-spacing: -0.5px; }
 .logo span { color: var(--text-muted); font-weight: 400; }
 
-.sidebar-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.sidebar-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; padding-right: 4px; }
+.sidebar-nav::-webkit-scrollbar { width: 4px; }
+.sidebar-nav::-webkit-scrollbar-track { background: transparent; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 .nav-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--radius); color: var(--text-muted); text-decoration: none; font-weight: 500; font-size: 14px; transition: all 0.1s ease; cursor: pointer; }
 .nav-item i { width: 16px; height: 16px; }
 .nav-item:hover { background: var(--bg-panel-hover); color: var(--text-main); }
