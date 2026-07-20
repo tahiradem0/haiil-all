@@ -913,13 +913,15 @@ document.addEventListener('DOMContentLoaded', () => {
       const topic = socialTopic.value.trim() || 'Smart Gym Innovation';
       const platform = socialPlatform.value;
       
+      const length = document.getElementById('socialLength') ? document.getElementById('socialLength').value : 'Standard';
+      
       genSocialBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
       
       try {
         const response = await fetch('http://localhost:4001/api/generate-social', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, platform })
+          body: JSON.stringify({ topic, platform, length })
         });
         
         const resData = await response.json();
@@ -950,13 +952,25 @@ document.addEventListener('DOMContentLoaded', () => {
           `;
           
           if (imagePrompts && imagePrompts.length > 0) {
+            const basePrompt = imagePrompts[0] + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
+            const query = encodeURIComponent(basePrompt);
+            
             html += `<div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);">`;
-            html += `<h4 style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);"><i data-lucide="image" style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 6px;"></i> Step 2: Find Your Image on Google</h4>`;
-            html += `<div style="display: flex; flex-direction: column; gap: 8px;">`;
-            imagePrompts.forEach(prompt => {
-              const query = encodeURIComponent(prompt);
-              html += `<a href="https://www.google.com/search?tbm=isch&q=${query}" target="_blank" class="mockup-action-btn" style="text-decoration: none; justify-content: flex-start; padding: 12px; background: var(--bg-body);"><i data-lucide="search" style="width: 16px; height: 16px; margin-right: 4px; color: var(--primary);"></i> ${prompt}</a>`;
-            });
+            html += `<h4 style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);"><i data-lucide="image" style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 6px;"></i> Step 2: Choose Your Image (10 Options)</h4>`;
+            html += `<p style="font-size: 12px; color: var(--text-muted); margin-bottom: 16px;">These are 10 unique, copyright-free, highly-realistic stock photos generated specifically for this post. Right click to save your favorite!</p>`;
+            
+            html += `<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;">`;
+            
+            for(let i = 1; i <= 10; i++) {
+              const seed = Math.floor(Math.random() * 1000000);
+              const imgUrl = `https://image.pollinations.ai/prompt/${query}?width=1080&height=1080&nologo=true&seed=${seed}`;
+              
+              html += `
+                <div style="border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-body); aspect-ratio: 1/1; position: relative;">
+                  <img src="${imgUrl}" alt="Option ${i}" style="width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0;" loading="lazy" onerror="this.onerror=null; this.src='https://placehold.co/1080x1080/1a1a1a/333333?text=Timeout';" />
+                </div>
+              `;
+            }
             html += `</div></div>`;
           }
 

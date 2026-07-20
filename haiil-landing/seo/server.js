@@ -265,27 +265,30 @@ Rules:
 
 app.post('/api/generate-social', async (req, res) => {
   try {
-    const { topic, platform } = req.body;
-    if (!topic) return res.status(400).json({ error: 'Topic is required' });
+    const { topic, platform, length } = req.body;
+    if (!topic || !platform) {
+      return res.status(400).json({ success: false, error: 'Missing topic or platform' });
+    }
 
     if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({ success: false, error: 'GEMINI_API_KEY is not set in .env' });
     }
+    
+    let lengthPrompt = "Write a standard length post (around 100 words).";
+    if (length === "Short") lengthPrompt = "Write a very short, punchy post (strictly under 50 words). Get straight to the point.";
+    if (length === "Long") lengthPrompt = "Write a long-form, storytelling post (strictly over 200 words). Be detailed and engaging.";
 
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     
     const prompt = `You are an expert social media manager. Write a viral, highly engaging post about "${topic}" for ${platform}.
+${lengthPrompt}
 Return a raw JSON object (NO markdown wrapping) with the following structure:
 {
   "caption": "The full text of the post including emojis, ready to be pasted.",
   "tags": ["#tag1", "#tag2", "#tag3", "#tag4", "#tag5"],
-  "imagePrompts": [
-    "A 3-5 word highly specific visual search query suitable for Google Images related to the topic",
-    "Another distinct visual search query",
-    "A third visual search query"
-  ]
+  "imagePrompt": "A single highly detailed, cinematic, and extremely descriptive visual search query describing the perfect image for this post."
 }
-Make sure the JSON is valid. Ensure the imagePrompts are plain text search terms.`;
+Make sure the JSON is valid. Ensure the imagePrompt is a plain text descriptive string.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
