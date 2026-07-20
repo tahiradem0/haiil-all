@@ -9,6 +9,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    // Fix for Vercel: If visited without trailing slash, CSS paths break. Redirect automatically.
+    if (window.location.protocol.startsWith('http') && !window.location.pathname.endsWith('/seo/')) {
+      if (window.location.pathname.endsWith('/seo')) {
+        window.location.replace(window.location.pathname + '/' + window.location.search + window.location.hash);
+      }
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
