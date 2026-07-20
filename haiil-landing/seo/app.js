@@ -924,15 +924,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
         const resData = await response.json();
         if (resData.success) {
-          const { caption, tags, imagePrompt } = resData.data;
+          const { caption, tags, imagePrompts } = resData.data;
           
-          let imgUrl = '';
-          if (imagePrompt) {
-            const enhancedPrompt = imagePrompt + ", highly detailed, cinematic lighting, instagram photo style, 4k";
-            const query = encodeURIComponent(enhancedPrompt);
-            imgUrl = `https://image.pollinations.ai/prompt/${query}?width=1080&height=1080&nologo=true`;
-          }
-
           let html = `
             <div class="social-mockup">
               <div class="mockup-header">
@@ -943,11 +936,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
               </div>
               
-              ${imgUrl ? `
-              <div class="mockup-image">
-                <img src="${imgUrl}" alt="${imagePrompt}" onerror="this.onerror=null; this.src='https://placehold.co/1080x1080/1a1a1a/333333?text=Image+Timeout\\n(Try+Again)';" />
-              </div>` : ''}
-              
               <div class="mockup-body">
                 <div class="mockup-caption">${caption}</div>
                 <div class="mockup-tags">${tags.join(' ')}</div>
@@ -957,13 +945,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 <button class="mockup-action-btn" onclick="navigator.clipboard.writeText('${caption.replace(/'/g, "\\'")} ' + '${tags.join(' ')}')">
                   <i data-lucide="copy" style="width: 14px; height: 14px;"></i> Copy Text
                 </button>
-                ${imgUrl ? `
-                <button class="mockup-action-btn" onclick="window.open('${imgUrl}', '_blank')">
-                  <i data-lucide="download" style="width: 14px; height: 14px;"></i> Download Image
-                </button>` : ''}
               </div>
             </div>
           `;
+          
+          if (imagePrompts && imagePrompts.length > 0) {
+            html += `<div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);">`;
+            html += `<h4 style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);"><i data-lucide="image" style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 6px;"></i> Step 2: Find Your Image on Google</h4>`;
+            html += `<div style="display: flex; flex-direction: column; gap: 8px;">`;
+            imagePrompts.forEach(prompt => {
+              const query = encodeURIComponent(prompt);
+              html += `<a href="https://www.google.com/search?tbm=isch&q=${query}" target="_blank" class="mockup-action-btn" style="text-decoration: none; justify-content: flex-start; padding: 12px; background: var(--bg-body);"><i data-lucide="search" style="width: 16px; height: 16px; margin-right: 4px; color: var(--primary);"></i> ${prompt}</a>`;
+            });
+            html += `</div></div>`;
+          }
+
           
           socialOutput.innerHTML = html;
           if (window.lucide) window.lucide.createIcons();
