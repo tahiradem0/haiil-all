@@ -4,7 +4,36 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
-  // 1. Task Data Structure
+  // --- 1. Theme Toggle Logic ---
+  const themeToggle = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
+  let isDarkMode = localStorage.getItem('haiil_seo_theme') === 'dark';
+
+  // Apply initial theme
+  if (isDarkMode) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    themeIcon.setAttribute('data-lucide', 'sun');
+  } else {
+    themeIcon.setAttribute('data-lucide', 'moon');
+  }
+
+  themeToggle.addEventListener('click', () => {
+    isDarkMode = !isDarkMode;
+    if (isDarkMode) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      themeIcon.setAttribute('data-lucide', 'sun');
+      localStorage.setItem('haiil_seo_theme', 'dark');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      themeIcon.setAttribute('data-lucide', 'moon');
+      localStorage.setItem('haiil_seo_theme', 'light');
+    }
+    lucide.createIcons();
+    updateChartColors();
+  });
+
+
+  // --- 2. Task Data Structure ---
   const seoTasks = {
     week: [
       { id: 'w1', text: 'Verify Google Search Console' },
@@ -26,10 +55,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ]
   };
 
-  // 2. Load saved progress from LocalStorage
   let savedProgress = JSON.parse(localStorage.getItem('haiil_seo_progress')) || {};
 
-  // 3. Render Tasks
   function renderTasks(containerId, tasks) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -38,15 +65,12 @@ document.addEventListener('DOMContentLoaded', () => {
     
     tasks.forEach(task => {
       const isChecked = savedProgress[task.id] ? 'checked' : '';
-      
       const label = document.createElement('label');
       label.className = 'task-item';
-      
       label.innerHTML = `
         <input type="checkbox" class="task-checkbox" data-id="${task.id}" ${isChecked}>
         <span class="task-text">${task.text}</span>
       `;
-      
       container.appendChild(label);
     });
   }
@@ -55,7 +79,6 @@ document.addEventListener('DOMContentLoaded', () => {
   renderTasks('tasks-month', seoTasks.month);
   renderTasks('tasks-year', seoTasks.year);
 
-  // 4. Handle Checkbox Changes & Progress Calculation
   const allCheckboxes = document.querySelectorAll('.task-checkbox');
   const progressText = document.getElementById('progress-text');
 
@@ -68,98 +91,129 @@ document.addEventListener('DOMContentLoaded', () => {
       savedProgress[cb.dataset.id] = cb.checked;
     });
 
-    // Save to local storage
     localStorage.setItem('haiil_seo_progress', JSON.stringify(savedProgress));
-
-    // Update UI
     const percent = Math.round((completed / total) * 100);
     progressText.innerText = `${percent}% Complete`;
   }
 
-  allCheckboxes.forEach(cb => {
-    cb.addEventListener('change', updateProgress);
-  });
-
-  // Initial calculation
+  allCheckboxes.forEach(cb => cb.addEventListener('change', updateProgress));
   updateProgress();
 
 
-  // 5. Initialize Chart.js
-  const ctx = document.getElementById('growthChart');
+  // --- 3. Chart.js Initialization ---
   
-  if (ctx) {
-    // Generate some mock projection data
-    const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
-    const trafficData = [100, 300, 800, 1500, 2400, 3500, 4800, 6000, 7500, 8800, 9500, 10500];
+  // Helper to get current CSS variable values
+  const getCssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-    new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: months,
-        datasets: [{
-          label: 'Organic Visitors',
-          data: trafficData,
-          borderColor: '#8B5CF6',
-          backgroundColor: 'rgba(139, 92, 246, 0.1)',
-          borderWidth: 3,
-          pointBackgroundColor: '#10B981',
-          pointBorderColor: '#fff',
-          pointBorderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
-          fill: true,
-          tension: 0.4 // smooth curves
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            display: false
-          },
-          tooltip: {
-            backgroundColor: 'rgba(11, 15, 25, 0.9)',
-            titleFont: { family: 'Outfit', size: 14 },
-            bodyFont: { family: 'Plus Jakarta Sans', size: 13 },
-            padding: 12,
-            cornerRadius: 8,
-            displayColors: false
-          }
+  let lineChart, doughnutChart;
+
+  function initCharts() {
+    const textColor = isDarkMode ? '#9CA3AF' : '#6B7280';
+    const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+
+    // 3A. Line Chart (Growth)
+    const lineCtx = document.getElementById('growthChart');
+    if (lineCtx) {
+      const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+      const trafficData = [100, 300, 800, 1500, 2400, 3500, 4800, 6000, 7500, 8800, 9500, 10500];
+
+      lineChart = new Chart(lineCtx, {
+        type: 'line',
+        data: {
+          labels: months,
+          datasets: [{
+            label: 'Organic Visitors',
+            data: trafficData,
+            borderColor: '#8B5CF6',
+            backgroundColor: 'rgba(139, 92, 246, 0.1)',
+            borderWidth: 3,
+            pointBackgroundColor: '#10B981',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            fill: true,
+            tension: 0.4
+          }]
         },
-        scales: {
-          y: {
-            beginAtZero: true,
-            grid: {
-              color: 'rgba(255, 255, 255, 0.05)',
-              drawBorder: false
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: gridColor, drawBorder: false },
+              ticks: { color: textColor, font: { family: 'Plus Jakarta Sans' }, callback: v => v >= 1000 ? v/1000+'k' : v }
             },
-            ticks: {
-              color: '#9CA3AF',
-              font: { family: 'Plus Jakarta Sans' },
-              callback: function(value) {
-                if (value >= 1000) return value / 1000 + 'k';
-                return value;
+            x: {
+              grid: { display: false, drawBorder: false },
+              ticks: { color: textColor, font: { family: 'Plus Jakarta Sans' } }
+            }
+          },
+          interaction: { intersect: false, mode: 'index' }
+        }
+      });
+    }
+
+    // 3B. Doughnut Chart (Traffic Sources)
+    const doughnutCtx = document.getElementById('sourceChart');
+    if (doughnutCtx) {
+      doughnutChart = new Chart(doughnutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Organic Search', 'Direct', 'Social Media', 'Referral'],
+          datasets: [{
+            data: [65, 20, 10, 5],
+            backgroundColor: [
+              '#8B5CF6', // Primary
+              '#10B981', // Green
+              '#F59E0B', // Accent
+              '#D946EF'  // Purple
+            ],
+            borderWidth: 0,
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '70%',
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: {
+                color: textColor,
+                font: { family: 'Plus Jakarta Sans', size: 12 },
+                usePointStyle: true,
+                padding: 20
               }
             }
-          },
-          x: {
-            grid: {
-              display: false,
-              drawBorder: false
-            },
-            ticks: {
-              color: '#9CA3AF',
-              font: { family: 'Plus Jakarta Sans' }
-            }
           }
-        },
-        interaction: {
-          intersect: false,
-          mode: 'index',
-        },
-      }
-    });
+        }
+      });
+    }
+  }
+
+  // Initialize charts on load
+  initCharts();
+
+  // Function to dynamically update chart colors when theme toggles
+  function updateChartColors() {
+    if (!lineChart || !doughnutChart) return;
+
+    const textColor = isDarkMode ? '#9CA3AF' : '#6B7280';
+    const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+
+    // Update Line Chart
+    lineChart.options.scales.x.ticks.color = textColor;
+    lineChart.options.scales.y.ticks.color = textColor;
+    lineChart.options.scales.y.grid.color = gridColor;
+    lineChart.update();
+
+    // Update Doughnut Chart
+    doughnutChart.options.plugins.legend.labels.color = textColor;
+    doughnutChart.update();
   }
 
 });

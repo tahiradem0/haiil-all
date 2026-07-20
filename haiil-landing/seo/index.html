@@ -54,6 +54,9 @@
           <p class="page-subtitle">Track, analyze, and execute your growth strategy.</p>
         </div>
         <div class="topbar-actions">
+          <button id="themeToggle" class="theme-toggle" aria-label="Toggle Theme">
+            <i data-lucide="moon" id="themeIcon"></i>
+          </button>
           <div class="status-badge"><span class="pulse"></span> System Active</div>
         </div>
       </header>
@@ -115,8 +118,66 @@
             </div>
           </div>
 
-          <!-- Schedule/Checklist Card -->
-          <div class="schedule-section glass" id="schedule">
+        <!-- Deep Analytics Row (New) -->
+        <div class="content-row" style="margin-top: -8px;">
+          <!-- Traffic Sources (Doughnut) -->
+          <div class="chart-section glass">
+            <div class="section-header">
+              <h3>Traffic Sources</h3>
+            </div>
+            <div class="doughnut-container">
+              <canvas id="sourceChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Keyword Performance Table -->
+          <div class="table-section glass" style="overflow-x: auto;">
+            <div class="section-header">
+              <h3>Keyword Performance</h3>
+              <span style="font-size: 13px; color: var(--text-muted);">Updated Today</span>
+            </div>
+            <table class="keyword-table">
+              <thead>
+                <tr>
+                  <th>Keyword</th>
+                  <th>Rank</th>
+                  <th>Volume</th>
+                  <th>Difficulty</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>haiil fitness</td>
+                  <td><span class="rank-badge">#1</span></td>
+                  <td>1,200</td>
+                  <td>Low</td>
+                </tr>
+                <tr>
+                  <td>smart gym ethiopia</td>
+                  <td><span class="rank-badge top-10">#4</span></td>
+                  <td>3,500</td>
+                  <td>Medium</td>
+                </tr>
+                <tr>
+                  <td>ai nutrition planner</td>
+                  <td><span class="rank-badge top-50">#28</span></td>
+                  <td>22,000</td>
+                  <td>High</td>
+                </tr>
+                <tr>
+                  <td>iot wearables gym</td>
+                  <td><span class="rank-badge top-50">#41</span></td>
+                  <td>8,100</td>
+                  <td>Medium</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Schedule / Checklist Row -->
+        <div class="content-row" id="schedule">
+          <div class="schedule-section glass" style="grid-column: 1 / -1;">
             <div class="section-header">
               <h3>Execution Schedule</h3>
               <div class="progress-wrap">
@@ -124,7 +185,7 @@
               </div>
             </div>
             
-            <div class="checklist-container">
+            <div class="checklist-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-height: none;">
               <!-- Week 1 -->
               <div class="task-group">
                 <h4 class="group-title">Week 1: Foundation</h4>
@@ -150,7 +211,6 @@
               </div>
             </div>
           </div>
-
         </div>
 
         <!-- Resources Section -->
