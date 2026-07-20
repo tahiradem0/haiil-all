@@ -170,51 +170,99 @@ document.addEventListener('DOMContentLoaded', () => {
   if (schemaOutput) generateSchema();
 
 
-  // --- 5. Tech Audit Scanner (Simulated Client-Side Check) ---
+  // --- 5. Google Lighthouse API Scanner (PRO) ---
   const scanBtn = document.getElementById('scanBtn');
   const auditUrl = document.getElementById('auditUrl');
   const auditResults = document.getElementById('auditResults');
-  const auditBody = document.getElementById('auditBody');
+  const auditLoading = document.getElementById('auditLoading');
+  const vitalsBody = document.getElementById('vitalsBody');
+
+  function updateRing(id, score) {
+    const circle = document.getElementById(`circle-${id}`);
+    const text = document.getElementById(`score-${id}`);
+    if (!circle || !text) return;
+    
+    // Score is 0-1 from API, convert to 0-100
+    const percentage = Math.round(score * 100);
+    text.textContent = percentage;
+    circle.setAttribute('stroke-dasharray', `${percentage}, 100`);
+
+    // Colors
+    circle.classList.remove('green', 'orange', 'red');
+    text.classList.remove('green', 'orange', 'red');
+    
+    let colorClass = 'red';
+    if (percentage >= 90) colorClass = 'green';
+    else if (percentage >= 50) colorClass = 'orange';
+    
+    circle.classList.add(colorClass);
+    text.classList.add(colorClass);
+  }
 
   if (scanBtn) {
     scanBtn.addEventListener('click', async () => {
-      const url = auditUrl.value;
-      if (!url) return;
+      let targetUrl = auditUrl.value.trim();
+      if (!targetUrl) return;
+      if (!targetUrl.startsWith('http')) targetUrl = 'https://' + targetUrl;
       
-      scanBtn.innerHTML = '<i data-lucide="loader"></i> Scanning...';
-      auditResults.style.display = 'block';
-      auditBody.innerHTML = '<tr><td colspan="3">Fetching DOM...</td></tr>';
+      scanBtn.disabled = true;
+      scanBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Scanning...';
+      auditResults.style.display = 'none';
+      auditLoading.style.display = 'block';
+      lucide.createIcons();
       
       try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('Cannot fetch');
-        const text = await response.text();
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(text, 'text/html');
+        // Official Google PageSpeed Insights API
+        const apiUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(targetUrl)}&category=performance&category=accessibility&category=best-practices&category=seo`;
+        
+        const response = await fetch(apiUrl);
+        if (!response.ok) throw new Error('API Request Failed');
+        
+        const data = await response.json();
+        const categories = data.lighthouseResult.categories;
+        const audits = data.lighthouseResult.audits;
 
-        const checks = [
-          { name: '<title> Tag', el: doc.querySelector('title'), val: doc.querySelector('title')?.innerText },
-          { name: 'Meta Description', el: doc.querySelector('meta[name="description"]'), val: doc.querySelector('meta[name="description"]')?.getAttribute('content') },
-          { name: '<h1> Tag', el: doc.querySelector('h1'), val: doc.querySelector('h1')?.innerText }
+        // Update Rings
+        updateRing('perf', categories.performance?.score || 0);
+        updateRing('acc', categories.accessibility?.score || 0);
+        updateRing('bp', categories['best-practices']?.score || 0);
+        updateRing('seo', categories.seo?.score || 0);
+
+        // Update Core Web Vitals Table
+        const metrics = [
+          { name: 'First Contentful Paint', id: 'first-contentful-paint' },
+          { name: 'Speed Index', id: 'speed-index' },
+          { name: 'Total Blocking Time', id: 'total-blocking-time' },
+          { name: 'Cumulative Layout Shift', id: 'cumulative-layout-shift' }
         ];
 
-        auditBody.innerHTML = '';
-        checks.forEach(check => {
-          const tr = document.createElement('tr');
-          const status = check.el ? '<span style="color:var(--green)">Passed</span>' : '<span style="color:#EF4444">Failed</span>';
-          tr.innerHTML = `
-            <td>${check.name}</td>
-            <td>${status}</td>
-            <td><code style="background:var(--bg-main);padding:2px 4px;border-radius:4px;">${check.val ? check.val.substring(0,40) + '...' : 'Missing'}</code></td>
-          `;
-          auditBody.appendChild(tr);
+        vitalsBody.innerHTML = '';
+        metrics.forEach(m => {
+          const audit = audits[m.id];
+          if (audit) {
+            const tr = document.createElement('tr');
+            let statusBadge = '<span style="color:#EF4444;font-weight:600">Poor</span>';
+            if (audit.score >= 0.9) statusBadge = '<span style="color:#0CCE6B;font-weight:600">Good</span>';
+            else if (audit.score >= 0.5) statusBadge = '<span style="color:#FFA400;font-weight:600">Needs Work</span>';
+            
+            tr.innerHTML = `
+              <td><strong>${m.name}</strong><br><span style="font-size:12px;color:var(--text-muted)">${audit.description.split('.')[0]}</span></td>
+              <td style="font-family:monospace;font-size:14px;background:var(--bg-main);padding:4px 8px;border-radius:4px;display:inline-block;margin-top:8px;">${audit.displayValue}</td>
+              <td>${statusBadge}</td>
+            `;
+            vitalsBody.appendChild(tr);
+          }
         });
 
       } catch (err) {
-        auditBody.innerHTML = `<tr><td colspan="3" style="color:#EF4444">Error scanning page. Ensure path is correct and accessible.</td></tr>`;
+        console.error(err);
+        alert('Error fetching Lighthouse data. Please ensure the URL is publicly accessible and try again.');
       }
       
-      scanBtn.innerHTML = '<i data-lucide="search"></i> Run Scan';
+      auditLoading.style.display = 'none';
+      auditResults.style.display = 'block';
+      scanBtn.disabled = false;
+      scanBtn.innerHTML = '<i data-lucide="zap"></i> Run Lighthouse Scan';
       lucide.createIcons();
     });
   }

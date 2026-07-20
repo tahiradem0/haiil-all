@@ -147,24 +147,86 @@
           </div>
         </div>
 
-        <!-- ================= VIEW: TECH AUDIT SCANNER ================= -->
+        <!-- ================= VIEW: TECH AUDIT SCANNER (LIGHTHOUSE API) ================= -->
         <div class="page-view" id="view-audit">
           <div class="glass tool-card">
             <div class="section-header">
-              <h3>Live Technical Audit</h3>
-              <p style="font-size: 14px; color: var(--text-muted);">Scan your code for critical SEO tags.</p>
+              <h3>Google Lighthouse Audit</h3>
+              <p style="font-size: 14px; color: var(--text-muted);">Powered by official PageSpeed Insights API. Live scan takes ~10 seconds.</p>
             </div>
-            <div style="display: flex; gap: 12px; margin-bottom: 24px;">
-              <input type="text" id="auditUrl" class="custom-input" style="flex: 1;" placeholder="Enter path or URL to scan (e.g., ../index.html)" value="../index.html">
-              <button id="scanBtn" class="primary-btn"><i data-lucide="search"></i> Run Scan</button>
+            <div style="display: flex; gap: 12px; margin-bottom: 32px;">
+              <input type="text" id="auditUrl" class="custom-input" style="flex: 1;" placeholder="Enter complete URL (e.g., https://haiil.pro.et)" value="https://haiil.pro.et">
+              <button id="scanBtn" class="primary-btn"><i data-lucide="zap"></i> Run Lighthouse Scan</button>
             </div>
+            
+            <div id="auditLoading" style="display: none; text-align: center; padding: 40px 0;">
+              <i data-lucide="loader-2" class="spin" style="width: 48px; height: 48px; color: var(--primary); margin-bottom: 16px;"></i>
+              <h4 style="margin-bottom: 8px;">Contacting Google Servers...</h4>
+              <p style="color: var(--text-muted); font-size: 14px;">Running performance, accessibility, and SEO audits.</p>
+            </div>
+
             <div id="auditResults" style="display: none;">
-              <div class="keyword-table">
-                <table>
-                  <thead><tr><th>Tag / Check</th><th>Status</th><th>Result Found</th></tr></thead>
-                  <tbody id="auditBody"></tbody>
-                </table>
+              
+              <!-- Lighthouse Score Rings -->
+              <div class="lighthouse-scores">
+                <div class="score-card">
+                  <div class="ring-container" id="ring-perf">
+                    <svg viewBox="0 0 36 36" class="circular-chart">
+                      <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <path class="circle" id="circle-perf" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <text x="18" y="20.35" class="percentage" id="score-perf">0</text>
+                    </svg>
+                  </div>
+                  <div class="score-label">Performance</div>
+                </div>
+
+                <div class="score-card">
+                  <div class="ring-container" id="ring-acc">
+                    <svg viewBox="0 0 36 36" class="circular-chart">
+                      <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <path class="circle" id="circle-acc" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <text x="18" y="20.35" class="percentage" id="score-acc">0</text>
+                    </svg>
+                  </div>
+                  <div class="score-label">Accessibility</div>
+                </div>
+
+                <div class="score-card">
+                  <div class="ring-container" id="ring-bp">
+                    <svg viewBox="0 0 36 36" class="circular-chart">
+                      <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <path class="circle" id="circle-bp" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <text x="18" y="20.35" class="percentage" id="score-bp">0</text>
+                    </svg>
+                  </div>
+                  <div class="score-label">Best Practices</div>
+                </div>
+
+                <div class="score-card">
+                  <div class="ring-container" id="ring-seo">
+                    <svg viewBox="0 0 36 36" class="circular-chart">
+                      <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <path class="circle" id="circle-seo" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                      <text x="18" y="20.35" class="percentage" id="score-seo">0</text>
+                    </svg>
+                  </div>
+                  <div class="score-label">SEO</div>
+                </div>
               </div>
+
+              <!-- Core Web Vitals -->
+              <div style="margin-top: 32px;">
+                <h4 style="margin-bottom: 16px; font-size: 16px;">Core Web Vitals</h4>
+                <div class="keyword-table">
+                  <table>
+                    <thead><tr><th>Metric</th><th>Result</th><th>Status</th></tr></thead>
+                    <tbody id="vitalsBody">
+                      <!-- JS populates this -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
             </div>
           </div>
         </div>
