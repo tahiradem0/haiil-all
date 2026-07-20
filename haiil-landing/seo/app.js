@@ -621,6 +621,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const aiPanes = document.querySelectorAll('.ai-pane');
   const aiCopyCodeBtn = document.getElementById('aiCopyCodeBtn');
   const aiDownloadBtn = document.getElementById('aiDownloadBtn');
+  const aiDeployBtn = document.getElementById('aiDeployBtn');
 
   // Tab switching logic
   aiTabs.forEach(tab => {
@@ -767,6 +768,48 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (aiDeployBtn) {
+    aiDeployBtn.addEventListener('click', async () => {
+      const html = aiOutput.textContent;
+      const keyword = aiKeyword.value.trim() || 'Smart Fitness';
+      const title = `The Ultimate Guide to ${keyword}`;
+      
+      if (!html) return alert('Generate an article first!');
+      
+      const originalHtml = aiDeployBtn.innerHTML;
+      aiDeployBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Deploying...';
+      aiDeployBtn.disabled = true;
+      lucide.createIcons();
+      
+      try {
+        const response = await fetch('http://localhost:4001/api/publish-article', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ html, keyword, title })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          aiDeployBtn.innerHTML = '<i data-lucide="check-circle"></i> Live on Website!';
+          aiDeployBtn.style.background = '#059669'; // darker green
+          setTimeout(() => {
+            aiDeployBtn.innerHTML = originalHtml;
+            aiDeployBtn.style.background = '#10b981';
+            aiDeployBtn.disabled = false;
+            lucide.createIcons();
+          }, 3000);
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (err) {
+        alert('Deployment failed: Is the local server running? (node server.js)');
+        aiDeployBtn.innerHTML = originalHtml;
+        aiDeployBtn.disabled = false;
+        lucide.createIcons();
+      }
+    });
+  }
 
   // --- 13. Programmatic Mass Page Generator (AUTO) ---
   const massTitle = document.getElementById('massTitle');
