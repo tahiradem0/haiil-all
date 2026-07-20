@@ -13,9 +13,6 @@
   <!-- Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   
-  <!-- Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
   <!-- Styles -->
   <link rel="stylesheet" href="style.css">
 </head>
@@ -33,10 +30,10 @@
       </div>
       
       <nav class="sidebar-nav">
-        <a href="#" class="nav-item active"><i data-lucide="layout-dashboard"></i> Overview</a>
-        <a href="#schedule" class="nav-item"><i data-lucide="calendar-check-2"></i> Schedule</a>
-        <a href="#analytics" class="nav-item"><i data-lucide="line-chart"></i> Analytics</a>
-        <a href="#resources" class="nav-item"><i data-lucide="library"></i> Resources</a>
+        <a href="#" class="nav-item active" data-target="view-overview"><i data-lucide="layout-dashboard"></i> Overview</a>
+        <a href="#" class="nav-item" data-target="view-tracker"><i data-lucide="crosshair"></i> Keyword Tracker</a>
+        <a href="#" class="nav-item" data-target="view-optimizer"><i data-lucide="file-text"></i> Content Optimizer</a>
+        <a href="#" class="nav-item" data-target="view-schedule"><i data-lucide="calendar-check-2"></i> Audit & Schedule</a>
       </nav>
 
       <div class="sidebar-footer">
@@ -50,8 +47,8 @@
       <!-- Topbar -->
       <header class="topbar">
         <div>
-          <h1 class="page-title">Command Center</h1>
-          <p class="page-subtitle">Track, analyze, and execute your growth strategy.</p>
+          <h1 class="page-title" id="main-title">Command Center</h1>
+          <p class="page-subtitle" id="main-subtitle">Track, analyze, and execute your growth strategy.</p>
         </div>
         <div class="topbar-actions">
           <button id="themeToggle" class="theme-toggle" aria-label="Toggle Theme">
@@ -61,83 +58,141 @@
         </div>
       </header>
 
-      <div class="dashboard-grid">
+      <div class="views-container">
         
-        <!-- Metrics Row -->
-        <div class="metrics-row">
-          <div class="metric-card glass">
-            <div class="metric-header">
-              <i data-lucide="target" class="text-primary"></i>
-              <span>Target DA</span>
+        <!-- ================= VIEW: OVERVIEW ================= -->
+        <div class="page-view active" id="view-overview">
+          <div class="metrics-row">
+            <div class="metric-card glass">
+              <div class="metric-header">
+                <i data-lucide="target" class="text-primary"></i>
+                <span>Target DA</span>
+              </div>
+              <div class="metric-value">45<span class="metric-suffix">/100</span></div>
+              <div class="metric-trend positive"><i data-lucide="trending-up"></i> +5 this month</div>
             </div>
-            <div class="metric-value">45<span class="metric-suffix">/100</span></div>
-            <div class="metric-trend positive"><i data-lucide="trending-up"></i> +5 this month</div>
+            
+            <div class="metric-card glass">
+              <div class="metric-header">
+                <i data-lucide="users" class="text-accent"></i>
+                <span>Organic Goal</span>
+              </div>
+              <div class="metric-value">10k<span class="metric-suffix">/mo</span></div>
+              <div class="metric-trend positive"><i data-lucide="trending-up"></i> Projected</div>
+            </div>
+            
+            <div class="metric-card glass">
+              <div class="metric-header">
+                <i data-lucide="activity" class="text-green"></i>
+                <span>Web Vitals</span>
+              </div>
+              <div class="metric-value">98<span class="metric-suffix">%</span></div>
+              <div class="metric-trend neutral"><i data-lucide="check-circle"></i> Excellent</div>
+            </div>
+            
+            <div class="metric-card glass">
+              <div class="metric-header">
+                <i data-lucide="link" class="text-purple"></i>
+                <span>Backlinks</span>
+              </div>
+              <div class="metric-value">0<span class="metric-suffix"></span></div>
+              <div class="metric-trend action-required"><i data-lucide="alert-circle"></i> Needs Work</div>
+            </div>
           </div>
-          
-          <div class="metric-card glass">
-            <div class="metric-header">
-              <i data-lucide="users" class="text-accent"></i>
-              <span>Organic Goal</span>
+
+          <!-- Deep Analytics Row (Live Integration) -->
+          <div class="content-row" style="display: block;">
+            <div class="chart-section glass" style="width: 100%;">
+              <div class="section-header">
+                <h3>Live SEO Analytics (Google Looker Studio)</h3>
+                <span style="font-size: 13px; color: var(--text-muted);">Real-time data from Search Console</span>
+              </div>
+              <div class="looker-container" style="width: 100%; height: 600px; border-radius: 8px; overflow: hidden; background: var(--bg-main); border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center;">
+                <iframe width="100%" height="100%" src="https://datastudio.google.com/embed/reporting/60c9ca5a-6923-4b1d-b5e5-40eb99622522/page/iyH4F" frameborder="0" style="border:0" allowfullscreen sandbox="allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+              </div>
             </div>
-            <div class="metric-value">10k<span class="metric-suffix">/mo</span></div>
-            <div class="metric-trend positive"><i data-lucide="trending-up"></i> Projected</div>
-          </div>
-          
-          <div class="metric-card glass">
-            <div class="metric-header">
-              <i data-lucide="activity" class="text-green"></i>
-              <span>Web Vitals</span>
-            </div>
-            <div class="metric-value">98<span class="metric-suffix">%</span></div>
-            <div class="metric-trend neutral"><i data-lucide="check-circle"></i> Excellent</div>
-          </div>
-          
-          <div class="metric-card glass">
-            <div class="metric-header">
-              <i data-lucide="link" class="text-purple"></i>
-              <span>Backlinks</span>
-            </div>
-            <div class="metric-value">0<span class="metric-suffix"></span></div>
-            <div class="metric-trend action-required"><i data-lucide="alert-circle"></i> Needs Work</div>
           </div>
         </div>
 
-        <!-- Main Layout: Chart (Left) + Schedule (Right) -->
-        <div class="content-row" id="analytics">
-          
-          <!-- Chart Card -->
-          <div class="chart-section glass">
+        <!-- ================= VIEW: KEYWORD TRACKER ================= -->
+        <div class="page-view" id="view-tracker">
+          <div class="glass tool-card">
             <div class="section-header">
-              <h3>Projected Organic Growth</h3>
-              <select class="chart-select">
-                <option>Next 12 Months</option>
+              <h3>Dynamic Keyword Tracker</h3>
+              <p>Add custom keywords and manually track your rankings.</p>
+            </div>
+            
+            <div class="tracker-controls">
+              <input type="text" id="kwInput" placeholder="Enter new keyword (e.g., smart gym ethiopia)..." class="custom-input">
+              <select id="kwDiff" class="custom-select">
+                <option value="Low">Low Difficulty</option>
+                <option value="Medium" selected>Medium Difficulty</option>
+                <option value="High">High Difficulty</option>
               </select>
+              <button id="addKwBtn" class="primary-btn"><i data-lucide="plus"></i> Add Keyword</button>
             </div>
-            <div class="chart-container">
-              <canvas id="growthChart"></canvas>
-            </div>
-          </div>
 
-        <!-- Deep Analytics Row (Live Integration) -->
-        <div class="content-row" style="margin-top: -8px; display: block;">
-          <div class="chart-section glass" style="width: 100%;">
-            <div class="section-header">
-              <h3>Live SEO Analytics (Google Looker Studio)</h3>
-              <span style="font-size: 13px; color: var(--text-muted);">Real-time data from Search Console</span>
-            </div>
-            <div class="looker-container" style="width: 100%; height: 600px; border-radius: 8px; overflow: hidden; background: var(--bg-main); border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center;">
-              
-              <!-- PASTE YOUR LOOKER STUDIO IFRAME BELOW THIS LINE -->
-              <iframe width="100%" height="100%" src="https://datastudio.google.com/embed/reporting/60c9ca5a-6923-4b1d-b5e5-40eb99622522/page/iyH4F" frameborder="0" style="border:0" allowfullscreen sandbox="allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
-              <!-- PASTE YOUR LOOKER STUDIO IFRAME ABOVE THIS LINE -->
-              
+            <div class="table-section" style="margin-top: 24px; overflow-x: auto;">
+              <table class="keyword-table">
+                <thead>
+                  <tr>
+                    <th>Keyword</th>
+                    <th>Current Rank</th>
+                    <th>Difficulty</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="kwTableBody">
+                  <!-- Dynamic content loaded via JS -->
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- Schedule / Checklist Row -->
-        <div class="content-row" id="schedule">
-          <div class="schedule-section glass" style="grid-column: 1 / -1;">
+        <!-- ================= VIEW: CONTENT OPTIMIZER ================= -->
+        <div class="page-view" id="view-optimizer">
+          <div class="content-row">
+            <!-- Left: Editor -->
+            <div class="glass tool-card" style="flex: 2;">
+              <div class="section-header">
+                <h3>Content Analyzer</h3>
+                <p>Paste your blog post or landing page text here.</p>
+              </div>
+              <textarea id="contentEditor" class="custom-textarea" placeholder="Start typing or paste your article here..."></textarea>
+            </div>
+
+            <!-- Right: Real-time Analysis -->
+            <div class="glass tool-card" style="flex: 1;">
+              <div class="section-header">
+                <h3>Live Analysis</h3>
+              </div>
+              
+              <div class="analysis-box">
+                <div class="analysis-item">
+                  <span>Word Count</span>
+                  <strong id="wordCount">0</strong>
+                </div>
+                <div class="analysis-item">
+                  <span>Reading Time</span>
+                  <strong id="readTime">0 min</strong>
+                </div>
+              </div>
+
+              <div class="target-keywords-box">
+                <h4>Target Keywords Found</h4>
+                <input type="text" id="targetKws" placeholder="Comma separated targets (e.g. gym, fitness, ai)" class="custom-input" style="width: 100%; margin-bottom: 12px; font-size: 13px;">
+                <div id="kwResults" class="kw-results">
+                  <!-- Results populate here -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW: SCHEDULE ================= -->
+        <div class="page-view" id="view-schedule">
+          <div class="schedule-section glass">
             <div class="section-header">
               <h3>Execution Schedule</h3>
               <div class="progress-wrap">
@@ -153,7 +208,6 @@
                   <!-- JS will populate -->
                 </div>
               </div>
-
               <!-- Month 1 -->
               <div class="task-group">
                 <h4 class="group-title">Month 1: Content & Local</h4>
@@ -161,7 +215,6 @@
                   <!-- JS will populate -->
                 </div>
               </div>
-
               <!-- Year 1 -->
               <div class="task-group">
                 <h4 class="group-title">Year 1: Dominance</h4>
@@ -173,47 +226,8 @@
           </div>
         </div>
 
-        <!-- Resources Section -->
-        <div class="resources-row glass" id="resources">
-          <div class="section-header">
-            <h3>Professional SEO Tools</h3>
-            <p>Your arsenal for keyword research and tracking.</p>
-          </div>
-          <div class="resource-grid">
-            <a href="https://search.google.com/search-console" target="_blank" class="resource-card">
-              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/768px-Google_%22G%22_logo.svg.png" alt="Google">
-              <div>
-                <h4>Search Console</h4>
-                <p>Track indexing & search performance.</p>
-              </div>
-            </a>
-            <a href="https://ahrefs.com" target="_blank" class="resource-card">
-              <div class="icon-placeholder bg-orange">A</div>
-              <div>
-                <h4>Ahrefs</h4>
-                <p>Best for backlink analysis & competitor research.</p>
-              </div>
-            </a>
-            <a href="https://semrush.com" target="_blank" class="resource-card">
-              <div class="icon-placeholder bg-purple">S</div>
-              <div>
-                <h4>SEMrush</h4>
-                <p>All-in-one suite for keyword tracking.</p>
-              </div>
-            </a>
-            <a href="https://pagespeed.web.dev/" target="_blank" class="resource-card">
-              <div class="icon-placeholder bg-blue"><i data-lucide="zap"></i></div>
-              <div>
-                <h4>PageSpeed Insights</h4>
-                <p>Monitor Core Web Vitals and speed.</p>
-              </div>
-            </a>
-          </div>
-        </div>
-
       </div>
     </main>
-
   </div>
 
   <script src="app.js"></script>

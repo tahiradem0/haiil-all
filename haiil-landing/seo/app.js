@@ -9,7 +9,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const themeIcon = document.getElementById('themeIcon');
   let isDarkMode = localStorage.getItem('haiil_seo_theme') === 'dark';
 
-  // Apply initial theme
   if (isDarkMode) {
     document.documentElement.setAttribute('data-theme', 'dark');
     themeIcon.setAttribute('data-lucide', 'sun');
@@ -29,11 +28,165 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem('haiil_seo_theme', 'light');
     }
     lucide.createIcons();
-    updateChartColors();
   });
 
 
-  // --- 2. Task Data Structure ---
+  // --- 2. SPA Routing Logic ---
+  const navItems = document.querySelectorAll('.sidebar-nav .nav-item');
+  const pageViews = document.querySelectorAll('.page-view');
+  const mainTitle = document.getElementById('main-title');
+  const mainSubtitle = document.getElementById('main-subtitle');
+
+  const pageHeaders = {
+    'view-overview': { title: 'Command Center', sub: 'Track, analyze, and execute your growth strategy.' },
+    'view-tracker': { title: 'Keyword Tracker', sub: 'Manage and monitor your specific search terms.' },
+    'view-optimizer': { title: 'Content Optimizer', sub: 'Analyze your articles for SEO best practices.' },
+    'view-schedule': { title: 'Audit & Schedule', sub: 'Your roadmap to SEO dominance.' }
+  };
+
+  navItems.forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.preventDefault();
+      
+      // Update Active Link
+      navItems.forEach(n => n.classList.remove('active'));
+      item.classList.add('active');
+
+      // Update View
+      const targetId = item.getAttribute('data-target');
+      pageViews.forEach(view => {
+        if (view.id === targetId) {
+          view.classList.add('active');
+        } else {
+          view.classList.remove('active');
+        }
+      });
+
+      // Update Header
+      if (pageHeaders[targetId]) {
+        mainTitle.textContent = pageHeaders[targetId].title;
+        mainSubtitle.textContent = pageHeaders[targetId].sub;
+      }
+    });
+  });
+
+
+  // --- 3. Dynamic Keyword Tracker Logic ---
+  let trackedKeywords = JSON.parse(localStorage.getItem('haiil_keywords')) || [
+    { id: Date.now(), text: 'haiil fitness', rank: '#1', diff: 'Low' },
+    { id: Date.now()+1, text: 'smart gym ethiopia', rank: 'Unranked', diff: 'Medium' }
+  ];
+
+  const kwInput = document.getElementById('kwInput');
+  const kwDiff = document.getElementById('kwDiff');
+  const addKwBtn = document.getElementById('addKwBtn');
+  const kwTableBody = document.getElementById('kwTableBody');
+
+  function renderKeywords() {
+    kwTableBody.innerHTML = '';
+    trackedKeywords.forEach(kw => {
+      const tr = document.createElement('tr');
+      
+      // Determine badge color
+      let badgeClass = '';
+      if (kw.rank.includes('#1') || kw.rank === '#1') badgeClass = '';
+      else if (kw.rank.includes('#') && parseInt(kw.rank.replace('#','')) <= 10) badgeClass = 'top-10';
+      else badgeClass = 'top-50';
+
+      tr.innerHTML = `
+        <td>${kw.text}</td>
+        <td><span class="rank-badge ${badgeClass}">${kw.rank}</span></td>
+        <td>${kw.diff}</td>
+        <td>
+          <button class="delete-btn" data-id="${kw.id}" title="Delete"><i data-lucide="trash-2"></i></button>
+        </td>
+      `;
+      kwTableBody.appendChild(tr);
+    });
+    lucide.createIcons();
+
+    // Attach delete listeners
+    document.querySelectorAll('.delete-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const idToRemove = parseInt(e.currentTarget.getAttribute('data-id'));
+        trackedKeywords = trackedKeywords.filter(k => k.id !== idToRemove);
+        localStorage.setItem('haiil_keywords', JSON.stringify(trackedKeywords));
+        renderKeywords();
+      });
+    });
+  }
+
+  addKwBtn.addEventListener('click', () => {
+    const text = kwInput.value.trim();
+    if (!text) return;
+    
+    trackedKeywords.push({
+      id: Date.now(),
+      text: text,
+      rank: 'Unranked',
+      diff: kwDiff.value
+    });
+    
+    localStorage.setItem('haiil_keywords', JSON.stringify(trackedKeywords));
+    kwInput.value = '';
+    renderKeywords();
+  });
+
+  // Initial render
+  if (kwTableBody) renderKeywords();
+
+
+  // --- 4. Content Optimizer Logic ---
+  const contentEditor = document.getElementById('contentEditor');
+  const wordCountEl = document.getElementById('wordCount');
+  const readTimeEl = document.getElementById('readTime');
+  const targetKwsInput = document.getElementById('targetKws');
+  const kwResultsContainer = document.getElementById('kwResults');
+
+  function analyzeContent() {
+    const text = contentEditor.value;
+    const targets = targetKwsInput.value.split(',').map(k => k.trim().toLowerCase()).filter(k => k);
+    
+    // Word count & Read time
+    const words = text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
+    wordCountEl.textContent = words;
+    readTimeEl.textContent = Math.ceil(words / 200) + ' min'; // Avg 200 wpm
+
+    // Keyword matching
+    kwResultsContainer.innerHTML = '';
+    
+    if (targets.length === 0) {
+      kwResultsContainer.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">Add targets above to see density.</span>';
+      return;
+    }
+
+    targets.forEach(target => {
+      // Regex to find occurrences of the keyword
+      const regex = new RegExp('\\b' + target + '\\b', 'gi');
+      const matches = text.match(regex);
+      const count = matches ? matches.length : 0;
+      
+      const div = document.createElement('div');
+      div.className = 'kw-result-item';
+      
+      // Simple logic: if count > 0 it's good, else warning
+      const color = count > 0 ? 'var(--green)' : '#EF4444';
+      
+      div.innerHTML = `
+        <span>${target}</span>
+        <strong style="color: ${color}">${count} found</strong>
+      `;
+      kwResultsContainer.appendChild(div);
+    });
+  }
+
+  if (contentEditor && targetKwsInput) {
+    contentEditor.addEventListener('input', analyzeContent);
+    targetKwsInput.addEventListener('input', analyzeContent);
+  }
+
+
+  // --- 5. Checklist Logic ---
   const seoTasks = {
     week: [
       { id: 'w1', text: 'Verify Google Search Console' },
@@ -92,128 +245,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     localStorage.setItem('haiil_seo_progress', JSON.stringify(savedProgress));
-    const percent = Math.round((completed / total) * 100);
-    progressText.innerText = `${percent}% Complete`;
+    if (progressText) {
+      progressText.innerText = `${Math.round((completed / total) * 100)}% Complete`;
+    }
   }
 
   allCheckboxes.forEach(cb => cb.addEventListener('change', updateProgress));
   updateProgress();
-
-
-  // --- 3. Chart.js Initialization ---
-  
-  // Helper to get current CSS variable values
-  const getCssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-  let lineChart, doughnutChart;
-
-  function initCharts() {
-    const textColor = isDarkMode ? '#9CA3AF' : '#6B7280';
-    const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
-
-    // 3A. Line Chart (Growth)
-    const lineCtx = document.getElementById('growthChart');
-    if (lineCtx) {
-      const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
-      const trafficData = [100, 300, 800, 1500, 2400, 3500, 4800, 6000, 7500, 8800, 9500, 10500];
-
-      lineChart = new Chart(lineCtx, {
-        type: 'line',
-        data: {
-          labels: months,
-          datasets: [{
-            label: 'Organic Visitors',
-            data: trafficData,
-            borderColor: '#8B5CF6',
-            backgroundColor: 'rgba(139, 92, 246, 0.1)',
-            borderWidth: 3,
-            pointBackgroundColor: '#10B981',
-            pointBorderColor: '#fff',
-            pointBorderWidth: 2,
-            pointRadius: 4,
-            pointHoverRadius: 6,
-            fill: true,
-            tension: 0.4
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            y: {
-              beginAtZero: true,
-              grid: { color: gridColor, drawBorder: false },
-              ticks: { color: textColor, font: { family: 'Plus Jakarta Sans' }, callback: v => v >= 1000 ? v/1000+'k' : v }
-            },
-            x: {
-              grid: { display: false, drawBorder: false },
-              ticks: { color: textColor, font: { family: 'Plus Jakarta Sans' } }
-            }
-          },
-          interaction: { intersect: false, mode: 'index' }
-        }
-      });
-    }
-
-    // 3B. Doughnut Chart (Traffic Sources)
-    const doughnutCtx = document.getElementById('sourceChart');
-    if (doughnutCtx) {
-      doughnutChart = new Chart(doughnutCtx, {
-        type: 'doughnut',
-        data: {
-          labels: ['Organic Search', 'Direct', 'Social Media', 'Referral'],
-          datasets: [{
-            data: [65, 20, 10, 5],
-            backgroundColor: [
-              '#8B5CF6', // Primary
-              '#10B981', // Green
-              '#F59E0B', // Accent
-              '#D946EF'  // Purple
-            ],
-            borderWidth: 0,
-            hoverOffset: 4
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '70%',
-          plugins: {
-            legend: {
-              position: 'right',
-              labels: {
-                color: textColor,
-                font: { family: 'Plus Jakarta Sans', size: 12 },
-                usePointStyle: true,
-                padding: 20
-              }
-            }
-          }
-        }
-      });
-    }
-  }
-
-  // Initialize charts on load
-  initCharts();
-
-  // Function to dynamically update chart colors when theme toggles
-  function updateChartColors() {
-    if (!lineChart || !doughnutChart) return;
-
-    const textColor = isDarkMode ? '#9CA3AF' : '#6B7280';
-    const gridColor = isDarkMode ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
-
-    // Update Line Chart
-    lineChart.options.scales.x.ticks.color = textColor;
-    lineChart.options.scales.y.ticks.color = textColor;
-    lineChart.options.scales.y.grid.color = gridColor;
-    lineChart.update();
-
-    // Update Doughnut Chart
-    doughnutChart.options.plugins.legend.labels.color = textColor;
-    doughnutChart.update();
-  }
 
 });
