@@ -642,98 +642,40 @@ document.addEventListener('DOMContentLoaded', () => {
       genAiBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
       aiResultArea.style.display = 'none';
       
-      setTimeout(() => {
-        let intro, body1, body2, conclusion;
+      try {
+        const response = await fetch('http://localhost:4001/api/generate-article', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keyword: kw, tone, audience: aud })
+        });
         
-        // Tone Modifiers
-        let adjective = 'advanced';
-        let callToAction = 'Embrace the future';
-        if (tone === 'Energetic') {
-          adjective = 'insane';
-          callToAction = 'Smash your limits';
-        } else if (tone === 'Authoritative') {
-          adjective = 'industry-leading';
-          callToAction = 'Dominate your market';
-        }
+        const data = await response.json();
         
-        if (aud === 'Athletes') {
-          intro = `Are you an athlete looking to maximize your performance? The secret lies in optimizing your training with **${kw}**. By tracking your biometrics and integrating ${adjective} AI into your routine, you can break past plateaus.`;
-          body1 = `Professional training requires precision. With a dedicated ${kw} setup, every rep is measured. This isn't just about lifting heavier; it's about lifting smarter.`;
-          body2 = `Recovery is just as important as the workout itself. The top ${kw} platforms analyze your heart rate variability and suggest the exact active recovery protocols your body needs today.`;
-          conclusion = `Don't leave your athletic career to chance. ${callToAction} with ${kw} technology and join the elite tier of performers.`;
-        } else if (aud === 'Beginners') {
-          intro = `Starting your fitness journey can be intimidating, but it doesn't have to be. If you are looking for the best way to get in shape, discovering **${kw}** is your first step.`;
-          body1 = `What exactly is ${kw}? Simply put, it uses ${adjective} technology to guide you through your workouts, ensuring you have perfect form and avoid injury.`;
-          body2 = `You don't need to hire an expensive personal trainer. A good ${kw} app will give you step-by-step videos and track your progress automatically.`;
-          conclusion = `Take the first step today. ${callToAction} with ${kw} and watch your confidence grow alongside your strength!`;
-        } else {
-          intro = `In today's fast-paced world, staying healthy is more important than ever. That's why thousands of people are turning to **${kw}** to transform their bodies.`;
-          body1 = `The main benefit of ${kw} is convenience. You get ${adjective} personalized workout plans tailored exactly to your goals, right on your phone.`;
-          body2 = `Nutrition is half the battle. A truly comprehensive ${kw} system doesn't just track your exercises, but also helps you plan your meals for maximum energy.`;
-          conclusion = `Experience the future of health. Incorporate ${kw} into your daily routine and unlock your full potential.`;
+        if (!data.success) {
+          throw new Error(data.error || 'Failed to generate from Gemini');
         }
 
-        const rawTextContent = `${intro} ${body1} ${body2} ${conclusion}`;
-        const wordCount = rawTextContent.split(/\s+/).length;
+        const articleHTML = data.html;
         
-        // Calculate dynamic keyword density
+        // Calculate basic stats for the dashboard
+        // Strip HTML tags for word count
+        const textOnly = articleHTML.replace(/<[^>]*>?/gm, '');
+        const wordCount = textOnly.split(/\\s+/).filter(w => w.length > 0).length;
+        
         const kwRegex = new RegExp(kw, 'gi');
-        const kwCount = (rawTextContent.match(kwRegex) || []).length;
-        // density = (kwCount * words in kw) / total words
+        const kwCount = (textOnly.match(kwRegex) || []).length;
         const kwWords = kw.split(' ').length;
-        let density = ((kwCount * kwWords) / wordCount) * 100;
-        
-        // Inject random variation to density to look "AI calculated" if perfectly generated
-        density = (density * (0.8 + Math.random() * 0.4)).toFixed(1);
-
-        const premiumImages = [
-          'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1470&auto=format&fit=crop', // Gym with weights
-          'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=1470&auto=format&fit=crop', // Gym interior
-          'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=1470&auto=format&fit=crop', // Weights close up
-          'https://images.unsplash.com/photo-1554284126-aa88f22d8b74?q=80&w=1584&auto=format&fit=crop', // Smart watch fitness
-          'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=1470&auto=format&fit=crop'  // Running shoes/tech
-        ];
-        const randomHeroImage = premiumImages[Math.floor(Math.random() * premiumImages.length)];
-        const randomBodyImage = premiumImages[Math.floor(Math.random() * premiumImages.length)]; // could be same, it's fine
-
-        const articleHTML = `
-<!-- SEO Optimized Article: ${kw} -->
-<!-- Tone: ${tone} | Audience: ${aud} -->
-<article class="seo-content">
-  <header style="margin-bottom: 2rem;">
-    <h1>The Ultimate Guide to ${kw}</h1>
-    <p class="meta-description">Discover everything you need to know about ${kw} in this comprehensive guide designed for ${aud}.</p>
-    <img src="${randomHeroImage}" alt="${kw} Guide" style="width: 100%; height: 400px; object-fit: cover; border-radius: 12px; margin-top: 1rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);">
-  </header>
-  
-  <section>
-    <h2>Introduction</h2>
-    <p>${intro.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</p>
-  </section>
-
-  <section>
-    <h2>Why You Need ${kw}</h2>
-    <p>${body1}</p>
-    <img src="${randomBodyImage}" alt="Benefits of ${kw}" style="width: 100%; max-height: 300px; object-fit: cover; border-radius: 8px; margin: 1rem 0;">
-    <p>${body2}</p>
-  </section>
-
-  <section>
-    <h2>Conclusion</h2>
-    <p>${conclusion}</p>
-  </section>
-</article>
-        `.trim();
+        let density = wordCount > 0 ? ((kwCount * kwWords) / wordCount) * 100 : 0;
         
         // Update Code View
         aiOutput.textContent = articleHTML;
         
         // Update Live Preview (strip comments for render)
-        aiLivePreview.innerHTML = articleHTML.replace(/<!--[\s\S]*?-->/g, '');
+        aiLivePreview.innerHTML = articleHTML.replace(/<!--[\\s\\S]*?-->/g, '');
         
         // Update Stats
-        aiWordCount.textContent = wordCount + 42; // arbitrary addition for headers
-        aiDensityVal.textContent = density + '%';
+        aiWordCount.textContent = wordCount;
+        aiDensityVal.textContent = density.toFixed(1) + '%';
         
         // Update Progress Bar
         let color = '#EF4444'; // Red
@@ -743,12 +685,16 @@ document.addEventListener('DOMContentLoaded', () => {
         aiDensityFill.style.width = Math.min(density * 10, 100) + '%';
         aiDensityFill.style.backgroundColor = color;
         aiDensityVal.style.color = color;
-
+        
         // Show UI
         aiResultArea.style.display = 'block';
+        
+      } catch (err) {
+        alert('AI Generation failed: ' + err.message);
+      } finally {
         genAiBtn.innerHTML = '<i data-lucide="bot"></i> Generate Article';
         lucide.createIcons();
-      }, 1200); // Simulate network delay
+      }
     });
   }
 
