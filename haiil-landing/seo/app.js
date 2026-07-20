@@ -294,4 +294,179 @@ document.addEventListener('DOMContentLoaded', () => {
     targetKwsInput.addEventListener('input', analyzeContent);
   }
 
+
+  // --- 8. Backlink CRM Logic (PRO) ---
+  let crmLinks = JSON.parse(localStorage.getItem('haiil_crm')) || [];
+  const crmSite = document.getElementById('crmSite');
+  const crmUrl = document.getElementById('crmUrl');
+  const crmStatus = document.getElementById('crmStatus');
+  const addCrmBtn = document.getElementById('addCrmBtn');
+  const crmTableBody = document.getElementById('crmTableBody');
+
+  function renderCrm() {
+    if (!crmTableBody) return;
+    crmTableBody.innerHTML = '';
+    crmLinks.forEach(link => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${link.site}</strong></td>
+        <td><a href="https://${link.url}" target="_blank" style="color:var(--primary);text-decoration:none;">${link.url}</a></td>
+        <td><span class="progress-wrap">${link.status}</span></td>
+        <td><button class="delete-btn crm-del" data-id="${link.id}"><i data-lucide="trash-2"></i></button></td>
+      `;
+      crmTableBody.appendChild(tr);
+    });
+    lucide.createIcons();
+    document.querySelectorAll('.crm-del').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const idToRemove = parseInt(e.currentTarget.getAttribute('data-id'));
+        crmLinks = crmLinks.filter(k => k.id !== idToRemove);
+        localStorage.setItem('haiil_crm', JSON.stringify(crmLinks));
+        renderCrm();
+      });
+    });
+  }
+
+  if (addCrmBtn) {
+    addCrmBtn.addEventListener('click', () => {
+      if (!crmSite.value || !crmUrl.value) return;
+      crmLinks.push({ id: Date.now(), site: crmSite.value, url: crmUrl.value.replace('https://',''), status: crmStatus.value });
+      localStorage.setItem('haiil_crm', JSON.stringify(crmLinks));
+      crmSite.value = ''; crmUrl.value = '';
+      renderCrm();
+    });
+    renderCrm();
+  }
+
+
+  // --- 9. Google Search Preview & Meta Generator (PRO) ---
+  const metaTitleInput = document.getElementById('metaTitle');
+  const metaDescInput = document.getElementById('metaDesc');
+  const titleCount = document.getElementById('titleCount');
+  const descCount = document.getElementById('descCount');
+  const gpTitle = document.getElementById('gpTitle');
+  const gpDesc = document.getElementById('gpDesc');
+  const metaOutput = document.getElementById('metaOutput');
+
+  function updateMetaPreview() {
+    if (!metaTitleInput) return;
+    const titleText = metaTitleInput.value;
+    const descText = metaDescInput.value;
+
+    // Update Counters
+    titleCount.textContent = `${titleText.length}/60 characters`;
+    titleCount.style.color = titleText.length > 60 ? '#EF4444' : 'var(--text-muted)';
+    
+    descCount.textContent = `${descText.length}/160 characters`;
+    descCount.style.color = descText.length > 160 ? '#EF4444' : 'var(--text-muted)';
+
+    // Update Google Preview
+    gpTitle.textContent = titleText || 'Your Page Title';
+    gpDesc.textContent = descText || 'Your page description will appear here in the search results.';
+
+    // Generate HTML
+    const htmlCode = `<!-- Paste inside <head> -->\n<title>${titleText}</title>\n<meta name="description" content="${descText}">`;
+    metaOutput.textContent = htmlCode;
+  }
+
+  if (metaTitleInput && metaDescInput) {
+    metaTitleInput.addEventListener('input', updateMetaPreview);
+    metaDescInput.addEventListener('input', updateMetaPreview);
+    updateMetaPreview();
+  }
+
+
+  // --- 10. Competitor Intel Tracker (PRO) ---
+  let competitors = JSON.parse(localStorage.getItem('haiil_competitors')) || [];
+  const compName = document.getElementById('compName');
+  const compUrl = document.getElementById('compUrl');
+  const compWeak = document.getElementById('compWeak');
+  const addCompBtn = document.getElementById('addCompBtn');
+  const compTableBody = document.getElementById('compTableBody');
+
+  function renderCompetitors() {
+    if (!compTableBody) return;
+    compTableBody.innerHTML = '';
+    competitors.forEach(comp => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${comp.name}</strong></td>
+        <td><a href="https://${comp.url}" target="_blank" style="color:var(--primary);text-decoration:none;">${comp.url}</a></td>
+        <td>${comp.weakness}</td>
+        <td><button class="delete-btn comp-del" data-id="${comp.id}"><i data-lucide="trash-2"></i></button></td>
+      `;
+      compTableBody.appendChild(tr);
+    });
+    lucide.createIcons();
+    document.querySelectorAll('.comp-del').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const idToRemove = parseInt(e.currentTarget.getAttribute('data-id'));
+        competitors = competitors.filter(k => k.id !== idToRemove);
+        localStorage.setItem('haiil_competitors', JSON.stringify(competitors));
+        renderCompetitors();
+      });
+    });
+  }
+
+  if (addCompBtn) {
+    addCompBtn.addEventListener('click', () => {
+      if (!compName.value) return;
+      competitors.push({ id: Date.now(), name: compName.value, url: compUrl.value.replace('https://',''), weakness: compWeak.value });
+      localStorage.setItem('haiil_competitors', JSON.stringify(competitors));
+      compName.value = ''; compUrl.value = ''; compWeak.value = '';
+      renderCompetitors();
+    });
+    renderCompetitors();
+  }
+
+
+  // --- 11. Export to CSV Engine (PRO) ---
+  function downloadCSV(filename, rows) {
+    const processRow = function (row) {
+      let finalVal = '';
+      for (let j = 0; j < row.length; j++) {
+        let innerValue = row[j] === null ? '' : row[j].toString();
+        if (row[j] instanceof Date) innerValue = row[j].toLocaleString();
+        let result = innerValue.replace(/"/g, '""');
+        if (result.search(/("|,|\n)/g) >= 0) result = '"' + result + '"';
+        if (j > 0) finalVal += ',';
+        finalVal += result;
+      }
+      return finalVal + '\n';
+    };
+
+    let csvFile = '';
+    for (let i = 0; i < rows.length; i++) csvFile += processRow(rows[i]);
+
+    const blob = new Blob([csvFile], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      link.setAttribute("download", filename);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  }
+
+  const exportKwsBtn = document.getElementById('exportKwsBtn');
+  if (exportKwsBtn) {
+    exportKwsBtn.addEventListener('click', () => {
+      const data = [['Keyword', 'Rank', 'Difficulty']];
+      trackedKeywords.forEach(kw => data.push([kw.text, kw.rank, kw.diff]));
+      downloadCSV('haiil_keywords.csv', data);
+    });
+  }
+
+  const exportCrmBtn = document.getElementById('exportCrmBtn');
+  if (exportCrmBtn) {
+    exportCrmBtn.addEventListener('click', () => {
+      const data = [['Website Name', 'Target URL', 'Status']];
+      crmLinks.forEach(link => data.push([link.site, link.url, link.status]));
+      downloadCSV('haiil_backlinks.csv', data);
+    });
+  }
+
 });
