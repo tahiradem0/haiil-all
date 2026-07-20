@@ -5,15 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Haiil - SEO Command Center</title>
   
-  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  
-  <!-- Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <script src="https://unpkg.com/lucide@latest"></script>
-  
-  <!-- Styles -->
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,10 +25,15 @@
       </div>
       
       <nav class="sidebar-nav">
+        <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin: 12px 0 4px 12px; letter-spacing: 0.5px;">Dashboard</div>
         <a href="#" class="nav-item active" data-target="view-overview"><i data-lucide="layout-dashboard"></i> Overview</a>
+        
+        <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin: 24px 0 4px 12px; letter-spacing: 0.5px;">Tools</div>
+        <a href="#" class="nav-item" data-target="view-accelerator"><i data-lucide="zap"></i> 1-Week Accelerator</a>
+        <a href="#" class="nav-item" data-target="view-schema"><i data-lucide="map-pin"></i> Local SEO Builder</a>
+        <a href="#" class="nav-item" data-target="view-audit"><i data-lucide="search-check"></i> Tech Audit Scanner</a>
         <a href="#" class="nav-item" data-target="view-tracker"><i data-lucide="crosshair"></i> Keyword Tracker</a>
         <a href="#" class="nav-item" data-target="view-optimizer"><i data-lucide="file-text"></i> Content Optimizer</a>
-        <a href="#" class="nav-item" data-target="view-schedule"><i data-lucide="calendar-check-2"></i> Audit & Schedule</a>
       </nav>
 
       <div class="sidebar-footer">
@@ -44,7 +44,6 @@
     <!-- Main Content -->
     <main class="main-content">
       
-      <!-- Topbar -->
       <header class="topbar">
         <div>
           <h1 class="page-title" id="main-title">Command Center</h1>
@@ -54,7 +53,6 @@
           <button id="themeToggle" class="theme-toggle" aria-label="Toggle Theme">
             <i data-lucide="moon" id="themeIcon"></i>
           </button>
-          <div class="status-badge"><span class="pulse"></span> System Active</div>
         </div>
       </header>
 
@@ -64,51 +62,110 @@
         <div class="page-view active" id="view-overview">
           <div class="metrics-row">
             <div class="metric-card glass">
-              <div class="metric-header">
-                <i data-lucide="target" class="text-primary"></i>
-                <span>Target DA</span>
-              </div>
+              <div class="metric-header"><i data-lucide="target"></i> Target DA</div>
               <div class="metric-value">45<span class="metric-suffix">/100</span></div>
               <div class="metric-trend positive"><i data-lucide="trending-up"></i> +5 this month</div>
             </div>
-            
             <div class="metric-card glass">
-              <div class="metric-header">
-                <i data-lucide="users" class="text-accent"></i>
-                <span>Organic Goal</span>
-              </div>
+              <div class="metric-header"><i data-lucide="users"></i> Organic Goal</div>
               <div class="metric-value">10k<span class="metric-suffix">/mo</span></div>
               <div class="metric-trend positive"><i data-lucide="trending-up"></i> Projected</div>
             </div>
-            
             <div class="metric-card glass">
-              <div class="metric-header">
-                <i data-lucide="activity" class="text-green"></i>
-                <span>Web Vitals</span>
-              </div>
+              <div class="metric-header"><i data-lucide="activity"></i> Web Vitals</div>
               <div class="metric-value">98<span class="metric-suffix">%</span></div>
               <div class="metric-trend neutral"><i data-lucide="check-circle"></i> Excellent</div>
             </div>
-            
             <div class="metric-card glass">
-              <div class="metric-header">
-                <i data-lucide="link" class="text-purple"></i>
-                <span>Backlinks</span>
-              </div>
+              <div class="metric-header"><i data-lucide="link"></i> Backlinks</div>
               <div class="metric-value">0<span class="metric-suffix"></span></div>
               <div class="metric-trend action-required"><i data-lucide="alert-circle"></i> Needs Work</div>
             </div>
           </div>
 
-          <!-- Deep Analytics Row (Live Integration) -->
           <div class="content-row" style="display: block;">
-            <div class="chart-section glass" style="width: 100%;">
+            <div class="glass tool-card">
               <div class="section-header">
-                <h3>Live SEO Analytics (Google Looker Studio)</h3>
-                <span style="font-size: 13px; color: var(--text-muted);">Real-time data from Search Console</span>
+                <h3>Live SEO Analytics</h3>
               </div>
-              <div class="looker-container" style="width: 100%; height: 600px; border-radius: 8px; overflow: hidden; background: var(--bg-main); border: 1px dashed var(--border); display: flex; align-items: center; justify-content: center;">
+              <div class="looker-container" style="width: 100%; height: 600px; border-radius: var(--radius); overflow: hidden; background: var(--bg-main); border: 1px solid var(--border);">
                 <iframe width="100%" height="100%" src="https://datastudio.google.com/embed/reporting/60c9ca5a-6923-4b1d-b5e5-40eb99622522/page/iyH4F" frameborder="0" style="border:0" allowfullscreen sandbox="allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW: 1-WEEK ACCELERATOR ================= -->
+        <div class="page-view" id="view-accelerator">
+          <div class="glass tool-card">
+            <div class="section-header">
+              <h3>7-Day SEO Sprint</h3>
+              <p style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">Click each day to reveal your specific ranking task.</p>
+            </div>
+            
+            <div class="accelerator-grid" id="accelGrid">
+              <div class="day-card active" data-day="1"><div class="day-title">Day 1</div><div class="day-desc">Foundation</div></div>
+              <div class="day-card" data-day="2"><div class="day-title">Day 2</div><div class="day-desc">Tech Audit</div></div>
+              <div class="day-card" data-day="3"><div class="day-title">Day 3</div><div class="day-desc">Local Map</div></div>
+              <div class="day-card" data-day="4"><div class="day-title">Day 4</div><div class="day-desc">Keywords</div></div>
+              <div class="day-card" data-day="5"><div class="day-title">Day 5</div><div class="day-desc">Content</div></div>
+              <div class="day-card" data-day="6"><div class="day-title">Day 6</div><div class="day-desc">Backlinks</div></div>
+              <div class="day-card" data-day="7"><div class="day-title">Day 7</div><div class="day-desc">Launch</div></div>
+            </div>
+
+            <div class="day-content-panel" id="dayContent">
+              <!-- JS Populates this based on selected day -->
+            </div>
+            <button id="completeDayBtn" class="primary-btn" style="margin-top: 16px;"><i data-lucide="check"></i> Mark Day Complete</button>
+          </div>
+        </div>
+
+        <!-- ================= VIEW: LOCAL SEO BUILDER ================= -->
+        <div class="page-view" id="view-schema">
+          <div class="content-row">
+            <div class="glass tool-card" style="flex: 1;">
+              <div class="section-header">
+                <h3>Local Business JSON-LD</h3>
+                <p style="font-size: 14px; color: var(--text-muted);">Fill out your business details to generate the exact code Google Maps uses to rank you.</p>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 12px;">
+                <input type="text" id="lbName" class="custom-input" placeholder="Business Name (e.g. Haiil Fitness)" value="Haiil Fitness">
+                <input type="text" id="lbType" class="custom-input" placeholder="Business Type (e.g. HealthClub)" value="HealthClub">
+                <input type="text" id="lbPhone" class="custom-input" placeholder="Phone Number" value="+251 911 234 567">
+                <input type="text" id="lbStreet" class="custom-input" placeholder="Street Address" value="Bole Road">
+                <input type="text" id="lbCity" class="custom-input" placeholder="City" value="Addis Ababa">
+              </div>
+            </div>
+            <div class="glass tool-card" style="flex: 1;">
+              <div class="section-header">
+                <h3>Generated Code</h3>
+                <p style="font-size: 14px; color: var(--text-muted);">Paste this inside the &lt;head&gt; tag of your index.html.</p>
+              </div>
+              <div id="schemaOutput" class="code-block"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW: TECH AUDIT SCANNER ================= -->
+        <div class="page-view" id="view-audit">
+          <div class="glass tool-card">
+            <div class="section-header">
+              <h3>Live Technical Audit</h3>
+              <p style="font-size: 14px; color: var(--text-muted);">Scan your code for critical SEO tags.</p>
+            </div>
+            <div style="display: flex; gap: 12px; margin-bottom: 24px;">
+              <input type="text" id="auditUrl" class="custom-input" style="flex: 1;" placeholder="Enter path or URL to scan (e.g., ../index.html)" value="../index.html">
+              <button id="scanBtn" class="primary-btn"><i data-lucide="search"></i> Run Scan</button>
+            </div>
+            
+            <div id="auditResults" style="display: none;">
+              <div class="keyword-table">
+                <table>
+                  <thead>
+                    <tr><th>Tag / Check</th><th>Status</th><th>Result Found</th></tr>
+                  </thead>
+                  <tbody id="auditBody"></tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -119,32 +176,20 @@
           <div class="glass tool-card">
             <div class="section-header">
               <h3>Dynamic Keyword Tracker</h3>
-              <p>Add custom keywords and manually track your rankings.</p>
             </div>
-            
             <div class="tracker-controls">
-              <input type="text" id="kwInput" placeholder="Enter new keyword (e.g., smart gym ethiopia)..." class="custom-input">
+              <input type="text" id="kwInput" placeholder="Enter new keyword..." class="custom-input">
               <select id="kwDiff" class="custom-select">
                 <option value="Low">Low Difficulty</option>
-                <option value="Medium" selected>Medium Difficulty</option>
-                <option value="High">High Difficulty</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
               </select>
-              <button id="addKwBtn" class="primary-btn"><i data-lucide="plus"></i> Add Keyword</button>
+              <button id="addKwBtn" class="primary-btn"><i data-lucide="plus"></i> Add</button>
             </div>
-
-            <div class="table-section" style="margin-top: 24px; overflow-x: auto;">
+            <div class="table-section">
               <table class="keyword-table">
-                <thead>
-                  <tr>
-                    <th>Keyword</th>
-                    <th>Current Rank</th>
-                    <th>Difficulty</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="kwTableBody">
-                  <!-- Dynamic content loaded via JS -->
-                </tbody>
+                <thead><tr><th>Keyword</th><th>Current Rank</th><th>Difficulty</th><th>Actions</th></tr></thead>
+                <tbody id="kwTableBody"></tbody>
               </table>
             </div>
           </div>
@@ -153,74 +198,20 @@
         <!-- ================= VIEW: CONTENT OPTIMIZER ================= -->
         <div class="page-view" id="view-optimizer">
           <div class="content-row">
-            <!-- Left: Editor -->
             <div class="glass tool-card" style="flex: 2;">
-              <div class="section-header">
-                <h3>Content Analyzer</h3>
-                <p>Paste your blog post or landing page text here.</p>
-              </div>
-              <textarea id="contentEditor" class="custom-textarea" placeholder="Start typing or paste your article here..."></textarea>
+              <div class="section-header"><h3>Content Analyzer</h3></div>
+              <textarea id="contentEditor" class="custom-textarea" placeholder="Paste your article..."></textarea>
             </div>
-
-            <!-- Right: Real-time Analysis -->
             <div class="glass tool-card" style="flex: 1;">
-              <div class="section-header">
-                <h3>Live Analysis</h3>
-              </div>
-              
+              <div class="section-header"><h3>Live Analysis</h3></div>
               <div class="analysis-box">
-                <div class="analysis-item">
-                  <span>Word Count</span>
-                  <strong id="wordCount">0</strong>
-                </div>
-                <div class="analysis-item">
-                  <span>Reading Time</span>
-                  <strong id="readTime">0 min</strong>
-                </div>
+                <div class="analysis-item"><span>Word Count</span><strong id="wordCount">0</strong></div>
+                <div class="analysis-item"><span>Read Time</span><strong id="readTime">0 min</strong></div>
               </div>
-
-              <div class="target-keywords-box">
-                <h4>Target Keywords Found</h4>
-                <input type="text" id="targetKws" placeholder="Comma separated targets (e.g. gym, fitness, ai)" class="custom-input" style="width: 100%; margin-bottom: 12px; font-size: 13px;">
-                <div id="kwResults" class="kw-results">
-                  <!-- Results populate here -->
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ================= VIEW: SCHEDULE ================= -->
-        <div class="page-view" id="view-schedule">
-          <div class="schedule-section glass">
-            <div class="section-header">
-              <h3>Execution Schedule</h3>
-              <div class="progress-wrap">
-                <span id="progress-text">0%</span>
-              </div>
-            </div>
-            
-            <div class="checklist-container" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-height: none;">
-              <!-- Week 1 -->
-              <div class="task-group">
-                <h4 class="group-title">Week 1: Foundation</h4>
-                <div class="task-list" id="tasks-week">
-                  <!-- JS will populate -->
-                </div>
-              </div>
-              <!-- Month 1 -->
-              <div class="task-group">
-                <h4 class="group-title">Month 1: Content & Local</h4>
-                <div class="task-list" id="tasks-month">
-                  <!-- JS will populate -->
-                </div>
-              </div>
-              <!-- Year 1 -->
-              <div class="task-group">
-                <h4 class="group-title">Year 1: Dominance</h4>
-                <div class="task-list" id="tasks-year">
-                  <!-- JS will populate -->
-                </div>
+              <div style="margin-top: 24px;">
+                <div class="group-title">Target Keywords</div>
+                <input type="text" id="targetKws" placeholder="gym, fitness, ai" class="custom-input" style="width: 100%; margin-bottom: 12px;">
+                <div id="kwResults" class="kw-results"></div>
               </div>
             </div>
           </div>
@@ -231,8 +222,6 @@
   </div>
 
   <script src="app.js"></script>
-  <script>
-    lucide.createIcons();
-  </script>
+  <script>lucide.createIcons();</script>
 </body>
 </html>
