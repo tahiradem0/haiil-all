@@ -263,6 +263,47 @@ Rules:
   }
 });
 
+app.post('/api/generate-social', async (req, res) => {
+  try {
+    const { topic, platform } = req.body;
+    if (!topic) return res.status(400).json({ error: 'Topic is required' });
+
+    if (!process.env.GEMINI_API_KEY) {
+      return res.status(500).json({ success: false, error: 'GEMINI_API_KEY is not set in .env' });
+    }
+
+    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    
+    const prompt = `You are an expert social media manager. Write a viral, highly engaging post about "${topic}" for ${platform}.
+Return a raw JSON object (NO markdown wrapping) with the following structure:
+{
+  "caption": "The full text of the post including emojis, ready to be pasted.",
+  "tags": ["#tag1", "#tag2", "#tag3", "#tag4", "#tag5"],
+  "imagePrompts": [
+    "A 3-5 word highly specific visual search query suitable for Google Images related to the topic",
+    "Another distinct visual search query",
+    "A third visual search query"
+  ]
+}
+Make sure the JSON is valid. Ensure the imagePrompts are plain text search terms.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+    });
+    
+    let text = response.text;
+    if (text.startsWith('```json')) text = text.replace(/^```json\n/, '').replace(/\n```$/, '');
+    else if (text.startsWith('```')) text = text.replace(/^```\n/, '').replace(/\n```$/, '');
+    
+    const data = JSON.parse(text.trim());
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`[SEO Automation] Server running on http://localhost:${PORT}`);
 });

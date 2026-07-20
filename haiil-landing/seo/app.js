@@ -909,27 +909,47 @@ document.addEventListener('DOMContentLoaded', () => {
   const socialOutput = document.getElementById('socialOutput');
 
   if (genSocialBtn) {
-    genSocialBtn.addEventListener('click', () => {
+    genSocialBtn.addEventListener('click', async () => {
       const topic = socialTopic.value.trim() || 'Smart Gym Innovation';
       const platform = socialPlatform.value;
       
       genSocialBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
       
-      setTimeout(() => {
-        let post = '';
+      try {
+        const response = await fetch('http://localhost:4001/api/generate-social', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic, platform })
+        });
         
-        if (platform === 'Instagram') {
-          post = `Did you know? 🤯 ${topic} is completely changing the game right now.\n\nWe just tested this at the gym and the results are insane. If you aren't adapting, you're falling behind.\n\nDrop a 🔥 in the comments if you're ready to level up your fitness journey!\n\n👇 Follow @haiil_fitness for more smart training tips.\n\n#${topic.replace(/\s+/g, '')} #EthiopianGym #AddisAbabaFitness #SmartGym #HaiilFitness #GymMotivation #FitTech`;
-        } else if (platform === 'Twitter') {
-          post = `Fitness is evolving. 🧬\n\nIf you aren't paying attention to ${topic}, you are missing out on the biggest shift in training methodology this decade.\n\nAt Haiil, we are integrating this into everything we do. The future is here. 🇪🇹⚡\n\n#FitnessTech #Ethiopia`;
-        } else if (platform === 'LinkedIn') {
-          post = `🚀 The Intersection of Technology and Human Performance\n\nI was recently analyzing the impact of ${topic} on the fitness industry. The data is clear: AI and IoT are no longer just buzzwords; they are absolute necessities for any modern fitness business.\n\nAt Haiil, we are proud to be pioneering this shift in Ethiopia. Our members aren't just working out—they are generating actionable data to optimize their health.\n\nHow is your organization adapting to the tech revolution in wellness?\n\n#HealthTech #Innovation #AddisAbaba #FitnessBusiness #Haiil`;
+        const resData = await response.json();
+        if (resData.success) {
+          const { caption, tags, imagePrompts } = resData.data;
+          
+          let html = `<div style="margin-bottom: 16px;">${caption.replace(/\n/g, '<br/>')}</div>`;
+          html += `<div style="color: var(--accent); font-weight: 500; margin-bottom: 24px;">${tags.join(' ')}</div>`;
+          
+          if (imagePrompts && imagePrompts.length > 0) {
+            html += `<div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);">`;
+            html += `<h4 style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);">Suggested Image Searches:</h4>`;
+            html += `<div style="display: flex; flex-direction: column; gap: 8px;">`;
+            imagePrompts.forEach(prompt => {
+              const query = encodeURIComponent(prompt);
+              html += `<a href="https://www.google.com/search?tbm=isch&q=${query}" target="_blank" class="secondary-btn" style="text-decoration: none; display: inline-flex; width: fit-content; font-size: 13px; padding: 6px 12px; background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-main);"><i data-lucide="image" style="width: 14px; height: 14px; margin-right: 6px;"></i> ${prompt}</a>`;
+            });
+            html += `</div></div>`;
+          }
+          
+          socialOutput.innerHTML = html;
+        } else {
+          socialOutput.textContent = 'Error: ' + resData.error;
         }
-
-        socialOutput.textContent = post;
-        genSocialBtn.innerHTML = '<i data-lucide="share-2"></i> Generate Post';
-        lucide.createIcons();
-      }, 600); // Simulate network
+      } catch (error) {
+        socialOutput.textContent = 'Connection Error: ' + error.message;
+      }
+      
+      genSocialBtn.innerHTML = '<i data-lucide="share-2"></i> Generate Post';
+      lucide.createIcons();
     });
   }
 
