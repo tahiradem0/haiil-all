@@ -128,8 +128,7 @@
             if (target === '#') return;
             const targetEl = document.querySelector(target);
             if (targetEl) {
-                const y = targetEl.getBoundingClientRect().top + window.scrollY - 80;
-                window.scrollTo({ top: y, behavior: 'smooth' });
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         });
     });

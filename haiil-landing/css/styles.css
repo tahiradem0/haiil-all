@@ -118,6 +118,7 @@ img {
 .section {
   padding: var(--section-py) 0;
   position: relative;
+  scroll-margin-top: 100px;
 }
 
 .section-alt {
