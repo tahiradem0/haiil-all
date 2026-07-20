@@ -269,7 +269,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const apiUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(targetUrl)}&category=performance&category=accessibility&category=best-practices&category=seo`;
         
         const response = await fetch(apiUrl);
-        if (!response.ok) throw new Error('API Request Failed');
+        if (!response.ok) {
+          if (response.status === 429) {
+            throw new Error('Google API Rate Limit Reached. Please wait 1 minute before scanning again.');
+          }
+          throw new Error('API Request Failed');
+        }
         
         const data = await response.json();
         const categories = data.lighthouseResult.categories;
@@ -309,7 +314,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
       } catch (err) {
         console.error(err);
-        alert('Error fetching Lighthouse data. Please ensure the URL is publicly accessible and try again.');
+        if (err.message.includes('Rate Limit')) {
+          alert(err.message);
+        } else {
+          alert('Error fetching Lighthouse data. Please ensure the URL is publicly accessible and try again.');
+        }
       }
       
       auditLoading.style.display = 'none';
