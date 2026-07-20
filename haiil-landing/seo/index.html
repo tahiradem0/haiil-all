@@ -43,6 +43,10 @@
         <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin: 24px 0 4px 12px; letter-spacing: 0.5px;">Automation</div>
         <a href="#" class="nav-item" data-target="view-ai"><i data-lucide="bot"></i> AI Content Writer</a>
         <a href="#" class="nav-item" data-target="view-mass"><i data-lucide="copy"></i> Mass Page Generator</a>
+        <a href="#" class="nav-item" data-target="view-social"><i data-lucide="share-2"></i> Social Post Gen</a>
+
+        <div style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin: 24px 0 4px 12px; letter-spacing: 0.5px;">Academy</div>
+        <a href="#" class="nav-item" data-target="view-playbook"><i data-lucide="book-open"></i> The SEO Playbook</a>
       </nav>
 
       <div class="sidebar-footer">
@@ -158,9 +162,12 @@
               <h3>Google Lighthouse Audit</h3>
               <p style="font-size: 14px; color: var(--text-muted);">Powered by official PageSpeed Insights API. Live scan takes ~10 seconds.</p>
             </div>
-            <div style="display: flex; gap: 12px; margin-bottom: 32px;">
-              <input type="text" id="auditUrl" class="custom-input" style="flex: 1;" placeholder="Enter complete URL (e.g., https://haiil.pro.et)" value="https://haiil.pro.et">
-              <button id="scanBtn" class="primary-btn"><i data-lucide="zap"></i> Run Lighthouse Scan</button>
+            <div style="display: flex; gap: 12px; margin-bottom: 24px;">
+              <input type="text" id="crmSite" class="custom-input" style="flex: 1;" placeholder="Website Name (e.g., EthioFitness Blog)">
+              <input type="text" id="crmUrl" class="custom-input" style="flex: 1;" placeholder="Target URL (e.g., haiil.pro.et/smart-gym)">
+              <button id="addCrmBtn" class="primary-btn"><i data-lucide="plus"></i> Add Target</button>
+              <button id="crmTemplatesBtn" class="primary-btn" style="background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);"><i data-lucide="mail"></i> Email Templates</button>
+              <button id="exportCrmBtn" class="primary-btn" style="background: #10b981;"><i data-lucide="download"></i> Export CSV</button>
             </div>
             
             <div id="auditLoading" style="display: none; text-align: center; padding: 40px 0;">
@@ -427,8 +434,118 @@
           </div>
         </div>
 
+        <!-- ================= VIEW: SOCIAL POST GENERATOR (AUTO) ================= -->
+        <div class="page-view" id="view-social">
+          <div class="glass tool-card">
+            <div class="section-header">
+              <h3>AI Social Media Generator</h3>
+              <p style="font-size: 14px; color: var(--text-muted);">Instantly write viral captions with emojis and hashtags.</p>
+            </div>
+            
+            <div class="tracker-controls">
+              <input type="text" id="socialTopic" placeholder="Topic (e.g., New Neural Treadmills)" class="custom-input" style="flex: 2;">
+              <select id="socialPlatform" class="custom-select">
+                <option value="Instagram">Instagram / TikTok</option>
+                <option value="Twitter">Twitter (X)</option>
+                <option value="LinkedIn">LinkedIn</option>
+              </select>
+              <button id="genSocialBtn" class="primary-btn"><i data-lucide="share-2"></i> Generate Post</button>
+            </div>
+            
+            <div style="margin-top: 24px;">
+              <div class="group-title">Generated Caption</div>
+              <div id="socialOutput" class="code-block" style="white-space: pre-wrap; min-height: 150px; font-family: var(--font-body); font-size: 15px;">Your generated caption will appear here...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= VIEW: THE SEO PLAYBOOK (ACADEMY) ================= -->
+        <div class="page-view" id="view-playbook">
+          <div class="glass tool-card">
+            <div class="section-header">
+              <h3>The Master SEO Playbook</h3>
+              <p style="font-size: 14px; color: var(--text-muted);">Your step-by-step guide to dominating Google search in Ethiopia.</p>
+            </div>
+
+            <div class="playbook-grid">
+              
+              <div class="playbook-card">
+                <div class="pb-icon"><i data-lucide="map-pin"></i></div>
+                <h4>1. Local SEO Dominance</h4>
+                <p>How to conquer Addis Ababa search results.</p>
+                <ul class="pb-list">
+                  <li><strong>Google Business:</strong> Claim your "Haiil Smart Gym" profile. Ensure NAP (Name, Address, Phone) matches your website exactly.</li>
+                  <li><strong>Schema:</strong> We injected the HealthClub Schema. Do not remove it.</li>
+                  <li><strong>Reviews:</strong> Implement an automated email campaign asking happy members to drop 5-star Google reviews.</li>
+                </ul>
+              </div>
+
+              <div class="playbook-card">
+                <div class="pb-icon"><i data-lucide="pen-tool"></i></div>
+                <h4>2. Content Strategy</h4>
+                <p>What to write to capture traffic.</p>
+                <ul class="pb-list">
+                  <li><strong>Pillar Pages:</strong> Create massive guides like "The Ultimate Guide to Gyms in Ethiopia".</li>
+                  <li><strong>Keyword Density:</strong> Use the Content Optimizer tool. Keep target keywords around 1.5% - 2.5% density.</li>
+                  <li><strong>AI Automation:</strong> Use the AI Content Writer tool in this dashboard to pump out 2 articles per week.</li>
+                </ul>
+              </div>
+
+              <div class="playbook-card">
+                <div class="pb-icon"><i data-lucide="link"></i></div>
+                <h4>3. Backlinking Secrets</h4>
+                <p>How to build authority.</p>
+                <ul class="pb-list">
+                  <li><strong>Guest Posting:</strong> Reach out to Ethiopian sports blogs (e.g., SoccerEthiopia) and offer to write a free article about fitness tech.</li>
+                  <li><strong>Local Directories:</strong> Submit Haiil to every Ethiopian business directory (EthioVisit, etc.).</li>
+                  <li><strong>CRM:</strong> Use the Backlink CRM tool and Outreach Templates to organize your campaign.</li>
+                </ul>
+              </div>
+
+              <div class="playbook-card">
+                <div class="pb-icon"><i data-lucide="instagram"></i></div>
+                <h4>4. Social Media Synergy</h4>
+                <p>Social signals influence SEO.</p>
+                <ul class="pb-list">
+                  <li><strong>Cross-linking:</strong> Always link back to `haiil.pro.et` in your Instagram bio and TikTok descriptions.</li>
+                  <li><strong>Hashtags:</strong> #EthiopianGym #AddisAbabaFitness #HaiilSmartGym.</li>
+                  <li><strong>Consistency:</strong> Use the Social Post Gen tool to maintain a daily posting schedule without burnout.</li>
+                </ul>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
       </div>
     </main>
+  </div>
+
+  <!-- CRM Email Templates Modal -->
+  <div id="crmModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content glass">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3 style="margin:0;">Backlink Outreach Templates</h3>
+        <button id="closeModalBtn" style="background:none;border:none;color:var(--text-main);cursor:pointer;"><i data-lucide="x"></i></button>
+      </div>
+      
+      <div style="margin-bottom: 16px;">
+        <div style="font-size: 13px; font-weight:600; color:var(--text-muted); margin-bottom: 4px;">Subject: Collaboration / Guest Post Idea for [Their Site]</div>
+        <div class="code-block" style="white-space: pre-wrap; font-family: var(--font-body); font-size: 14px;">Hi [Name],
+
+I've been following [Their Site] for a while and loved your recent piece on [Topic]. 
+
+I'm reaching out from Haiil, Ethiopia's first AI smart gym. We are producing high-quality content on the intersection of technology and fitness, and I think your audience would love it.
+
+Would you be open to me writing a guest article for your site? I can write a unique, 1000-word piece on "How Technology is Changing Fitness in Ethiopia". 
+
+Let me know if you're interested!
+
+Best,
+[Your Name]
+Haiil Fitness</div>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>

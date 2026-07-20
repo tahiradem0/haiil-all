@@ -48,7 +48,9 @@ document.addEventListener('DOMContentLoaded', () => {
     'view-meta': { title: 'Meta Tag Generator', sub: 'Preview and generate optimal search snippets.' },
     'view-competitor': { title: 'Competitor Intel', sub: 'Track your rivals and exploit their weaknesses.' },
     'view-ai': { title: 'AI Content Writer', sub: 'Automatically generate SEO-optimized HTML articles.' },
-    'view-mass': { title: 'Mass Page Generator', sub: 'Programmatically generate localized landing pages.' }
+    'view-mass': { title: 'Mass Page Generator', sub: 'Programmatically generate localized landing pages.' },
+    'view-social': { title: 'Social Media Generator', sub: 'Write viral fitness captions instantly.' },
+    'view-playbook': { title: 'The SEO Playbook', sub: 'Your master guide to ranking in Ethiopia.' }
   };
 
   navItems.forEach(item => {
@@ -632,6 +634,54 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
         massOutputContainer.appendChild(wrapper);
       });
+    });
+  }
+
+  // --- 14. CRM Outreach Templates Modal ---
+  const crmTemplatesBtn = document.getElementById('crmTemplatesBtn');
+  const crmModal = document.getElementById('crmModal');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+
+  if (crmTemplatesBtn && crmModal && closeModalBtn) {
+    crmTemplatesBtn.addEventListener('click', () => {
+      crmModal.style.display = 'flex';
+    });
+    closeModalBtn.addEventListener('click', () => {
+      crmModal.style.display = 'none';
+    });
+    crmModal.addEventListener('click', (e) => {
+      if (e.target === crmModal) crmModal.style.display = 'none';
+    });
+  }
+
+  // --- 15. Social Post Generator Engine (AUTO) ---
+  const socialTopic = document.getElementById('socialTopic');
+  const socialPlatform = document.getElementById('socialPlatform');
+  const genSocialBtn = document.getElementById('genSocialBtn');
+  const socialOutput = document.getElementById('socialOutput');
+
+  if (genSocialBtn) {
+    genSocialBtn.addEventListener('click', () => {
+      const topic = socialTopic.value.trim() || 'Smart Gym Innovation';
+      const platform = socialPlatform.value;
+      
+      genSocialBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
+      
+      setTimeout(() => {
+        let post = '';
+        
+        if (platform === 'Instagram') {
+          post = `Did you know? 🤯 ${topic} is completely changing the game right now.\n\nWe just tested this at the gym and the results are insane. If you aren't adapting, you're falling behind.\n\nDrop a 🔥 in the comments if you're ready to level up your fitness journey!\n\n👇 Follow @haiil_fitness for more smart training tips.\n\n#${topic.replace(/\s+/g, '')} #EthiopianGym #AddisAbabaFitness #SmartGym #HaiilFitness #GymMotivation #FitTech`;
+        } else if (platform === 'Twitter') {
+          post = `Fitness is evolving. 🧬\n\nIf you aren't paying attention to ${topic}, you are missing out on the biggest shift in training methodology this decade.\n\nAt Haiil, we are integrating this into everything we do. The future is here. 🇪🇹⚡\n\n#FitnessTech #Ethiopia`;
+        } else if (platform === 'LinkedIn') {
+          post = `🚀 The Intersection of Technology and Human Performance\n\nI was recently analyzing the impact of ${topic} on the fitness industry. The data is clear: AI and IoT are no longer just buzzwords; they are absolute necessities for any modern fitness business.\n\nAt Haiil, we are proud to be pioneering this shift in Ethiopia. Our members aren't just working out—they are generating actionable data to optimize their health.\n\nHow is your organization adapting to the tech revolution in wellness?\n\n#HealthTech #Innovation #AddisAbaba #FitnessBusiness #Haiil`;
+        }
+
+        socialOutput.textContent = post;
+        genSocialBtn.innerHTML = '<i data-lucide="share-2"></i> Generate Post';
+        lucide.createIcons();
+      }, 600); // Simulate network
     });
   }
 

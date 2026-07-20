@@ -204,7 +204,19 @@ body {
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { 100% { transform: rotate(360deg); } }
 
+/* Playbook & Academy */
+.playbook-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+.playbook-card { background: var(--bg-body); border: 1px solid var(--border); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 12px; transition: transform 0.2s; }
+.playbook-card:hover { transform: translateY(-3px); border-color: var(--primary); }
+.pb-icon { width: 48px; height: 48px; border-radius: 12px; background: rgba(124, 58, 237, 0.1); color: var(--primary); display: flex; align-items: center; justify-content: center; }
+.pb-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; color: var(--text-muted); }
+.pb-list li::marker { color: var(--primary); }
+
+/* Modals */
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+.modal-content { width: 100%; max-width: 600px; padding: 32px; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto; }
+
 /* Responsive */
 @media (max-width: 1200px) { .content-row { flex-direction: column; } .accelerator-grid { grid-template-columns: repeat(4, 1fr); } }
-@media (max-width: 900px) { .dashboard-layout { flex-direction: column; } .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); } .metrics-row { grid-template-columns: repeat(2, 1fr); } .accelerator-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 900px) { .dashboard-layout { flex-direction: column; } .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); } .metrics-row { grid-template-columns: repeat(2, 1fr); } .accelerator-grid { grid-template-columns: repeat(2, 1fr); } .playbook-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .metrics-row { grid-template-columns: 1fr; } .lighthouse-scores { grid-template-columns: 1fr 1fr; display: grid; } }
