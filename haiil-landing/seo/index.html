@@ -532,19 +532,32 @@
               <p style="font-size: 14px; color: var(--text-muted);">Instantly write viral captions with emojis and hashtags.</p>
             </div>
             
-            <div class="tracker-controls">
-              <input type="text" id="socialTopic" placeholder="Topic (e.g., New Neural Treadmills)" class="custom-input" style="flex: 2;">
-              <select id="socialPlatform" class="custom-select">
-                <option value="Instagram">Instagram / TikTok</option>
-                <option value="Twitter">Twitter (X)</option>
-                <option value="LinkedIn">LinkedIn</option>
-              </select>
-              <button id="genSocialBtn" class="primary-btn"><i data-lucide="share-2"></i> Generate Post</button>
-            </div>
-            
-            <div style="margin-top: 24px;">
-              <div class="group-title">Generated Caption</div>
-              <div id="socialOutput" class="code-block" style="white-space: pre-wrap; min-height: 150px; font-family: var(--font-body); font-size: 15px;">Your generated caption will appear here...</div>
+            <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; align-items: start;">
+              <!-- Left: Controls -->
+              <div style="display: flex; flex-direction: column; gap: 16px;">
+                <div>
+                  <label style="font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block;">Topic or Keyword</label>
+                  <input type="text" id="socialTopic" placeholder="e.g., New Neural Treadmills" class="custom-input" style="width: 100%;">
+                </div>
+                <div>
+                  <label style="font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block;">Platform Style</label>
+                  <select id="socialPlatform" class="custom-select" style="width: 100%;">
+                    <option value="Instagram">Instagram / TikTok</option>
+                    <option value="Twitter">Twitter (X)</option>
+                    <option value="LinkedIn">LinkedIn</option>
+                  </select>
+                </div>
+                <button id="genSocialBtn" class="primary-btn" style="width: 100%; margin-top: 8px;"><i data-lucide="sparkles"></i> Generate AI Post</button>
+              </div>
+              
+              <!-- Right: Preview -->
+              <div class="social-mockup-wrapper" id="socialOutput">
+                <!-- Empty state -->
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--border); text-align: center; gap: 12px;">
+                  <i data-lucide="layout-template" style="width: 48px; height: 48px;"></i>
+                  <p style="font-size: 14px; color: var(--text-muted);">Your beautiful post preview will appear here</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -236,6 +236,23 @@ body {
 .live-preview-box h2 { font-size: 20px; margin-top: 24px; margin-bottom: 12px; color: var(--text-main); }
 .live-preview-box p { font-size: 15px; line-height: 1.6; color: var(--text-secondary); margin-bottom: 16px; }
 
+/* Social Mockup UI */
+.social-mockup-wrapper { width: 100%; display: flex; justify-content: center; align-items: center; min-height: 400px; }
+.social-mockup { width: 100%; max-width: 450px; background: var(--bg-main); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px -10px rgba(0,0,0,0.5); display: flex; flex-direction: column; }
+.mockup-header { display: flex; align-items: center; padding: 14px 16px; gap: 12px; border-bottom: 1px solid var(--border); }
+.mockup-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
+.mockup-meta { display: flex; flex-direction: column; }
+.mockup-meta strong { font-size: 14px; color: var(--text-main); font-weight: 600; }
+.mockup-meta span { font-size: 12px; color: var(--text-muted); }
+.mockup-image { width: 100%; aspect-ratio: 1 / 1; position: relative; background: var(--bg-body); border-bottom: 1px solid var(--border); }
+.mockup-image img { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; }
+.mockup-body { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.mockup-caption { font-size: 14px; line-height: 1.5; color: var(--text-main); white-space: pre-wrap; font-family: var(--font-body); }
+.mockup-tags { font-size: 14px; color: var(--primary); font-weight: 500; }
+.mockup-actions { display: flex; gap: 12px; padding: 0 16px 16px 16px; }
+.mockup-action-btn { flex: 1; padding: 10px; background: var(--bg-body); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: background 0.2s; }
+.mockup-action-btn:hover { background: var(--border); }
+
 /* Responsive */
 @media (max-width: 1200px) { .content-row { flex-direction: column; } .accelerator-grid { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 900px) { .dashboard-layout { flex-direction: column; } .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); } .metrics-row { grid-template-columns: repeat(2, 1fr); } .accelerator-grid { grid-template-columns: repeat(2, 1fr); } .playbook-grid { grid-template-columns: 1fr; } }

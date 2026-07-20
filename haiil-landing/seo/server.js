@@ -279,13 +279,9 @@ Return a raw JSON object (NO markdown wrapping) with the following structure:
 {
   "caption": "The full text of the post including emojis, ready to be pasted.",
   "tags": ["#tag1", "#tag2", "#tag3", "#tag4", "#tag5"],
-  "imagePrompts": [
-    "A 3-5 word highly specific visual search query suitable for Google Images related to the topic",
-    "Another distinct visual search query",
-    "A third visual search query"
-  ]
+  "imagePrompt": "A single highly detailed, cinematic, and extremely descriptive visual search query describing the perfect image for this post."
 }
-Make sure the JSON is valid. Ensure the imagePrompts are plain text search terms.`;
+Make sure the JSON is valid. Ensure the imagePrompt is a plain text descriptive string.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
