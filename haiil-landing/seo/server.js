@@ -60,45 +60,61 @@ app.post('/api/publish-article', (req, res) => {
     const { title, keyword, html } = req.body;
     if (!title || !html || !keyword) return res.status(400).json({ error: 'Missing data' });
 
-    // 1. Create clean slug
+    // 1. Create clean slug folder
     const slug = keyword.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-    const filename = `${slug}.html`;
-    const blogDir = path.join(__dirname, '..', 'blog');
+    const blogDir = path.join(__dirname, '..', 'blog', slug);
     
-    // Create blog dir if not exists
-    if (!fs.existsSync(blogDir)) fs.mkdirSync(blogDir);
+    // Create nested dir if not exists
+    fs.mkdirSync(blogDir, { recursive: true });
 
-    // 2. Wrap the HTML in a full page template
+    // 2. Wrap the HTML in a full page template (PREMIUM UI)
     const fullHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title}</title>
+  <title>${title} | haiil</title>
   <meta name="description" content="Read our comprehensive guide on ${keyword}.">
-  <link rel="stylesheet" href="../css/styles.css">
+  <link rel="stylesheet" href="../../css/styles.css">
   <style>
-    .seo-content h1 { font-size: 2.5rem; margin-bottom: 1rem; color: var(--text-main); }
-    .seo-content h2 { font-size: 1.8rem; margin-top: 2rem; margin-bottom: 1rem; color: var(--text-main); border-bottom: 1px solid var(--border); padding-bottom: 8px;}
-    .seo-content p { font-size: 1.1rem; line-height: 1.7; color: var(--text-muted); margin-bottom: 1.5rem; }
-    .seo-content strong { color: var(--primary); font-weight: 600; }
-    .meta-description { font-style: italic; font-size: 1.2rem !important; margin-bottom: 2rem !important; padding: 16px; background: var(--bg-card); border-left: 4px solid var(--primary); border-radius: 4px; }
+    body { background: #0A0A0B; color: #F3F4F6; font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+    .blog-nav { padding: 24px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: space-between; }
+    .blog-logo { font-size: 24px; font-weight: 800; letter-spacing: -1px; text-decoration: none; color: white; display: flex; align-items: center; gap: 8px;}
+    .blog-logo span { background: linear-gradient(135deg, #6D28D9, #A78BFA); -webkit-background-clip: text; -webkit-text-fill-color: transparent;}
+    .blog-back { color: #A78BFA; text-decoration: none; font-weight: 500; font-size: 14px; }
+    .seo-content { font-size: 18px; line-height: 1.8; color: #D1D5DB; }
+    .seo-content h1 { font-size: 3rem; margin-bottom: 1rem; color: #FFF; font-weight: 800; letter-spacing: -1px; line-height: 1.2;}
+    .seo-content h2 { font-size: 2rem; margin-top: 3rem; margin-bottom: 1rem; color: #FFF; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px; font-weight: 700;}
+    .seo-content p { margin-bottom: 1.5rem; }
+    .seo-content strong { color: #A78BFA; font-weight: 600; }
+    .meta-description { font-size: 1.25rem !important; margin-bottom: 2.5rem !important; padding: 24px; background: rgba(109,40,217,0.1); border-left: 4px solid #8B5CF6; border-radius: 8px; color: #E5E7EB; }
+    .blog-footer { text-align: center; padding: 40px; margin-top: 60px; border-top: 1px solid rgba(255,255,255,0.05); color: #9CA3AF; font-size: 14px;}
   </style>
 </head>
-<body style="background: var(--bg-main); color: var(--text-main); font-family: 'Inter', sans-serif;">
+<body>
+  <nav class="blog-nav">
+    <div class="container" style="max-width: 800px; margin: 0 auto; width: 100%; display: flex; justify-content: space-between;">
+      <a href="/" class="blog-logo">haiil <span>Blog</span></a>
+      <a href="/" class="blog-back">Explore Platform &rarr;</a>
+    </div>
+  </nav>
+
   <div class="container" style="max-width: 800px; margin: 60px auto; padding: 20px;">
-    <a href="/" style="color: var(--primary); text-decoration: none; margin-bottom: 32px; display: inline-block; font-weight: 600;">&larr; Back to Haiil</a>
     ${html}
   </div>
+
+  <footer class="blog-footer">
+    <p>© 2026 haiil. The Premier Smart Gym Ecosystem.</p>
+  </footer>
 </body>
 </html>`;
 
-    // 3. Save the file
-    fs.writeFileSync(path.join(blogDir, filename), fullHtml, 'utf8');
+    // 3. Save the file as index.html
+    fs.writeFileSync(path.join(blogDir, 'index.html'), fullHtml, 'utf8');
 
     // 4. Update index.html footer
     let indexHtml = fs.readFileSync(targetFilePath, 'utf8');
-    const linkHtml = `<a href="blog/${filename}">${title}</a>\n          <!-- AUTO_BLOG_LINKS -->`;
+    const linkHtml = `<a href="/blog/${slug}">${title}</a>\n          <!-- AUTO_BLOG_LINKS -->`;
     indexHtml = indexHtml.replace('<!-- AUTO_BLOG_LINKS -->', linkHtml);
     fs.writeFileSync(targetFilePath, indexHtml, 'utf8');
 
@@ -107,7 +123,7 @@ app.post('/api/publish-article', (req, res) => {
     if (fs.existsSync(sitemapPath)) {
       let sitemap = fs.readFileSync(sitemapPath, 'utf8');
       const today = new Date().toISOString().split('T')[0];
-      const newUrl = `  <url>\n    <loc>https://haiil.pro.et/blog/${filename}</loc>\n    <lastmod>${today}</lastmod>\n  </url>\n</urlset>`;
+      const newUrl = `  <url>\n    <loc>https://haiil.pro.et/blog/${slug}</loc>\n    <lastmod>${today}</lastmod>\n  </url>\n</urlset>`;
       sitemap = sitemap.replace('</urlset>', newUrl);
       fs.writeFileSync(sitemapPath, sitemap, 'utf8');
     }

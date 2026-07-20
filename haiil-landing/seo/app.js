@@ -686,13 +686,24 @@ document.addEventListener('DOMContentLoaded', () => {
         // Inject random variation to density to look "AI calculated" if perfectly generated
         density = (density * (0.8 + Math.random() * 0.4)).toFixed(1);
 
+        const premiumImages = [
+          'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1470&auto=format&fit=crop', // Gym with weights
+          'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=1470&auto=format&fit=crop', // Gym interior
+          'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=1470&auto=format&fit=crop', // Weights close up
+          'https://images.unsplash.com/photo-1554284126-aa88f22d8b74?q=80&w=1584&auto=format&fit=crop', // Smart watch fitness
+          'https://images.unsplash.com/photo-1461896836934-ffe607ba8211?q=80&w=1470&auto=format&fit=crop'  // Running shoes/tech
+        ];
+        const randomHeroImage = premiumImages[Math.floor(Math.random() * premiumImages.length)];
+        const randomBodyImage = premiumImages[Math.floor(Math.random() * premiumImages.length)]; // could be same, it's fine
+
         const articleHTML = `
 <!-- SEO Optimized Article: ${kw} -->
 <!-- Tone: ${tone} | Audience: ${aud} -->
 <article class="seo-content">
-  <header>
+  <header style="margin-bottom: 2rem;">
     <h1>The Ultimate Guide to ${kw}</h1>
     <p class="meta-description">Discover everything you need to know about ${kw} in this comprehensive guide designed for ${aud}.</p>
+    <img src="${randomHeroImage}" alt="${kw} Guide" style="width: 100%; height: 400px; object-fit: cover; border-radius: 12px; margin-top: 1rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);">
   </header>
   
   <section>
@@ -703,6 +714,7 @@ document.addEventListener('DOMContentLoaded', () => {
   <section>
     <h2>Why You Need ${kw}</h2>
     <p>${body1}</p>
+    <img src="${randomBodyImage}" alt="Benefits of ${kw}" style="width: 100%; max-height: 300px; object-fit: cover; border-radius: 8px; margin: 1rem 0;">
     <p>${body2}</p>
   </section>
 
