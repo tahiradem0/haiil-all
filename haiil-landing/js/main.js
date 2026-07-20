@@ -126,11 +126,11 @@
             e.preventDefault();
             const target = anchor.getAttribute('href');
             if (target === '#') return;
-            gsap.to(window, {
-                duration: 1.2,
-                scrollTo: { y: target, offsetY: 80 },
-                ease: 'power3.inOut',
-            });
+            const targetEl = document.querySelector(target);
+            if (targetEl) {
+                const y = targetEl.getBoundingClientRect().top + window.scrollY - 80;
+                window.scrollTo({ top: y, behavior: 'smooth' });
+            }
         });
     });
 
