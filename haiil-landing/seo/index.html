@@ -469,6 +469,33 @@
             </div>
             
           </div>
+          
+          <div class="glass tool-card" style="margin-top: 32px;">
+            <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h3>Published Articles</h3>
+                <p style="font-size: 14px; color: var(--text-muted);">Manage your live articles deployed directly to the website.</p>
+              </div>
+              <button id="refreshArticlesBtn" class="btn btn-outline btn-sm"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            
+            <div style="overflow-x: auto;">
+              <table class="data-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                  <tr style="border-bottom: 1px solid var(--border); text-align: left; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px;">
+                    <th style="padding: 12px;">Title / Slug</th>
+                    <th style="padding: 12px;">Live URL</th>
+                    <th style="padding: 12px; text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="articlesTableBody">
+                  <tr>
+                    <td colspan="3" style="text-align: center; padding: 24px; color: var(--text-muted);">Loading articles...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <!-- ================= VIEW: MASS PAGE GENERATOR (AUTO) ================= -->

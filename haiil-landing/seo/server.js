@@ -133,10 +133,69 @@ app.post('/api/publish-article', (req, res) => {
     execSync(`git commit -m "feat(blog): auto-published article ${slug}"`, { cwd: path.join(__dirname, '..') });
     execSync('git push', { cwd: path.join(__dirname, '..') });
 
-    res.json({ success: true, url: `https://haiil.pro.et/blog/${filename}` });
+    res.json({ success: true, url: `https://haiil.pro.et/blog/${slug}` });
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.get('/api/articles', (req, res) => {
+  try {
+    const blogDir = path.join(__dirname, '..', 'blog');
+    if (!fs.existsSync(blogDir)) return res.json([]);
+    
+    const folders = fs.readdirSync(blogDir, { withFileTypes: true })
+      .filter(dirent => dirent.isDirectory())
+      .map(dirent => dirent.name);
+      
+    const articles = folders.map(slug => {
+      // Extract title from index.html if it exists
+      let title = slug;
+      const indexPath = path.join(blogDir, slug, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        const content = fs.readFileSync(indexPath, 'utf8');
+        const titleMatch = content.match(/<title>(.*?) \| haiil<\/title>/);
+        if (titleMatch) title = titleMatch[1];
+      }
+      return { slug, title, url: `https://haiil.pro.et/blog/${slug}` };
+    });
+    
+    res.json(articles);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/articles/:slug', (req, res) => {
+  try {
+    const slug = req.params.slug;
+    const blogDir = path.join(__dirname, '..', 'blog', slug);
+    
+    if (fs.existsSync(blogDir)) {
+      fs.rmSync(blogDir, { recursive: true, force: true });
+    }
+    
+    let indexHtml = fs.readFileSync(targetFilePath, 'utf8');
+    const linkRegex = new RegExp(`<a href="/blog/${slug}">.*?</a>\\n\\s*`, 'g');
+    indexHtml = indexHtml.replace(linkRegex, '');
+    fs.writeFileSync(targetFilePath, indexHtml, 'utf8');
+    
+    const sitemapPath = path.join(__dirname, '..', 'sitemap.xml');
+    if (fs.existsSync(sitemapPath)) {
+      let sitemap = fs.readFileSync(sitemapPath, 'utf8');
+      const sitemapRegex = new RegExp(`\\s*<url>\\s*<loc>https://haiil\\.pro\\.et/blog/${slug}</loc>\\s*<lastmod>.*?</lastmod>\\s*</url>`, 'g');
+      sitemap = sitemap.replace(sitemapRegex, '');
+      fs.writeFileSync(sitemapPath, sitemap, 'utf8');
+    }
+    
+    execSync('git add .', { cwd: path.join(__dirname, '..') });
+    execSync(`git commit -m "feat(blog): delete article ${slug}"`, { cwd: path.join(__dirname, '..') });
+    execSync('git push', { cwd: path.join(__dirname, '..') });
+    
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

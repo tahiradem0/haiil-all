@@ -823,6 +823,77 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // --- 12.5 Published Articles Manager ---
+  const articlesTableBody = document.getElementById('articlesTableBody');
+  const refreshArticlesBtn = document.getElementById('refreshArticlesBtn');
+
+  const fetchArticles = async () => {
+    if (!articlesTableBody) return;
+    try {
+      const res = await fetch('http://localhost:4001/api/articles');
+      const articles = await res.json();
+      
+      if (articles.length === 0) {
+        articlesTableBody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 24px; color: var(--text-muted);">No published articles found.</td></tr>';
+        return;
+      }
+      
+      articlesTableBody.innerHTML = articles.map(art => `
+        <tr style="border-bottom: 1px solid var(--border);">
+          <td style="padding: 12px;"><strong>${art.title}</strong><br><small style="color: var(--text-muted);">${art.slug}</small></td>
+          <td style="padding: 12px;"><a href="${art.url}" target="_blank" style="color: var(--primary); text-decoration: none; font-size: 13px;">${art.url}</a></td>
+          <td style="padding: 12px; text-align: right;">
+            <a href="${art.url}" target="_blank" class="btn btn-outline btn-sm" title="View Article" style="padding: 6px 10px; margin-right: 4px;"><i data-lucide="external-link"></i></a>
+            <button class="btn btn-outline btn-sm copy-art" data-url="${art.url}" title="Copy Link" style="padding: 6px 10px; margin-right: 4px;"><i data-lucide="copy"></i></button>
+            <button class="btn btn-outline btn-sm del-art" data-slug="${art.slug}" title="Delete Article" style="padding: 6px 10px; color: #EF4444; border-color: rgba(239, 68, 68, 0.2);"><i data-lucide="trash-2"></i></button>
+          </td>
+        </tr>
+      `).join('');
+      
+      lucide.createIcons();
+      
+      document.querySelectorAll('.copy-art').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          navigator.clipboard.writeText(e.currentTarget.dataset.url);
+          const icon = e.currentTarget.innerHTML;
+          e.currentTarget.innerHTML = '<i data-lucide="check"></i>';
+          lucide.createIcons();
+          setTimeout(() => { e.currentTarget.innerHTML = icon; lucide.createIcons(); }, 2000);
+        });
+      });
+      
+      document.querySelectorAll('.del-art').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          if(!confirm('Are you sure you want to completely delete this article?')) return;
+          const slug = e.currentTarget.dataset.slug;
+          e.currentTarget.innerHTML = '<i data-lucide="loader-2" class="spin"></i>';
+          lucide.createIcons();
+          
+          try {
+            await fetch(`http://localhost:4001/api/articles/${slug}`, { method: 'DELETE' });
+            fetchArticles();
+          } catch (err) {
+            alert('Failed to delete.');
+            fetchArticles();
+          }
+        });
+      });
+      
+    } catch (err) {
+      articlesTableBody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 24px; color: #EF4444;">Server offline. Run: node server.js</td></tr>';
+    }
+  };
+
+  if (refreshArticlesBtn) {
+    refreshArticlesBtn.addEventListener('click', fetchArticles);
+    // Add a hook to refresh when a new article is successfully deployed
+    const originalDeployCb = aiDeployBtn.onclick;
+    // (We will just fetch normally on load)
+  }
+  
+  // Initial fetch
+  setTimeout(fetchArticles, 500);
+
   // --- 13. Programmatic Mass Page Generator (AUTO) ---
   const massTitle = document.getElementById('massTitle');
   const massCities = document.getElementById('massCities');
