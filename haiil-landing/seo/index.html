@@ -176,12 +176,9 @@
               <h3>Google Lighthouse Audit</h3>
               <p style="font-size: 14px; color: var(--text-muted);">Powered by official PageSpeed Insights API. Live scan takes ~10 seconds.</p>
             </div>
-            <div style="display: flex; gap: 12px; margin-bottom: 24px;">
-              <input type="text" id="crmSite" class="custom-input" style="flex: 1;" placeholder="Website Name (e.g., EthioFitness Blog)">
-              <input type="text" id="crmUrl" class="custom-input" style="flex: 1;" placeholder="Target URL (e.g., haiil.pro.et/smart-gym)">
-              <button id="addCrmBtn" class="primary-btn"><i data-lucide="plus"></i> Add Target</button>
-              <button id="crmTemplatesBtn" class="primary-btn" style="background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);"><i data-lucide="mail"></i> Email Templates</button>
-              <button id="exportCrmBtn" class="primary-btn" style="background: #10b981;"><i data-lucide="download"></i> Export CSV</button>
+            <div style="display: flex; gap: 12px; margin-bottom: 32px;">
+              <input type="text" id="auditUrl" class="custom-input" style="flex: 1;" placeholder="Enter complete URL (e.g., https://haiil.pro.et)" value="https://haiil.pro.et">
+              <button id="scanBtn" class="primary-btn"><i data-lucide="zap"></i> Run Lighthouse Scan</button>
             </div>
             
             <div id="auditLoading" style="display: none; text-align: center; padding: 40px 0;">
