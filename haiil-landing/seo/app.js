@@ -930,12 +930,23 @@ document.addEventListener('DOMContentLoaded', () => {
           html += `<div style="color: var(--accent); font-weight: 500; margin-bottom: 24px;">${tags.join(' ')}</div>`;
           
           if (imagePrompts && imagePrompts.length > 0) {
-            html += `<div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border);">`;
-            html += `<h4 style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);">Suggested Image Searches:</h4>`;
-            html += `<div style="display: flex; flex-direction: column; gap: 8px;">`;
+            html += `<div style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border);">`;
+            html += `<h4 style="font-size: 15px; margin-bottom: 16px; color: var(--text-main);"><i data-lucide="image" style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 6px;"></i> AI Generated Media Options</h4>`;
+            html += `<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">`;
             imagePrompts.forEach(prompt => {
-              const query = encodeURIComponent(prompt);
-              html += `<a href="https://www.google.com/search?tbm=isch&q=${query}" target="_blank" class="secondary-btn" style="text-decoration: none; display: inline-flex; width: fit-content; font-size: 13px; padding: 6px 12px; background: var(--bg-body); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-main);"><i data-lucide="image" style="width: 14px; height: 14px; margin-right: 6px;"></i> ${prompt}</a>`;
+              // Add stylistic modifiers for better instagram-style images
+              const enhancedPrompt = prompt + ", highly detailed, cinematic lighting, instagram photo style, 4k";
+              const query = encodeURIComponent(enhancedPrompt);
+              const imgUrl = `https://image.pollinations.ai/prompt/${query}?width=1080&height=1080&nologo=true`;
+              
+              html += `<div style="border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-body); display: flex; flex-direction: column;">
+                <div style="position: relative; padding-bottom: 100%;">
+                  <img src="${imgUrl}" alt="${prompt}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;" loading="lazy" />
+                </div>
+                <div style="padding: 12px; font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--border); text-transform: capitalize;">
+                  ${prompt}
+                </div>
+              </div>`;
             });
             html += `</div></div>`;
           }
