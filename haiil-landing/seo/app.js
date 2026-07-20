@@ -634,7 +634,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   if (genAiBtn) {
-    genAiBtn.addEventListener('click', () => {
+    genAiBtn.addEventListener('click', async () => {
       const kw = aiKeyword.value.trim() || 'Smart Fitness';
       const aud = aiAudience.value;
       const tone = aiTone ? aiTone.value : 'Professional';
