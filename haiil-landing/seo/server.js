@@ -11,6 +11,7 @@ const PORT = 4001; // Using 4001 to avoid conflicts
 
 app.use(cors());
 app.use(express.json());
+app.use(express.static(__dirname));
 
 // Path to the main landing page
 const targetFilePath = path.join(__dirname, '..', 'index.html');
