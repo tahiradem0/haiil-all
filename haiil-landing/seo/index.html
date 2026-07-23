@@ -526,41 +526,89 @@
 
         <!-- ================= VIEW: SOCIAL POST GENERATOR (AUTO) ================= -->
         <div class="page-view" id="view-social">
-          <div class="glass tool-card">
-            <div class="section-header">
-              <h3>AI Social Media Generator</h3>
-              <p style="font-size: 14px; color: var(--text-muted);">Instantly write viral captions with emojis and hashtags.</p>
+          <div class="glass tool-card" style="padding: 0; overflow: hidden; display: flex; flex-direction: column; min-height: 80vh;">
+            <div class="section-header" style="padding: 24px; border-bottom: 1px solid var(--border); margin: 0; background: rgba(0,0,0,0.2);">
+              <h3 style="display: flex; align-items: center; gap: 8px;"><i data-lucide="layout-dashboard" style="color: var(--primary);"></i> Content Calendar</h3>
+              <p style="font-size: 14px; color: var(--text-muted); margin-top: 4px;">Plan, schedule, and automate your social media presence.</p>
             </div>
             
-            <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 32px; align-items: start;">
-              <!-- Left: Controls -->
-              <div style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="display: grid; grid-template-columns: 300px 1fr; flex: 1; min-height: 0;">
+              
+              <!-- Left Sidebar: Minimal Scheduler -->
+              <div style="background: var(--bg-panel); border-right: 1px solid var(--border); padding: 24px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto;">
+                <h4 style="font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); display: flex; align-items: center; gap: 6px;"><i data-lucide="plus-circle" style="width: 14px; height: 14px;"></i> Create Post</h4>
+                
                 <div>
-                  <label style="font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block;">Topic or Keyword</label>
-                  <input type="text" id="socialTopic" placeholder="e.g., New Neural Treadmills" class="custom-input" style="width: 100%;">
+                  <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Topic or Keyword</label>
+                  <input type="text" id="socialTopic" placeholder="e.g. Muscle building" class="custom-input" style="width: 100%; font-size: 13px;">
                 </div>
                 <div>
-                  <label style="font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block;">Platform Style</label>
-                  <select id="socialPlatform" class="custom-select" style="width: 100%;">
-                    <option value="Instagram">Instagram / TikTok</option>
-                    <option value="Twitter">Twitter (X)</option>
+                  <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Platform Target</label>
+                  <select id="socialPlatform" class="custom-select" style="width: 100%; font-size: 13px;">
+                    <option value="Instagram">Instagram</option>
+                    <option value="TikTok">TikTok</option>
                     <option value="LinkedIn">LinkedIn</option>
+                    <option value="Telegram">Telegram</option>
                   </select>
                 </div>
-                <div>
-                  <label style="font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; display: block;">Exact Word Count</label>
-                  <input type="number" id="socialLengthNum" placeholder="e.g. 50" class="custom-input" style="width: 100%;" min="10" max="500">
+                
+                <div style="display: flex; gap: 4px; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 8px; border: 1px solid var(--border);">
+                  <button id="modeSchedule" class="btn btn-sm" style="flex:1; background: var(--primary); color: white; border:none; font-size: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.2);">Schedule</button>
+                  <button id="modeInstant" class="btn btn-sm btn-outline" style="flex:1; border:none; color: var(--text-muted); font-size: 12px;">Instant</button>
                 </div>
-                <button id="genSocialBtn" class="primary-btn" style="width: 100%; margin-top: 8px;"><i data-lucide="sparkles"></i> Generate AI Post</button>
+
+                <div id="scheduleFields" style="display: flex; flex-direction: column; gap: 16px;">
+                  <div>
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">Date & Time to Post</label>
+                    <input type="datetime-local" id="socialDateTime" class="custom-input" style="width: 100%; font-size: 13px; color-scheme: dark;">
+                  </div>
+                  <div>
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; display: block;">SMS Phone Number</label>
+                    <input type="tel" id="socialPhone" placeholder="+251911..." class="custom-input" style="width: 100%; font-size: 13px;">
+                  </div>
+                </div>
+
+                <button id="genSocialBtn" class="primary-btn" style="width: 100%; margin-top: auto; padding: 12px; border-radius: 8px; justify-content: center; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; border: none; box-shadow: 0 4px 15px rgba(79, 70, 229, 0.2); transition: all 0.2s;"><i data-lucide="clock" style="width: 16px; height: 16px;"></i> <span>Queue Post</span></button>
+                
+                <div id="queueStatusBox" style="display: none; padding: 12px; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; color: var(--green); font-size: 12px;">
+                  <div style="display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 4px;">
+                    <i data-lucide="check-circle" style="width:14px;height:14px;"></i> Success!
+                  </div>
+                  <div id="queueStatusText">Scheduled successfully.</div>
+                </div>
               </div>
-              
-              <!-- Right: Preview -->
-              <div class="social-mockup-wrapper" id="socialOutput">
-                <!-- Empty state -->
-                <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--border); text-align: center; gap: 12px;">
-                  <i data-lucide="layout-template" style="width: 48px; height: 48px;"></i>
-                  <p style="font-size: 14px; color: var(--text-muted);">Your beautiful post preview will appear here</p>
+
+              <!-- Right Area: Timeline UI -->
+              <div style="display: flex; flex-direction: column; background: var(--bg-main); position: relative; overflow: hidden;">
+                <!-- Toolbar -->
+                <div style="padding: 0 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.02); min-height: 56px;">
+                  <div style="display: flex; gap: 24px; height: 100%;">
+                    <button id="tabUpcoming" style="background: none; border: none; color: var(--primary); font-weight: 600; font-size: 14px; cursor: pointer; border-bottom: 2px solid var(--primary); padding: 0 4px; display: flex; align-items: center; gap: 8px;"><i data-lucide="calendar-clock" style="width: 16px; height: 16px;"></i> Upcoming <span id="upcomingCount" style="background: rgba(79, 70, 229, 0.1); padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-left: 4px;">0</span></button>
+                    <button id="tabHistory" style="background: none; border: none; color: var(--text-muted); font-weight: 500; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; padding: 0 4px; display: flex; align-items: center; gap: 8px;"><i data-lucide="history" style="width: 16px; height: 16px;"></i> History <span id="generatedCount" style="background: rgba(255,255,255,0.05); padding: 2px 8px; border-radius: 12px; font-size: 11px; margin-left: 4px;">0</span></button>
+                  </div>
                 </div>
+
+                <!-- Scrollable Timeline Area -->
+                <div style="flex: 1; overflow-y: auto; padding: 32px 40px;">
+                  
+                  <!-- Timeline Wrapper (where JS will inject grouped dates) -->
+                  <div id="timelineWrapper" style="display: flex; flex-direction: column; gap: 0; max-width: 600px; margin: 0 auto; position: relative;">
+                    <!-- Will be populated by JS -->
+                  </div>
+
+                  <!-- Empty State -->
+                  <div id="timelineEmptyState" style="display: none; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); margin-top: 100px;">
+                    <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; margin-bottom: 16px;">
+                      <i data-lucide="calendar-x" style="width: 32px; height: 32px; opacity: 0.5;"></i>
+                    </div>
+                    <p style="font-size: 15px; font-weight: 500; color: var(--text-main);">No posts scheduled yet.</p>
+                    <p style="font-size: 13px; max-width: 300px; text-align: center; margin-top: 8px;">Use the panel on the left to plan your social media content.</p>
+                  </div>
+                  
+                  <!-- Instant Preview Area -->
+                  <div id="socialOutput" style="display: none; align-items: center; justify-content: center; flex-direction: column; margin-top: 0;"></div>
+                </div>
+
               </div>
             </div>
           </div>
@@ -651,6 +699,19 @@ Let me know if you're interested!
 Best,
 [Your Name]
 Haiil Fitness</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Social Post Preview Modal -->
+  <div id="postPreviewModal" class="modal-overlay" style="display: none;">
+    <div class="modal-content" style="max-width: 500px; padding: 0; background: var(--bg-main); border: 1px solid var(--border); overflow-y: auto; overflow-x: hidden;">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px; border-bottom: 1px solid var(--border);">
+        <h3 style="font-size: 16px; font-weight: 600;">Generated Post Preview</h3>
+        <button id="closePreviewModalBtn" style="background: transparent; border: none; color: var(--text-muted); cursor: pointer;"><i data-lucide="x"></i></button>
+      </div>
+      <div id="previewModalContent" style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+        <!-- Injected by JS -->
       </div>
     </div>
   </div>

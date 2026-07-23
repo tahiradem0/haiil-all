@@ -907,26 +907,114 @@ document.addEventListener('DOMContentLoaded', () => {
   const socialPlatform = document.getElementById('socialPlatform');
   const genSocialBtn = document.getElementById('genSocialBtn');
   const socialOutput = document.getElementById('socialOutput');
+  
+  const modeInstant = document.getElementById('modeInstant');
+  const modeSchedule = document.getElementById('modeSchedule');
+  const scheduleFields = document.getElementById('scheduleFields');
+  const socialDateTime = document.getElementById('socialDateTime');
+  const socialPhone = document.getElementById('socialPhone');
+  const queueStatusBox = document.getElementById('queueStatusBox');
+  const queueStatusText = document.getElementById('queueStatusText');
+
+  let currentMode = 'schedule';
+  
+  if (modeInstant && modeSchedule) {
+    modeInstant.addEventListener('click', () => {
+      currentMode = 'instant';
+      modeInstant.style.background = 'var(--primary)';
+      modeInstant.style.color = 'white';
+      modeInstant.classList.remove('btn-outline');
+      modeSchedule.style.background = 'transparent';
+      modeSchedule.style.color = 'var(--text-muted)';
+      modeSchedule.classList.add('btn-outline');
+      scheduleFields.style.display = 'none';
+      genSocialBtn.innerHTML = '<i data-lucide="sparkles"></i> Generate AI Post';
+      if (window.lucide) lucide.createIcons();
+      
+      const tw = document.getElementById('timelineWrapper');
+      const te = document.getElementById('timelineEmptyState');
+      const so = document.getElementById('socialOutput');
+      if(tw) tw.style.display = 'none';
+      if(te) te.style.display = 'none';
+      if(so) so.style.display = 'flex';
+    });
+    
+    modeSchedule.addEventListener('click', () => {
+      currentMode = 'schedule';
+      modeSchedule.style.background = 'var(--primary)';
+      modeSchedule.style.color = 'white';
+      modeSchedule.classList.remove('btn-outline');
+      modeInstant.style.background = 'transparent';
+      modeInstant.style.color = 'var(--text-muted)';
+      modeInstant.classList.add('btn-outline');
+      scheduleFields.style.display = 'flex';
+      genSocialBtn.innerHTML = '<i data-lucide="clock"></i> Queue Post';
+      if (window.lucide) lucide.createIcons();
+      
+      const so = document.getElementById('socialOutput');
+      if(so) so.style.display = 'none';
+      
+      // We need to re-render timeline when switching back to schedule mode
+      if (typeof renderTimeline === 'function') {
+        const tw = document.getElementById('timelineWrapper');
+        if(tw) tw.style.display = 'flex';
+        renderTimeline();
+      }
+    });
+  }
 
   if (genSocialBtn) {
     genSocialBtn.addEventListener('click', async () => {
       const topic = socialTopic.value.trim() || 'Smart Gym Innovation';
       const platform = socialPlatform.value;
       
-      const wordCount = document.getElementById('socialLengthNum') ? document.getElementById('socialLengthNum').value : '';
+      if (currentMode === 'schedule') {
+        const postDate = socialDateTime.value;
+        const phone = socialPhone.value.trim();
+        if (!postDate || !phone) return alert('Please enter both date/time and phone number to schedule!');
+        
+        genSocialBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Queuing...';
+        if (window.lucide) lucide.createIcons();
+        
+        try {
+          const res = await fetch('http://localhost:4001/api/schedule-social', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic, platform, postDate, phone })
+          });
+          const data = await res.json();
+          if (data.success) {
+            queueStatusText.textContent = `We will text ${phone} on ${new Date(postDate).toLocaleString()} with the AI generated assets.`;
+            queueStatusBox.style.display = 'block';
+            setTimeout(() => queueStatusBox.style.display = 'none', 8000);
+            if (typeof loadScheduledPosts === 'function') loadScheduledPosts();
+          } else {
+            alert('Failed to schedule: ' + data.error);
+          }
+        } catch (err) {
+          alert('Error: ' + err.message);
+        }
+        
+        genSocialBtn.innerHTML = '<i data-lucide="clock"></i> Queue Post';
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
       
+      // INSTANT MODE
       genSocialBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
+      socialOutput.innerHTML = '<div style="text-align:center; padding: 40px; color: var(--text-muted);"><i data-lucide="loader-2" class="spin" style="width:32px;height:32px;margin-bottom:16px;"></i><br>Generating post and images...</div>';
+      if (window.lucide) lucide.createIcons();
       
       try {
         const response = await fetch('http://localhost:4001/api/generate-social', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ topic, platform, wordCount })
+          body: JSON.stringify({ topic, platform })
         });
         
         const resData = await response.json();
         if (resData.success) {
-          const { caption, tags, imagePrompts } = resData.data;
+          const { caption, tags, imagePrompt } = resData.data; // FIXED typo here
           
           let html = `<div style="display: flex; flex-direction: column; width: 100%; align-items: center; gap: 24px;">`;
           
@@ -942,19 +1030,19 @@ document.addEventListener('DOMContentLoaded', () => {
               
               <div class="mockup-body">
                 <div class="mockup-caption">${caption}</div>
-                ${!caption.includes('#') ? `<div class="mockup-tags" style="margin-top: 8px;">${tags.join(' ')}</div>` : ''}
+                ${!caption.includes('#') && tags ? `<div class="mockup-tags" style="margin-top: 8px;">${tags.join(' ')}</div>` : ''}
               </div>
               
               <div class="mockup-actions">
-                <button class="mockup-action-btn" onclick="navigator.clipboard.writeText('${caption.replace(/'/g, "\\'")} ' + '${tags.join(' ')}')">
+                <button class="mockup-action-btn" onclick="navigator.clipboard.writeText('${caption.replace(/'/g, "\\'")} ' + '${(tags||[]).join(' ')}')">
                   <i data-lucide="copy" style="width: 14px; height: 14px;"></i> Copy Text
                 </button>
               </div>
             </div>
           `;
           
-          if (imagePrompts && imagePrompts.length > 0) {
-            const basePrompt = imagePrompts[0] + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
+          if (imagePrompt) {
+            const basePrompt = imagePrompt + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
             const query = encodeURIComponent(basePrompt);
             
             html += `<div style="width: 100%; max-width: 450px; padding-top: 16px; border-top: 1px solid var(--border);">`;
@@ -996,9 +1084,371 @@ document.addEventListener('DOMContentLoaded', () => {
         socialOutput.textContent = 'Connection Error: ' + error.message;
       }
       
-      genSocialBtn.innerHTML = '<i data-lucide="share-2"></i> Generate Post';
-      lucide.createIcons();
+      genSocialBtn.innerHTML = '<i data-lucide="sparkles"></i> Generate AI Post';
+      if (window.lucide) lucide.createIcons();
     });
   }
 
+  // --- 16. Load Scheduled Posts UI (Timeline) ---
+  const tabUpcoming = document.getElementById('tabUpcoming');
+  const tabHistory = document.getElementById('tabHistory');
+  const upcomingCount = document.getElementById('upcomingCount');
+  const generatedCount = document.getElementById('generatedCount');
+  const timelineWrapper = document.getElementById('timelineWrapper');
+  const timelineEmptyState = document.getElementById('timelineEmptyState');
+  const instantSocialOutput = document.getElementById('socialOutput');
+  
+  let allPostsData = [];
+  let editingPostId = null;
+  let currentTimelineTab = 'upcoming'; // 'upcoming' or 'history'
+
+  if (tabUpcoming && tabHistory) {
+    tabUpcoming.addEventListener('click', () => {
+      currentTimelineTab = 'upcoming';
+      tabUpcoming.style.color = 'var(--primary)';
+      tabUpcoming.style.borderBottomColor = 'var(--primary)';
+      tabHistory.style.color = 'var(--text-muted)';
+      tabHistory.style.borderBottomColor = 'transparent';
+      tabUpcoming.style.fontWeight = '600';
+      tabHistory.style.fontWeight = '500';
+      instantSocialOutput.style.display = 'none';
+      timelineWrapper.style.display = 'flex';
+      renderTimeline();
+    });
+    
+    tabHistory.addEventListener('click', () => {
+      currentTimelineTab = 'history';
+      tabHistory.style.color = 'var(--primary)';
+      tabHistory.style.borderBottomColor = 'var(--primary)';
+      tabUpcoming.style.color = 'var(--text-muted)';
+      tabUpcoming.style.borderBottomColor = 'transparent';
+      tabHistory.style.fontWeight = '600';
+      tabUpcoming.style.fontWeight = '500';
+      instantSocialOutput.style.display = 'none';
+      timelineWrapper.style.display = 'flex';
+      renderTimeline();
+    });
+  }
+
+  function renderTimeline() {
+    if (!timelineWrapper) return;
+    
+    const isUpcoming = currentTimelineTab === 'upcoming';
+    const filteredPosts = allPostsData.filter(p => p.status === (isUpcoming ? 'pending' : 'generated'));
+    
+    if (filteredPosts.length === 0) {
+      timelineWrapper.innerHTML = '';
+      if(timelineEmptyState) timelineEmptyState.style.display = 'flex';
+      return;
+    }
+    
+    if(timelineEmptyState) timelineEmptyState.style.display = 'none';
+    
+    // Group posts by date string (e.g. "Jul 25, 2026")
+    const grouped = {};
+    filteredPosts.forEach(post => {
+      const d = new Date(post.postDate);
+      const dateKey = d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+      if (!grouped[dateKey]) grouped[dateKey] = [];
+      grouped[dateKey].push(post);
+    });
+    
+    // Sort dates
+    const sortedDates = Object.keys(grouped).sort((a,b) => {
+      return isUpcoming ? new Date(a) - new Date(b) : new Date(b) - new Date(a);
+    });
+    
+    let html = '';
+    sortedDates.forEach(dateStr => {
+      html += `<div class="timeline-group">`;
+      html += `<div class="timeline-header">${dateStr}</div>`;
+      
+      // Sort posts within the day by time
+      const dayPosts = grouped[dateStr].sort((a,b) => new Date(a.postDate) - new Date(b.postDate));
+      
+      dayPosts.forEach(post => {
+        const t = new Date(post.postDate).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        const platClass = post.platform.toLowerCase();
+        
+        html += `
+          <div class="timeline-item">
+            <div class="timeline-marker">
+              <div class="timeline-time">${t}</div>
+              <div class="timeline-line"></div>
+            </div>
+            
+            <div class="timeline-card" ${!isUpcoming ? `style="cursor:pointer;" onclick="openPreviewModal('${post.id}')"` : ''}>
+              <div class="timeline-card-header">
+                <span class="timeline-platform ${platClass}">
+                  <i data-lucide="${platClass === 'tiktok' ? 'music' : (platClass === 'telegram' ? 'send' : 'instagram')}" style="width: 12px; height: 12px;"></i> ${post.platform}
+                </span>
+                ${isUpcoming 
+                  ? `<div style="display:flex; gap:8px;">
+                      <button onclick="editScheduledPost('${post.id}')" style="background:transparent;border:none;color:var(--text-muted);cursor:pointer;" title="Edit"><i data-lucide="edit-2" style="width:14px;height:14px;"></i></button>
+                      <button onclick="deleteScheduledPost('${post.id}')" style="background:transparent;border:none;color:#EF4444;cursor:pointer;" title="Delete"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>
+                     </div>`
+                  : `<button onclick="event.stopPropagation(); deleteScheduledPost('${post.id}')" style="background:transparent;border:none;color:var(--text-muted);cursor:pointer;" title="Delete History"><i data-lucide="trash-2" style="width:14px;height:14px;"></i></button>`
+                }
+              </div>
+              <div class="timeline-title">${post.topic}</div>
+              <div class="timeline-meta">
+                ${isUpcoming 
+                  ? `<span class="timeline-status pending"><i data-lucide="clock" style="width:10px;height:10px;margin-right:4px;"></i>Scheduled</span>` 
+                  : `<span class="timeline-status generated"><i data-lucide="check-circle" style="width:10px;height:10px;margin-right:4px;"></i>Delivered</span>`
+                }
+                <span>${post.phone}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      html += `</div>`;
+    });
+    
+    timelineWrapper.innerHTML = html;
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  async function loadScheduledPosts() {
+    try {
+      const res = await fetch('http://localhost:4001/api/schedule-social');
+      const data = await res.json();
+      
+      if (data.success) {
+        allPostsData = data.posts;
+        
+        const pending = allPostsData.filter(p => p.status === 'pending');
+        const generated = allPostsData.filter(p => p.status === 'generated');
+
+        if (upcomingCount) upcomingCount.textContent = pending.length;
+        if (generatedCount) generatedCount.textContent = generated.length;
+        
+        renderTimeline();
+      }
+    } catch (err) {
+      console.error('Error loading scheduled posts', err);
+    }
+  }
+
+  window.deleteScheduledPost = async function(id) {
+    if(!confirm('Are you sure you want to delete this post?')) return;
+    try {
+      await fetch('http://localhost:4001/api/schedule-social/' + id, { method: 'DELETE' });
+      loadScheduledPosts();
+    } catch (err) {
+      console.error(err);
+      alert('Failed to delete');
+    }
+  };
+
+  window.editScheduledPost = function(id) {
+    const post = allPostsData.find(p => p.id === id);
+    if (!post) return;
+    
+    // Switch to schedule mode if not already
+    const modeSchedule = document.getElementById('modeSchedule');
+    if (modeSchedule) modeSchedule.click();
+
+    // Populate form
+    document.getElementById('socialTopic').value = post.topic;
+    document.getElementById('socialPlatform').value = post.platform;
+    document.getElementById('socialDateTime').value = post.postDate;
+    document.getElementById('socialPhone').value = post.phone;
+    
+    editingPostId = id;
+    
+    // Change button text
+    const btn = document.getElementById('genSocialBtn');
+    if (btn) {
+      btn.innerHTML = '<i data-lucide="save"></i> Update Post';
+      btn.style.background = 'linear-gradient(135deg, var(--green), #059669)';
+      btn.style.boxShadow = '0 4px 15px rgba(16, 185, 129, 0.3)';
+      if (window.lucide) window.lucide.createIcons();
+    }
+    
+    // Scroll to top
+    document.querySelector('.main-content').scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Modify the submit handler to check editingPostId
+  const originalGenBtn = document.getElementById('genSocialBtn');
+  if (originalGenBtn) {
+    // Note: We already added an event listener above. 
+    // We will intercept the fetch inside that listener by modifying the URL in the previous code block? 
+    // Actually, it's cleaner to override it here for editing since we just added the PUT endpoint.
+    // Since we can't easily remove the anonymous listener added earlier without replacing the whole file,
+    // we'll just let the original listener run. But wait, the original listener is hardcoded to POST.
+    // Instead of fighting the old listener, let's redefine the click entirely by cloning the button.
+    const newBtn = originalGenBtn.cloneNode(true);
+    originalGenBtn.parentNode.replaceChild(newBtn, originalGenBtn);
+    
+    newBtn.addEventListener('click', async () => {
+      const topic = document.getElementById('socialTopic').value.trim() || 'Smart Gym Innovation';
+      const platform = document.getElementById('socialPlatform').value;
+      const currentMode = document.getElementById('scheduleFields').style.display !== 'none' ? 'schedule' : 'instant';
+      
+      if (currentMode === 'schedule') {
+        const postDate = document.getElementById('socialDateTime').value;
+        const phone = document.getElementById('socialPhone').value.trim();
+        if (!postDate || !phone) return alert('Please enter both date/time and phone number to schedule!');
+        
+        newBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Saving...';
+        if (window.lucide) window.lucide.createIcons();
+        
+        try {
+          const url = editingPostId ? `http://localhost:4001/api/schedule-social/${editingPostId}` : 'http://localhost:4001/api/schedule-social';
+          const method = editingPostId ? 'PUT' : 'POST';
+          
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic, platform, postDate, phone })
+          });
+          const data = await res.json();
+          if (data.success) {
+            const qsBox = document.getElementById('queueStatusBox');
+            if (qsBox) {
+               document.getElementById('queueStatusText').textContent = editingPostId ? 'Post updated successfully!' : `We will text ${phone} on ${new Date(postDate).toLocaleString()}.`;
+               qsBox.style.display = 'block';
+               setTimeout(() => qsBox.style.display = 'none', 8000);
+            }
+            loadScheduledPosts();
+            
+            // Reset editing state
+            editingPostId = null;
+            newBtn.innerHTML = '<i data-lucide="clock"></i> Queue Post';
+            newBtn.style.background = 'linear-gradient(135deg, var(--primary), var(--primary-light))';
+            newBtn.style.boxShadow = '0 4px 15px rgba(79, 70, 229, 0.3)';
+            document.getElementById('socialTopic').value = '';
+            document.getElementById('socialDateTime').value = '';
+          } else {
+            alert('Failed: ' + data.error);
+          }
+        } catch (err) {
+          alert('Error: ' + err.message);
+        }
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+      
+      // INSTANT MODE (re-implemented since we cloned the button)
+      const socialOutput = document.getElementById('socialOutput');
+      const tw = document.getElementById('timelineWrapper');
+      const te = document.getElementById('timelineEmptyState');
+      if (tw) tw.style.display = 'none';
+      if (te) te.style.display = 'none';
+      socialOutput.style.display = 'flex';
+      newBtn.innerHTML = '<i data-lucide="loader-2" class="spin"></i> Generating...';
+      socialOutput.innerHTML = '<div style="text-align:center; padding: 40px; color: var(--text-muted);"><i data-lucide="loader-2" class="spin" style="width:32px;height:32px;margin-bottom:16px;"></i><br>Generating post and images...</div>';
+      if (window.lucide) window.lucide.createIcons();
+      
+      try {
+        const response = await fetch('http://localhost:4001/api/generate-social', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic, platform })
+        });
+        
+        const resData = await response.json();
+        if (resData.success) {
+          const { caption, tags, imagePrompt } = resData.data; 
+          let html = `<div style="display: flex; flex-direction: column; width: 100%; align-items: center; gap: 24px;">`;
+          html += `
+            <div class="social-mockup">
+              <div class="mockup-header">
+                <div class="mockup-avatar"><i data-lucide="user" style="width: 20px; height: 20px;"></i></div>
+                <div class="mockup-meta">
+                  <strong>Haiil Fitness</strong>
+                  <span>Just now • Generated by AI</span>
+                </div>
+              </div>
+              <div class="mockup-body">
+                <div class="mockup-caption">${caption}</div>
+                ${!caption.includes('#') && tags ? `<div class="mockup-tags" style="margin-top: 8px;">${tags.join(' ')}</div>` : ''}
+              </div>
+              <div class="mockup-actions">
+                <button class="mockup-action-btn" onclick="navigator.clipboard.writeText('${caption.replace(/'/g, "\\'")} ' + '${(tags||[]).join(' ')}')">
+                  <i data-lucide="copy" style="width: 14px; height: 14px;"></i> Copy Text
+                </button>
+              </div>
+            </div>`;
+          
+          if (imagePrompt) {
+            const basePrompt = imagePrompt + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
+            const query = encodeURIComponent(basePrompt);
+            html += `<div style="width: 100%; max-width: 450px; padding-top: 16px; border-top: 1px solid var(--border);">`;
+            html += `<h4 style="font-size: 14px; margin-bottom: 12px; color: var(--text-main);"><i data-lucide="image" style="width: 16px; height: 16px; display: inline-block; vertical-align: middle; margin-right: 6px;"></i> Choose Your Image (10 Options)</h4>`;
+            html += `<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">`;
+            for(let i = 1; i <= 10; i++) {
+              const seed = Math.floor(Math.random() * 1000000);
+              const imgUrl = `https://image.pollinations.ai/prompt/${query}?width=1080&height=1080&nologo=true&seed=${seed}`;
+              html += `
+                <div style="border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); background: var(--bg-body); aspect-ratio: 1/1; position: relative;">
+                  <img data-src="${imgUrl}" class="staggered-ai-img" src="https://placehold.co/1080x1080/1a1a1a/333333?text=Loading..." style="width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0;" />
+                </div>`;
+            }
+            html += `</div></div>`;
+          }
+          html += `</div>`;
+          socialOutput.innerHTML = html;
+          if (window.lucide) window.lucide.createIcons();
+          
+          const stgImgs = socialOutput.querySelectorAll('.staggered-ai-img');
+          stgImgs.forEach((img, index) => { setTimeout(() => { img.src = img.getAttribute('data-src'); }, index * 500); });
+        } else {
+          socialOutput.textContent = 'Error: ' + resData.error;
+        }
+      } catch (error) {
+        socialOutput.textContent = 'Connection Error: ' + error.message;
+      }
+      
+      newBtn.innerHTML = '<i data-lucide="sparkles"></i> Generate AI Post';
+      if (window.lucide) window.lucide.createIcons();
+    });
+  }
+
+  // Preview Modal Logic
+  const postPreviewModal = document.getElementById('postPreviewModal');
+  const closePreviewModalBtn = document.getElementById('closePreviewModalBtn');
+  const previewModalContent = document.getElementById('previewModalContent');
+
+  if (closePreviewModalBtn) {
+    closePreviewModalBtn.addEventListener('click', () => postPreviewModal.style.display = 'none');
+  }
+
+  window.openPreviewModal = function(id) {
+    const post = allPostsData.find(p => p.id === id);
+    if (!post || !post.generatedData) return;
+    
+    const { caption, tags, imagePrompt } = post.generatedData;
+    const basePrompt = imagePrompt + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
+    const query = encodeURIComponent(basePrompt);
+    const seed = Math.floor(Math.random() * 100000);
+    const imgUrl = `https://image.pollinations.ai/prompt/${query}?width=1080&height=1080&nologo=true&seed=${seed}`;
+    
+    previewModalContent.innerHTML = `
+      <div style="width: 100%; aspect-ratio: 1/1; border-radius: 12px; overflow: hidden; background: #1a1a1a; position: relative;">
+        <img src="${imgUrl}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null; this.src='https://placehold.co/1080x1080/1a1a1a/333333?text=Timeout';">
+      </div>
+      <div>
+        <div style="font-size: 14px; line-height: 1.5; color: var(--text-main); white-space: pre-wrap; margin-bottom: 8px;">${caption}</div>
+        <div style="font-size: 14px; color: var(--primary); font-weight: 500;">${(tags||[]).join(' ')}</div>
+      </div>
+      <div style="display: flex; gap: 12px; margin-top: 8px;">
+        <button onclick="navigator.clipboard.writeText(document.querySelector('#previewModalContent').innerText); alert('Copied!');" class="primary-btn" style="flex: 1; justify-content: center; background: var(--bg-body); color: var(--text-main); border: 1px solid var(--border);">
+          <i data-lucide="copy"></i> Copy Text
+        </button>
+        <a href="${imgUrl}" target="_blank" download="post-${post.id}.jpg" class="primary-btn" style="flex: 1; justify-content: center; text-decoration: none;">
+          <i data-lucide="download"></i> Download Image
+        </a>
+      </div>
+    `;
+    
+    postPreviewModal.style.display = 'flex';
+    if (window.lucide) window.lucide.createIcons();
+  };
+
+  // Initial load
+  loadScheduledPosts();
+  
 });

@@ -309,6 +309,253 @@ Make sure the JSON is valid. Ensure the imagePrompt is a plain text descriptive 
   }
 });
 
+const DB_FILE = path.join(__dirname, 'scheduled-posts.json');
+
+// Ensure DB exists
+if (!fs.existsSync(DB_FILE)) {
+  fs.writeFileSync(DB_FILE, JSON.stringify([]));
+}
+
+app.post('/api/schedule-social', async (req, res) => {
+  try {
+    const { topic, platform, postDate, phone } = req.body;
+    if (!topic || !platform || !postDate || !phone) {
+      return res.status(400).json({ success: false, error: 'Missing required fields' });
+    }
+
+    const posts = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    const newPost = {
+      id: Date.now().toString(),
+      topic,
+      platform,
+      postDate, // e.g., "2023-10-12T09:00"
+      phone,
+      status: 'pending' // pending, generated
+    };
+    
+    posts.push(newPost);
+    fs.writeFileSync(DB_FILE, JSON.stringify(posts, null, 2));
+    
+    res.json({ success: true, post: newPost });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/schedule-social', (req, res) => {
+  try {
+    const posts = fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) : [];
+    // Return all posts, sorted by nearest date first
+    const sorted = posts.sort((a, b) => new Date(a.postDate) - new Date(b.postDate));
+    res.json({ success: true, posts: sorted });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/schedule-social/:id', (req, res) => {
+  try {
+    const { topic, platform, postDate, phone } = req.body;
+    const posts = fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) : [];
+    
+    const index = posts.findIndex(p => p.id === req.params.id);
+    if (index === -1) return res.status(404).json({ success: false, error: 'Post not found' });
+    
+    if (topic) posts[index].topic = topic;
+    if (platform) posts[index].platform = platform;
+    if (postDate) posts[index].postDate = postDate;
+    if (phone) posts[index].phone = phone;
+    
+    fs.writeFileSync(DB_FILE, JSON.stringify(posts, null, 2));
+    res.json({ success: true, post: posts[index] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/schedule-social/:id', (req, res) => {
+  try {
+    const posts = fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) : [];
+    const filtered = posts.filter(p => p.id !== req.params.id);
+    fs.writeFileSync(DB_FILE, JSON.stringify(filtered, null, 2));
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Scheduling Daemon
+setInterval(async () => {
+  try {
+    const posts = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    let updated = false;
+    const now = new Date();
+
+    for (let post of posts) {
+      if (post.status === 'pending' && new Date(post.postDate) <= now) {
+        console.log(`[Scheduler] Generating post for topic: ${post.topic}...`);
+        
+        // 1. Generate content
+        const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+        const prompt = `You are an expert social media manager. Write a viral, highly engaging post about "${post.topic}" for ${post.platform}.
+Write a standard length post (around 100 words).
+Return a raw JSON object (NO markdown wrapping) with the following structure:
+{
+  "caption": "The full text of the post including emojis, ready to be pasted.",
+  "tags": ["#tag1", "#tag2", "#tag3", "#tag4", "#tag5"],
+  "imagePrompt": "A single highly detailed, cinematic, and extremely descriptive visual search query describing the perfect image for this post."
+}`;
+        
+        const response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: prompt,
+        });
+        
+        let text = response.text;
+        if (text.startsWith('\`\`\`json')) text = text.replace(/^\`\`\`json\n/, '').replace(/\n\`\`\`$/, '');
+        else if (text.startsWith('\`\`\`')) text = text.replace(/^\`\`\`\n/, '').replace(/\n\`\`\`$/, '');
+        
+        const data = JSON.parse(text.trim());
+        
+        post.status = 'generated';
+        post.generatedData = data;
+        updated = true;
+
+        const postUrl = `http://localhost:4001/post/${post.id}`;
+        
+        // 2. Notify User via AfroMessage
+        if (process.env.AFROMESSAGE_API_KEY) {
+          try {
+            let sender = process.env.AFROMESSAGE_SENDER || '';
+            if (sender === 'Haiil') sender = ''; // Same logic as backend
+            
+            const afroRes = await fetch('https://api.afromessage.com/api/send', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${process.env.AFROMESSAGE_API_KEY}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                from: sender,
+                to: post.phone,
+                message: `Your AI post for ${post.platform} is ready!\nTopic: ${post.topic}\nDownload here: ${postUrl}`
+              })
+            });
+            const afroData = await afroRes.json();
+            console.log(`[AfroMessage] Sent SMS to ${post.phone}`, afroData);
+          } catch(err) {
+            console.error("[AfroMessage] Error sending SMS:", err);
+          }
+        } else {
+          console.log(`[SMS] Please add AFROMESSAGE_API_KEY to .env to send SMS to ${post.phone}. Post URL: ${postUrl}`);
+        }
+
+        // 3. Notify User via Telegram
+        if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) {
+          try {
+             await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+               method: 'POST',
+               headers: { 'Content-Type': 'application/json' },
+               body: JSON.stringify({
+                 chat_id: process.env.TELEGRAM_CHAT_ID,
+                 text: `🚀 Your scheduled post for *${post.platform}* is ready!\n\nTopic: ${post.topic}\n\nClick here to view & download:\n${postUrl}`,
+                 parse_mode: 'Markdown'
+               })
+             });
+             console.log(`[Telegram] Sent notification for post ${post.id}`);
+          } catch(err) {
+             console.error("[Telegram] Error sending message:", err);
+          }
+        }
+      }
+    }
+    
+    if (updated) {
+      fs.writeFileSync(DB_FILE, JSON.stringify(posts, null, 2));
+    }
+  } catch (err) {
+    // Ignore read errors if db is missing or malformed during dev
+  }
+}, 60000); // run every 1 minute
+
+// Unique Post Page Route
+app.get('/post/:id', (req, res) => {
+  if (!fs.existsSync(DB_FILE)) return res.status(404).send('No posts found.');
+  const posts = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+  const post = posts.find(p => p.id === req.params.id);
+  
+  if (!post || post.status !== 'generated') {
+    return res.status(404).send('Post not found or not yet generated. If you just scheduled it, wait for the SMS!');
+  }
+
+  const { caption, tags, imagePrompt } = post.generatedData;
+  const basePrompt = imagePrompt + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
+  const query = encodeURIComponent(basePrompt);
+  const seed = Math.floor(Math.random() * 1000000);
+  const imgUrl = `https://image.pollinations.ai/prompt/${query}?width=1080&height=1080&nologo=true&seed=${seed}`;
+
+  res.send(`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Scheduled Post</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { background: #0A0A0B; color: #F3F4F6; font-family: 'Inter', sans-serif; display: flex; justify-content: center; padding: 40px 20px; }
+    .card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; width: 100%; max-width: 500px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);}
+    .img-container { border-radius: 12px; overflow: hidden; aspect-ratio: 1/1; margin-bottom: 24px; position: relative; background: #1a1a1a;}
+    .img-container img { width: 100%; height: 100%; object-fit: cover; }
+    .caption { font-size: 15px; line-height: 1.6; color: #D1D5DB; white-space: pre-wrap; margin-bottom: 12px;}
+    .tags { color: #A78BFA; font-weight: 500; margin-bottom: 24px;}
+    .actions { display: flex; gap: 12px; }
+    .btn { flex: 1; padding: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; border: none; font-family: inherit;}
+    .btn-primary { background: #6D28D9; color: white; transition: 0.2s;}
+    .btn-primary:hover { background: #5B21B6; }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: white; transition: 0.2s; }
+    .btn-secondary:hover { background: rgba(255,255,255,0.15); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 24px;">
+      <div style="display:flex; align-items:center; gap:8px; color: #A78BFA; font-weight: 600;">
+        <i data-lucide="check-circle"></i> AI Post Ready
+      </div>
+      <div style="font-size: 12px; color: var(--text-muted); background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 4px;">
+        ${post.platform}
+      </div>
+    </div>
+    
+    <div class="img-container">
+      <img src="${imgUrl}" alt="AI generated content" onerror="this.onerror=null; this.src='https://placehold.co/1080x1080/1a1a1a/333333?text=Timeout';">
+    </div>
+    
+    <div class="caption">${caption}</div>
+    <div class="tags">${(tags||[]).join(' ')}</div>
+    
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="navigator.clipboard.writeText(document.querySelector('.caption').innerText + '\\n\\n' + document.querySelector('.tags').innerText); alert('Text Copied! Now download the image.');">
+        <i data-lucide="copy" style="width:18px;height:18px;"></i> Copy Text
+      </button>
+      <a class="btn btn-primary" href="${imgUrl}" download="ai-post-${post.id}.jpg" target="_blank" style="text-decoration:none;">
+        <i data-lucide="download" style="width:18px;height:18px;"></i> Save Image
+      </a>
+    </div>
+    
+    <div style="margin-top: 16px; font-size: 12px; color: #9CA3AF; text-align: center;">
+      1. Copy text 2. Save image 3. Open ${post.platform} to post!
+    </div>
+  </div>
+  <script>lucide.createIcons();</script>
+</body>
+</html>
+  `);
+});
+
 app.listen(PORT, () => {
   console.log(`[SEO Automation] Server running on http://localhost:${PORT}`);
 });
