@@ -3,33 +3,87 @@
    ========================================= */
 
 document.addEventListener('DOMContentLoaded', () => {
+  // --- Security & API Configuration ---
+  const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:4001' : 'https://haiil.pro.et';
+  const DASHBOARD_API_KEY = 'haiil-secret-2026';
+
+  const originalFetch = window.fetch;
+  window.fetch = async function() {
+    let [resource, config] = arguments;
+    
+    if (typeof resource === 'string' && resource.includes('/api/')) {
+      // Dynamically replace hardcoded localhost with the correct environment API_BASE
+      if (resource.includes('http://localhost:4001')) {
+        resource = resource.replace('http://localhost:4001', API_BASE);
+      } else if (!resource.startsWith('http')) {
+        resource = API_BASE + resource;
+      }
+      
+      // Inject the authentication API Key
+      config = config || {};
+      config.headers = { ...config.headers, 'X-API-Key': DASHBOARD_API_KEY };
+    }
+    
+    return originalFetch.call(this, resource, config);
+  };
+  // ------------------------------------
+
+  // --- Utility Functions ---
+  const escapeHTML = (str) => {
+    if (!str) return '';
+    return str.replace(/[&<>'"]/g, tag => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      "'": '&#39;',
+      '"': '&quot;'
+    }[tag]));
+  };
+  // ------------------------------------
 
   // --- 1. Theme Toggle Logic ---
   const themeToggle = document.getElementById('themeToggle');
-  const themeIcon = document.getElementById('themeIcon');
-  let isDarkMode = localStorage.getItem('haiil_seo_theme') === 'dark';
+  let isLightMode = localStorage.getItem('haiil_seo_theme') === 'light';
 
-  if (isDarkMode) {
-    document.documentElement.setAttribute('data-theme', 'dark');
-    themeIcon.setAttribute('data-lucide', 'sun');
+  if (isLightMode) {
+    document.documentElement.setAttribute('data-theme', 'light');
   } else {
-    themeIcon.setAttribute('data-lucide', 'moon');
+    document.documentElement.removeAttribute('data-theme');
   }
 
-  themeToggle.addEventListener('click', () => {
-    isDarkMode = !isDarkMode;
-    if (isDarkMode) {
-      document.documentElement.setAttribute('data-theme', 'dark');
-      themeIcon.setAttribute('data-lucide', 'sun');
-      localStorage.setItem('haiil_seo_theme', 'dark');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-      themeIcon.setAttribute('data-lucide', 'moon');
-      localStorage.setItem('haiil_seo_theme', 'light');
-    }
-    lucide.createIcons();
-  });
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      isLightMode = !isLightMode;
+      if (isLightMode) {
+        document.documentElement.setAttribute('data-theme', 'light');
+        localStorage.setItem('haiil_seo_theme', 'light');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('haiil_seo_theme', 'dark');
+      }
+    });
+  }
 
+
+  // --- 1.5 Mobile Menu Logic ---
+  const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+  const sidebar = document.querySelector('.sidebar');
+  
+  if (mobileMenuBtn && sidebar) {
+    mobileMenuBtn.addEventListener('click', () => {
+      sidebar.classList.toggle('mobile-open');
+    });
+
+    // Close sidebar when a navigation link is clicked (on mobile)
+    const navLinks = sidebar.querySelectorAll('.nav-item');
+    navLinks.forEach(link => {
+      link.addEventListener('click', () => {
+        if (window.innerWidth <= 900) {
+          sidebar.classList.remove('mobile-open');
+        }
+      });
+    });
+  }
 
   // --- 2. SPA Routing Logic ---
   const navItems = document.querySelectorAll('.sidebar-nav .nav-item');
@@ -53,25 +107,44 @@ document.addEventListener('DOMContentLoaded', () => {
     'view-playbook': { title: 'The SEO Playbook', sub: 'Your master guide to ranking in Ethiopia.' }
   };
 
+  function activateView(targetId) {
+    const item = Array.from(navItems).find(n => n.getAttribute('data-target') === targetId);
+    if (!item) return;
+
+    navItems.forEach(n => n.classList.remove('active'));
+    item.classList.add('active');
+
+    pageViews.forEach(view => {
+      if (view.id === targetId) view.classList.add('active');
+      else view.classList.remove('active');
+    });
+
+    if (pageHeaders[targetId]) {
+      mainTitle.textContent = pageHeaders[targetId].title;
+      mainSubtitle.textContent = pageHeaders[targetId].sub;
+    }
+  }
+
   navItems.forEach(item => {
     item.addEventListener('click', (e) => {
       e.preventDefault();
-      
-      navItems.forEach(n => n.classList.remove('active'));
-      item.classList.add('active');
-
       const targetId = item.getAttribute('data-target');
-      pageViews.forEach(view => {
-        if (view.id === targetId) view.classList.add('active');
-        else view.classList.remove('active');
-      });
-
-      if (pageHeaders[targetId]) {
-        mainTitle.textContent = pageHeaders[targetId].title;
-        mainSubtitle.textContent = pageHeaders[targetId].sub;
-      }
+      window.location.hash = targetId;
     });
   });
+
+  function handleHashChange() {
+    let hash = window.location.hash.replace('#', '');
+    if (!hash || !pageHeaders[hash]) {
+      hash = 'view-overview'; // default
+      // Don't modify the URL if it's empty to keep it clean, just show overview
+    }
+    activateView(hash);
+  }
+
+  window.addEventListener('hashchange', handleHashChange);
+  // Initial load
+  handleHashChange();
 
 
   // --- 3. The 1-Week Accelerator Logic ---
@@ -910,26 +983,52 @@ document.addEventListener('DOMContentLoaded', () => {
   
   const modeInstant = document.getElementById('modeInstant');
   const modeSchedule = document.getElementById('modeSchedule');
+  const modeSlider = document.getElementById('modeSlider');
   const scheduleFields = document.getElementById('scheduleFields');
   const socialDateTime = document.getElementById('socialDateTime');
   const socialPhone = document.getElementById('socialPhone');
   const queueStatusBox = document.getElementById('queueStatusBox');
   const queueStatusText = document.getElementById('queueStatusText');
-
-  let currentMode = 'schedule';
   
-  if (modeInstant && modeSchedule) {
+  let currentMode = 'schedule';
+
+  if(modeSchedule && modeInstant && modeSlider) {
+    modeSchedule.addEventListener('click', () => {
+      // Schedule mode active
+      currentMode = 'schedule';
+      scheduleFields.style.display = 'flex';
+      
+      modeSlider.style.transform = 'translateX(0)';
+      modeSchedule.style.color = 'white';
+      modeInstant.style.color = 'var(--text-muted)';
+      
+      genSocialBtn.innerHTML = '<i data-lucide="clock" style="width: 16px; height: 16px;"></i> <span>Queue Post</span>';
+      
+      const tw = document.getElementById('timelineWrapper');
+      const te = document.getElementById('timelineEmptyState');
+      const so = document.getElementById('socialOutput');
+      if (tw && currentTimelineTab === 'upcoming') tw.style.display = 'flex';
+      if (te && currentTimelineTab === 'upcoming' && allPostsData.filter(p=>p.status==='pending').length === 0) te.style.display = 'flex';
+      if (so) so.style.display = 'none';
+      
+      // Re-render timeline when switching back to schedule mode
+      if (typeof renderTimeline === 'function') {
+        renderTimeline();
+      }
+      
+      if(window.lucide) window.lucide.createIcons();
+    });
+
     modeInstant.addEventListener('click', () => {
+      // Instant mode active
       currentMode = 'instant';
-      modeInstant.style.background = 'var(--primary)';
-      modeInstant.style.color = 'white';
-      modeInstant.classList.remove('btn-outline');
-      modeSchedule.style.background = 'transparent';
-      modeSchedule.style.color = 'var(--text-muted)';
-      modeSchedule.classList.add('btn-outline');
       scheduleFields.style.display = 'none';
-      genSocialBtn.innerHTML = '<i data-lucide="sparkles"></i> Generate AI Post';
-      if (window.lucide) lucide.createIcons();
+      
+      modeSlider.style.transform = 'translateX(100%)';
+      modeInstant.style.color = 'white';
+      modeSchedule.style.color = 'var(--text-muted)';
+      
+      genSocialBtn.innerHTML = '<i data-lucide="zap" style="width: 16px; height: 16px;"></i> <span>Generate Now</span>';
       
       const tw = document.getElementById('timelineWrapper');
       const te = document.getElementById('timelineEmptyState');
@@ -937,29 +1036,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if(tw) tw.style.display = 'none';
       if(te) te.style.display = 'none';
       if(so) so.style.display = 'flex';
-    });
-    
-    modeSchedule.addEventListener('click', () => {
-      currentMode = 'schedule';
-      modeSchedule.style.background = 'var(--primary)';
-      modeSchedule.style.color = 'white';
-      modeSchedule.classList.remove('btn-outline');
-      modeInstant.style.background = 'transparent';
-      modeInstant.style.color = 'var(--text-muted)';
-      modeInstant.classList.add('btn-outline');
-      scheduleFields.style.display = 'flex';
-      genSocialBtn.innerHTML = '<i data-lucide="clock"></i> Queue Post';
-      if (window.lucide) lucide.createIcons();
       
-      const so = document.getElementById('socialOutput');
-      if(so) so.style.display = 'none';
-      
-      // We need to re-render timeline when switching back to schedule mode
-      if (typeof renderTimeline === 'function') {
-        const tw = document.getElementById('timelineWrapper');
-        if(tw) tw.style.display = 'flex';
-        renderTimeline();
-      }
+      if(window.lucide) window.lucide.createIcons();
     });
   }
 
@@ -1029,8 +1107,8 @@ document.addEventListener('DOMContentLoaded', () => {
               </div>
               
               <div class="mockup-body">
-                <div class="mockup-caption">${caption}</div>
-                ${!caption.includes('#') && tags ? `<div class="mockup-tags" style="margin-top: 8px;">${tags.join(' ')}</div>` : ''}
+                <div class="mockup-caption">${escapeHTML(caption)}</div>
+                ${!caption.includes('#') && tags ? `<div class="mockup-tags" style="margin-top: 8px;">${escapeHTML(tags.join(' '))}</div>` : ''}
               </div>
               
               <div class="mockup-actions">

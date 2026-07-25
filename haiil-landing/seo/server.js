@@ -5,18 +5,63 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const { GoogleGenAI } = require('@google/genai');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
 
 const app = express();
 const PORT = 4001; // Using 4001 to avoid conflicts
 
-app.use(cors());
-app.use(express.json());
+// --- Security Middleware ---
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://unpkg.com", "https://maps.googleapis.com"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+        imgSrc: ["'self'", "data:", "https:"],
+        connectSrc: ["'self'", "https:"],
+        frameSrc: ["'self'", "https://datastudio.google.com"],
+      },
+    },
+  })
+);
+app.use(cors({
+  origin: process.env.NODE_ENV === 'production' ? 'https://haiil.pro.et' : '*'
+}));
+app.use(express.json({ limit: '1mb' }));
 app.use(express.static(__dirname));
+
+// Rate Limiting for AI & Scheduling endpoints
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10, // Limit each IP to 10 requests per `window` (here, per minute)
+  message: { success: false, error: 'Too many requests, please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// API Key Authentication Middleware
+const authenticateApiKey = (req, res, next) => {
+  const apiKey = req.header('X-API-Key');
+  if (!process.env.DASHBOARD_API_KEY) {
+    console.warn("WARNING: DASHBOARD_API_KEY is not set in .env! Allowing all requests.");
+    return next();
+  }
+  if (!apiKey || apiKey !== process.env.DASHBOARD_API_KEY) {
+    return res.status(401).json({ success: false, error: 'Unauthorized: Invalid API Key' });
+  }
+  next();
+};
 
 // Path to the main landing page
 const targetFilePath = path.join(__dirname, '..', 'index.html');
 
-app.post('/api/inject-schema', (req, res) => {
+app.post('/api/social-schedule', authenticateApiKey, (req, res) => {
   try {
     const { schemaString } = req.body;
     
@@ -202,7 +247,10 @@ app.delete('/api/articles/:slug', (req, res) => {
   }
 });
 
-app.post('/api/generate-article', async (req, res) => {
+// --- 3. Social Post Generator Endpoints ---
+
+// Use Rate Limiting and API Key Auth on AI endpoints
+app.post('/api/generate-post', apiLimiter, authenticateApiKey, async (req, res) => {
   try {
     const { keyword, tone, audience } = req.body;
     if (!keyword) return res.status(400).json({ error: 'Keyword is required' });
@@ -264,7 +312,7 @@ Rules:
   }
 });
 
-app.post('/api/generate-social', async (req, res) => {
+app.post('/api/generate-social', apiLimiter, authenticateApiKey, async (req, res) => {
   try {
     const { topic, platform, wordCount } = req.body;
     if (!topic || !platform) {
@@ -309,32 +357,25 @@ Make sure the JSON is valid. Ensure the imagePrompt is a plain text descriptive 
   }
 });
 
-const DB_FILE = path.join(__dirname, 'scheduled-posts.json');
-
-// Ensure DB exists
-if (!fs.existsSync(DB_FILE)) {
-  fs.writeFileSync(DB_FILE, JSON.stringify([]));
-}
-
-app.post('/api/schedule-social', async (req, res) => {
+app.post('/api/schedule-social', authenticateApiKey, async (req, res) => {
   try {
     const { topic, platform, postDate, phone } = req.body;
     if (!topic || !platform || !postDate || !phone) {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
     }
 
-    const posts = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    const newPost = {
-      id: Date.now().toString(),
-      topic,
-      platform,
-      postDate, // e.g., "2023-10-12T09:00"
-      phone,
-      status: 'pending' // pending, generated
-    };
-    
-    posts.push(newPost);
-    fs.writeFileSync(DB_FILE, JSON.stringify(posts, null, 2));
+    const newPost = await prisma.scheduledPost.create({
+      data: {
+        topic,
+        platform,
+        postDate: new Date(postDate), // Store as ISO String or DateTime depending on schema, wait the schema is DateTime
+        scheduledTime: new Date(postDate),
+        phone,
+        caption: '',
+        tags: '',
+        status: 'pending'
+      }
+    });
     
     res.json({ success: true, post: newPost });
   } catch (err) {
@@ -343,44 +384,55 @@ app.post('/api/schedule-social', async (req, res) => {
   }
 });
 
-app.get('/api/schedule-social', (req, res) => {
+app.get('/api/schedule-social', authenticateApiKey, async (req, res) => {
   try {
-    const posts = fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) : [];
-    // Return all posts, sorted by nearest date first
-    const sorted = posts.sort((a, b) => new Date(a.postDate) - new Date(b.postDate));
-    res.json({ success: true, posts: sorted });
+    const posts = await prisma.scheduledPost.findMany({
+      orderBy: { scheduledTime: 'asc' }
+    });
+    // Map back to expected structure for the frontend
+    const mappedPosts = posts.map(p => ({
+      ...p,
+      postDate: p.scheduledTime.toISOString(),
+      generatedData: p.status === 'generated' ? {
+        caption: p.caption,
+        tags: p.tags ? JSON.parse(p.tags) : [],
+        imagePrompt: p.imagePrompt
+      } : null
+    }));
+    res.json({ success: true, posts: mappedPosts });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-app.put('/api/schedule-social/:id', (req, res) => {
+app.put('/api/social-posts/:id', authenticateApiKey, async (req, res) => {
   try {
     const { topic, platform, postDate, phone } = req.body;
-    const posts = fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) : [];
     
-    const index = posts.findIndex(p => p.id === req.params.id);
-    if (index === -1) return res.status(404).json({ success: false, error: 'Post not found' });
+    const updateData = {};
+    if (topic) updateData.topic = topic;
+    if (platform) updateData.platform = platform;
+    if (postDate) updateData.scheduledTime = new Date(postDate);
+    if (phone) updateData.phone = phone;
     
-    if (topic) posts[index].topic = topic;
-    if (platform) posts[index].platform = platform;
-    if (postDate) posts[index].postDate = postDate;
-    if (phone) posts[index].phone = phone;
+    const updatedPost = await prisma.scheduledPost.update({
+      where: { id: req.params.id },
+      data: updateData
+    });
     
-    fs.writeFileSync(DB_FILE, JSON.stringify(posts, null, 2));
-    res.json({ success: true, post: posts[index] });
+    res.json({ success: true, post: { ...updatedPost, postDate: updatedPost.scheduledTime.toISOString() } });
   } catch (err) {
+    if (err.code === 'P2025') return res.status(404).json({ success: false, error: 'Post not found' });
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-app.delete('/api/schedule-social/:id', (req, res) => {
+app.delete('/api/social-posts/:id', authenticateApiKey, async (req, res) => {
   try {
-    const posts = fs.existsSync(DB_FILE) ? JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) : [];
-    const filtered = posts.filter(p => p.id !== req.params.id);
-    fs.writeFileSync(DB_FILE, JSON.stringify(filtered, null, 2));
+    await prisma.scheduledPost.delete({ where: { id: req.params.id } });
     res.json({ success: true });
   } catch (err) {
+    if (err.code === 'P2025') return res.status(404).json({ success: false, error: 'Post not found' });
     res.status(500).json({ success: false, error: err.message });
   }
 });
@@ -388,13 +440,22 @@ app.delete('/api/schedule-social/:id', (req, res) => {
 // Scheduling Daemon
 setInterval(async () => {
   try {
-    const posts = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    let updated = false;
     const now = new Date();
+    const pendingPosts = await prisma.scheduledPost.findMany({
+      where: {
+        status: 'pending',
+        scheduledTime: { lte: now }
+      }
+    });
 
-    for (let post of posts) {
-      if (post.status === 'pending' && new Date(post.postDate) <= now) {
-        console.log(`[Scheduler] Generating post for topic: ${post.topic}...`);
+    for (let post of pendingPosts) {
+      console.log(`[Scheduler] Generating post for topic: ${post.topic}...`);
+      
+      // Mark as processing to avoid double processing if interval fires again
+      await prisma.scheduledPost.update({
+        where: { id: post.id },
+        data: { status: 'processing' }
+      });
         
         // 1. Generate content
         const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -418,11 +479,18 @@ Return a raw JSON object (NO markdown wrapping) with the following structure:
         
         const data = JSON.parse(text.trim());
         
-        post.status = 'generated';
-        post.generatedData = data;
-        updated = true;
+        await prisma.scheduledPost.update({
+          where: { id: post.id },
+          data: {
+            status: 'generated',
+            caption: data.caption,
+            tags: JSON.stringify(data.tags || []),
+            imagePrompt: data.imagePrompt
+          }
+        });
 
-        const postUrl = `http://localhost:4001/post/${post.id}`;
+        const baseUrl = process.env.HAIIL_SEO_BASE_URL || 'http://localhost:4001';
+        const postUrl = `${baseUrl}/post/${post.id}`;
         
         // 2. Notify User via AfroMessage
         if (process.env.AFROMESSAGE_API_KEY) {
@@ -437,7 +505,7 @@ Return a raw JSON object (NO markdown wrapping) with the following structure:
                 'Content-Type': 'application/json'
               },
               body: JSON.stringify({
-                from: sender,
+                sender: sender,
                 to: post.phone,
                 message: `Your AI post for ${post.platform} is ready!\nTopic: ${post.topic}\nDownload here: ${postUrl}`
               })
@@ -454,44 +522,54 @@ Return a raw JSON object (NO markdown wrapping) with the following structure:
         // 3. Notify User via Telegram
         if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) {
           try {
-             await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+             const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(data.imagePrompt)}?width=1080&height=1080&nologo=true`;
+             const captionText = `🚀 Your scheduled post for ${post.platform} is ready!\nTopic: ${post.topic}\n\n${data.caption}\n\n${data.tags.join(' ')}`;
+             
+             // Download the image first to avoid Telegram's URL length limits
+             const imgRes = await fetch(imageUrl);
+             if (!imgRes.ok) throw new Error(`Failed to fetch image: ${imgRes.status}`);
+             const imgBlob = await imgRes.blob();
+             
+             const formData = new FormData();
+             formData.append('chat_id', process.env.TELEGRAM_CHAT_ID);
+             formData.append('photo', imgBlob, 'post_image.jpg');
+             formData.append('caption', captionText);
+             
+             const tgRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendPhoto`, {
                method: 'POST',
-               headers: { 'Content-Type': 'application/json' },
-               body: JSON.stringify({
-                 chat_id: process.env.TELEGRAM_CHAT_ID,
-                 text: `🚀 Your scheduled post for *${post.platform}* is ready!\n\nTopic: ${post.topic}\n\nClick here to view & download:\n${postUrl}`,
-                 parse_mode: 'Markdown'
-               })
+               body: formData
              });
-             console.log(`[Telegram] Sent notification for post ${post.id}`);
+             
+             const tgData = await tgRes.json();
+             if (!tgData.ok) {
+                 console.error("[Telegram] API Error:", tgData);
+             } else {
+                 console.log(`[Telegram] Sent photo notification for post ${post.id}`);
+             }
           } catch(err) {
              console.error("[Telegram] Error sending message:", err);
           }
         }
-      }
-    }
-    
-    if (updated) {
-      fs.writeFileSync(DB_FILE, JSON.stringify(posts, null, 2));
     }
   } catch (err) {
-    // Ignore read errors if db is missing or malformed during dev
+    console.error("[Scheduler] Loop Error:", err);
   }
 }, 60000); // run every 1 minute
 
 // Unique Post Page Route
-app.get('/post/:id', (req, res) => {
-  if (!fs.existsSync(DB_FILE)) return res.status(404).send('No posts found.');
-  const posts = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-  const post = posts.find(p => p.id === req.params.id);
-  
-  if (!post || post.status !== 'generated') {
-    return res.status(404).send('Post not found or not yet generated. If you just scheduled it, wait for the SMS!');
-  }
+app.get('/post/:id', async (req, res) => {
+  try {
+    const post = await prisma.scheduledPost.findUnique({ where: { id: req.params.id } });
+    
+    if (!post || post.status !== 'generated') {
+      return res.status(404).send('Post not found or not yet generated. If you just scheduled it, wait for the SMS!');
+    }
 
-  const { caption, tags, imagePrompt } = post.generatedData;
-  const basePrompt = imagePrompt + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
-  const query = encodeURIComponent(basePrompt);
+    const caption = post.caption;
+    const tags = post.tags ? JSON.parse(post.tags) : [];
+    const imagePrompt = post.imagePrompt;
+    const basePrompt = imagePrompt + ", highly detailed, cinematic lighting, instagram photo style, real people, photorealistic, 4k";
+    const query = encodeURIComponent(basePrompt);
   const seed = Math.floor(Math.random() * 1000000);
   const imgUrl = `https://image.pollinations.ai/prompt/${query}?width=1080&height=1080&nologo=true&seed=${seed}`;
 
@@ -554,6 +632,9 @@ app.get('/post/:id', (req, res) => {
 </body>
 </html>
   `);
+  } catch (err) {
+    res.status(500).send("Error loading post: " + err.message);
+  }
 });
 
 app.listen(PORT, () => {

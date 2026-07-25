@@ -1,0 +1,24 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model ScheduledPost {
+  id            String   @id @default(uuid())
+  platform      String
+  topic         String
+  caption       String
+  tags          String   // We will store as JSON string or comma-separated
+  imagePrompt   String?
+  imageUrl      String?
+  phone         String?
+  scheduledTime DateTime
+  status        String   @default("pending") // pending, processing, published, failed
+  errorLog      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
