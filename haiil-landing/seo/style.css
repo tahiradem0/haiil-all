@@ -68,9 +68,12 @@ body {
 
 .sidebar-header { margin-bottom: 32px; padding: 0 8px; }
 .logo { display: flex; align-items: center; gap: 8px; }
-.logo-icon { width: 28px; height: 28px; background: var(--text-main); border-radius: 8px; }
-.logo h2 { font-family: var(--font-heading); font-weight: 600; font-size: 20px; letter-spacing: -0.5px; color: var(--text-main); }
-.logo span { color: var(--primary); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+.logo-light { display: none; }
+.logo-dark { display: block; }
+[data-theme="light"] .logo-light { display: block; }
+[data-theme="light"] .logo-dark { display: none; }
+.logo { display: flex; align-items: center; gap: 8px; }
+
 
 .sidebar-nav { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto; padding-right: 4px; }
 .sidebar-nav::-webkit-scrollbar { width: 4px; }
