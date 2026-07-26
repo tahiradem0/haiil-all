@@ -7,6 +7,7 @@ import ConfirmDialog from '../components/ConfirmDialog';
 export default function FoodsPage() {
     const toast = useToast();
     const [foods, setFoods] = useState([]);
+    const [totalFoods, setTotalFoods] = useState(0);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
     const [drawer, setDrawer] = useState(null);
@@ -16,8 +17,15 @@ export default function FoodsPage() {
 
     const load = useCallback(() => {
         setLoading(true);
-        const params = search ? `search=${encodeURIComponent(search)}` : '';
-        api.getFoods(params).then(r => { setFoods(r.foods); setLoading(false); }).catch(() => setLoading(false));
+        const params = new URLSearchParams();
+        if (search) params.append('search', search);
+        params.append('limit', '1000');
+
+        api.getFoods(params.toString()).then(r => { 
+            setFoods(r.foods); 
+            setTotalFoods(r.total); 
+            setLoading(false); 
+        }).catch(() => setLoading(false));
     }, [search]);
 
     useEffect(() => { load(); }, [load]);
@@ -56,7 +64,7 @@ export default function FoodsPage() {
             </div>
             <div className="card">
                 <div className="card-header">
-                    <span className="card-title">All Foods ({foods.length})</span>
+                    <span className="card-title">All Foods ({totalFoods})</span>
                     <div className="topbar-search" style={{ width: 260 }}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ width: 16, height: 16 }}>
                             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
