@@ -6,11 +6,13 @@ const nav = [
     { id: '/', label: 'Dashboard', icon: '📊' },
     { id: '/foods', label: 'Foods', icon: '🍗' },
     { id: '/categories', label: 'Categories', icon: '📁' },
+    { id: '/recipes', label: 'Recipes', icon: '👨‍🍳' },
     { id: '/allergens', label: 'Allergens & Tags', icon: '🏷️' },
     { id: '/meals', label: 'Meals & Templates', icon: '🍽️' },
     { id: '/combos', label: 'Meal Combos', icon: '🍱' },
     { id: '/interactions', label: 'Interactions', icon: '⚠️' },
     { id: '/substitutions', label: 'Substitutions', icon: '🔄' },
+    { id: '/settings', label: 'Settings', icon: '⚙️' },
     { id: '/guide', label: 'How To Use', icon: '📖' },
 ];
 

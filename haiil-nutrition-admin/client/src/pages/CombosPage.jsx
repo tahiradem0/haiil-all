@@ -86,6 +86,8 @@ export default function CombosPage() {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const [search, setSearch] = useState('');
+    const [aiPrompt, setAiPrompt] = useState('');
+    const [generating, setGenerating] = useState(false);
 
     const load = async () => {
         setLoading(true);
@@ -145,6 +147,29 @@ export default function CombosPage() {
         }));
     };
 
+    const handleGenerate = async () => {
+        if (!aiPrompt.trim()) return toast('Enter a prompt first', 'error');
+        setGenerating(true);
+        try {
+            const res = await api.suggestCombo(aiPrompt);
+            // res = { combo_name, description, food_ids }
+            setD({
+                combo_id: null,
+                name: res.combo_name || '',
+                description: res.description || '',
+                food_ids: res.food_ids || []
+            });
+            setIsEdit(false);
+            setModal(true);
+            setAiPrompt('');
+            toast('AI generated a combo!', 'success');
+        } catch (err) {
+            toast(err.message, 'error');
+        } finally {
+            setGenerating(false);
+        }
+    };
+
     const filteredFoods = foods.filter(f => f.name.toLowerCase().includes(search.toLowerCase()));
 
     return (
@@ -154,7 +179,16 @@ export default function CombosPage() {
                     <h1 className="page-title">Meal Combos</h1>
                     <p className="page-subtitle">Scientific food pairings with aggregated nutritional data</p>
                 </div>
-                <button className="btn btn-primary" onClick={openNew}>+ New Combo</button>
+                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <div style={{ display: 'flex', background: 'var(--gray-50)', padding: 4, borderRadius: 24, border: '1px solid var(--gray-200)' }}>
+                        <input className="form-input" placeholder="Ask AI (e.g. Vegan breakfast)..." value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} 
+                            style={{ border: 'none', background: 'transparent', height: 28, fontSize: 13, width: 220 }} onKeyDown={e => e.key === 'Enter' && handleGenerate()} />
+                        <button className="btn btn-secondary btn-sm" onClick={handleGenerate} disabled={generating} style={{ borderRadius: 20 }}>
+                            {generating ? '...' : '✨ Generate'}
+                        </button>
+                    </div>
+                    <button className="btn btn-primary" onClick={openNew}>+ New Combo</button>
+                </div>
             </div>
 
             {loading ? <div className="page-loading"><div className="spinner"></div></div> :

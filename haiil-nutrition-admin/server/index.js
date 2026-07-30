@@ -65,6 +65,9 @@ const substitutionsRoutes = require('./routes/substitutions');
 const mealsRoutes = require('./routes/meals');
 const regionalRoutes = require('./routes/regional');
 const combosRoutes = require('./routes/combos');
+const aiRoutes = require('./routes/ai');
+const algorithmRoutes = require('./routes/algorithm');
+const { startScheduler } = require('./services/scheduler');
 
 // Public routes
 app.use('/api/auth', authRoutes);
@@ -79,6 +82,8 @@ app.use('/api/substitutions', requireAuth, substitutionsRoutes);
 app.use('/api/meals', requireAuth, mealsRoutes);
 app.use('/api/regional', requireAuth, regionalRoutes);
 app.use('/api/combos', requireAuth, combosRoutes);
+app.use('/api/ai', requireAuth, aiRoutes);
+app.use('/api/algorithm', algorithmRoutes);
 
 // Dashboard stats endpoint
 app.get('/api/dashboard/stats', requireAuth, async (req, res) => {
@@ -131,6 +136,76 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Advanced Analytics endpoint
+app.get('/api/dashboard/analytics', requireAuth, async (req, res) => {
+    const pool = require('./db');
+    try {
+        const [
+            foods, recipes, 
+            macroAverages, topProtein, 
+            topCalories, dataCompleteness, 
+            cultures, categories
+        ] = await Promise.all([
+            pool.query('SELECT COUNT(*) FROM foods'),
+            pool.query('SELECT COUNT(*) FROM foods WHERE is_recipe = true'),
+            pool.query(`
+                SELECT 
+                    ROUND(AVG(protein_g)::numeric, 1) as avg_protein,
+                    ROUND(AVG(carbs_g)::numeric, 1) as avg_carbs,
+                    ROUND(AVG(fat_g)::numeric, 1) as avg_fat
+                FROM food_macronutrients
+            `),
+            pool.query(`
+                SELECT f.name, m.protein_g, m.calories_kcal
+                FROM foods f 
+                JOIN food_macronutrients m ON f.food_id = m.food_id 
+                ORDER BY m.protein_g DESC LIMIT 10
+            `),
+            pool.query(`
+                SELECT f.name, m.calories_kcal, m.protein_g
+                FROM foods f 
+                JOIN food_macronutrients m ON f.food_id = m.food_id 
+                ORDER BY m.calories_kcal DESC LIMIT 10
+            `),
+            pool.query(`
+                SELECT 
+                    COUNT(f.food_id) as total,
+                    COUNT(m.food_id) as has_macros,
+                    COUNT(mi.food_id) as has_micros
+                FROM foods f
+                LEFT JOIN food_macronutrients m ON f.food_id = m.food_id
+                LEFT JOIN food_micronutrients mi ON f.food_id = mi.food_id
+            `),
+            pool.query(`
+                SELECT food_culture, COUNT(*) as count 
+                FROM foods GROUP BY food_culture
+            `),
+            pool.query(`
+                SELECT c.name, COUNT(f.food_id) as count
+                FROM food_categories c
+                LEFT JOIN foods f ON c.category_id = f.category_id
+                GROUP BY c.name
+                ORDER BY count DESC
+            `)
+        ]);
+
+        res.json({
+            overview: {
+                totalFoods: parseInt(foods.rows[0].count),
+                totalRecipes: parseInt(recipes.rows[0].count)
+            },
+            macroAverages: macroAverages.rows[0] || { avg_protein: 0, avg_carbs: 0, avg_fat: 0 },
+            topProtein: topProtein.rows,
+            topCalories: topCalories.rows,
+            dataCompleteness: dataCompleteness.rows[0] || { total: 0, has_macros: 0, has_micros: 0 },
+            cultures: cultures.rows,
+            categories: categories.rows
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // Global error handler
 app.use((err, req, res, next) => {
     console.error('\n❌ EXPRESS ERROR MIDDLEWARE CAUGHT:', err);
@@ -141,4 +216,7 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
     console.log(`\n🚀 Haiil Nutrition Admin API running on http://localhost:${PORT}`);
     console.log(`📦 Upload directory: ${uploadsDir}\n`);
+    
+    // Start automated scheduler
+    startScheduler();
 });

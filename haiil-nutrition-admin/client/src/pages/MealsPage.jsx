@@ -29,6 +29,17 @@ export default function MealsPage() {
         catch (err) { toast(err.message, 'error'); }
     };
 
+    const addTemplate = async () => {
+        try { 
+            await api.createMealTemplate(tpl); 
+            toast('Template created!', 'success'); 
+            setShowForm(false); 
+            setTpl({ meal_type: 'breakfast', protein_category: '', carb_category: '', fat_category: '', vegetable_category: '' });
+            load(); 
+        }
+        catch (err) { toast(err.message, 'error'); }
+    };
+
     const confirmDelete = async () => {
         if (!deleteTarget) return;
         setDeleting(true);

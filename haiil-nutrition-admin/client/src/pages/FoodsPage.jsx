@@ -111,8 +111,8 @@ export default function FoodsPage() {
                     }
                 </div>
             </div>
-            {drawer && drawer !== 'loading' && <FoodModal food={drawer === 'new' ? null : drawer} onClose={() => setDrawer(null)} onSaved={() => { setDrawer(null); load(); }} />}
-            {drawer === 'loading' && <div className="modal-overlay" style={{display:'flex', alignItems:'center', justifyContent:'center'}}><div className="spinner"></div></div>}
+            {drawer && !drawer.loading && drawer !== 'loading' && <FoodModal food={drawer === 'new' ? null : drawer} onClose={() => setDrawer(null)} onSaved={() => { setDrawer(null); load(); }} />}
+            {(drawer === 'loading' || drawer?.loading) && <div className="modal-overlay" style={{display:'flex', alignItems:'center', justifyContent:'center'}}><div className="spinner"></div></div>}
             {deleteTarget && (
                 <ConfirmDialog
                     title="Delete Food"

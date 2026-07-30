@@ -4,7 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   // --- Security & API Configuration ---
-  const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:4001' : 'https://haiil.pro.et';
+  const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:4001' : 'https://haiil.pro.et/seo';
   const DASHBOARD_API_KEY = 'haiil-secret-2026';
 
   const originalFetch = window.fetch;

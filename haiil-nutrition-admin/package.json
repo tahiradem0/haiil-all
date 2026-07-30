@@ -7,6 +7,8 @@
     "server": "node server/index.js",
     "migrate": "node server/migrate.js",
     "seed": "node server/seed.js",
+    "seed:ethiopian": "node server/seed-ethiopian-gaps.js",
+    "sync:usda": "node server/sync-usda.js",
     "dev": "cd client && npm run dev",
     "start": "node server/index.js"
   },
@@ -15,6 +17,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@google/genai": "^2.13.0",
     "cloudinary": "^1.41.3",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
@@ -23,6 +26,7 @@
     "form-data": "^4.0.6",
     "multer": "^2.1.1",
     "multer-storage-cloudinary": "^4.0.0",
+    "node-cron": "^4.6.0",
     "pg": "^8.20.0",
     "uuid": "^13.0.0"
   }

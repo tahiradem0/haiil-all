@@ -74,7 +74,7 @@ export default function FoodModal({ food, onClose, onSaved }) {
     }, [food]);
 
     const set = (key, val) => setD(p => ({ ...p, [key]: val }));
-    const setNested = (group, key, val) => setD(p => ({ ...p, [group]: { ...p[group], [key]: parseFloat(val) || 0 } }));
+    const setNested = (group, key, val) => setD(p => ({ ...p, [group]: { ...p[group], [key]: val } }));
 
     const handleImage = (e) => {
         const f = e.target.files[0]; if (!f) return;
@@ -85,12 +85,21 @@ export default function FoodModal({ food, onClose, onSaved }) {
         if (!d.name.trim()) { toast('Name is required', 'error'); return; }
         setSaving(true);
         try {
-            const saveData = { ...d };
-            if (d.is_recipe) saveData.recipe = recipe;
+            const saveData = JSON.parse(JSON.stringify(d)); // deep copy
+            if (saveData.is_recipe) saveData.recipe = recipe;
+            
+            // Clean up numeric inputs
+            for (let g of ['macronutrients', 'micronutrients', 'goal_scores', 'quality_metrics']) {
+                if (saveData[g]) {
+                    for (let k in saveData[g]) saveData[g][k] = parseFloat(saveData[g][k]) || 0;
+                }
+            }
+
             const formData = new FormData();
             formData.append('data', JSON.stringify(saveData));
             if (imageFile) formData.append('image', imageFile);
             if (videoFile) formData.append('video', videoFile);
+            
             if (isEdit) await api.updateFood(food.food_id, formData);
             else await api.createFood(formData);
             toast(isEdit ? 'Food updated!' : 'Food created!', 'success');
@@ -98,6 +107,20 @@ export default function FoodModal({ food, onClose, onSaved }) {
         } catch (err) {
             toast(err.message, 'error');
         } finally { setSaving(false); }
+    };
+
+    const handleAutoScore = async () => {
+        setSaving(true);
+        try {
+            const res = await api.autoScoreFood(d);
+            if (res.goal_scores) set('goal_scores', res.goal_scores);
+            if (res.quality_metrics) set('quality_metrics', res.quality_metrics);
+            toast('AI scores generated!', 'success');
+        } catch (err) {
+            toast(err.message, 'error');
+        } finally {
+            setSaving(false);
+        }
     };
 
     const addPortion = () => set('portions', [...d.portions, { portion_name: '', grams_equivalent: 0, is_default: false }]);
@@ -122,7 +145,7 @@ export default function FoodModal({ food, onClose, onSaved }) {
     const numField = (group, key, label) => (
         <div className="form-group" key={key}>
             <label className="form-label">{label}</label>
-            <input className="form-input" type="number" step="0.01" value={d[group]?.[key] || 0}
+            <input className="form-input" type="number" step="0.01" value={d[group]?.[key] !== undefined ? d[group][key] : ''}
                 onChange={e => setNested(group, key, e.target.value)} />
         </div>
     );
@@ -242,7 +265,10 @@ export default function FoodModal({ food, onClose, onSaved }) {
 
                     {/* Tab 4: AI Scores */}
                     {tab === 4 && <>
-                        <p className="form-hint" style={{ marginBottom: 16 }}>Scores range from 0 to 1. Higher = better fit for the goal.</p>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                            <p className="form-hint" style={{ margin: 0 }}>Scores range from 0 to 1. Higher = better fit for the goal.</p>
+                            <button className="btn btn-secondary btn-sm" onClick={handleAutoScore} disabled={saving}>✨ Auto-Score with AI</button>
+                        </div>
                         {['fat_loss_score', 'muscle_gain_score', 'endurance_score', 'heart_health_score', 'diabetes_score'].map(k => (
                             <div key={k} className="form-group">
                                 <label className="form-label">{k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}</label>
@@ -256,11 +282,15 @@ export default function FoodModal({ food, onClose, onSaved }) {
                     </>}
 
                     {/* Tab 5: Quality */}
-                    {tab === 5 && <div className="form-row">
+                    {tab === 5 && <>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+                            <button className="btn btn-secondary btn-sm" onClick={handleAutoScore} disabled={saving}>✨ Auto-Score with AI</button>
+                        </div>
+                        <div className="form-row">
                         {['glycemic_index', 'glycemic_load', 'satiety_score', 'inflammation_score', 'nutrient_density_score', 'protein_quality_score'].map(k =>
                             numField('quality_metrics', k, k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()))
                         )}
-                    </div>}
+                    </div></>}
 
                     {/* Tab 6: Tags & Allergens */}
                     {tab === 6 && <>

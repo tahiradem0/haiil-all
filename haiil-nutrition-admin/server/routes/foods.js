@@ -78,7 +78,7 @@ router.get('/', async (req, res) => {
       FROM foods f
       LEFT JOIN food_categories c ON f.category_id = c.category_id
       WHERE ${where.join(' AND ')}
-      ORDER BY f.created_at DESC
+      ORDER BY f.name ASC
       LIMIT $${idx} OFFSET $${idx + 1}
     `;
         params.push(parseInt(limit), parseInt(offset));
@@ -481,6 +481,88 @@ router.delete('/:id', async (req, res) => {
         return res.json({ message: `Permanently deleted "${result.rows[0].name}"` });
     } catch (err) {
         console.error('Error deleting food:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ===== ALLERGENS AND TAGS FOR SPECIFIC FOOD =====
+
+// GET allergens for a food
+router.get('/:id/allergens', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT a.* FROM allergens a
+            JOIN food_allergens fa ON a.allergen_id = fa.allergen_id
+            WHERE fa.food_id = $1
+        `, [req.params.id]);
+        res.json(result.rows);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ADD allergen to food
+router.post('/:id/allergens', async (req, res) => {
+    try {
+        await pool.query(
+            'INSERT INTO food_allergens (food_id, allergen_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+            [req.params.id, req.body.allergen_id]
+        );
+        res.status(201).json({ message: 'Allergen added to food' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// REMOVE allergen from food
+router.delete('/:id/allergens/:allergen_id', async (req, res) => {
+    try {
+        await pool.query(
+            'DELETE FROM food_allergens WHERE food_id = $1 AND allergen_id = $2',
+            [req.params.id, req.params.allergen_id]
+        );
+        res.json({ message: 'Allergen removed from food' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET tags for a food
+router.get('/:id/tags', async (req, res) => {
+    try {
+        const result = await pool.query(`
+            SELECT t.* FROM food_tags t
+            JOIN food_tag_map ft ON t.tag_id = ft.tag_id
+            WHERE ft.food_id = $1
+        `, [req.params.id]);
+        res.json(result.rows);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ADD tag to food
+router.post('/:id/tags', async (req, res) => {
+    try {
+        await pool.query(
+            'INSERT INTO food_tag_map (food_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+            [req.params.id, req.body.tag_id]
+        );
+        res.status(201).json({ message: 'Tag added to food' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// REMOVE tag from food
+router.delete('/:id/tags/:tag_id', async (req, res) => {
+    try {
+        await pool.query(
+            'DELETE FROM food_tag_map WHERE food_id = $1 AND tag_id = $2',
+            [req.params.id, req.params.tag_id]
+        );
+        res.json({ message: 'Tag removed from food' });
+    } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });

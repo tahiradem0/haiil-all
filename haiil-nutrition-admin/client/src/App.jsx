@@ -53,12 +53,14 @@ const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const FoodsPage = lazy(() => import('./pages/FoodsPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const RecipesPage = lazy(() => import('./pages/RecipesPage'));
 const AllergensTagsPage = lazy(() => import('./pages/AllergensTagsPage'));
 const MealsPage = lazy(() => import('./pages/MealsPage'));
 const CombosPage = lazy(() => import('./pages/CombosPage'));
 const InteractionsPage = lazy(() => import('./pages/InteractionsPage'));
 const SubstitutionsPage = lazy(() => import('./pages/SubstitutionsPage'));
 const GuidePage = lazy(() => import('./pages/GuidePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 // Non-lazy layout components (needed immediately)
 import Sidebar from './components/Sidebar';
@@ -90,11 +92,13 @@ function AuthenticatedApp({ auth, handleLogout }) {
                     <Route path="/" element={<Dashboard />} />
                     <Route path="/foods" element={<FoodsPage />} />
                     <Route path="/categories" element={<CategoriesPage />} />
+                    <Route path="/recipes" element={<RecipesPage />} />
                     <Route path="/allergens" element={<AllergensTagsPage />} />
                     <Route path="/meals" element={<MealsPage />} />
                     <Route path="/combos" element={<CombosPage />} />
                     <Route path="/interactions" element={<InteractionsPage />} />
                     <Route path="/substitutions" element={<SubstitutionsPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
                     <Route path="/guide" element={<GuidePage />} />
                     <Route path="*" element={<Dashboard />} />
                   </Routes>
