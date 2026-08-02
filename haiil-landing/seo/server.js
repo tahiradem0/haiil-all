@@ -177,10 +177,12 @@ app.post('/api/publish-article', (req, res) => {
     const sitemapPath = path.join(__dirname, '..', 'sitemap.xml');
     if (fs.existsSync(sitemapPath)) {
       let sitemap = fs.readFileSync(sitemapPath, 'utf8');
-      const today = new Date().toISOString().split('T')[0];
-      const newUrl = `  <url>\n    <loc>https://haiil.pro.et/blog/${slug}</loc>\n    <lastmod>${today}</lastmod>\n  </url>\n</urlset>`;
-      sitemap = sitemap.replace('</urlset>', newUrl);
-      fs.writeFileSync(sitemapPath, sitemap, 'utf8');
+      if (!sitemap.includes(`https://haiil.pro.et/blog/${slug}`)) {
+        const today = new Date().toISOString().split('T')[0];
+        const newUrl = `  <url>\n    <loc>https://haiil.pro.et/blog/${slug}</loc>\n    <lastmod>${today}</lastmod>\n  </url>\n</urlset>`;
+        sitemap = sitemap.replace('</urlset>', newUrl);
+        fs.writeFileSync(sitemapPath, sitemap, 'utf8');
+      }
     }
 
     // 6. Git commands
