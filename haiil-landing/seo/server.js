@@ -1,4 +1,10 @@
 require('dotenv').config();
+// Fix for undici fetch timeout on some Windows setups:
+const fetch = require('node-fetch');
+global.fetch = fetch;
+global.Headers = fetch.Headers;
+global.Request = fetch.Request;
+global.Response = fetch.Response;
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
@@ -251,7 +257,7 @@ app.delete('/api/articles/:slug', (req, res) => {
 // --- 3. Social Post Generator Endpoints ---
 
 // Use Rate Limiting and API Key Auth on AI endpoints
-app.post('/api/generate-post', apiLimiter, authenticateApiKey, async (req, res) => {
+app.post('/api/generate-article', apiLimiter, authenticateApiKey, async (req, res) => {
   try {
     const { keyword, tone, audience } = req.body;
     if (!keyword) return res.status(400).json({ error: 'Keyword is required' });
