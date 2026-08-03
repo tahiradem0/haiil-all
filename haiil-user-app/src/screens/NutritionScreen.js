@@ -695,7 +695,9 @@ export const NutritionScreen = ({ navigation }) => {
                  protein: Math.round(item.protein),
                  carbs: Math.round(item.carbs),
                  fat: Math.round(item.fat),
-                 servingSize: `${item.quantity}x ${item.portionName}`,
+                 servingSize: (item.portionName.toLowerCase() === '1 serving' || item.portionName.toLowerCase() === 'serving') 
+                   ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}` 
+                   : `${item.quantity}x ${item.portionName}`,
                  emoji: '🥘',
                  image: item.imageUrl,
                  tags: ['AI Plan'],
