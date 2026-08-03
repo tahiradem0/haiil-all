@@ -23,6 +23,12 @@ let MembersController = class MembersController {
     async syncApps() {
         return this.membersService.syncAppUsers();
     }
+    async generateQrPass(contact) {
+        return this.membersService.generateQrPass(contact);
+    }
+    async scanQrPass(qrToken, gymId) {
+        return this.membersService.scanQrPass(qrToken, gymId);
+    }
     async addMember(gymId, name, phone, email, plan, duration) {
         return this.membersService.addMember(gymId, name, phone, email, plan, duration);
     }
@@ -133,6 +139,21 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "syncApps", null);
+__decorate([
+    (0, common_1.Get)('qr-pass/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "generateQrPass", null);
+__decorate([
+    (0, common_1.Post)('scan-qr'),
+    __param(0, (0, common_1.Body)('qrToken')),
+    __param(1, (0, common_1.Body)('gymId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "scanQrPass", null);
 __decorate([
     (0, common_1.Post)('add'),
     __param(0, (0, common_1.Body)('gymId')),

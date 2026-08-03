@@ -21,7 +21,8 @@ const languageDetectorPlugin = {
           return callback(language);
         } else {
           // If no language saved, use device locale
-          const deviceLang = Localization.locale.split('-')[0];
+          const localeStr = Localization.locale || (Localization.getLocales && Localization.getLocales()[0] ? Localization.getLocales()[0].languageTag : 'en');
+          const deviceLang = localeStr.split('-')[0];
           // We only support 'en' and 'am', fallback to 'en'
           const lang = ['en', 'am'].includes(deviceLang) ? deviceLang : 'en';
           return callback(lang);

@@ -10,13 +10,21 @@ export class NutritionAIController {
    * Triggers the generation of a 7-day meal plan for a specific user.
    */
   @Post('generate')
-  async generateWeeklyPlan(@Body() body: { userId: string }) {
+  async generateWeeklyPlan(@Body() body: { userId?: string, phone?: string }) {
     try {
-      if (!body.userId) {
-        throw new HttpException('User ID is required', HttpStatus.BAD_REQUEST);
+      let finalUserId = body.userId;
+      if (!finalUserId && body.phone) {
+        const user = await this.prisma.app_users.findFirst({ 
+          where: { OR: [{ phone: body.phone }, { email: body.phone }] } 
+        });
+        if (user) finalUserId = user.user_id;
       }
       
-      await NutritionAIService.generateWeeklyPlan(this.prisma, body.userId);
+      if (!finalUserId) {
+        throw new HttpException('User ID or Phone is required', HttpStatus.BAD_REQUEST);
+      }
+      
+      await NutritionAIService.generateWeeklyPlan(this.prisma, finalUserId);
       
       return {
         success: true,
@@ -36,7 +44,9 @@ export class NutritionAIController {
     try {
       let finalUserId = userId;
       if (!finalUserId && phone) {
-        const user = await this.prisma.app_users.findFirst({ where: { phone } });
+        const user = await this.prisma.app_users.findFirst({ 
+          where: { OR: [{ phone }, { email: phone }] } 
+        });
         if (user) finalUserId = user.user_id;
       }
 

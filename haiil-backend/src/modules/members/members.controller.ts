@@ -10,6 +10,19 @@ export class MembersController {
     return this.membersService.syncAppUsers();
   }
 
+  @Get('qr-pass/:contact')
+  async generateQrPass(@Param('contact') contact: string) {
+    return this.membersService.generateQrPass(contact);
+  }
+
+  @Post('scan-qr')
+  async scanQrPass(
+    @Body('qrToken') qrToken: string,
+    @Body('gymId') gymId: string,
+  ) {
+    return this.membersService.scanQrPass(qrToken, gymId);
+  }
+
   @Post('add')
   async addMember(
     @Body('gymId') gymId: string,

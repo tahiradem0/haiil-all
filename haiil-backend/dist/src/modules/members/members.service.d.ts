@@ -6,6 +6,17 @@ export declare class MembersService {
     syncAppUsers(): Promise<{
         synced: number;
     }>;
+    generateQrPass(contact: string): Promise<{
+        success: boolean;
+        token: string;
+        expiresAt: number;
+        gymName: string;
+    }>;
+    scanQrPass(qrToken: string, gymId: string): Promise<{
+        success: boolean;
+        message: string;
+        memberName: string;
+    }>;
     addMember(gymId: string, name: string, phone: string, email: string | undefined, plan: string, duration: number): Promise<{
         message: string;
         memberId: string;
@@ -17,6 +28,8 @@ export declare class MembersService {
     verifyCode(contact: string, code: string): Promise<{
         message: string;
         memberId: string;
+        hasPin: boolean;
+        hasProfile: boolean;
     }>;
     setPin(contact: string, pin: string): Promise<{
         message: string;
@@ -229,6 +242,30 @@ export declare class MembersService {
         };
     }>;
     getMobileUserProfile(contact: string): Promise<{
+        error: string;
+        success?: undefined;
+        message?: undefined;
+        id?: undefined;
+        name?: undefined;
+        email?: undefined;
+        phone?: undefined;
+        stats?: undefined;
+        schedule?: undefined;
+        personal?: undefined;
+        gym?: undefined;
+    } | {
+        success: boolean;
+        message: string;
+        error?: undefined;
+        id?: undefined;
+        name?: undefined;
+        email?: undefined;
+        phone?: undefined;
+        stats?: undefined;
+        schedule?: undefined;
+        personal?: undefined;
+        gym?: undefined;
+    } | {
         id: string;
         name: string;
         email: string;
@@ -262,6 +299,9 @@ export declare class MembersService {
             capacity: number;
             maxCapacity: number;
         };
+        error?: undefined;
+        success?: undefined;
+        message?: undefined;
     }>;
     updateMobileUserProfile(contact: string, data: {
         name?: string;

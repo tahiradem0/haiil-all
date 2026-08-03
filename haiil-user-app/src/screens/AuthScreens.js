@@ -151,7 +151,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
         })
         .then(data => {
           setLoading(false);
-          onVerified();
+          onVerified(data);
         })
         .catch(err => {
           setLoading(false);
@@ -184,7 +184,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
       })
       .then(data => {
         setLoading(false);
-        onVerified();
+        onVerified(data);
       })
       .catch(err => {
         setLoading(false);

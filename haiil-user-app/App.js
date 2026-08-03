@@ -185,9 +185,16 @@ export default function App() {
     }
   };
   const handleOTPSent = (c) => { setContact(c); setAppState('otp'); };
-  const handleOTPVerified = async () => {
+  const handleOTPVerified = async (data) => {
     await AsyncStorage.setItem('@haiil_user_contact', contact);
-    setAppState('pinSetup');
+    if (data?.hasPin && data?.hasProfile) {
+      await AsyncStorage.setItem('@haiil_auth_state', 'main');
+      setAppState('main');
+    } else if (data?.hasPin) {
+      setAppState('onboarding');
+    } else {
+      setAppState('pinSetup');
+    }
   };
   const handlePinSet = async (pin) => {
     try {

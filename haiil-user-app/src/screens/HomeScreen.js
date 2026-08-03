@@ -10,6 +10,8 @@ import { MOCK_USER, MOCK_GYM_RADAR, MOCK_MEALS } from '../data/mockData';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useGlobalContext } from '../context/GlobalContext';
 import { useTranslation } from 'react-i18next';
+import QRCode from 'react-native-qrcode-svg';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width } = Dimensions.get('window');
 
@@ -21,53 +23,66 @@ const QRModal = ({ visible, onClose, user }) => {
   const scale = useRef(new Animated.Value(0.85)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
+  const [qrToken, setQrToken] = useState(null);
+  const [loadingQr, setLoadingQr] = useState(false);
+  const [qrError, setQrError] = useState(null);
+
   useEffect(() => {
+    const fetchQR = async () => {
+      try {
+        setLoadingQr(true);
+        setQrError(null);
+        
+        const cached = await AsyncStorage.getItem('@haiil_qr_pass');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed.expiresAt > Date.now()) {
+            setQrToken(parsed.token);
+            setLoadingQr(false);
+            return;
+          }
+        }
+        
+        const contact = await AsyncStorage.getItem('@haiil_user_contact');
+        if (!contact) {
+          setQrError("Please login to access your pass.");
+          return;
+        }
+        
+        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/qr-pass/${encodeURIComponent(contact)}`);
+        if (!res.ok) {
+           const errData = await res.json().catch(() => null);
+           setQrError(errData?.message || "Membership not found.");
+           return;
+        }
+        const data = await res.json();
+        
+        if (data.success && data.token) {
+           setQrToken(data.token);
+           setQrError(null);
+           await AsyncStorage.setItem('@haiil_qr_pass', JSON.stringify({
+             token: data.token,
+             expiresAt: data.expiresAt
+           }));
+        } else {
+           setQrError("Could not generate pass.");
+        }
+      } catch (err) {
+        console.error("Failed to load QR pass", err);
+        setQrError("Network error. Please check your connection.");
+      } finally {
+        setLoadingQr(false);
+      }
+    };
+
     if (visible) {
       Animated.parallel([
         Animated.timing(opacity, { toValue: 1, duration: 280, useNativeDriver: true }),
         Animated.spring(scale, { toValue: 1, tension: 120, friction: 14, useNativeDriver: true }),
       ]).start();
+      fetchQR();
     } else { scale.setValue(0.85); opacity.setValue(0); }
   }, [visible]);
-
-  // Deterministic mock QR pattern
-  const QRGrid = () => {
-    const pattern = [];
-    const seed = [
-      [1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1],
-      [1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1],
-      [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1],
-      [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1],
-      [1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 0, 1],
-      [1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1],
-      [1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1],
-      [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-      [1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1, 0],
-      [0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1],
-      [1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 1],
-      [0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0],
-      [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1],
-      [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0],
-      [1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1],
-      [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0],
-      [1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1],
-      [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1],
-      [1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 0],
-      [1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1],
-      [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1],
-    ];
-    return (
-      <View style={{ gap: 2.5 }}>
-        {seed.map((row, r) => (
-          <View key={r} style={{ flexDirection: 'row', gap: 2.5 }}>
-            {row.map((cell, c) => (
-              <View key={c} style={{ width: 11, height: 11, backgroundColor: cell ? colors.black : 'transparent', borderRadius: 6 }} />
-            ))}
-          </View>
-        ))}
-      </View>
-    );
-  };
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
@@ -78,7 +93,13 @@ const QRModal = ({ visible, onClose, user }) => {
             <Text style={st.qrTitle}>{t('home.gymPass')}</Text>
             <Text style={st.qrGym}>{t('home.membershipId')}</Text>
             <View style={st.qrBox}>
-              <QRGrid />
+              {qrToken ? (
+                <QRCode value={qrToken} size={180} color={colors.black} backgroundColor="transparent" />
+              ) : (
+                <View style={{ width: 180, height: 180, justifyContent: 'center', alignItems: 'center' }}>
+                  <Text style={{ color: '#aaa', fontSize: 12 }}>{loadingQr ? "Generating Pass..." : "No Pass"}</Text>
+                </View>
+              )}
               <View style={st.qrCenterLogo}>
                 <Text style={st.qrCenterText} numberOfLines={1}>{user.gym?.name || 'GYM'}</Text>
               </View>
@@ -348,7 +369,9 @@ const MarketplaceWidget = () => {
   }, []);
 
   const openMarketplace = (productId) => {
-    const url = productId ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop` : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
+    const url = productId 
+      ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop/product/${productId}` 
+      : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
     Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
   };
 

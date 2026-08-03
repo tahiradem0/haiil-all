@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, ScrollView, Pressable,
   Animated, Modal, TextInput, Platform, Image, Linking
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
@@ -656,25 +657,36 @@ export const NutritionScreen = ({ navigation }) => {
       })
       .catch(err => console.log('Marketplace error in Nutrition:', err));
 
-    // Fetch AI Meal Plan from Backend
-    fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`)
-      .then(res => res.json())
-      .then(data => {
+    // Fetch AI Meal Plan from Backend using the logged-in user
+    AsyncStorage.getItem('@haiil_user_contact').then(contact => {
+      const url = contact 
+        ? `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(contact)}`
+        : `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`;
+        
+      fetch(url)
+        .then(res => res.json())
+        .then(data => {
         if (data.success && data.plan) {
            const rawItems = data.plan.items;
            
-           const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'];
-           const emojis = { breakfast: '🌅', lunch: '☀️', dinner: '🌙', snack: '⚡' };
-           const labels = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' };
-           const times = { breakfast: '07:00', lunch: '12:30', dinner: '19:00', snack: '16:00' };
+           const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
+           
+           const getLabel = (type) => {
+              if (type === 'snack_1') return 'Morning Snack';
+              if (type === 'snack_2') return 'Evening Snack';
+              if (type === 'snack') return 'Snacks';
+              return type.charAt(0).toUpperCase() + type.slice(1);
+           };
+           const emojis = { breakfast: '🌅', lunch: '☀️', dinner: '🌙', snack: '⚡', snack_1: '🍏', snack_2: '🥜', other: '🍽️' };
+           const getEmoji = (type) => emojis[type] || '🍽️';
 
-           const transformedMeals = mealTypes.map((type, i) => {
-             const periodItems = rawItems.filter(item => item.mealType === type);
+           const transformedMeals = uniqueMealTypes.map((type, i) => {
+             const periodItems = rawItems.filter(item => (item.mealType?.toLowerCase() || 'other') === type);
              return {
                id: `meal_gen_${i}`,
-               period: labels[type],
-               emoji: emojis[type],
-               time: times[type],
+               period: getLabel(type),
+               emoji: getEmoji(type),
+               time: '12:00', // Time is cosmetic for now
                items: periodItems.map(item => ({
                  id: item.id,
                  foodId: item.foodId,
@@ -696,6 +708,9 @@ export const NutritionScreen = ({ navigation }) => {
            });
 
            setMeals(transformedMeals);
+           if (transformedMeals.length > 0) {
+             setActivePeriod(transformedMeals[0].period);
+           }
         } else {
            setMeals(MOCK_MEALS);
         }
@@ -705,6 +720,7 @@ export const NutritionScreen = ({ navigation }) => {
         setMeals(MOCK_MEALS);
       })
       .finally(() => setLoadingMeals(false));
+    });
   }, []);
 
   const handleFoodPress = async (food, meal) => { 

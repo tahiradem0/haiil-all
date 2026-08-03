@@ -80,6 +80,83 @@ let MembersService = MembersService_1 = class MembersService {
         }
         return { synced: count };
     }
+    async generateQrPass(contact) {
+        const appUser = await this.prisma.app_users.findFirst({
+            where: {
+                OR: [
+                    { phone: contact },
+                    { email: contact }
+                ]
+            }
+        });
+        if (!appUser) {
+            throw new common_1.NotFoundException('User not found');
+        }
+        const member = await this.prisma.gymMember.findFirst({
+            where: { appUserId: appUser.user_id }
+        });
+        if (!member) {
+            throw new common_1.NotFoundException('Active gym membership not found');
+        }
+        const crypto = require('crypto');
+        const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+        const payload = {
+            userId: appUser.user_id,
+            gymId: member.gymId,
+            expiresAt,
+        };
+        const data = Buffer.from(JSON.stringify(payload)).toString('base64');
+        const signature = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026').update(data).digest('hex');
+        const token = `${data}.${signature}`;
+        return {
+            success: true,
+            token,
+            expiresAt,
+            gymName: "GYM",
+        };
+    }
+    async scanQrPass(qrToken, gymId) {
+        const crypto = require('crypto');
+        try {
+            const parts = qrToken.split('.');
+            if (parts.length !== 2)
+                throw new common_1.BadRequestException('Invalid token format');
+            const data = parts[0];
+            const signature = parts[1];
+            const expectedSignature = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026').update(data).digest('hex');
+            if (signature !== expectedSignature) {
+                throw new common_1.BadRequestException('Invalid or forged token');
+            }
+            const payload = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+            if (Date.now() > payload.expiresAt) {
+                throw new common_1.BadRequestException('Token has expired');
+            }
+            if (payload.gymId !== gymId) {
+                throw new common_1.BadRequestException('Token is not valid for this gym');
+            }
+            const member = await this.prisma.gymMember.findFirst({
+                where: { appUserId: payload.userId, gymId: payload.gymId },
+            });
+            if (!member) {
+                throw new common_1.NotFoundException('Membership not found');
+            }
+            await this.prisma.gymAttendanceLog.create({
+                data: {
+                    memberId: member.id,
+                    gymId: payload.gymId,
+                    status: 'Success',
+                    method: 'QR Scan',
+                }
+            });
+            return { success: true, message: 'Checked in successfully', memberName: member.name };
+        }
+        catch (e) {
+            if (e instanceof common_1.BadRequestException || e instanceof common_1.NotFoundException) {
+                throw e;
+            }
+            throw new common_1.BadRequestException('Failed to process QR token');
+        }
+    }
     async addMember(gymId, name, phone, email, plan, duration) {
         let gym = await this.prisma.gymAdmin.findUnique({ where: { id: gymId } });
         if (!gym) {
@@ -208,7 +285,15 @@ let MembersService = MembersService_1 = class MembersService {
                 status: 'active'
             }
         });
-        return { message: 'Code verified successfully', memberId: member.id };
+        const isPending = await bcrypt.compare('pending_pin', appUser.password_hash);
+        const hasPin = !isPending;
+        const hasProfile = true;
+        return {
+            message: 'Code verified successfully',
+            memberId: member.id,
+            hasPin,
+            hasProfile
+        };
     }
     async setPin(contact, pin) {
         const member = await this.prisma.gymMember.findFirst({
@@ -437,26 +522,34 @@ let MembersService = MembersService_1 = class MembersService {
         return { message: 'Plan updated and bill generated successfully' };
     }
     async getPendingBillsByPhone(contact) {
-        const members = await this.prisma.gymMember.findMany({
-            where: { OR: [{ phone: contact }, { email: contact }] },
-            include: {
-                bills: {
-                    orderBy: { createdAt: 'desc' }
+        try {
+            if (!contact)
+                return [];
+            const members = await this.prisma.gymMember.findMany({
+                where: { OR: [{ phone: contact }, { email: contact }] },
+                include: {
+                    bills: {
+                        orderBy: { createdAt: 'desc' }
+                    }
                 }
-            }
-        });
-        const bills = members.flatMap(m => m.bills.map(b => ({
-            id: b.id,
-            gymName: b.gymName,
-            amount: b.amount,
-            plan: b.plan,
-            duration: b.duration,
-            status: b.status,
-            paidAt: b.paidAt,
-            dueDate: b.dueDate,
-            createdAt: b.createdAt
-        })));
-        return bills;
+            });
+            const bills = members.flatMap(m => m.bills.map(b => ({
+                id: b.id,
+                gymName: b.gymName,
+                amount: b.amount,
+                plan: b.plan,
+                duration: b.duration,
+                status: b.status,
+                paidAt: b.paidAt,
+                dueDate: b.dueDate,
+                createdAt: b.createdAt
+            })));
+            return bills;
+        }
+        catch (e) {
+            console.error("Error fetching bills:", e);
+            return [];
+        }
     }
     async payBill(billId, appUserId) {
         const bill = await this.prisma.memberBill.findUnique({
@@ -896,84 +989,92 @@ let MembersService = MembersService_1 = class MembersService {
         return { message: 'Profile saved successfully', profile: savedProfile };
     }
     async getMobileUserProfile(contact) {
-        const appUser = await this.prisma.app_users.findFirst({
-            where: { OR: [{ phone: contact }, { email: contact }] },
-            include: {
-                user_profiles: true,
-            }
-        });
-        if (!appUser) {
-            throw new common_1.NotFoundException('User not found in app users');
-        }
-        const member = await this.prisma.gymMember.findFirst({
-            where: { OR: [{ phone: contact }, { email: contact }] },
-            include: { gym: true },
-            orderBy: { joinDate: 'desc' }
-        });
-        const profile = appUser.user_profiles || {
-            streak: 0,
-            total_workouts: 0,
-            weight_kg: 0,
-            height_cm: 0,
-            waist_cm: 0,
-            neck_cm: 0,
-            hip_cm: 0,
-            goal: '',
-            age: 0,
-            date_of_birth: null,
-        };
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-        const logs = await this.prisma.attendance_logs.count({
-            where: {
-                user_id: appUser.user_id,
-                attended_date: { gte: thirtyDaysAgo }
-            }
-        });
-        const attendancePercentage = Math.round((logs / 30) * 100);
-        let capacity = 0;
-        let maxCapacity = 0;
-        if (member?.gymId) {
-            capacity = await this.prisma.gymMember.count({
-                where: { gymId: member.gymId, isCheckedIn: true }
+        try {
+            if (!contact)
+                return { error: "No contact provided" };
+            const appUser = await this.prisma.app_users.findFirst({
+                where: { OR: [{ phone: contact }, { email: contact }] },
+                include: {
+                    user_profiles: true,
+                }
             });
-            maxCapacity = member.gym?.maxCapacity || 100;
-        }
-        return {
-            id: appUser.user_id,
-            name: member?.name || appUser.name,
-            email: appUser.email,
-            phone: appUser.phone,
-            stats: {
-                streak: profile.streak || 0,
-                totalWorkouts: profile.total_workouts || 0,
-                attendance: attendancePercentage > 100 ? 100 : attendancePercentage,
-                weight: profile.weight_kg,
-                height: profile.height_cm,
-                waist: profile.waist_cm,
-                chest: profile.chest_cm,
-                bodyFat: profile.body_fat_percentage,
-                goal: profile.goal,
-            },
-            schedule: {
-                customSplit: profile.custom_split,
-                trainingDays: profile.training_days,
-            },
-            personal: {
-                age: profile.age,
-                dateOfBirth: profile.date_of_birth,
-                avatarColor: profile.avatar_color,
-            },
-            gym: {
-                name: member?.gym?.gymName || profile.gym_name || 'Not Enrolled',
-                membershipType: member?.plan || 'N/A',
-                memberSince: member?.joinDate ? member.joinDate.toISOString().split('T')[0] : 'N/A',
-                monthlyFee: 0,
-                nextPaymentDate: 'N/A',
-                capacity,
-                maxCapacity
+            if (!appUser) {
+                return { success: false, message: 'User not found' };
             }
-        };
+            const member = await this.prisma.gymMember.findFirst({
+                where: { OR: [{ phone: contact }, { email: contact }] },
+                include: { gym: true },
+                orderBy: { joinDate: 'desc' }
+            });
+            const profile = appUser.user_profiles || {
+                streak: 0,
+                total_workouts: 0,
+                weight_kg: 0,
+                height_cm: 0,
+                waist_cm: 0,
+                neck_cm: 0,
+                hip_cm: 0,
+                goal: '',
+                age: 0,
+                date_of_birth: null,
+            };
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+            const logs = await this.prisma.attendance_logs.count({
+                where: {
+                    user_id: appUser.user_id,
+                    attended_date: { gte: thirtyDaysAgo }
+                }
+            });
+            const attendancePercentage = Math.round((logs / 30) * 100);
+            let capacity = 0;
+            let maxCapacity = 0;
+            if (member?.gymId) {
+                capacity = await this.prisma.gymMember.count({
+                    where: { gymId: member.gymId, isCheckedIn: true }
+                });
+                maxCapacity = member.gym?.maxCapacity || 100;
+            }
+            return {
+                id: appUser.user_id,
+                name: member?.name || appUser.name,
+                email: appUser.email,
+                phone: appUser.phone,
+                stats: {
+                    streak: profile.streak || 0,
+                    totalWorkouts: profile.total_workouts || 0,
+                    attendance: attendancePercentage > 100 ? 100 : attendancePercentage,
+                    weight: profile.weight_kg,
+                    height: profile.height_cm,
+                    waist: profile.waist_cm,
+                    chest: profile.chest_cm,
+                    bodyFat: profile.body_fat_percentage,
+                    goal: profile.goal,
+                },
+                schedule: {
+                    customSplit: profile.custom_split,
+                    trainingDays: profile.training_days,
+                },
+                personal: {
+                    age: profile.age,
+                    dateOfBirth: profile.date_of_birth,
+                    avatarColor: profile.avatar_color,
+                },
+                gym: {
+                    name: member?.gym?.gymName || profile.gym_name || 'Not Enrolled',
+                    membershipType: member?.plan || 'N/A',
+                    memberSince: member?.joinDate ? member.joinDate.toISOString().split('T')[0] : 'N/A',
+                    monthlyFee: 0,
+                    nextPaymentDate: 'N/A',
+                    capacity,
+                    maxCapacity
+                }
+            };
+        }
+        catch (e) {
+            console.error("Error fetching mobile profile:", e);
+            return { success: false, message: 'Server error' };
+        }
     }
     async updateMobileUserProfile(contact, data) {
         const appUser = await this.prisma.app_users.findFirst({
@@ -1521,83 +1622,85 @@ let MembersService = MembersService_1 = class MembersService {
                 orConditions.push({ phone: member.phone });
             if (member.email)
                 orConditions.push({ email: member.email });
-            const appUser = await this.prisma.app_users.findFirst({
-                where: { OR: orConditions },
-                include: { user_profiles: true }
-            });
-            if (appUser) {
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-                const existing = await this.prisma.attendance_logs.findFirst({
-                    where: { user_id: appUser.user_id, attended_date: today }
+            if (orConditions.length > 0) {
+                const appUser = await this.prisma.app_users.findFirst({
+                    where: { OR: orConditions },
+                    include: { user_profiles: true }
                 });
-                if (!existing) {
-                    await this.prisma.attendance_logs.create({
-                        data: { user_id: appUser.user_id, attended_date: today, status: 'attended' }
+                if (appUser) {
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const existing = await this.prisma.attendance_logs.findFirst({
+                        where: { user_id: appUser.user_id, attended_date: today }
                     });
-                    let currentStreak = appUser.user_profiles?.streak || 0;
-                    let missedCount = appUser.user_profiles?.missed_days_this_month || 0;
-                    const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
-                    let lastMissMonth = appUser.user_profiles?.last_miss_month;
-                    if (lastMissMonth !== currentMonthStr) {
-                        missedCount = 0;
-                        lastMissMonth = currentMonthStr;
-                    }
-                    const lastAttendance = await this.prisma.attendance_logs.findFirst({
-                        where: { user_id: appUser.user_id, attended_date: { lt: today } },
-                        orderBy: { attended_date: 'desc' }
-                    });
-                    if (lastAttendance) {
-                        const msInDay = 24 * 60 * 60 * 1000;
-                        const diffDays = Math.round((today.getTime() - lastAttendance.attended_date.getTime()) / msInDay);
-                        const daysMissed = diffDays - 1;
-                        if (daysMissed > 0) {
-                            missedCount += daysMissed;
-                            if (missedCount > 2) {
-                                currentStreak = 0;
-                                missedCount = 0;
+                    if (!existing) {
+                        await this.prisma.attendance_logs.create({
+                            data: { user_id: appUser.user_id, attended_date: today, status: 'attended' }
+                        });
+                        let currentStreak = appUser.user_profiles?.streak || 0;
+                        let missedCount = appUser.user_profiles?.missed_days_this_month || 0;
+                        const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
+                        let lastMissMonth = appUser.user_profiles?.last_miss_month;
+                        if (lastMissMonth !== currentMonthStr) {
+                            missedCount = 0;
+                            lastMissMonth = currentMonthStr;
+                        }
+                        const lastAttendance = await this.prisma.attendance_logs.findFirst({
+                            where: { user_id: appUser.user_id, attended_date: { lt: today } },
+                            orderBy: { attended_date: 'desc' }
+                        });
+                        if (lastAttendance) {
+                            const msInDay = 24 * 60 * 60 * 1000;
+                            const diffDays = Math.round((today.getTime() - lastAttendance.attended_date.getTime()) / msInDay);
+                            const daysMissed = diffDays - 1;
+                            if (daysMissed > 0) {
+                                missedCount += daysMissed;
+                                if (missedCount > 2) {
+                                    currentStreak = 0;
+                                    missedCount = 0;
+                                }
                             }
                         }
-                    }
-                    const currentTotal = appUser.user_profiles?.total_workouts || 0;
-                    const newStreak = currentStreak + 1;
-                    await this.prisma.user_profiles.upsert({
-                        where: { user_id: appUser.user_id },
-                        update: {
-                            streak: newStreak,
-                            total_workouts: currentTotal + 1,
-                            missed_days_this_month: missedCount,
-                            last_miss_month: lastMissMonth
-                        },
-                        create: {
-                            user_id: appUser.user_id,
-                            streak: newStreak,
-                            total_workouts: currentTotal + 1,
-                            missed_days_this_month: missedCount,
-                            last_miss_month: lastMissMonth
-                        }
-                    });
-                    const activeRules = await this.prisma.gamificationRule.findMany({
-                        where: { status: 'Active', targetDays: newStreak }
-                    });
-                    for (const rule of activeRules) {
-                        const today = new Date();
-                        today.setHours(0, 0, 0, 0);
-                        const existingLog = await this.prisma.rewardLog.findFirst({
-                            where: {
-                                userId: appUser.user_id,
-                                ruleId: rule.id,
-                                issuedAt: { gte: today }
+                        const currentTotal = appUser.user_profiles?.total_workouts || 0;
+                        const newStreak = currentStreak + 1;
+                        await this.prisma.user_profiles.upsert({
+                            where: { user_id: appUser.user_id },
+                            update: {
+                                streak: newStreak,
+                                total_workouts: currentTotal + 1,
+                                missed_days_this_month: missedCount,
+                                last_miss_month: lastMissMonth
+                            },
+                            create: {
+                                user_id: appUser.user_id,
+                                streak: newStreak,
+                                total_workouts: currentTotal + 1,
+                                missed_days_this_month: missedCount,
+                                last_miss_month: lastMissMonth
                             }
                         });
-                        if (!existingLog) {
-                            await this.prisma.rewardLog.create({
-                                data: {
+                        const activeRules = await this.prisma.gamificationRule.findMany({
+                            where: { status: 'Active', targetDays: newStreak }
+                        });
+                        for (const rule of activeRules) {
+                            const today = new Date();
+                            today.setHours(0, 0, 0, 0);
+                            const existingLog = await this.prisma.rewardLog.findFirst({
+                                where: {
                                     userId: appUser.user_id,
-                                    gymId: member.gymId,
-                                    ruleId: rule.id
+                                    ruleId: rule.id,
+                                    issuedAt: { gte: today }
                                 }
                             });
+                            if (!existingLog) {
+                                await this.prisma.rewardLog.create({
+                                    data: {
+                                        userId: appUser.user_id,
+                                        gymId: member.gymId,
+                                        ruleId: rule.id
+                                    }
+                                });
+                            }
                         }
                     }
                 }
