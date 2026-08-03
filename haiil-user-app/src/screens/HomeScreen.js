@@ -6,7 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { HaiilButton, HaiilCard, SectionHeader, Tag } from '../components/UIComponents';
-import { MOCK_USER, MOCK_GYM_RADAR, MOCK_MEALS } from '../data/mockData';
+import { EMPTY_USER, MOCK_GYM_RADAR, MOCK_MEALS } from '../data/mockData';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useGlobalContext } from '../context/GlobalContext';
 import { useTranslation } from 'react-i18next';
@@ -446,7 +446,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
   const st = getStyles(colors);
   const { t } = useTranslation();
   const [qrVisible, setQrVisible] = useState(false);
-  const [user, setUser] = useState(MOCK_USER);
+  const [user, setUser] = useState(EMPTY_USER);
   const [refreshing, setRefreshing] = useState(false);
   
   const onStartWorkout = () => navigation.navigate('Workout');

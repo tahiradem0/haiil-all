@@ -15,7 +15,7 @@ import { useGlobalContext } from '../context/GlobalContext';
 import { useNavigation } from '@react-navigation/native';
 import { HaiilButton, HaiilCard, SectionHeader, Divider, SmoothCollapsible } from '../components/UIComponents';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
-import { MOCK_USER } from '../data/mockData';
+import { EMPTY_USER } from '../data/mockData';
 import { useNotification } from '../components/NotificationProvider';
 import { useTranslation } from 'react-i18next';
 
@@ -510,7 +510,7 @@ export const ProfileScreen = ({ onLogout }) => {
   const st = getStyles(colors);
   const navigation = useNavigation();
   const { showNotification } = useNotification();
-  const [user, setUser] = useState(MOCK_USER);
+  const [user, setUser] = useState(EMPTY_USER);
   const [editVisible, setEditVisible] = useState(false);
   const [payInvoice, setPayInvoice] = useState(null);
   const [payVisible, setPayVisible] = useState(false);

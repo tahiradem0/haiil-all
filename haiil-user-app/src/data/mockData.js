@@ -22,6 +22,32 @@ export const MOCK_USER = {
   },
 };
 
+export const EMPTY_USER = {
+  id: '',
+  name: 'Loading...',
+  email: '',
+  phone: '',
+  gym: {
+    name: 'Loading...',
+    memberSince: '',
+    membershipType: '',
+    nextPaymentDate: '',
+    monthlyFee: 0,
+  },
+  stats: {
+    streak: 0,
+    totalWorkouts: 0,
+    attendance: 0,
+    level: '',
+    weight: 0,
+    height: 0,
+    sex: '',
+    goal: '',
+  },
+  schedule: { customSplit: {} },
+  personal: { age: 0, dateOfBirth: null, avatarColor: '#cccccc' }
+};
+
 export const MOCK_GYM_RADAR = {
   capacity: 23,
   maxCapacity: 120,
