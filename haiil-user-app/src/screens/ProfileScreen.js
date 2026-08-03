@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
-  Animated, Modal, TextInput, LayoutAnimation, Platform, UIManager, AppState
+  Animated, Modal, TextInput, LayoutAnimation, Platform, UIManager, AppState, RefreshControl
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -531,6 +531,7 @@ export const ProfileScreen = ({ onLogout }) => {
   const [bioExpanded, setBioExpanded] = useState(false);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [realBills, setRealBills] = useState([]);
+  const [refreshing, setRefreshing] = useState(false);
 
   const opacity = useRef(new Animated.Value(0)).current;
   const slideY = useRef(new Animated.Value(24)).current;
@@ -575,6 +576,12 @@ export const ProfileScreen = ({ onLogout }) => {
     } catch (err) {
       console.log('Failed to fetch real profile', err);
     }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchProfile();
+    setRefreshing(false);
   };
 
   const handleBirthdayDismiss = async () => {
@@ -824,6 +831,7 @@ export const ProfileScreen = ({ onLogout }) => {
             <BiometricsModal visible={editVisible} user={user} onClose={() => setEditVisible(false)} onSave={handleBiometricsSave} />
             
             <Animated.ScrollView style={[st.screen, { opacity }]}
+              refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
               contentContainerStyle={st.scroll} showsVerticalScrollIndicator={false}>
 
               {/* Header */}

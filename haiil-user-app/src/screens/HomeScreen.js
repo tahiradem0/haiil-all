@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
-  Animated, Modal, Dimensions, Linking, Image
+  Animated, Modal, Dimensions, Linking, Image, RefreshControl
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
@@ -447,6 +447,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
   const { t } = useTranslation();
   const [qrVisible, setQrVisible] = useState(false);
   const [user, setUser] = useState(MOCK_USER);
+  const [refreshing, setRefreshing] = useState(false);
   
   const onStartWorkout = () => navigation.navigate('Workout');
   const onViewNutrition = () => navigation.navigate('Nutrition');
@@ -454,28 +455,35 @@ export const HomeScreen = ({ navigation, onLogout }) => {
   const opacity = useRef(new Animated.Value(0)).current;
   const slideY = useRef(new Animated.Value(24)).current;
 
+  const fetchUser = async () => {
+    try {
+      let currentContact = userContact;
+      if (!currentContact) {
+        currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
+      }
+      if (!currentContact) return;
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data);
+      }
+    } catch (err) {
+      console.log('Failed to fetch user data on home', err);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchUser();
+    setRefreshing(false);
+  };
+
   useEffect(() => {
     Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }),
     ]).start();
     
-    const fetchUser = async () => {
-      try {
-        let currentContact = userContact;
-        if (!currentContact) {
-          currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
-        }
-        if (!currentContact) return;
-        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
-        if (res.ok) {
-          const data = await res.json();
-          setUser(data);
-        }
-      } catch (err) {
-        console.log('Failed to fetch user data on home', err);
-      }
-    };
     fetchUser();
   }, [userContact]);
 
@@ -487,8 +495,9 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         <>
           <QRModal visible={qrVisible} onClose={() => setQrVisible(false)} user={user} />
           <Animated.ScrollView
-        style={{ flex: 1, backgroundColor: colors.bgSecondary }}
-        contentContainerStyle={st.scroll}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+            style={{ flex: 1, backgroundColor: colors.bgSecondary }}
+            contentContainerStyle={st.scroll}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
