@@ -230,6 +230,7 @@ export declare class MembersService {
             gym_name: string | null;
             avatar_color: string | null;
             equipment_access: string[];
+            hydration_factors: string[];
             exercise_profiled: boolean | null;
             nutrition_profiled: boolean | null;
             streak: number | null;

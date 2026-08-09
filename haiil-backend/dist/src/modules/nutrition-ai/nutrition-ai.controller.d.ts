@@ -33,7 +33,6 @@ export declare class NutritionAIController {
         } & {
             id: string;
             createdAt: Date;
-            recipes: import("@prisma/client/runtime/client").JsonValue | null;
             userId: string;
             date: Date;
             totalCalories: number;
