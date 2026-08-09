@@ -427,6 +427,7 @@ const ExerciseModal = ({ exercise, visible, onClose }) => {
 // ── Alt Exercise Button ──────────────────────────────────────────────────
 const AltExerciseButton = ({ onPress }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const spinAnim = useRef(new Animated.Value(0)).current;
