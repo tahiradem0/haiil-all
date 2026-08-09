@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
+import { PrismaService } from '../../prisma.service';
 import { LlmCoachService } from './llm-coach.service';
 import { ExerciseDbService } from './exercise-db.service';
 
