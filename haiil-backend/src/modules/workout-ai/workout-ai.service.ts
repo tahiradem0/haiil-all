@@ -45,7 +45,7 @@ export class WorkoutAiService {
    */
   private async getWorkoutHistory(userId: string, limit = 5): Promise<any[]> {
     try {
-      const history = await (this.prisma as any).workoutPlan.findMany({
+      const history = await this.prisma.workoutPlan.findMany({
         where: { user_id: userId },
         orderBy: { date: 'desc' },
         take: limit,
@@ -128,7 +128,7 @@ export class WorkoutAiService {
     );
 
     // 8. Save to Database
-    const savedWorkout = await (this.prisma as any).workoutPlan.create({
+    const savedWorkout = await this.prisma.workoutPlan.create({
       data: {
         user_id: appUser.user_id,
         name: generatedData.name,
@@ -180,7 +180,7 @@ export class WorkoutAiService {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
-    const workout = await (this.prisma as any).workoutPlan.findFirst({
+    const workout = await this.prisma.workoutPlan.findFirst({
       where: {
         user_id: appUser.user_id,
         date: { gte: todayStart },
