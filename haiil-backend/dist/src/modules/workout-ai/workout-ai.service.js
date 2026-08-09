@@ -42,7 +42,7 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
     }
     async getWorkoutHistory(userId, limit = 5) {
         try {
-            const history = await this.prisma.WorkoutPlan.findMany({
+            const history = await this.prisma.workoutPlan.findMany({
                 where: { user_id: userId },
                 orderBy: { date: 'desc' },
                 take: limit,
@@ -100,7 +100,7 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
             }));
             return { ...ex, gifUrl, alternatives };
         }));
-        const savedWorkout = await this.prisma.WorkoutPlan.create({
+        const savedWorkout = await this.prisma.workoutPlan.create({
             data: {
                 user_id: appUser.user_id,
                 name: generatedData.name,
@@ -146,7 +146,7 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
             throw new common_1.NotFoundException('User not found');
         const todayStart = new Date();
         todayStart.setHours(0, 0, 0, 0);
-        const workout = await this.prisma.WorkoutPlan.findFirst({
+        const workout = await this.prisma.workoutPlan.findFirst({
             where: {
                 user_id: appUser.user_id,
                 date: { gte: todayStart },
