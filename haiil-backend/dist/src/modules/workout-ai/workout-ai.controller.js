@@ -1,0 +1,49 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.WorkoutAiController = void 0;
+const common_1 = require("@nestjs/common");
+const workout_ai_service_1 = require("./workout-ai.service");
+let WorkoutAiController = class WorkoutAiController {
+    workoutAiService;
+    constructor(workoutAiService) {
+        this.workoutAiService = workoutAiService;
+    }
+    async generateWorkout(contact) {
+        return this.workoutAiService.generateWorkout(contact);
+    }
+    async getTodayWorkout(contact) {
+        return this.workoutAiService.getTodayWorkout(contact);
+    }
+};
+exports.WorkoutAiController = WorkoutAiController;
+__decorate([
+    (0, common_1.Post)('generate'),
+    __param(0, (0, common_1.Query)('contact')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], WorkoutAiController.prototype, "generateWorkout", null);
+__decorate([
+    (0, common_1.Get)('today'),
+    __param(0, (0, common_1.Query)('contact')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], WorkoutAiController.prototype, "getTodayWorkout", null);
+exports.WorkoutAiController = WorkoutAiController = __decorate([
+    (0, common_1.Controller)('workout-ai'),
+    __metadata("design:paramtypes", [workout_ai_service_1.WorkoutAiService])
+], WorkoutAiController);
+//# sourceMappingURL=workout-ai.controller.js.map

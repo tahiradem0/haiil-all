@@ -24,6 +24,7 @@ const marketplace_module_1 = require("./modules/marketplace/marketplace.module")
 const ai_core_module_1 = require("./modules/ai-core/ai-core.module");
 const throttler_2 = require("@nestjs/throttler");
 const nutrition_ai_module_1 = require("./modules/nutrition-ai/nutrition-ai.module");
+const workout_ai_module_1 = require("./modules/workout-ai/workout-ai.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -34,7 +35,7 @@ exports.AppModule = AppModule = __decorate([
                     ttl: 60000,
                     limit: 100,
                 }]),
-            users_module_1.UsersModule, gyms_module_1.GymsModule, workouts_module_1.WorkoutsModule, nutrition_module_1.NutritionModule, auth_module_1.AuthModule, admin_module_1.AdminModule, members_module_1.MembersModule, schedule_1.ScheduleModule.forRoot(), marketplace_module_1.MarketplaceModule, ai_core_module_1.AiCoreModule, nutrition_ai_module_1.NutritionAIModule
+            users_module_1.UsersModule, gyms_module_1.GymsModule, workouts_module_1.WorkoutsModule, nutrition_module_1.NutritionModule, auth_module_1.AuthModule, admin_module_1.AdminModule, members_module_1.MembersModule, schedule_1.ScheduleModule.forRoot(), marketplace_module_1.MarketplaceModule, ai_core_module_1.AiCoreModule, nutrition_ai_module_1.NutritionAIModule, workout_ai_module_1.WorkoutAiModule
         ],
         controllers: [app_controller_1.AppController],
         providers: [

@@ -593,13 +593,72 @@ const WorkoutOverview = ({ workout, onStart }) => {
 
 // ── WORKOUT SCREEN ───────────────────────────────────────────────────────
 export const WorkoutScreen = () => {
-  const { colors } = useGlobalContext();
+  const { colors, userContact } = useGlobalContext();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
-  const [workout, setWorkout] = useState(MOCK_WORKOUTS[0]);
+  const [workout, setWorkout] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState('overview'); // overview | player | complete
   const [exIdx, setExIdx] = useState(0);
   const [setNum, setSetNum] = useState(1);
+
+  const fetchWorkout = async () => {
+    try {
+      if (!userContact) return;
+      setLoading(true);
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/workout-ai/today?contact=${userContact}`);
+      if (res.ok) {
+        const data = await res.json();
+        setWorkout(data);
+      } else {
+        setWorkout(null);
+      }
+    } catch (err) {
+      console.warn('Failed to load workout', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchWorkout();
+  }, [userContact]);
+
+  const generateAIWorkout = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/workout-ai/generate?contact=${userContact}`, { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        setWorkout(data);
+        showNotification('Coach AI', 'Workout generated successfully!', 'success');
+      }
+    } catch (err) {
+      console.warn('Failed to generate AI workout', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={{ marginTop: 16, color: colors.textSecondary, fontWeight: '600' }}>Coach AI is building your workout...</Text>
+      </View>
+    );
+  }
+
+  if (!workout) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, padding: 24 }}>
+        <Text style={{ fontSize: 48, marginBottom: 16 }}>🤖</Text>
+        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text, marginBottom: 8 }}>No Workout Today</Text>
+        <Text style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: 32 }}>Have Coach AI build a personalized, scientifically sound workout for you based on your profile.</Text>
+        <HaiilButton title="Generate AI Workout" onPress={generateAIWorkout} />
+      </View>
+    );
+  }
 
 
   const ex = workout.exercises[exIdx];

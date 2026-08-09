@@ -30,6 +30,7 @@ model app_users {
   rewardLogs           RewardLog[]
   mealPlans            MealPlan[]
   hydrationLogs        hydration_logs[]
+  workoutPlans         WorkoutPlan[]
 }
 
 model attendance_logs {
@@ -762,4 +763,48 @@ model hydration_logs {
   logged_at DateTime? @default(now()) @db.Timestamptz(6)
 
   app_users app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+}
+
+model WorkoutPlan {
+  id            String   @id @default(uuid()) @db.Uuid
+  user_id       String   @db.Uuid
+  name          String   @db.VarChar(200)
+  duration      Int
+  exerciseCount Int
+  calories      Int
+  difficulty    String   @db.VarChar(50)
+  muscleGroups  String[]
+  date          DateTime @default(now()) @db.Timestamptz(6)
+
+  app_users app_users         @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  exercises WorkoutExercise[]
+}
+
+model WorkoutExercise {
+  id            String      @id @default(uuid()) @db.Uuid
+  workoutPlanId String      @db.Uuid
+  workoutPlan   WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
+
+  name        String @db.VarChar(200)
+  sets        Int
+  reps        String @db.VarChar(50)
+  weight      String @db.VarChar(50)
+  restSeconds Int
+  muscleGroup String @db.VarChar(100)
+  description String @db.Text
+  equipment   String @db.VarChar(100)
+  emoji       String @db.VarChar(10)
+  gifUrl      String @db.VarChar(500)
+
+  alternatives WorkoutAlternative[]
+}
+
+model WorkoutAlternative {
+  id                String          @id @default(uuid()) @db.Uuid
+  workoutExerciseId String          @db.Uuid
+  workoutExercise   WorkoutExercise @relation(fields: [workoutExerciseId], references: [id], onDelete: Cascade)
+
+  name      String @db.VarChar(200)
+  equipment String @db.VarChar(100)
+  gifUrl    String @db.VarChar(500)
 }
