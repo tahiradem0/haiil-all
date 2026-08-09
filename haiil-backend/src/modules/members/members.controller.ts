@@ -244,6 +244,14 @@ export class MembersController {
     return this.membersService.updateHydrationFactors(contact, hydration_factors);
   }
 
+  @Post('hydration/log/:contact')
+  async logHydration(
+    @Param('contact') contact: string,
+    @Body('amount_ml') amount_ml: number
+  ) {
+    return this.membersService.logHydration(contact, amount_ml);
+  }
+
   @Put('schedule/:contact')
   async updateWeeklySchedule(
     @Param('contact') contact: string,

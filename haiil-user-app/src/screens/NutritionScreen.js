@@ -409,6 +409,8 @@ const HydrationTracker = () => {
       if (f.hot) baseMl += 500;
       if (f.active) baseMl += 500;
       
+      const currentMl = data.stats?.todayHydrationMl || 0;
+      setGlasses(Math.floor(currentMl / 250));
       setTarget(Math.ceil(baseMl / 250));
       setLoading(false);
     } catch (err) {
@@ -446,9 +448,20 @@ const HydrationTracker = () => {
   const spin2 = waveAnim2.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] });
   const waveTranslateY = fillAnim.interpolate({ inputRange: [0, 1], outputRange: [220, 0] });
 
-  const add = () => {
+  const add = async () => {
     if (glasses >= target) return;
-    setGlasses(g => g + 1);
+    setGlasses(g => g + 1); // Optimistic UI update
+
+    try {
+      await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/hydration/log/${userContact}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount_ml: 250 })
+      });
+    } catch (err) {
+      console.warn('Failed to log hydration', err);
+      setGlasses(g => g - 1); // Revert on failure
+    }
   };
 
   const fillH = fillAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });

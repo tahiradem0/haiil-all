@@ -281,6 +281,7 @@ export declare class MembersService {
             bodyFat: any;
             goal: string | null;
             hydrationFactors: any;
+            todayHydrationMl: any;
         };
         schedule: {
             customSplit: any;
@@ -337,6 +338,9 @@ export declare class MembersService {
     updateHydrationFactors(contact: string, factors: string[]): Promise<{
         message: string;
         hydration_factors: any;
+    }>;
+    logHydration(contact: string, amount_ml: number): Promise<{
+        message: string;
     }>;
     updateWeeklySchedule(contact: string, schedule: any): Promise<{
         message: string;

@@ -104,6 +104,9 @@ let MembersController = class MembersController {
     async updateHydrationFactors(contact, hydration_factors) {
         return this.membersService.updateHydrationFactors(contact, hydration_factors);
     }
+    async logHydration(contact, amount_ml) {
+        return this.membersService.logHydration(contact, amount_ml);
+    }
     async updateWeeklySchedule(contact, schedule) {
         return this.membersService.updateWeeklySchedule(contact, schedule);
     }
@@ -380,6 +383,14 @@ __decorate([
     __metadata("design:paramtypes", [String, Array]),
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "updateHydrationFactors", null);
+__decorate([
+    (0, common_1.Post)('hydration/log/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __param(1, (0, common_1.Body)('amount_ml')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Number]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "logHydration", null);
 __decorate([
     (0, common_1.Put)('schedule/:contact'),
     __param(0, (0, common_1.Param)('contact')),

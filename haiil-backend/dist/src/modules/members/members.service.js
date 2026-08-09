@@ -1035,6 +1035,15 @@ let MembersService = MembersService_1 = class MembersService {
                 });
                 maxCapacity = member.gym?.maxCapacity || 100;
             }
+            const todayStart = new Date();
+            todayStart.setHours(0, 0, 0, 0);
+            const hydrationLogsToday = await this.prisma.hydration_logs.findMany({
+                where: {
+                    user_id: appUser.user_id,
+                    logged_at: { gte: todayStart }
+                }
+            });
+            const todayHydrationMl = hydrationLogsToday.reduce((sum, log) => sum + log.amount_ml, 0);
             return {
                 id: appUser.user_id,
                 name: member?.name || appUser.name,
@@ -1051,6 +1060,7 @@ let MembersService = MembersService_1 = class MembersService {
                     bodyFat: profile.body_fat_percentage,
                     goal: profile.goal,
                     hydrationFactors: profile.hydration_factors || [],
+                    todayHydrationMl: todayHydrationMl,
                 },
                 schedule: {
                     customSplit: profile.custom_split,
@@ -1176,6 +1186,21 @@ let MembersService = MembersService_1 = class MembersService {
             message: 'Hydration factors updated successfully',
             hydration_factors: upsertedProfile.hydration_factors
         };
+    }
+    async logHydration(contact, amount_ml) {
+        const appUser = await this.prisma.app_users.findFirst({
+            where: { OR: [{ phone: contact }, { email: contact }] },
+        });
+        if (!appUser) {
+            throw new common_1.NotFoundException('User not found');
+        }
+        await this.prisma.hydration_logs.create({
+            data: {
+                user_id: appUser.user_id,
+                amount_ml: amount_ml
+            }
+        });
+        return { message: 'Hydration logged successfully' };
     }
     async updateWeeklySchedule(contact, schedule) {
         const appUser = await this.prisma.app_users.findFirst({
