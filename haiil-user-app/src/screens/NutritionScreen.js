@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
-  Animated, Modal, TextInput, Platform, Image, Linking
+  Animated, Modal, TextInput, Platform, Image, Linking, Switch, ActivityIndicator
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -356,11 +356,24 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
 
 // ── Hydration Tracker ─────────────────────────────────────────────────────
 const HydrationTracker = () => {
-  const { colors } = useGlobalContext();
+  const { colors, userContact } = useGlobalContext();
   const st = getStyles(colors);
-  const [glasses, setGlasses] = useState(3);
-  const target = 8;
-  const fillAnim = useRef(new Animated.Value(3 / 8)).current;
+  
+  const [glasses, setGlasses] = useState(0);
+  const [target, setTarget] = useState(8);
+  const [loading, setLoading] = useState(true);
+  const [settingsVisible, setSettingsVisible] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Factors
+  const [factors, setFactors] = useState({
+    creatine: false,
+    salt: false,
+    hot: false,
+    active: false
+  });
+
+  const fillAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const waveAnim1 = useRef(new Animated.Value(0)).current;
   const waveAnim2 = useRef(new Animated.Value(0)).current;
@@ -370,23 +383,72 @@ const HydrationTracker = () => {
     Animated.loop(Animated.timing(waveAnim2, { toValue: 1, duration: 4000, useNativeDriver: false })).start();
   }, []);
 
+  const fetchHydrationData = async () => {
+    try {
+      if (!userContact) return;
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${userContact}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      
+      const weight = data.stats?.weight || 70;
+      const hFactors = data.stats?.hydrationFactors || [];
+      
+      // Update local toggles
+      const f = {
+        creatine: hFactors.includes('creatine'),
+        salt: hFactors.includes('salt'),
+        hot: hFactors.includes('hot'),
+        active: hFactors.includes('active')
+      };
+      setFactors(f);
+
+      // Calculate Target ML
+      let baseMl = weight * 35;
+      if (f.creatine) baseMl += 750;
+      if (f.salt) baseMl += 500;
+      if (f.hot) baseMl += 500;
+      if (f.active) baseMl += 500;
+      
+      setTarget(Math.ceil(baseMl / 250));
+      setLoading(false);
+    } catch (err) {
+      console.warn('Failed to load hydration', err);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHydrationData();
+  }, [userContact]);
+
+  useEffect(() => {
+    Animated.spring(fillAnim, { toValue: target > 0 ? (glasses / target) : 0, tension: 60, friction: 10, useNativeDriver: false }).start();
+  }, [glasses, target]);
+
+  const saveFactors = async () => {
+    setSaving(true);
+    const selected = Object.keys(factors).filter(k => factors[k]);
+    try {
+      await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/hydration-factors/${userContact}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hydration_factors: selected })
+      });
+      await fetchHydrationData(); // Recalculate target
+    } catch (err) {
+      console.warn(err);
+    }
+    setSaving(false);
+    setSettingsVisible(false);
+  };
+
   const spin1 = waveAnim1.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const spin2 = waveAnim2.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] });
   const waveTranslateY = fillAnim.interpolate({ inputRange: [0, 1], outputRange: [220, 0] });
 
-  const handlePressIn = () => {
-    Animated.spring(scaleAnim, { toValue: 0.96, tension: 300, friction: 20, useNativeDriver: true }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(scaleAnim, { toValue: 1, tension: 300, friction: 20, useNativeDriver: true }).start();
-  };
-
   const add = () => {
     if (glasses >= target) return;
-    const next = glasses + 1;
-    setGlasses(next);
-    Animated.spring(fillAnim, { toValue: next / target, tension: 60, friction: 10, useNativeDriver: false }).start();
+    setGlasses(g => g + 1);
   };
 
   const fillH = fillAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
@@ -395,13 +457,17 @@ const HydrationTracker = () => {
     <Animated.View style={{ flex: 1, transform: [{ scale: scaleAnim }] }}>
       <Pressable 
         style={{ backgroundColor: colors.white, borderRadius: Radius.xxl, padding: Spacing.lg, flex: 1, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }} 
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
+        onPressIn={() => Animated.spring(scaleAnim, { toValue: 0.96, tension: 300, friction: 20, useNativeDriver: true }).start()}
+        onPressOut={() => Animated.spring(scaleAnim, { toValue: 1, tension: 300, friction: 20, useNativeDriver: true }).start()}
         onPress={add}
       >
-        <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1, marginBottom: Spacing.sm }}>Hydration</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm }}>
+          <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1 }}>Hydration</Text>
+          <Pressable onPress={() => setSettingsVisible(true)} hitSlop={15}>
+            <Feather name="settings" size={16} color={colors.textMuted} />
+          </Pressable>
+        </View>
         
-        {/* Background Water Wave Effect */}
         <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 200, backgroundColor: 'transparent', zIndex: -1 }}>
           <Animated.View style={{ 
             position: 'absolute', bottom: -120, left: -70, width: 300, height: 300, 
@@ -415,18 +481,54 @@ const HydrationTracker = () => {
           }} />
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: Spacing.sm }}>
-          <Text style={{ fontSize: 36, fontWeight: '900', color: colors.black, letterSpacing: -1 }}>{glasses}</Text>
-          <Text style={{ fontSize: Typography.sm, color: colors.textMuted, fontWeight: '700', marginLeft: 4 }}>/ {target}</Text>
-        </View>
-        
-        <View style={{ height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: Spacing.md }}>
-          <Animated.View style={{ width: fillH, height: '100%', backgroundColor: colors.info, borderRadius: 3 }} />
-        </View>
-        
-        <Text style={{ fontSize: Typography.xs, color: colors.textMuted, fontWeight: '600' }}>{glasses * 250}ml consumed</Text>
-        <Text style={{ fontSize: Typography.xs, color: colors.info, fontWeight: '700', marginTop: 4 }}>+ Tap to log</Text>
+        {loading ? (
+           <ActivityIndicator size="small" color={colors.info} style={{ marginVertical: 20 }} />
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: Spacing.sm }}>
+              <Text style={{ fontSize: 36, fontWeight: '900', color: colors.black, letterSpacing: -1 }}>{glasses}</Text>
+              <Text style={{ fontSize: Typography.sm, color: colors.textMuted, fontWeight: '700', marginLeft: 4 }}>/ {target}</Text>
+            </View>
+            <View style={{ height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: Spacing.md }}>
+              <Animated.View style={{ width: fillH, height: '100%', backgroundColor: colors.info, borderRadius: 3 }} />
+            </View>
+            <Text style={{ fontSize: Typography.xs, color: colors.textMuted, fontWeight: '600' }}>{glasses * 250}ml consumed</Text>
+            <Text style={{ fontSize: Typography.xs, color: colors.info, fontWeight: '700', marginTop: 4 }}>+ Tap to log</Text>
+          </>
+        )}
       </Pressable>
+
+      <Modal transparent visible={settingsVisible} animationType="fade">
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+          <View style={{ backgroundColor: colors.bg, width: '85%', borderRadius: Radius.xl, padding: Spacing.xl, ...Shadow.lg }}>
+            <Text style={{ fontSize: Typography.lg, fontWeight: 'bold', color: colors.textPrimary, marginBottom: Spacing.md }}>Hydration Factors</Text>
+            
+            {[
+              { key: 'creatine', label: 'Taking Creatine', sub: '+750ml' },
+              { key: 'salt', label: 'Salty Diet', sub: '+500ml' },
+              { key: 'hot', label: 'Hot Climate', sub: '+500ml' },
+              { key: 'active', label: 'High Activity / Sweat', sub: '+500ml' },
+            ].map(f => (
+              <View key={f.key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: Spacing.sm }}>
+                <View>
+                  <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{f.label}</Text>
+                  <Text style={{ color: colors.info, fontSize: Typography.xs }}>{f.sub}</Text>
+                </View>
+                <Switch 
+                  value={factors[f.key]} 
+                  onValueChange={(val) => setFactors({...factors, [f.key]: val})}
+                  trackColor={{ true: colors.info }}
+                />
+              </View>
+            ))}
+
+            <View style={{ flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.xl }}>
+              <HaiilButton title="Cancel" variant="outline" onPress={() => setSettingsVisible(false)} style={{ flex: 1 }} />
+              <HaiilButton title="Save" loading={saving} onPress={saveFactors} style={{ flex: 1 }} />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </Animated.View>
   );
 };

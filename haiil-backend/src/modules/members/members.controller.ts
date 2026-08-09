@@ -236,6 +236,14 @@ export class MembersController {
     return this.membersService.updateBiometrics(contact, data);
   }
 
+  @Put('hydration-factors/:contact')
+  async updateHydrationFactors(
+    @Param('contact') contact: string,
+    @Body('hydration_factors') hydration_factors: string[]
+  ) {
+    return this.membersService.updateHydrationFactors(contact, hydration_factors);
+  }
+
   @Put('schedule/:contact')
   async updateWeeklySchedule(
     @Param('contact') contact: string,

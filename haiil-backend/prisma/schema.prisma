@@ -478,6 +478,7 @@ model user_profiles {
   gym_name               String?   @db.VarChar(200)
   avatar_color           String?   @db.VarChar(10)
   equipment_access       String[]  @default([])
+  hydration_factors      String[]  @default([])
   exercise_profiled      Boolean?  @default(false)
   nutrition_profiled     Boolean?  @default(false)
   streak                 Int?      @default(0)

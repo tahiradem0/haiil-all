@@ -101,6 +101,9 @@ let MembersController = class MembersController {
     async updateBiometrics(contact, data) {
         return this.membersService.updateBiometrics(contact, data);
     }
+    async updateHydrationFactors(contact, hydration_factors) {
+        return this.membersService.updateHydrationFactors(contact, hydration_factors);
+    }
     async updateWeeklySchedule(contact, schedule) {
         return this.membersService.updateWeeklySchedule(contact, schedule);
     }
@@ -369,6 +372,14 @@ __decorate([
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "updateBiometrics", null);
+__decorate([
+    (0, common_1.Put)('hydration-factors/:contact'),
+    __param(0, (0, common_1.Param)('contact')),
+    __param(1, (0, common_1.Body)('hydration_factors')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Array]),
+    __metadata("design:returntype", Promise)
+], MembersController.prototype, "updateHydrationFactors", null);
 __decorate([
     (0, common_1.Put)('schedule/:contact'),
     __param(0, (0, common_1.Param)('contact')),

@@ -1183,6 +1183,7 @@ export class MembersService {
           chest: (profile as any).chest_cm,
           bodyFat: (profile as any).body_fat_percentage,
           goal: profile.goal,
+          hydrationFactors: (profile as any).hydration_factors || [],
         },
         schedule: {
           customSplit: (profile as any).custom_split,
@@ -1294,6 +1295,33 @@ export class MembersService {
         bodyFat: upsertedProfile.body_fat_percentage,
         goal: upsertedProfile.goal
       }
+    };
+  }
+
+  async updateHydrationFactors(contact: string, factors: string[]) {
+    const appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] },
+    });
+
+    if (!appUser) {
+      throw new NotFoundException('User not found');
+    }
+
+    const upsertedProfile = await this.prisma.user_profiles.upsert({
+      where: { user_id: appUser.user_id },
+      update: {
+        hydration_factors: factors,
+        updated_at: new Date()
+      },
+      create: {
+        user_id: appUser.user_id,
+        hydration_factors: factors,
+      }
+    });
+
+    return {
+      message: 'Hydration factors updated successfully',
+      hydration_factors: upsertedProfile.hydration_factors
     };
   }
 

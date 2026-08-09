@@ -134,15 +134,15 @@ export declare class MembersService {
         longitude: number | null;
     }>;
     getPlansByGym(gymId: string): Promise<{
+        name: string;
         id: string;
         gymId: string;
-        currency: string;
+        duration: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
         active: boolean;
+        currency: string;
         price: number;
-        duration: string;
         features: string[];
     }[]>;
     addPlan(gymId: string, data: {
@@ -152,15 +152,15 @@ export declare class MembersService {
         duration?: string;
         features?: string[];
     }): Promise<{
+        name: string;
         id: string;
         gymId: string;
-        currency: string;
+        duration: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
         active: boolean;
+        currency: string;
         price: number;
-        duration: string;
         features: string[];
     }>;
     updatePlan(planId: string, data: {
@@ -171,15 +171,15 @@ export declare class MembersService {
         features?: string[];
         active?: boolean;
     }): Promise<{
+        name: string;
         id: string;
         gymId: string;
-        currency: string;
+        duration: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
         active: boolean;
+        currency: string;
         price: number;
-        duration: string;
         features: string[];
     }>;
     deletePlan(planId: string): Promise<{
@@ -205,11 +205,6 @@ export declare class MembersService {
     saveOnboardingProfile(contact: string, profile: any): Promise<{
         message: string;
         profile: {
-            allergies: string[];
-            disliked_foods: string[];
-            restrictions: string[];
-            goal: string | null;
-            food_culture: string | null;
             user_id: string;
             age: number | null;
             date_of_birth: Date | null;
@@ -222,11 +217,16 @@ export declare class MembersService {
             body_fat_percentage: number | null;
             neck_cm: number | null;
             hip_cm: number | null;
+            goal: string | null;
             fitness_level: number | null;
             training_days: string | null;
             meals_per_day: string | null;
+            food_culture: string | null;
+            allergies: string[];
+            restrictions: string[];
             conditions: string[];
             injuries: string[];
+            disliked_foods: string[];
             gym_name: string | null;
             avatar_color: string | null;
             equipment_access: string[];
@@ -280,6 +280,7 @@ export declare class MembersService {
             chest: any;
             bodyFat: any;
             goal: string | null;
+            hydrationFactors: any;
         };
         schedule: {
             customSplit: any;
@@ -332,6 +333,10 @@ export declare class MembersService {
             bodyFat: number | null;
             goal: string | null;
         };
+    }>;
+    updateHydrationFactors(contact: string, factors: string[]): Promise<{
+        message: string;
+        hydration_factors: any;
     }>;
     updateWeeklySchedule(contact: string, schedule: any): Promise<{
         message: string;
