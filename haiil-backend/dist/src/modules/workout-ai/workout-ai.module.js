@@ -11,13 +11,14 @@ const common_1 = require("@nestjs/common");
 const workout_ai_controller_1 = require("./workout-ai.controller");
 const workout_ai_service_1 = require("./workout-ai.service");
 const llm_coach_service_1 = require("./llm-coach.service");
+const exercise_db_service_1 = require("./exercise-db.service");
 let WorkoutAiModule = class WorkoutAiModule {
 };
 exports.WorkoutAiModule = WorkoutAiModule;
 exports.WorkoutAiModule = WorkoutAiModule = __decorate([
     (0, common_1.Module)({
         controllers: [workout_ai_controller_1.WorkoutAiController],
-        providers: [workout_ai_service_1.WorkoutAiService, llm_coach_service_1.LlmCoachService],
+        providers: [workout_ai_service_1.WorkoutAiService, llm_coach_service_1.LlmCoachService, exercise_db_service_1.ExerciseDbService],
     })
 ], WorkoutAiModule);
 //# sourceMappingURL=workout-ai.module.js.map
