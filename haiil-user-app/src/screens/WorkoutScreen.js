@@ -138,6 +138,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
 // ── Exercise GIF Visual ─────────────────────────────────────────────────
 const ExerciseVisual = ({ exercise, active }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
   const bounce = useRef(new Animated.Value(0)).current;
