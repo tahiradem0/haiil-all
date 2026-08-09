@@ -29,6 +29,7 @@ model app_users {
   member_bills         MemberBill[]
   rewardLogs           RewardLog[]
   mealPlans            MealPlan[]
+  hydrationLogs        hydration_logs[]
 }
 
 model attendance_logs {
@@ -511,28 +512,28 @@ model workout_logs {
 }
 
 model GymAdmin {
-  id               String   @id @default(uuid())
-  gymName          String
-  email            String   @unique
-  phone            String
-  address          String
-  password         String
-  hasPaid          Boolean  @default(false)
-  maxCapacity      Int      @default(80)
-  openingTime      String   @default("06:00")
-  closingTime      String   @default("22:00")
-  subscriptionTier  String?   @default("Basic")
-  subscriptionPrice Float?    @default(0)
+  id                 String    @id @default(uuid())
+  gymName            String
+  email              String    @unique
+  phone              String
+  address            String
+  password           String
+  hasPaid            Boolean   @default(false)
+  maxCapacity        Int       @default(80)
+  openingTime        String    @default("06:00")
+  closingTime        String    @default("22:00")
+  subscriptionTier   String?   @default("Basic")
+  subscriptionPrice  Float?    @default(0)
   subscriptionPaidAt DateTime?
-  logoUrl          String?
-  gallery          String[] @default([])
-  additionalPhones String[] @default([])
-  additionalEmails String[] @default([])
-  latitude         Float?
-  longitude        Float?
-  haiilRating      Float?   @default(0)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  logoUrl            String?
+  gallery            String[]  @default([])
+  additionalPhones   String[]  @default([])
+  additionalEmails   String[]  @default([])
+  latitude           Float?
+  longitude          Float?
+  haiilRating        Float?    @default(0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   members           GymMember[]
   equipments        GymEquipment[]
@@ -755,10 +756,10 @@ model MealPlanItem {
 }
 
 model hydration_logs {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  user_id       String    @db.Uuid
-  amount_ml     Int
-  logged_at     DateTime? @default(now()) @db.Timestamptz(6)
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id   String    @db.Uuid
+  amount_ml Int
+  logged_at DateTime? @default(now()) @db.Timestamptz(6)
 
-  app_users     app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  app_users app_users @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 }
