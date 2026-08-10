@@ -51,7 +51,12 @@ let WorkoutAiController = class WorkoutAiController {
             });
             res.setHeader('Content-Type', 'image/gif');
             res.setHeader('Cache-Control', 'public, max-age=31536000');
-            response.body.pipe(res);
+            if (response.body) {
+                response.body.pipe(res);
+            }
+            else {
+                res.status(500).send('No body in response');
+            }
         }
         catch (e) {
             res.status(500).send('Failed to fetch image');

@@ -1,5 +1,5 @@
 import { Controller, Post, Get, Query, Res } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { WorkoutAiService } from './workout-ai.service';
 import fetch from 'node-fetch';
 
@@ -39,7 +39,11 @@ export class WorkoutAiController {
       
       res.setHeader('Content-Type', 'image/gif');
       res.setHeader('Cache-Control', 'public, max-age=31536000');
-      response.body.pipe(res);
+      if (response.body) {
+        response.body.pipe(res);
+      } else {
+        res.status(500).send('No body in response');
+      }
     } catch (e) {
       res.status(500).send('Failed to fetch image');
     }

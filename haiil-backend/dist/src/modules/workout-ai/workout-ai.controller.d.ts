@@ -1,4 +1,4 @@
-import { Response } from 'express';
+import type { Response } from 'express';
 import { WorkoutAiService } from './workout-ai.service';
 export declare class WorkoutAiController {
     private readonly workoutAiService;

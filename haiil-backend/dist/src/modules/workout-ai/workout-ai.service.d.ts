@@ -12,69 +12,69 @@ export declare class WorkoutAiService {
     generateWorkout(contact: string): Promise<{
         exercises: ({
             alternatives: {
-                gifUrl: string;
                 id: string;
                 name: string;
+                gifUrl: string;
                 equipment: string;
                 workoutExerciseId: string;
             }[];
         } & {
-            gifUrl: string;
             id: string;
             name: string;
+            description: string;
+            gifUrl: string;
+            workoutPlanId: string;
             sets: number;
             reps: string;
             weight: string;
             restSeconds: number;
             muscleGroup: string;
-            description: string;
             equipment: string;
             emoji: string;
-            workoutPlanId: string;
         })[];
     } & {
         id: string;
-        user_id: string;
         name: string;
+        user_id: string;
+        date: Date;
+        calories: number;
         duration: number;
         exerciseCount: number;
-        calories: number;
         difficulty: string;
         muscleGroups: string[];
-        date: Date;
     }>;
     getTodayWorkout(contact: string): Promise<{
         exercises: ({
             alternatives: {
-                gifUrl: string;
                 id: string;
                 name: string;
+                gifUrl: string;
                 equipment: string;
                 workoutExerciseId: string;
             }[];
         } & {
-            gifUrl: string;
             id: string;
             name: string;
+            description: string;
+            gifUrl: string;
+            workoutPlanId: string;
             sets: number;
             reps: string;
             weight: string;
             restSeconds: number;
             muscleGroup: string;
-            description: string;
             equipment: string;
             emoji: string;
-            workoutPlanId: string;
         })[];
     } & {
         id: string;
-        user_id: string;
         name: string;
+        user_id: string;
+        date: Date;
+        calories: number;
         duration: number;
         exerciseCount: number;
-        calories: number;
         difficulty: string;
         muscleGroups: string[];
-        date: Date;
     }>;
 }
