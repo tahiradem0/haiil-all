@@ -17,6 +17,8 @@ export class LlmCoachService {
     gymCapacity?: number;
     workoutHistory: any[];
     availableExercises: any[];
+    alternativesMap: Record<string, { name: string; equipment: string }[]>;
+    validCategories: string[];
   }): Promise<any> {
     if (!process.env.GEMINI_API_KEY) {
       throw new Error('GEMINI_API_KEY is not configured.');
@@ -46,8 +48,10 @@ export class LlmCoachService {
     gymCapacity?: number;
     workoutHistory: any[];
     availableExercises: any[];
+    alternativesMap: Record<string, { name: string; equipment: string }[]>;
+    validCategories: string[];
   }): string {
-    const { userProfile, todayMuscleGroups, dayOfWeek, gymCapacity, workoutHistory, availableExercises } = context;
+    const { userProfile, todayMuscleGroups, dayOfWeek, gymCapacity, workoutHistory, availableExercises, alternativesMap, validCategories } = context;
     const isCrowded = gymCapacity !== undefined && gymCapacity >= 50;
 
     // Build progressive overload context from history
@@ -77,15 +81,28 @@ export class LlmCoachService {
       weightGuidance = 'Recommend moderate weights appropriate for general fitness. Format as specific kg values.';
     }
 
+    // Build exercise list with their curated alternatives
+    const exerciseListBlock = availableExercises.map(e => {
+      const alts = alternativesMap[e.name];
+      const altsStr = alts && alts.length > 0
+        ? `\n    Alternatives: ${alts.map(a => `${a.name} (${a.equipment})`).join(', ')}`
+        : '\n    Alternatives: none configured';
+      return `- ${e.name} (Emoji: ${e.icon || '🏋️'}, Category: ${e.category_name || 'Unknown'}, Muscles: ${e.primary_muscles?.join(', ')}, Equipment: ${e.equipment_required?.join(', ')})${altsStr}`;
+    }).join('\n');
+
     return `
 You are an elite, world-class personal trainer, certified strength coach (CSCS), and sports scientist with 20 years of experience coaching professional athletes.
 
 TODAY IS: ${dayOfWeek}
 TODAY'S FOCUS MUSCLE GROUPS: ${todayMuscleGroups.join(', ')}
 
+## VALID MUSCLE GROUP CATEGORIES
+You MUST ONLY use one of these exact category names for the "muscleGroup" field: ${validCategories.join(', ')}
+Do NOT invent sub-categories like "Chest (Upper)" or "Biceps (Long Head)". Use only the exact names above.
+
 ## AVAILABLE EXERCISES (CRITICAL)
-You MUST ONLY select exercises and alternatives from the following exact list. Do not invent any exercises. Use their EXACT names and EXACT emojis from this list:
-${availableExercises.map(e => `- ${e.name} (Emoji: ${e.icon || '🏋️'}, Muscles: ${e.primary_muscles?.join(', ')}, Equipment: ${e.equipment_required?.join(', ')})`).join('\n')}
+You MUST ONLY select exercises and alternatives from the following exact list. Do not invent any exercises. Use their EXACT names, EXACT emojis, and EXACT alternatives from this list:
+${exerciseListBlock}
 
 ## USER PROFILE
 - Body Weight: ${weightKg} kg
@@ -107,11 +124,12 @@ ${weightGuidance}
 ## RULES
 1. Select exactly 5-7 exercises targeting: ${todayMuscleGroups.join(', ')}
 2. Structure the workout with compound movements first, isolation exercises last.
-3. For each exercise, provide 1-2 alternative exercises that use DIFFERENT equipment.
-4. CRITICAL: You must ONLY select exercises from the "AVAILABLE EXERCISES" list above. Use the exact name exactly as it appears in the list.
-5. Do NOT include any GIF URLs or image URLs — those will be resolved separately.
-6. Provide a catchy, motivating workout name.
-7. CRITICAL: For the "emoji" field, you MUST use the exact emoji specified in the "AVAILABLE EXERCISES" list for that exercise. Do not invent emojis.
+3. CRITICAL: You must ONLY select exercises from the "AVAILABLE EXERCISES" list above. Use the exact name exactly as it appears.
+4. CRITICAL: For alternatives, you MUST use the exact alternatives listed under each exercise above. Do NOT invent new alternatives.
+5. CRITICAL: For the "muscleGroup" field, you MUST use one of the VALID MUSCLE GROUP CATEGORIES listed above. Do NOT use sub-categories.
+6. CRITICAL: For the "emoji" field, you MUST use the exact emoji specified in the available exercises list.
+7. Do NOT include any GIF URLs or image URLs — those will be resolved separately.
+8. Provide a catchy, motivating workout name.
 
 ## OUTPUT FORMAT
 Return EXACTLY this JSON structure:
@@ -133,8 +151,8 @@ Return EXACTLY this JSON structure:
       "equipment": "Barbell",
       "emoji": "🏋️",
       "alternatives": [
-        { "name": "Dumbbell Chest Press", "equipment": "Dumbbells" },
-        { "name": "Push-Ups", "equipment": "Bodyweight" }
+        { "name": "Dumbbell Bench Press", "equipment": "Dumbbells" },
+        { "name": "Push-Up", "equipment": "Bodyweight" }
       ]
     }
   ]

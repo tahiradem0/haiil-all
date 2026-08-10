@@ -74,6 +74,12 @@ async function migrate() {
         `);
         console.log('✅ exercises table ready');
 
+        // Add exercisedb_id column if not exists (for GIF mapping)
+        await pool.query(`
+            ALTER TABLE exercises ADD COLUMN IF NOT EXISTS exercisedb_id VARCHAR(10) DEFAULT NULL
+        `);
+        console.log('✅ exercisedb_id column ready');
+
         // Exercise media (multiple images + video per exercise)
         await pool.query(`
             CREATE TABLE IF NOT EXISTS exercise_media (

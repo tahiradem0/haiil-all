@@ -94,16 +94,43 @@ export class WorkoutAiService {
     // 5. Pre-fetch ExerciseDB data for today's muscle groups (warms the cache)
     await this.exerciseDb.prefetchForMuscleGroups(todayMuscleGroups);
 
-    // 5.5 Fetch available exercises from admin database
-    let availableExercises = [];
+    // 5.5 Fetch available exercises + alternatives + categories from admin database
+    let availableExercises: any[] = [];
+    let exerciseAlternatives: any[] = [];
+    let validCategories: any[] = [];
     try {
       availableExercises = await this.prisma.$queryRaw`
-        SELECT e.name, e.primary_muscles, e.equipment_required, c.icon
+        SELECT e.name, e.exercisedb_id, e.description, e.primary_muscles, e.equipment_required, c.icon, c.name as category_name
         FROM exercises e
         LEFT JOIN exercise_categories c ON e.category_id = c.category_id
       `;
+      exerciseAlternatives = await this.prisma.$queryRaw`
+        SELECT e1.name as exercise_name, e2.name as alternative_name, e2.equipment_required as alt_equipment
+        FROM exercise_alternatives ea
+        JOIN exercises e1 ON ea.exercise_id = e1.exercise_id
+        JOIN exercises e2 ON ea.alternative_id = e2.exercise_id
+      `;
+      validCategories = await this.prisma.$queryRaw`
+        SELECT name FROM exercise_categories ORDER BY sort_order
+      `;
     } catch (e) {
       this.logger.warn('Failed to fetch exercises table, using empty list', e);
+    }
+
+    // Build alternatives map: { "Barbell Bench Press": [{ name: "Dumbbell Bench Press", equipment: "Dumbbells" }, ...] }
+    const alternativesMap: Record<string, { name: string; equipment: string }[]> = {};
+    for (const alt of exerciseAlternatives) {
+      if (!alternativesMap[alt.exercise_name]) alternativesMap[alt.exercise_name] = [];
+      const equip = Array.isArray(alt.alt_equipment) ? alt.alt_equipment.join(', ') : (alt.alt_equipment || '');
+      alternativesMap[alt.exercise_name].push({ name: alt.alternative_name, equipment: equip });
+    }
+
+    // Build exercisedb_id lookup: { "Barbell Bench Press": "0025" }
+    const exerciseDbIdMap: Record<string, string> = {};
+    for (const ex of (availableExercises as any[])) {
+      if (ex.exercisedb_id) {
+        exerciseDbIdMap[ex.name] = ex.exercisedb_id;
+      }
     }
 
     // 6. Generate workout with Gemini AI
@@ -115,23 +142,38 @@ export class WorkoutAiService {
       gymCapacity,
       workoutHistory,
       availableExercises: Array.isArray(availableExercises) ? availableExercises : [],
+      alternativesMap,
+      validCategories: (validCategories as any[]).map((c: any) => c.name),
     });
 
-    // 7. Resolve real GIF URLs from ExerciseDB for each exercise + alternatives
+    // 7. Resolve real GIF URLs — prefer admin exercisedb_id, fallback to ExerciseDB API matching
     const exercisesWithGifs = await Promise.all(
       (generatedData.exercises || []).map(async (ex: any) => {
-        // Resolve primary exercise GIF
-        const resolved = await this.exerciseDb.resolveExercise(ex.name, ex.muscleGroup);
-        const gifUrl = resolved?.gifUrl || '';
+        // Primary exercise GIF: use admin exercisedb_id if available
+        let gifUrl = '';
+        const adminId = exerciseDbIdMap[ex.name];
+        if (adminId) {
+          gifUrl = `https://v2.exercisedb.io/image/${adminId}`;
+        } else {
+          const resolved = await this.exerciseDb.resolveExercise(ex.name, ex.muscleGroup);
+          gifUrl = resolved?.gifUrl || '';
+        }
 
-        // Resolve alternative exercise GIFs
+        // Alternative exercise GIFs: use admin exercisedb_id if available
         const alternatives = await Promise.all(
           (ex.alternatives || []).map(async (alt: any) => {
-            const altResolved = await this.exerciseDb.resolveExercise(alt.name, ex.muscleGroup);
+            let altGifUrl = '';
+            const altAdminId = exerciseDbIdMap[alt.name];
+            if (altAdminId) {
+              altGifUrl = `https://v2.exercisedb.io/image/${altAdminId}`;
+            } else {
+              const altResolved = await this.exerciseDb.resolveExercise(alt.name, ex.muscleGroup);
+              altGifUrl = altResolved?.gifUrl || '';
+            }
             return {
               name: alt.name,
               equipment: alt.equipment,
-              gifUrl: altResolved?.gifUrl || '',
+              gifUrl: altGifUrl,
             };
           })
         );
