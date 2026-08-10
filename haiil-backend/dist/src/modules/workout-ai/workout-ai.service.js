@@ -238,6 +238,45 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
         if (!workout) {
             throw new common_1.NotFoundException('No workout found for today. Generate one first!');
         }
+        try {
+            const exerciseMedia = await this.prisma.$queryRaw `
+        SELECT e.name as exercise_name, m.media_url, m.media_type
+        FROM exercise_media m
+        JOIN exercises e ON m.exercise_id = e.exercise_id
+        ORDER BY m.sort_order ASC
+      `;
+            const mediaMap = {};
+            for (const m of exerciseMedia) {
+                if (!mediaMap[m.exercise_name]) {
+                    mediaMap[m.exercise_name] = { url: m.media_url, type: m.media_type };
+                }
+            }
+            workout.exercises = workout.exercises.map(ex => {
+                const media = mediaMap[ex.name];
+                if (media) {
+                    ex.gifUrl = media.url;
+                    ex.mediaType = media.type;
+                }
+                else {
+                    ex.mediaType = 'image';
+                }
+                ex.alternatives = ex.alternatives.map(alt => {
+                    const altMedia = mediaMap[alt.name];
+                    if (altMedia) {
+                        alt.gifUrl = altMedia.url;
+                        alt.mediaType = altMedia.type;
+                    }
+                    else {
+                        alt.mediaType = 'image';
+                    }
+                    return alt;
+                });
+                return ex;
+            });
+        }
+        catch (e) {
+            this.logger.error('Failed to map dynamic media', e);
+        }
         return workout;
     }
 };
