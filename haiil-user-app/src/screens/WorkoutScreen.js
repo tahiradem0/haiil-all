@@ -181,6 +181,51 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   );
 };
 
+// ── Exercise Media Large (For Modal) ───────────────────────────────────────
+const ExerciseMediaLarge = ({ exercise }) => {
+  const { colors } = useGlobalContext();
+  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
+  const isVideo = exercise.mediaType === 'video';
+
+  if (localUri && !gifFailed) {
+    return (
+      <View style={{ width: '100%', height: 220, borderRadius: 16, backgroundColor: colors.black, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginBottom: 24, shadowColor: colors.black, shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 }}>
+        {loading && <ActivityIndicator size="large" color={colors.white} style={{ position: 'absolute' }} />}
+        {isVideo ? (
+          <Video
+            source={{ uri: localUri }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode={ResizeMode.CONTAIN}
+            shouldPlay
+            isLooping
+            isMuted
+            onLoad={() => setLoading(false)}
+            onError={() => { setGifFailed(true); setLoading(false); }}
+          />
+        ) : (
+          <RNImage
+            source={{ uri: localUri }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="contain"
+            onLoad={() => setLoading(false)}
+            onError={() => { setGifFailed(true); setLoading(false); }}
+          />
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 24 }}>
+      {loading && exercise.gifUrl && !gifFailed ? (
+        <ActivityIndicator size="small" color={colors.textMuted} />
+      ) : (
+        <Text style={{ fontSize: 45 }}>{exercise.emoji || '🏋️'}</Text>
+      )}
+    </View>
+  );
+};
+
 // ── Exercise GIF Visual ─────────────────────────────────────────────────
 const ExerciseVisual = ({ exercise, active }) => {
   const { colors } = useGlobalContext();
@@ -424,7 +469,7 @@ const ExerciseModal = ({ exercise, visible, onClose }) => {
           <Pressable style={st.modalClose} onPress={onClose}><Text style={{fontSize: 18}}>✕</Text></Pressable>
           
           <View style={st.modalHeader}>
-            <View style={st.modalEmojiWrap}><ExerciseThumbnail exercise={exercise} size={110} /></View>
+            <ExerciseMediaLarge exercise={exercise} />
             <Text style={st.modalTitle}>{exercise.name}</Text>
             <Text style={st.modalSubtitle}>{exercise.muscleGroup} • {exercise.equipment}</Text>
           </View>
