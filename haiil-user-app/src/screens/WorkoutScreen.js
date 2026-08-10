@@ -189,8 +189,8 @@ const ExerciseMediaLarge = ({ exercise }) => {
 
   if (localUri && !gifFailed) {
     return (
-      <View style={{ width: '100%', height: 220, borderRadius: 16, backgroundColor: colors.black, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginBottom: 24, shadowColor: colors.black, shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 }}>
-        {loading && <ActivityIndicator size="large" color={colors.white} style={{ position: 'absolute' }} />}
+      <View style={{ width: 'auto', height: 260, marginHorizontal: -Spacing.xl, marginTop: -Spacing.xl, marginBottom: Spacing.xl, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+        {loading && <ActivityIndicator size="large" color={colors.charcoal} style={{ position: 'absolute' }} />}
         {isVideo ? (
           <Video
             source={{ uri: localUri }}
@@ -466,7 +466,7 @@ const ExerciseModal = ({ exercise, visible, onClose }) => {
     <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
       <View style={st.modalOverlay}>
         <View style={st.modalContent}>
-          <Pressable style={st.modalClose} onPress={onClose}><Text style={{fontSize: 18}}>✕</Text></Pressable>
+          <Pressable style={st.modalClose} onPress={onClose}><Text style={{fontSize: 18, color: 'white', fontWeight: 'bold'}}>✕</Text></Pressable>
           
           <View style={st.modalHeader}>
             <ExerciseMediaLarge exercise={exercise} />
@@ -944,7 +944,7 @@ const getStyles = (colors) => StyleSheet.create({
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: colors.white, height: '85%', borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl },
-  modalClose: { alignSelf: 'flex-end', width: 40, height: 40, backgroundColor: colors.bgSecondary, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm },
+  modalClose: { position: 'absolute', top: 16, right: 16, zIndex: 100, elevation: 10, width: 40, height: 40, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   modalHeader: { alignItems: 'center', marginBottom: Spacing.xl },
   modalEmojiWrap: { width: 90, height: 90, backgroundColor: colors.bgSecondary, borderRadius: 45, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md },
   modalTitle: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, textAlign: 'center', letterSpacing: -0.5 },
