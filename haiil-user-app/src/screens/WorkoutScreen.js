@@ -141,16 +141,17 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
   
   const isVideo = exercise.mediaType === 'video';
+  const isCustom = exercise.gifUrl && !exercise.gifUrl.includes('exercisedb');
 
   if (localUri && !gifFailed) {
     return (
-      <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', shadowColor: colors.black, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 }}>
+      <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: isCustom ? '#000000' : colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', shadowColor: colors.black, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 }}>
         {loading && <ActivityIndicator size="small" color={colors.textMuted} style={{ position: 'absolute' }} />}
         {isVideo ? (
           <Video
             source={{ uri: localUri }}
             style={{ width: '100%', height: '100%' }}
-            resizeMode={ResizeMode.COVER}
+            resizeMode={ResizeMode.CONTAIN}
             shouldPlay
             isLooping
             isMuted
@@ -186,33 +187,42 @@ const ExerciseMediaLarge = ({ exercise }) => {
   const { colors } = useGlobalContext();
   const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
   const isVideo = exercise.mediaType === 'video';
+  const isCustom = exercise.gifUrl && !exercise.gifUrl.includes('exercisedb');
 
   if (localUri && !gifFailed) {
-    return (
-      <View style={{ width: '100%', aspectRatio: 1.1, marginBottom: Spacing.xl, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-        {loading && <ActivityIndicator size="large" color={colors.charcoal} style={{ position: 'absolute' }} />}
-        {isVideo ? (
-          <Video
-            source={{ uri: localUri }}
-            style={{ width: '100%', height: '100%' }}
-            resizeMode={ResizeMode.CONTAIN}
-            shouldPlay
-            isLooping
-            isMuted
-            onLoad={() => setLoading(false)}
-            onError={() => { setGifFailed(true); setLoading(false); }}
-          />
-        ) : (
-          <RNImage
-            source={{ uri: localUri }}
-            style={{ width: '100%', height: '100%' }}
-            resizeMode="contain"
-            onLoad={() => setLoading(false)}
-            onError={() => { setGifFailed(true); setLoading(false); }}
-          />
-        )}
-      </View>
-    );
+    if (isCustom) {
+      return (
+        <View style={{ width: '100%', aspectRatio: 1.1, marginBottom: Spacing.xl, backgroundColor: '#000000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+          {loading && <ActivityIndicator size="large" color={colors.white} style={{ position: 'absolute' }} />}
+          {isVideo ? (
+            <Video
+              source={{ uri: localUri }}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode={ResizeMode.CONTAIN}
+              shouldPlay
+              isLooping
+              isMuted
+              onLoad={() => setLoading(false)}
+              onError={() => { setGifFailed(true); setLoading(false); }}
+            />
+          ) : (
+            <RNImage
+              source={{ uri: localUri }}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode="contain"
+              onLoad={() => setLoading(false)}
+              onError={() => { setGifFailed(true); setLoading(false); }}
+            />
+          )}
+        </View>
+      );
+    } else {
+      return (
+        <View style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xl }}>
+          <ExerciseThumbnail exercise={exercise} size={110} />
+        </View>
+      );
+    }
   }
 
   return (
