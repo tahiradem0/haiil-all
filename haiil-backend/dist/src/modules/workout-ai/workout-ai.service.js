@@ -79,6 +79,55 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
         }
         const workoutHistory = await this.getWorkoutHistory(appUser.user_id);
         await this.exerciseDb.prefetchForMuscleGroups(todayMuscleGroups);
+        let availableExercises = [];
+        let exerciseAlternatives = [];
+        let validCategories = [];
+        let exerciseMedia = [];
+        try {
+            availableExercises = await this.prisma.$queryRaw `
+        SELECT e.name, e.exercisedb_id, e.description, e.primary_muscles, e.equipment_required, c.icon, c.name as category_name
+        FROM exercises e
+        LEFT JOIN exercise_categories c ON e.category_id = c.category_id
+      `;
+            exerciseAlternatives = await this.prisma.$queryRaw `
+        SELECT e1.name as exercise_name, e2.name as alternative_name, e2.equipment_required as alt_equipment
+        FROM exercise_alternatives ea
+        JOIN exercises e1 ON ea.exercise_id = e1.exercise_id
+        JOIN exercises e2 ON ea.alternative_id = e2.exercise_id
+      `;
+            validCategories = await this.prisma.$queryRaw `
+        SELECT name FROM exercise_categories ORDER BY sort_order
+      `;
+            exerciseMedia = await this.prisma.$queryRaw `
+        SELECT e.name as exercise_name, m.media_url 
+        FROM exercise_media m
+        JOIN exercises e ON m.exercise_id = e.exercise_id
+        WHERE m.media_type = 'image'
+        ORDER BY m.sort_order ASC
+      `;
+        }
+        catch (e) {
+            this.logger.warn('Failed to fetch exercises table, using empty list', e);
+        }
+        const alternativesMap = {};
+        for (const alt of exerciseAlternatives) {
+            if (!alternativesMap[alt.exercise_name])
+                alternativesMap[alt.exercise_name] = [];
+            const equip = Array.isArray(alt.alt_equipment) ? alt.alt_equipment.join(', ') : (alt.alt_equipment || '');
+            alternativesMap[alt.exercise_name].push({ name: alt.alternative_name, equipment: equip });
+        }
+        const exerciseDbIdMap = {};
+        for (const ex of availableExercises) {
+            if (ex.exercisedb_id) {
+                exerciseDbIdMap[ex.name] = ex.exercisedb_id;
+            }
+        }
+        const adminMediaMap = {};
+        for (const m of exerciseMedia) {
+            if (!adminMediaMap[m.exercise_name]) {
+                adminMediaMap[m.exercise_name] = m.media_url;
+            }
+        }
         this.logger.log(`Generating workout for ${contact}: ${dayOfWeek} — ${todayMuscleGroups.join(', ')}`);
         const generatedData = await this.llmCoach.generateWorkout({
             userProfile,
@@ -86,16 +135,46 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
             dayOfWeek,
             gymCapacity,
             workoutHistory,
+            availableExercises: Array.isArray(availableExercises) ? availableExercises : [],
+            alternativesMap,
+            validCategories: validCategories.map((c) => c.name),
         });
         const exercisesWithGifs = await Promise.all((generatedData.exercises || []).map(async (ex) => {
-            const resolved = await this.exerciseDb.resolveExercise(ex.name, ex.muscleGroup);
-            const gifUrl = resolved?.gifUrl || '';
+            let gifUrl = '';
+            const adminMedia = adminMediaMap[ex.name];
+            if (adminMedia) {
+                gifUrl = adminMedia;
+            }
+            else {
+                const adminId = exerciseDbIdMap[ex.name];
+                if (adminId) {
+                    gifUrl = `https://v2.exercisedb.io/image/${adminId}`;
+                }
+                else {
+                    const resolved = await this.exerciseDb.resolveExercise(ex.name, ex.muscleGroup);
+                    gifUrl = resolved?.gifUrl || '';
+                }
+            }
             const alternatives = await Promise.all((ex.alternatives || []).map(async (alt) => {
-                const altResolved = await this.exerciseDb.resolveExercise(alt.name, ex.muscleGroup);
+                let altGifUrl = '';
+                const altAdminMedia = adminMediaMap[alt.name];
+                if (altAdminMedia) {
+                    altGifUrl = altAdminMedia;
+                }
+                else {
+                    const altAdminId = exerciseDbIdMap[alt.name];
+                    if (altAdminId) {
+                        altGifUrl = `https://v2.exercisedb.io/image/${altAdminId}`;
+                    }
+                    else {
+                        const altResolved = await this.exerciseDb.resolveExercise(alt.name, ex.muscleGroup);
+                        altGifUrl = altResolved?.gifUrl || '';
+                    }
+                }
                 return {
                     name: alt.name,
                     equipment: alt.equipment,
-                    gifUrl: altResolved?.gifUrl || '',
+                    gifUrl: altGifUrl,
                 };
             }));
             return { ...ex, gifUrl, alternatives };

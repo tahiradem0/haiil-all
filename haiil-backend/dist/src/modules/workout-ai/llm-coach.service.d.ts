@@ -7,6 +7,12 @@ export declare class LlmCoachService {
         dayOfWeek: string;
         gymCapacity?: number;
         workoutHistory: any[];
+        availableExercises: any[];
+        alternativesMap: Record<string, {
+            name: string;
+            equipment: string;
+        }[]>;
+        validCategories: string[];
     }): Promise<any>;
     private buildPrompt;
 }
