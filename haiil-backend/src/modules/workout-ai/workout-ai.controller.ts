@@ -7,7 +7,16 @@ export class WorkoutAiController {
 
   @Post('generate')
   async generateWorkout(@Query('contact') contact: string) {
-    return this.workoutAiService.generateWorkout(contact);
+    try {
+      return await this.workoutAiService.generateWorkout(contact);
+    } catch (error: any) {
+      return { 
+        statusCode: 500, 
+        message: error.message || 'Internal server error',
+        stack: error.stack,
+        details: 'Debugging production 500 error'
+      };
+    }
   }
 
   @Get('today')
