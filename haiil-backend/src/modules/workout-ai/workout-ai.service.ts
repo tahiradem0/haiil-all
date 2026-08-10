@@ -137,15 +137,15 @@ export class WorkoutAiService {
     const exerciseDbIdMap: Record<string, string> = {};
     for (const ex of (availableExercises as any[])) {
       if (ex.exercisedb_id) {
-        exerciseDbIdMap[ex.name] = ex.exercisedb_id;
+        exerciseDbIdMap[ex.name.toLowerCase()] = ex.exercisedb_id;
       }
     }
 
     // Build media lookup (takes the first image): { "Barbell Bench Press": "https://res.cloudinary..." }
     const adminMediaMap: Record<string, string> = {};
     for (const m of exerciseMedia) {
-      if (!adminMediaMap[m.exercise_name]) {
-        adminMediaMap[m.exercise_name] = m.media_url;
+      if (!adminMediaMap[m.exercise_name.toLowerCase()]) {
+        adminMediaMap[m.exercise_name.toLowerCase()] = m.media_url;
       }
     }
 
@@ -167,11 +167,11 @@ export class WorkoutAiService {
       (generatedData.exercises || []).map(async (ex: any) => {
         // Primary exercise GIF
         let gifUrl = '';
-        const adminMedia = adminMediaMap[ex.name];
+        const adminMedia = adminMediaMap[ex.name.toLowerCase()];
         if (adminMedia) {
           gifUrl = adminMedia;
         } else {
-          const adminId = exerciseDbIdMap[ex.name];
+          const adminId = exerciseDbIdMap[ex.name.toLowerCase()];
           if (adminId) {
             gifUrl = `https://v2.exercisedb.io/image/${adminId}`;
           } else {
@@ -184,11 +184,11 @@ export class WorkoutAiService {
         const alternatives = await Promise.all(
           (ex.alternatives || []).map(async (alt: any) => {
             let altGifUrl = '';
-            const altAdminMedia = adminMediaMap[alt.name];
+            const altAdminMedia = adminMediaMap[alt.name.toLowerCase()];
             if (altAdminMedia) {
               altGifUrl = altAdminMedia;
             } else {
-              const altAdminId = exerciseDbIdMap[alt.name];
+              const altAdminId = exerciseDbIdMap[alt.name.toLowerCase()];
               if (altAdminId) {
                 altGifUrl = `https://v2.exercisedb.io/image/${altAdminId}`;
               } else {
@@ -287,14 +287,14 @@ export class WorkoutAiService {
       
       const mediaMap: Record<string, { url: string; type: string }> = {};
       for (const m of (exerciseMedia as any[])) {
-        if (!mediaMap[m.exercise_name]) {
-          mediaMap[m.exercise_name] = { url: m.media_url, type: m.media_type };
+        if (!mediaMap[m.exercise_name.toLowerCase()]) {
+          mediaMap[m.exercise_name.toLowerCase()] = { url: m.media_url, type: m.media_type };
         }
       }
 
       // Override gifUrl and attach mediaType
       workout.exercises = workout.exercises.map(ex => {
-        const media = mediaMap[ex.name];
+        const media = mediaMap[ex.name.toLowerCase()];
         if (media) {
           (ex as any).gifUrl = media.url;
           (ex as any).mediaType = media.type;
@@ -303,7 +303,7 @@ export class WorkoutAiService {
         }
 
         ex.alternatives = ex.alternatives.map(alt => {
-          const altMedia = mediaMap[alt.name];
+          const altMedia = mediaMap[alt.name.toLowerCase()];
           if (altMedia) {
             (alt as any).gifUrl = altMedia.url;
             (alt as any).mediaType = altMedia.type;
