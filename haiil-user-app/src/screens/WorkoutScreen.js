@@ -150,7 +150,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
           <Video
             source={{ uri: localUri }}
             style={{ width: '100%', height: '100%' }}
-            resizeMode={ResizeMode.COVER}
+            resizeMode={ResizeMode.CONTAIN}
             shouldPlay
             isLooping
             isMuted
@@ -161,7 +161,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
           <RNImage
             source={{ uri: localUri }}
             style={{ width: '100%', height: '100%' }}
-            resizeMode="cover"
+            resizeMode="contain"
             onLoad={() => setLoading(false)}
             onError={() => { setGifFailed(true); setLoading(false); }}
           />
@@ -189,7 +189,7 @@ const ExerciseMediaLarge = ({ exercise }) => {
 
   if (localUri && !gifFailed) {
     return (
-      <View style={{ width: 'auto', height: 260, marginHorizontal: -Spacing.xl, marginTop: -Spacing.xl, marginBottom: Spacing.xl, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 'auto', aspectRatio: 1.1, marginHorizontal: -Spacing.xl, marginTop: -Spacing.xl, marginBottom: Spacing.xl, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
         {loading && <ActivityIndicator size="large" color={colors.charcoal} style={{ position: 'absolute' }} />}
         {isVideo ? (
           <Video
