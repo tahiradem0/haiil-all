@@ -150,7 +150,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
           <Video
             source={{ uri: localUri }}
             style={{ width: '100%', height: '100%' }}
-            resizeMode={ResizeMode.CONTAIN}
+            resizeMode={ResizeMode.COVER}
             shouldPlay
             isLooping
             isMuted
@@ -947,7 +947,7 @@ const getStyles = (colors) => StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: colors.white, height: '85%', borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, overflow: 'hidden' },
   modalClose: { position: 'absolute', top: 16, right: 16, zIndex: 100, elevation: 10, width: 40, height: 40, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  modalHeader: { alignItems: 'center', marginBottom: Spacing.xl },
+  modalHeader: { width: '100%', alignItems: 'center', marginBottom: Spacing.xl },
   modalEmojiWrap: { width: 90, height: 90, backgroundColor: colors.bgSecondary, borderRadius: 45, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md },
   modalTitle: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, textAlign: 'center', letterSpacing: -0.5 },
   modalSubtitle: { fontSize: Typography.sm, color: colors.textMuted, marginTop: 4, textTransform: 'capitalize' },
