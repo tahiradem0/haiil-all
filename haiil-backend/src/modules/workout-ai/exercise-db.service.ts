@@ -147,6 +147,11 @@ export class ExerciseDbService {
       match = exercises[Math.floor(Math.random() * exercises.length)];
     }
 
-    return match ? { gifUrl: match.gifUrl, id: match.id } : null;
+    if (match) {
+      // The API might no longer return gifUrl, so we construct a dummy one that the frontend's regex expects
+      const gifUrl = match.gifUrl || `https://v2.exercisedb.io/image/${match.id}`;
+      return { gifUrl, id: match.id };
+    }
+    return null;
   }
 }

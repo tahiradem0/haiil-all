@@ -107,7 +107,11 @@ let ExerciseDbService = ExerciseDbService_1 = class ExerciseDbService {
         if (!match) {
             match = exercises[Math.floor(Math.random() * exercises.length)];
         }
-        return match ? { gifUrl: match.gifUrl, id: match.id } : null;
+        if (match) {
+            const gifUrl = match.gifUrl || `https://v2.exercisedb.io/image/${match.id}`;
+            return { gifUrl, id: match.id };
+        }
+        return null;
     }
 };
 exports.ExerciseDbService = ExerciseDbService;

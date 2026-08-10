@@ -21,7 +21,17 @@ let WorkoutAiController = class WorkoutAiController {
         this.workoutAiService = workoutAiService;
     }
     async generateWorkout(contact) {
-        return this.workoutAiService.generateWorkout(contact);
+        try {
+            return await this.workoutAiService.generateWorkout(contact);
+        }
+        catch (error) {
+            return {
+                statusCode: 500,
+                message: error.message || 'Internal server error',
+                stack: error.stack,
+                details: 'Debugging production 500 error'
+            };
+        }
     }
     async getTodayWorkout(contact) {
         return this.workoutAiService.getTodayWorkout(contact);

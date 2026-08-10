@@ -536,7 +536,7 @@ const WorkoutOverview = ({ workout, onStart }) => {
         <View style={st.ovBadge}><Text style={st.ovBadgeText}>AI Generated</Text></View>
         <Text style={st.ovTitle}>{workout.name}</Text>
         
-        <View style={{ flexDirection: 'row', zIndex: 10 }}>
+        <View style={{ flexDirection: 'row', zIndex: 10, marginTop: Spacing.md }}>
           <View style={{ flex: 1.2, gap: Spacing.md }}>
             <View style={st.statRow}>
               <View style={st.statIconWrap}><Text style={st.statIcon}>⏱</Text></View>
@@ -566,8 +566,8 @@ const WorkoutOverview = ({ workout, onStart }) => {
             </View>
           </View>
           
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', marginTop: -15, marginLeft: -20, zIndex: 1 }}>
-            <MuscleMap size={220} />
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', marginTop: -55, marginLeft: -20, zIndex: 1 }}>
+            <MuscleMap size={220} muscles={workout.muscleGroups} />
           </View>
         </View>
       </Animated.View>

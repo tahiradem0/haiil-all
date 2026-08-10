@@ -1,21 +1,52 @@
 import React from 'react';
-import { View, StyleSheet, Image } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import Body from 'react-native-body-highlighter';
 
-export const MuscleMap = ({ size = 160 }) => {
+const MUSCLE_DICTIONARY = {
+  'chest': ['chest'],
+  'back': ['upper-back', 'lower-back', 'trapezius'],
+  'shoulders': ['deltoids'],
+  'biceps': ['biceps'],
+  'triceps': ['triceps'],
+  'arms': ['biceps', 'triceps', 'forearm'],
+  'abs': ['abs', 'obliques'],
+  'core': ['abs', 'obliques'],
+  'legs': ['quadriceps', 'hamstring', 'calves', 'gluteal'],
+  'quads': ['quadriceps'],
+  'hamstrings': ['hamstring'],
+  'calves': ['calves'],
+  'glutes': ['gluteal'],
+  'forearms': ['forearm']
+};
+
+export const MuscleMap = ({ size = 160, muscles = [], side = 'front' }) => {
+  // Map generic muscle names to specific slugs
+  const data = [];
+  muscles.forEach(m => {
+    const key = m.toLowerCase();
+    const slugs = MUSCLE_DICTIONARY[key] || [key];
+    slugs.forEach(slug => {
+      data.push({ slug, intensity: 1 });
+    });
+  });
+
   return (
-    <View style={[img.container, { width: size, height: size * 1.4 }]}>
-      <Image 
-        source={require('../assets/muscles/upper-body.png')} 
-        style={img.layer} 
-        resizeMode="contain" 
+    <View style={[styles.container, { width: size, height: size * 1.4 }]}>
+      <Body
+        data={data}
+        gender="male"
+        side={side}
+        scale={size / 100}
+        colors={['#ff4b4b']}
+        border="#e0e0e0"
+        defaultFill="#f0f0f0"
       />
     </View>
   );
 };
 
-const img = StyleSheet.create({
-  container: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
-  layer: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+const styles = StyleSheet.create({
+  container: { alignItems: 'center', justifyContent: 'center' }
 });
 
 export default MuscleMap;
