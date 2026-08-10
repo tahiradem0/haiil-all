@@ -86,9 +86,7 @@ const useExerciseGif = (gifUrl) => {
 
       if (Platform.OS === 'web') {
         if (isMounted) {
-          const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://haiil-backend.onrender.com';
-          const proxyUrl = `${backendUrl}/workout-ai/image?id=${match[1]}`;
-          setLocalUri(proxyUrl);
+          setLocalUri(downloadUrl);
           setLoading(false);
         }
         return;

@@ -94,6 +94,18 @@ export class WorkoutAiService {
     // 5. Pre-fetch ExerciseDB data for today's muscle groups (warms the cache)
     await this.exerciseDb.prefetchForMuscleGroups(todayMuscleGroups);
 
+    // 5.5 Fetch available exercises from admin database
+    let availableExercises = [];
+    try {
+      availableExercises = await this.prisma.$queryRaw`
+        SELECT e.name, e.primary_muscles, e.equipment_required, c.icon
+        FROM exercises e
+        LEFT JOIN exercise_categories c ON e.category_id = c.category_id
+      `;
+    } catch (e) {
+      this.logger.warn('Failed to fetch exercises table, using empty list', e);
+    }
+
     // 6. Generate workout with Gemini AI
     this.logger.log(`Generating workout for ${contact}: ${dayOfWeek} — ${todayMuscleGroups.join(', ')}`);
     const generatedData = await this.llmCoach.generateWorkout({
@@ -102,6 +114,7 @@ export class WorkoutAiService {
       dayOfWeek,
       gymCapacity,
       workoutHistory,
+      availableExercises: Array.isArray(availableExercises) ? availableExercises : [],
     });
 
     // 7. Resolve real GIF URLs from ExerciseDB for each exercise + alternatives

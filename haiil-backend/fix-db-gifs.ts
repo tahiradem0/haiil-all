@@ -23,6 +23,25 @@ async function run() {
     }
   }
   
+  // Now fix Alternatives
+  const alternatives = await prisma.workoutAlternative.findMany({
+    where: { gifUrl: '' },
+    include: { workoutExercise: true }
+  });
+  
+  console.log(`Found ${alternatives.length} alternatives missing GIFs.`);
+  
+  for (const alt of alternatives) {
+    const resolved = await dbService.resolveExercise(alt.name, alt.workoutExercise.muscleGroup);
+    if (resolved?.gifUrl) {
+      await prisma.workoutAlternative.update({
+        where: { id: alt.id },
+        data: { gifUrl: resolved.gifUrl }
+      });
+      console.log(`Updated Alternative ${alt.name} -> ${resolved.gifUrl}`);
+    }
+  }
+  
   console.log('Done!');
 }
 

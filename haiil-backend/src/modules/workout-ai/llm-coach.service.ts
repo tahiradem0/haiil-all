@@ -16,6 +16,7 @@ export class LlmCoachService {
     dayOfWeek: string;
     gymCapacity?: number;
     workoutHistory: any[];
+    availableExercises: any[];
   }): Promise<any> {
     if (!process.env.GEMINI_API_KEY) {
       throw new Error('GEMINI_API_KEY is not configured.');
@@ -44,8 +45,9 @@ export class LlmCoachService {
     dayOfWeek: string;
     gymCapacity?: number;
     workoutHistory: any[];
+    availableExercises: any[];
   }): string {
-    const { userProfile, todayMuscleGroups, dayOfWeek, gymCapacity, workoutHistory } = context;
+    const { userProfile, todayMuscleGroups, dayOfWeek, gymCapacity, workoutHistory, availableExercises } = context;
     const isCrowded = gymCapacity !== undefined && gymCapacity >= 50;
 
     // Build progressive overload context from history
@@ -81,6 +83,10 @@ You are an elite, world-class personal trainer, certified strength coach (CSCS),
 TODAY IS: ${dayOfWeek}
 TODAY'S FOCUS MUSCLE GROUPS: ${todayMuscleGroups.join(', ')}
 
+## AVAILABLE EXERCISES (CRITICAL)
+You MUST ONLY select exercises and alternatives from the following exact list. Do not invent any exercises. Use their EXACT names and EXACT emojis from this list:
+${availableExercises.map(e => `- ${e.name} (Emoji: ${e.icon || '🏋️'}, Muscles: ${e.primary_muscles?.join(', ')}, Equipment: ${e.equipment_required?.join(', ')})`).join('\n')}
+
 ## USER PROFILE
 - Body Weight: ${weightKg} kg
 - Height: ${userProfile.height_cm || 'Unknown'} cm
@@ -101,10 +107,11 @@ ${weightGuidance}
 ## RULES
 1. Select exactly 5-7 exercises targeting: ${todayMuscleGroups.join(', ')}
 2. Structure the workout with compound movements first, isolation exercises last.
-3. For each exercise, provide 1-2 alternative exercises that use DIFFERENT equipment (e.g., if primary uses barbell, alternative should use dumbbells or cables).
-4. Do NOT include any GIF URLs or image URLs — those will be resolved separately.
-5. Provide a catchy, motivating workout name.
-6. Use realistic emoji for each exercise (e.g., 🏋️ for pressing, 🤸 for bodyweight, 💪 for curls, 🦵 for legs).
+3. For each exercise, provide 1-2 alternative exercises that use DIFFERENT equipment.
+4. CRITICAL: You must ONLY select exercises from the "AVAILABLE EXERCISES" list above. Use the exact name exactly as it appears in the list.
+5. Do NOT include any GIF URLs or image URLs — those will be resolved separately.
+6. Provide a catchy, motivating workout name.
+7. CRITICAL: For the "emoji" field, you MUST use the exact emoji specified in the "AVAILABLE EXERCISES" list for that exercise. Do not invent emojis.
 
 ## OUTPUT FORMAT
 Return EXACTLY this JSON structure:
