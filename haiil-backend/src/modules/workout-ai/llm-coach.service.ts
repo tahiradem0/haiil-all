@@ -87,8 +87,8 @@ export class LlmCoachService {
       const altsStr = alts && alts.length > 0
         ? `\n    Alternatives: ${alts.map(a => `${a.name} (${a.equipment})`).join(', ')}`
         : '\n    Alternatives: none configured';
-      return `- ${e.name} (Emoji: ${e.icon || '🏋️'}, Category: ${e.category_name || 'Unknown'}, Muscles: ${e.primary_muscles?.join(', ')}, Equipment: ${e.equipment_required?.join(', ')})${altsStr}`;
-    }).join('\n');
+      return `- ${e.name} (Emoji: ${e.icon || '🏋️'}, Category: ${e.category_name || 'Unknown'}, Muscles: ${e.primary_muscles?.join(', ')}, Equipment: ${e.equipment_required?.join(', ')})\n    Description: "${e.description || 'Focus on form and mind-muscle connection.'}"${altsStr}`;
+    }).join('\n\n');
 
     return `
 You are an elite, world-class personal trainer, certified strength coach (CSCS), and sports scientist with 20 years of experience coaching professional athletes.
@@ -101,7 +101,7 @@ You MUST ONLY use one of these exact category names for the "muscleGroup" field:
 Do NOT invent sub-categories like "Chest (Upper)" or "Biceps (Long Head)". Use only the exact names above.
 
 ## AVAILABLE EXERCISES (CRITICAL)
-You MUST ONLY select exercises and alternatives from the following exact list. Do not invent any exercises. Use their EXACT names, EXACT emojis, and EXACT alternatives from this list:
+You MUST ONLY select exercises and alternatives from the following exact list. Do not invent any exercises. Use their EXACT names, EXACT emojis, EXACT descriptions, and EXACT alternatives from this list:
 ${exerciseListBlock}
 
 ## USER PROFILE
@@ -128,8 +128,9 @@ ${weightGuidance}
 4. CRITICAL: For alternatives, you MUST use the exact alternatives listed under each exercise above. Do NOT invent new alternatives.
 5. CRITICAL: For the "muscleGroup" field, you MUST use one of the VALID MUSCLE GROUP CATEGORIES listed above. Do NOT use sub-categories.
 6. CRITICAL: For the "emoji" field, you MUST use the exact emoji specified in the available exercises list.
-7. Do NOT include any GIF URLs or image URLs — those will be resolved separately.
-8. Provide a catchy, motivating workout name.
+7. CRITICAL: For the "description" field, you MUST use the exact Description string provided for that exercise in the list above. Do not rewrite it or invent your own form cues.
+8. Do NOT include any GIF URLs or image URLs — those will be resolved separately.
+9. Provide a catchy, motivating workout name.
 
 ## OUTPUT FORMAT
 Return EXACTLY this JSON structure:

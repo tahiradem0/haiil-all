@@ -71,17 +71,34 @@ const useExerciseGif = (gifUrl) => {
   const [loading, setLoading] = useState(true);
   const [localUri, setLocalUri] = useState(null);
 
-  const match = gifUrl ? gifUrl.match(/image\/(\d+)/) : null;
-  const imageEndpoint = match ? `https://${API_HOST}/image?exerciseId=${match[1]}&resolution=180&ext=.gif` : null;
-
   useEffect(() => {
     let isMounted = true;
     const setupGif = async () => {
-      if (!match || !imageEndpoint) {
+      if (!gifUrl) {
         if (isMounted) { setGifFailed(true); setLoading(false); }
         return;
       }
 
+      // Check if it's a RapidAPI ExerciseDB URL
+      const isExerciseDb = gifUrl.includes('exercisedb.io/image/');
+      const match = isExerciseDb ? gifUrl.match(/image\/(\d+)/) : null;
+
+      // If it's NOT an ExerciseDB URL (e.g., Cloudinary admin media), just use it directly
+      if (!isExerciseDb) {
+        if (isMounted) {
+          setLocalUri(gifUrl);
+          setLoading(false);
+        }
+        return;
+      }
+
+      // Handle ExerciseDB proxy download
+      if (!match) {
+        if (isMounted) { setGifFailed(true); setLoading(false); }
+        return;
+      }
+
+      const imageEndpoint = `https://${API_HOST}/image?exerciseId=${match[1]}&resolution=180&ext=.gif`;
       const downloadUrl = `${imageEndpoint}&rapidapi-key=${API_KEY}`;
 
       if (Platform.OS === 'web') {

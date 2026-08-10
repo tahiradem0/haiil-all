@@ -94,10 +94,11 @@ export class WorkoutAiService {
     // 5. Pre-fetch ExerciseDB data for today's muscle groups (warms the cache)
     await this.exerciseDb.prefetchForMuscleGroups(todayMuscleGroups);
 
-    // 5.5 Fetch available exercises + alternatives + categories from admin database
+    // 5.5 Fetch available exercises + alternatives + categories + media from admin database
     let availableExercises: any[] = [];
     let exerciseAlternatives: any[] = [];
     let validCategories: any[] = [];
+    let exerciseMedia: any[] = [];
     try {
       availableExercises = await this.prisma.$queryRaw`
         SELECT e.name, e.exercisedb_id, e.description, e.primary_muscles, e.equipment_required, c.icon, c.name as category_name
@@ -112,6 +113,13 @@ export class WorkoutAiService {
       `;
       validCategories = await this.prisma.$queryRaw`
         SELECT name FROM exercise_categories ORDER BY sort_order
+      `;
+      exerciseMedia = await this.prisma.$queryRaw`
+        SELECT e.name as exercise_name, m.media_url 
+        FROM exercise_media m
+        JOIN exercises e ON m.exercise_id = e.exercise_id
+        WHERE m.media_type = 'image'
+        ORDER BY m.sort_order ASC
       `;
     } catch (e) {
       this.logger.warn('Failed to fetch exercises table, using empty list', e);
@@ -133,6 +141,14 @@ export class WorkoutAiService {
       }
     }
 
+    // Build media lookup (takes the first image): { "Barbell Bench Press": "https://res.cloudinary..." }
+    const adminMediaMap: Record<string, string> = {};
+    for (const m of exerciseMedia) {
+      if (!adminMediaMap[m.exercise_name]) {
+        adminMediaMap[m.exercise_name] = m.media_url;
+      }
+    }
+
     // 6. Generate workout with Gemini AI
     this.logger.log(`Generating workout for ${contact}: ${dayOfWeek} — ${todayMuscleGroups.join(', ')}`);
     const generatedData = await this.llmCoach.generateWorkout({
@@ -146,29 +162,39 @@ export class WorkoutAiService {
       validCategories: (validCategories as any[]).map((c: any) => c.name),
     });
 
-    // 7. Resolve real GIF URLs — prefer admin exercisedb_id, fallback to ExerciseDB API matching
+    // 7. Resolve real GIF URLs — prefer admin media, then admin exercisedb_id, fallback to ExerciseDB API matching
     const exercisesWithGifs = await Promise.all(
       (generatedData.exercises || []).map(async (ex: any) => {
-        // Primary exercise GIF: use admin exercisedb_id if available
+        // Primary exercise GIF
         let gifUrl = '';
-        const adminId = exerciseDbIdMap[ex.name];
-        if (adminId) {
-          gifUrl = `https://v2.exercisedb.io/image/${adminId}`;
+        const adminMedia = adminMediaMap[ex.name];
+        if (adminMedia) {
+          gifUrl = adminMedia;
         } else {
-          const resolved = await this.exerciseDb.resolveExercise(ex.name, ex.muscleGroup);
-          gifUrl = resolved?.gifUrl || '';
+          const adminId = exerciseDbIdMap[ex.name];
+          if (adminId) {
+            gifUrl = `https://v2.exercisedb.io/image/${adminId}`;
+          } else {
+            const resolved = await this.exerciseDb.resolveExercise(ex.name, ex.muscleGroup);
+            gifUrl = resolved?.gifUrl || '';
+          }
         }
 
-        // Alternative exercise GIFs: use admin exercisedb_id if available
+        // Alternative exercise GIFs
         const alternatives = await Promise.all(
           (ex.alternatives || []).map(async (alt: any) => {
             let altGifUrl = '';
-            const altAdminId = exerciseDbIdMap[alt.name];
-            if (altAdminId) {
-              altGifUrl = `https://v2.exercisedb.io/image/${altAdminId}`;
+            const altAdminMedia = adminMediaMap[alt.name];
+            if (altAdminMedia) {
+              altGifUrl = altAdminMedia;
             } else {
-              const altResolved = await this.exerciseDb.resolveExercise(alt.name, ex.muscleGroup);
-              altGifUrl = altResolved?.gifUrl || '';
+              const altAdminId = exerciseDbIdMap[alt.name];
+              if (altAdminId) {
+                altGifUrl = `https://v2.exercisedb.io/image/${altAdminId}`;
+              } else {
+                const altResolved = await this.exerciseDb.resolveExercise(alt.name, ex.muscleGroup);
+                altGifUrl = altResolved?.gifUrl || '';
+              }
             }
             return {
               name: alt.name,
