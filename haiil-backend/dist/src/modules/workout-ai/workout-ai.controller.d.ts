@@ -1,3 +1,4 @@
+import { Response } from 'express';
 import { WorkoutAiService } from './workout-ai.service';
 export declare class WorkoutAiController {
     private readonly workoutAiService;
@@ -5,14 +6,13 @@ export declare class WorkoutAiController {
     generateWorkout(contact: string): Promise<({
         exercises: ({
             alternatives: {
-                gifUrl: string;
                 id: string;
                 name: string;
                 equipment: string;
+                gifUrl: string;
                 workoutExerciseId: string;
             }[];
         } & {
-            gifUrl: string;
             id: string;
             name: string;
             sets: number;
@@ -23,11 +23,11 @@ export declare class WorkoutAiController {
             description: string;
             equipment: string;
             emoji: string;
+            gifUrl: string;
             workoutPlanId: string;
         })[];
     } & {
         id: string;
-        user_id: string;
         name: string;
         duration: number;
         exerciseCount: number;
@@ -35,6 +35,7 @@ export declare class WorkoutAiController {
         difficulty: string;
         muscleGroups: string[];
         date: Date;
+        user_id: string;
     }) | {
         statusCode: number;
         message: any;
@@ -44,14 +45,13 @@ export declare class WorkoutAiController {
     getTodayWorkout(contact: string): Promise<{
         exercises: ({
             alternatives: {
-                gifUrl: string;
                 id: string;
                 name: string;
                 equipment: string;
+                gifUrl: string;
                 workoutExerciseId: string;
             }[];
         } & {
-            gifUrl: string;
             id: string;
             name: string;
             sets: number;
@@ -62,11 +62,11 @@ export declare class WorkoutAiController {
             description: string;
             equipment: string;
             emoji: string;
+            gifUrl: string;
             workoutPlanId: string;
         })[];
     } & {
         id: string;
-        user_id: string;
         name: string;
         duration: number;
         exerciseCount: number;
@@ -74,5 +74,7 @@ export declare class WorkoutAiController {
         difficulty: string;
         muscleGroups: string[];
         date: Date;
+        user_id: string;
     }>;
+    proxyImage(id: string, res: Response): Promise<void>;
 }

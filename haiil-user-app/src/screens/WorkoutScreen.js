@@ -77,23 +77,38 @@ const useExerciseGif = (gifUrl) => {
   useEffect(() => {
     let isMounted = true;
     const setupGif = async () => {
-      if (!match) return;
+      if (!match || !imageEndpoint) {
+        if (isMounted) { setGifFailed(true); setLoading(false); }
+        return;
+      }
+
+      const downloadUrl = `${imageEndpoint}&rapidapi-key=${API_KEY}`;
+
+      if (Platform.OS === 'web') {
+        if (isMounted) {
+          const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://haiil-backend.onrender.com';
+          const proxyUrl = `${backendUrl}/workout-ai/image?id=${match[1]}`;
+          setLocalUri(proxyUrl);
+          setLoading(false);
+        }
+        return;
+      }
+
       const fileUri = `${FileSystem.documentDirectory}exercise_${match[1]}.gif`;
       try {
         const info = await FileSystem.getInfoAsync(fileUri);
         if (info.exists) {
           if (isMounted) { setLocalUri(fileUri); setLoading(false); }
-        } else if (imageEndpoint) {
-          const downloadUrl = `${imageEndpoint}&rapidapi-key=${API_KEY}`;
+        } else {
           const result = await FileSystem.downloadAsync(downloadUrl, fileUri);
           if (result.status === 200 && isMounted) {
             setLocalUri(fileUri); setLoading(false);
           } else {
-            if (isMounted) setGifFailed(true);
+            if (isMounted) { setGifFailed(true); setLoading(false); }
           }
         }
       } catch (e) {
-        if (isMounted) setGifFailed(true);
+        if (isMounted) { setGifFailed(true); setLoading(false); }
       }
     };
     setupGif();
