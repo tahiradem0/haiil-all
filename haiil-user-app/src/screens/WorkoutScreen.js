@@ -711,7 +711,13 @@ export const WorkoutScreen = () => {
     try {
       if (!userContact) return;
       setLoading(true);
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/workout-ai/today?contact=${userContact}`);
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/workout-ai/today?contact=${userContact}`, {
+        headers: {
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache',
+          'Expires': '0',
+        },
+      });
       if (res.ok) {
         const data = await res.json();
         setWorkout(data);
