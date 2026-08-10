@@ -276,6 +276,48 @@ export class WorkoutAiService {
       throw new NotFoundException('No workout found for today. Generate one first!');
     }
 
+    // Dynamically fetch and attach the latest admin media
+    try {
+      const exerciseMedia = await this.prisma.$queryRaw`
+        SELECT e.name as exercise_name, m.media_url, m.media_type
+        FROM exercise_media m
+        JOIN exercises e ON m.exercise_id = e.exercise_id
+        ORDER BY m.sort_order ASC
+      `;
+      
+      const mediaMap: Record<string, { url: string; type: string }> = {};
+      for (const m of (exerciseMedia as any[])) {
+        if (!mediaMap[m.exercise_name]) {
+          mediaMap[m.exercise_name] = { url: m.media_url, type: m.media_type };
+        }
+      }
+
+      // Override gifUrl and attach mediaType
+      workout.exercises = workout.exercises.map(ex => {
+        const media = mediaMap[ex.name];
+        if (media) {
+          (ex as any).gifUrl = media.url;
+          (ex as any).mediaType = media.type;
+        } else {
+          (ex as any).mediaType = 'image'; // default for RapidAPI fallback
+        }
+
+        ex.alternatives = ex.alternatives.map(alt => {
+          const altMedia = mediaMap[alt.name];
+          if (altMedia) {
+            (alt as any).gifUrl = altMedia.url;
+            (alt as any).mediaType = altMedia.type;
+          } else {
+            (alt as any).mediaType = 'image';
+          }
+          return alt;
+        });
+        return ex;
+      });
+    } catch (e) {
+      this.logger.error('Failed to map dynamic media', e);
+    }
+
     return workout;
   }
 }

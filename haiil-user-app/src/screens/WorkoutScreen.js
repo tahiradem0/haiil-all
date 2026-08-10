@@ -10,6 +10,7 @@ import { MuscleMap } from '../components/MuscleMap';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTranslation } from 'react-i18next';
+import { Video, ResizeMode } from 'expo-av';
 
 const API_KEY = process.env.EXPO_PUBLIC_RAPID_API_KEY || '';
 const API_HOST = 'exercisedb.p.rapidapi.com';
@@ -138,18 +139,33 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
   const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
+  
+  const isVideo = exercise.mediaType === 'video';
 
   if (localUri && !gifFailed) {
     return (
       <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', shadowColor: colors.black, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 }}>
         {loading && <ActivityIndicator size="small" color={colors.textMuted} style={{ position: 'absolute' }} />}
-        <RNImage
-          source={{ uri: localUri }}
-          style={{ width: '100%', height: '100%' }}
-          resizeMode="cover"
-          onLoad={() => setLoading(false)}
-          onError={() => { setGifFailed(true); setLoading(false); }}
-        />
+        {isVideo ? (
+          <Video
+            source={{ uri: localUri }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode={ResizeMode.COVER}
+            shouldPlay
+            isLooping
+            isMuted
+            onLoad={() => setLoading(false)}
+            onError={() => { setGifFailed(true); setLoading(false); }}
+          />
+        ) : (
+          <RNImage
+            source={{ uri: localUri }}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+            onLoad={() => setLoading(false)}
+            onError={() => { setGifFailed(true); setLoading(false); }}
+          />
+        )}
       </View>
     );
   }
@@ -159,7 +175,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
       {loading && exercise.gifUrl && !gifFailed ? (
         <ActivityIndicator size="small" color={colors.textMuted} />
       ) : (
-        <Text style={{ fontSize: size * 0.45 }}>{exercise.emoji}</Text>
+        <Text style={{ fontSize: size * 0.4 }}>{exercise.emoji || '🏋️'}</Text>
       )}
     </View>
   );
