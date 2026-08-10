@@ -189,7 +189,7 @@ const ExerciseMediaLarge = ({ exercise }) => {
 
   if (localUri && !gifFailed) {
     return (
-      <View style={{ width: 'auto', aspectRatio: 1.1, marginHorizontal: -Spacing.xl, marginTop: -Spacing.xl, marginBottom: Spacing.xl, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: '100%', aspectRatio: 1.1, marginBottom: Spacing.xl, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
         {loading && <ActivityIndicator size="large" color={colors.charcoal} style={{ position: 'absolute' }} />}
         {isVideo ? (
           <Video
@@ -470,11 +470,13 @@ const ExerciseModal = ({ exercise, visible, onClose }) => {
           
           <View style={st.modalHeader}>
             <ExerciseMediaLarge exercise={exercise} />
-            <Text style={st.modalTitle}>{exercise.name}</Text>
-            <Text style={st.modalSubtitle}>{exercise.muscleGroup} • {exercise.equipment}</Text>
+            <View style={{ paddingHorizontal: Spacing.xl, alignItems: 'center', width: '100%' }}>
+              <Text style={st.modalTitle}>{exercise.name}</Text>
+              <Text style={st.modalSubtitle}>{exercise.muscleGroup} • {exercise.equipment}</Text>
+            </View>
           </View>
           
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom: 40}}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom: 40, paddingHorizontal: Spacing.xl}}>
             <View style={st.modalMetrics}>
               <View style={st.modalMetric}>
                 <Text style={st.modalMetricVal}>{exercise.sets}</Text>
@@ -943,7 +945,7 @@ const getStyles = (colors) => StyleSheet.create({
 
   // Modal
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: colors.white, height: '85%', borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl },
+  modalContent: { backgroundColor: colors.white, height: '85%', borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, overflow: 'hidden' },
   modalClose: { position: 'absolute', top: 16, right: 16, zIndex: 100, elevation: 10, width: 40, height: 40, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   modalHeader: { alignItems: 'center', marginBottom: Spacing.xl },
   modalEmojiWrap: { width: 90, height: 90, backgroundColor: colors.bgSecondary, borderRadius: 45, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md },
