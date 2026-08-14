@@ -426,6 +426,14 @@ function MainApp({ token, setToken, user, setUser }) {
     setUser(null);
   };
 
+  useEffect(() => {
+    if (user?.id) {
+      axios.get(`${API_URL}/affiliates/me/${user.id}`)
+        .then(res => setUser(res.data))
+        .catch(console.error);
+    }
+  }, []);
+
   return (
     <div className="app-container">
       <style>{`
