@@ -310,7 +310,7 @@ function MainContent() {
         <Route path="/gyms" element={<MarketPlace navigate={handleNavigate} gyms={dynamicGyms} favorites={favorites} toggleFav={toggleFav} Icons={Icons} />} />
         <Route path="/gym/:id" element={<GymDetail gym={selectedGym} navigate={handleNavigate} Icons={Icons} />} />
         <Route path="/shop" element={<ShopPage navigate={handleNavigate} products={marketProducts} favorites={favorites} toggleFav={toggleFav} addToCart={addToCart} Icons={Icons} />} />
-        <Route path="/product/:id" element={<ProductDetail product={selectedProduct} navigate={handleNavigate} addToCart={addToCart} Icons={Icons} />} />
+        <Route path="/product/:id" element={<ProductDetail product={selectedProduct} products={marketProducts} navigate={handleNavigate} addToCart={addToCart} Icons={Icons} />} />
         <Route path="/contact" element={<ContactPage Icons={Icons} />} />
         <Route path="/pricing" element={<PricingPage plans={pricingPlans} Icons={Icons} />} />
         <Route path="/cart" element={<CartPage cart={cart} setCart={setCart} navigate={handleNavigate} Icons={Icons} />} />
