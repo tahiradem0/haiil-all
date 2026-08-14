@@ -53,6 +53,9 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
         
         if (data.checkout_url) {
           window.location.href = data.checkout_url;
+        } else if (data.error) {
+          alert('Checkout failed: ' + data.error);
+          setPayStep('checkout');
         } else {
           // Fallback if Chapa didn't initialize but order created
           const orderId = data.order?.id || data.id || 'N/A';

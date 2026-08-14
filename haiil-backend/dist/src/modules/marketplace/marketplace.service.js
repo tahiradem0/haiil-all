@@ -65,7 +65,8 @@ let MarketplaceService = class MarketplaceService {
         for (const item of data.items) {
             const product = await this.getProductById(item.productId);
             if (product.stock < item.quantity) {
-                throw new Error(`Not enough stock for product ${product.title}`);
+                throw new ;
+                import('@nestjs/common').BadRequestException(`Not enough stock for product ${product.title}`);
             }
             totalAmount += product.price * item.quantity;
             orderItemsData.push({
