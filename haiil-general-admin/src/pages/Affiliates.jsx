@@ -226,6 +226,14 @@ const Affiliates = () => {
 
   const displayWithdrawals = withdrawals.filter(w => payoutTab === 'Pending' ? w.status === 'Pending' : w.status !== 'Pending');
 
+  const bankNameMap = {
+    '946': 'Commercial Bank of Ethiopia (CBE)',
+    '855': 'Telebirr',
+    '656': 'Awash Bank',
+    '347': 'Bank of Abyssinia',
+    '836': 'Cooperative Bank of Oromia'
+  };
+
   const renderWithdrawals = () => (
     <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
       <div className="card-header" style={{ padding: '24px 24px 0 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -263,7 +271,7 @@ const Affiliates = () => {
                   <strong style={{ fontSize: 15, color: 'var(--text-primary)' }}>{w.affiliate?.appUser?.name || 'Unknown'}</strong><br/>
                   <small style={{color: 'var(--text-secondary)', fontSize: 13}}>{w.affiliate?.appUser?.phone}</small>
                 </td>
-                <td style={{ fontWeight: 600 }}>{w.method}</td>
+                <td style={{ fontWeight: 600 }}>{bankNameMap[w.method] || w.method}</td>
                 <td>{w.accountInfo}</td>
                 <td style={{ fontWeight: 700 }}>{w.amount.toLocaleString()} ETB</td>
                 <td>

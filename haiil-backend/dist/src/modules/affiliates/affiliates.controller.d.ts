@@ -25,6 +25,17 @@ export declare class AffiliatesController {
         };
         message?: undefined;
     }>;
+    getRules(): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        name: string;
+        targetType: string;
+        targetId: string | null;
+        commissionType: string;
+        commissionValue: number;
+        isActive: boolean;
+    }[]>;
     getMyDetails(appUserId: string): Promise<({
         conversions: {
             id: string;

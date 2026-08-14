@@ -107,6 +107,35 @@ let AffiliatesService = class AffiliatesService {
         if (withdrawal.status !== 'Pending')
             throw new Error('Withdrawal already processed');
         if (status === 'Paid' || status === 'Approved') {
+            const CHAPA_SECRET_KEY = process.env.CHAPA_SECRET_KEY;
+            if (!CHAPA_SECRET_KEY) {
+                throw new Error('Chapa secret key is not configured in backend.');
+            }
+            const parts = withdrawal.accountInfo.split(' - ');
+            const accountName = parts[0]?.trim();
+            const accountNumber = parts.length > 1 ? parts[1]?.trim() : accountName;
+            const referenceId = `payout-${withdrawal.id.substring(0, 10)}-${Date.now()}`;
+            const payload = {
+                account_name: accountName,
+                account_number: accountNumber,
+                amount: withdrawal.amount,
+                currency: 'ETB',
+                reference: referenceId,
+                bank_code: withdrawal.method
+            };
+            const chapaRes = await fetch('https://api.chapa.co/v1/transfers', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${CHAPA_SECRET_KEY.replace(/"/g, '')}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+            const chapaData = await chapaRes.json();
+            if (!chapaRes.ok || chapaData.status !== 'success') {
+                console.error('Chapa transfer failed:', chapaData);
+                throw new Error(`Chapa payout failed: ${chapaData.message || 'Unknown error'}`);
+            }
             const [updatedWithdrawal] = await this.prisma.$transaction([
                 this.prisma.affiliateWithdrawal.update({
                     where: { id },

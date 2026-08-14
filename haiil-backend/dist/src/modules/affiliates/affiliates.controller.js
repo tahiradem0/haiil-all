@@ -23,6 +23,9 @@ let AffiliatesController = class AffiliatesController {
     async register(appUserId) {
         return this.affiliatesService.registerAffiliate(appUserId);
     }
+    async getRules() {
+        return this.affiliatesService.getCommissionRules();
+    }
     async getMyDetails(appUserId) {
         return this.affiliatesService.getAffiliateDetails(appUserId);
     }
@@ -38,6 +41,12 @@ __decorate([
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], AffiliatesController.prototype, "register", null);
+__decorate([
+    (0, common_1.Get)('rules'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], AffiliatesController.prototype, "getRules", null);
 __decorate([
     (0, common_1.Get)('me/:appUserId'),
     __param(0, (0, common_1.Param)('appUserId')),

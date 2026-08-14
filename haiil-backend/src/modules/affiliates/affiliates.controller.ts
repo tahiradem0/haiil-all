@@ -10,6 +10,11 @@ export class AffiliatesController {
     return this.affiliatesService.registerAffiliate(appUserId);
   }
 
+  @Get('rules')
+  async getRules() {
+    return this.affiliatesService.getCommissionRules();
+  }
+
   @Get('me/:appUserId')
   async getMyDetails(@Param('appUserId') appUserId: string) {
     return this.affiliatesService.getAffiliateDetails(appUserId);

@@ -16,7 +16,9 @@ import {
   FileText,
   MessageSquare,
   QrCode,
-  ShoppingCart
+  ShoppingCart,
+  Tag,
+  Check
 } from 'lucide-react';
 import axios from 'axios';
 import './index.css';
@@ -361,13 +363,18 @@ function SalesKit() {
 
 function ProductsOffers({ user }) {
   const [products, setProducts] = useState([]);
+  const [rules, setRules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
 
   useEffect(() => {
-    axios.get(`${API_URL}/market/products`)
-      .then(res => {
-        setProducts(res.data);
+    Promise.all([
+      axios.get(`${API_URL}/market/products`),
+      axios.get(`${API_URL}/affiliates/rules`)
+    ])
+      .then(([prodRes, rulesRes]) => {
+        setProducts(prodRes.data);
+        setRules(rulesRes.data.filter(r => r.isActive));
         setLoading(false);
       })
       .catch(err => {
@@ -411,7 +418,20 @@ function ProductsOffers({ user }) {
               <div style={{flex: 1}}>
                 <span className="badge gray" style={{marginBottom: '0.5rem', fontSize: '0.75rem'}}>{product.category}</span>
                 <h3 style={{fontSize: '1.125rem', marginBottom: '0.5rem'}}>{product.title}</h3>
-                <p style={{fontWeight: 700, color: 'var(--success)', marginBottom: '1rem'}}>{product.price.toLocaleString()} ETB</p>
+                <p style={{fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem'}}>{product.price.toLocaleString()} ETB</p>
+                {(() => {
+                  const specificRule = rules.find(r => r.targetType === 'marketplace_product' && r.targetId === product.id);
+                  const generalRule = rules.find(r => r.targetType === 'marketplace_general');
+                  const rule = specificRule || generalRule;
+                  if (!rule) return null;
+                  const commText = rule.commissionType === 'percentage' ? `${rule.commissionValue}%` : `${rule.commissionValue} ETB`;
+                  const estAmount = rule.commissionType === 'percentage' ? (product.price * rule.commissionValue / 100) : rule.commissionValue;
+                  return (
+                    <div style={{background: 'rgba(52, 199, 89, 0.1)', color: '#34C759', padding: '0.5rem 0.75rem', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 600, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem'}}>
+                      <Tag size={16} /> Earn {commText} ({estAmount.toLocaleString()} ETB)
+                    </div>
+                  );
+                })()}
               </div>
 
               <button 
@@ -432,7 +452,8 @@ function ProductsOffers({ user }) {
 
 function EarningsPayouts({ user, setUser }) {
   const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState('Chapa');
+  const [method, setMethod] = useState('946'); // Default CBE
+  const [accountName, setAccountName] = useState('');
   const [accountInfo, setAccountInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -447,7 +468,7 @@ function EarningsPayouts({ user, setUser }) {
     setLoading(true);
     try {
       await axios.post(`${API_URL}/affiliates/withdraw/${user.appUserId}`, {
-        amount: Number(amount), method, accountInfo
+        amount: Number(amount), method, accountInfo: `${accountName} - ${accountInfo}`
       });
       const userRes = await axios.get(`${API_URL}/affiliates/me/${user.appUserId}`);
       setUser(userRes.data);
@@ -485,7 +506,7 @@ function EarningsPayouts({ user, setUser }) {
             </div>
             <h4 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem' }}>Payout Requested!</h4>
             <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>Your payout is now being processed. It will be sent to your account shortly.</p>
-            <button className="btn btn-primary" onClick={() => { setSubmitted(false); setAmount(''); setAccountInfo(''); }}>
+            <button className="btn btn-primary" onClick={() => { setSubmitted(false); setAmount(''); setAccountInfo(''); setAccountName(''); }}>
               Submit Another Request
             </button>
           </div>
@@ -499,16 +520,20 @@ function EarningsPayouts({ user, setUser }) {
             <div style={{marginBottom: '1rem'}}>
               <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Payout Method</label>
               <select className="form-input" value={method} onChange={e=>setMethod(e.target.value)}>
-                <option>Chapa</option>
-                <option>CBE (Commercial Bank of Ethiopia)</option>
-                <option>Telebirr</option>
-                <option>Awash Bank</option>
-                <option>Dashen Bank</option>
+                <option value="946">Commercial Bank of Ethiopia (CBE)</option>
+                <option value="855">Telebirr</option>
+                <option value="656">Awash Bank</option>
+                <option value="347">Bank of Abyssinia</option>
+                <option value="836">Cooperative Bank of Oromia (COOP)</option>
               </select>
             </div>
             <div style={{marginBottom: '1.5rem'}}>
-              <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Account Info (Name & Number/Phone)</label>
-              <input type="text" className="form-input" required placeholder="e.g. Abebe Kebede - 1000123456789" value={accountInfo} onChange={e=>setAccountInfo(e.target.value)} />
+              <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Account Name (Exact Match)</label>
+              <input type="text" className="form-input" required placeholder="e.g. Abebe Kebede" value={accountName} onChange={e=>setAccountName(e.target.value)} />
+            </div>
+            <div style={{marginBottom: '1.5rem'}}>
+              <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Account Number / Phone Number</label>
+              <input type="text" className="form-input" required placeholder="e.g. 1000123456789 or 0911223344" value={accountInfo} onChange={e=>setAccountInfo(e.target.value)} />
             </div>
             <button type="submit" className="btn btn-primary" disabled={loading || !user?.pendingBalance}>
               {loading ? 'Processing...' : 'Request Payout'}
@@ -517,7 +542,7 @@ function EarningsPayouts({ user, setUser }) {
         )}
       </div>
       
-      <div className="card">
+    <div className="card">
         <h3 style={{marginBottom: '1.5rem', fontSize: '1.25rem'}}>Payout History</h3>
         <div className="table-responsive">
           <table>
@@ -530,14 +555,23 @@ function EarningsPayouts({ user, setUser }) {
               </tr>
             </thead>
             <tbody>
-              {user?.withdrawals?.length > 0 ? user.withdrawals.map(w => (
-                <tr key={w.id}>
-                  <td>{new Date(w.requestedAt).toLocaleDateString()}</td>
-                  <td style={{fontWeight: 600}}>{w.method}</td>
-                  <td style={{fontWeight: 700}}>{w.amount.toLocaleString()} ETB</td>
-                  <td><span className={`badge ${w.status === 'Paid' ? 'paid' : w.status === 'Rejected' ? 'pending' : 'gray'}`}>{w.status}</span></td>
-                </tr>
-              )) : (
+              {user?.withdrawals?.length > 0 ? user.withdrawals.map(w => {
+                const bankNameMap = {
+                  '946': 'CBE',
+                  '855': 'Telebirr',
+                  '656': 'Awash Bank',
+                  '347': 'Bank of Abyssinia',
+                  '836': 'COOP'
+                };
+                return (
+                  <tr key={w.id}>
+                    <td>{new Date(w.requestedAt).toLocaleDateString()}</td>
+                    <td style={{fontWeight: 600}}>{bankNameMap[w.method] || w.method}</td>
+                    <td style={{fontWeight: 700}}>{w.amount.toLocaleString()} ETB</td>
+                    <td><span className={`badge ${w.status === 'Paid' ? 'paid' : w.status === 'Rejected' ? 'pending' : 'gray'}`}>{w.status}</span></td>
+                  </tr>
+                );
+              }) : (
                 <tr><td colSpan="4" style={{textAlign: 'center', color: 'var(--text-muted)'}}>No payouts yet.</td></tr>
               )}
             </tbody>
