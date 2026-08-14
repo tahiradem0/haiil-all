@@ -292,10 +292,10 @@ function Dashboard({ user }) {
               <tbody>
                 {conversions.slice(0, 5).map(conv => (
                   <tr key={conv.id}>
-                    <td style={{fontWeight: 600}}>{conv.customer}</td>
+                    <td style={{fontWeight: 600}}>{conv.customer || 'Customer'}</td>
                     <td><span className="badge gray">{conv.type}</span></td>
                     <td><span className={`badge ${conv.status === 'Paid' ? 'paid' : 'pending'}`}>{conv.status}</span></td>
-                    <td style={{fontWeight: 700}}>{conv.amount.toLocaleString()} ETB</td>
+                    <td style={{fontWeight: 700}}>{(conv.amount || 0).toLocaleString()} ETB</td>
                   </tr>
                 ))}
               </tbody>
@@ -427,9 +427,11 @@ function MainApp({ token, setToken, user, setUser }) {
   };
 
   useEffect(() => {
-    if (user?.id) {
-      axios.get(`${API_URL}/affiliates/me/${user.id}`)
-        .then(res => setUser(res.data))
+    if (user?.appUserId) {
+      axios.get(`${API_URL}/affiliates/me/${user.appUserId}`)
+        .then(res => {
+          if (res.data) setUser(res.data);
+        })
         .catch(console.error);
     }
   }, []);
