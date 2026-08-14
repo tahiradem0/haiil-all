@@ -4,5 +4,10 @@
       "path": "/api/cron-daily-post",
       "schedule": "0 9 * * *"
     }
+  ],
+  "rewrites": [
+    { "source": "/affiliate/(.*)", "destination": "/affiliate/index.html" },
+    { "source": "/marketplace/(.*)", "destination": "/marketplace/index.html" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
