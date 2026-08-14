@@ -1,35 +1,38 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800;900&display=swap');
 
 :root {
-  --bg-canvas: #EAEBFA;
+  --bg-canvas: #F5F5F7;
   --bg-card: #FFFFFF;
   --bg-sidebar: #FFFFFF;
-  --text-primary: #1A1A2E;
-  --text-secondary: #7A7A9D;
-  --primary-color: #6D28D9;
-  --primary-light: #8B5CF6;
-  --primary-hover: #5B21B6;
-  --border-color: #F0F0F5;
-  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.03);
-  --shadow-md: 0 12px 24px rgba(0, 0, 0, 0.05);
-  --sidebar-width: 260px;
+  --text-primary: #1D1D1F;
+  --text-secondary: #86868B;
+  --primary-color: #0071E3;
+  --primary-light: #2997FF;
+  --primary-hover: #0077ED;
+  --border-color: #E5E5EA;
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 10px 40px rgba(0, 0, 0, 0.08);
+  --sidebar-width: 280px;
   --radius-lg: 32px;
-  --radius-md: 20px;
-  --radius-sm: 12px;
-  --font-family: 'Inter', sans-serif;
-  --bg-hover: #F8F8FC;
+  --radius-md: 24px;
+  --radius-sm: 16px;
+  --font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
+  --bg-hover: #F5F5F7;
 }
 
 [data-theme='dark'] {
-  --bg-canvas: #0F0F16;
-  --bg-card: #181824;
-  --bg-sidebar: #181824;
-  --text-primary: #FFFFFF;
-  --text-secondary: #9090A7;
-  --border-color: #2A2A3A;
-  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 12px 24px rgba(0, 0, 0, 0.3);
-  --bg-hover: #232336;
+  --bg-canvas: #000000;
+  --bg-card: #1C1C1E;
+  --bg-sidebar: #1C1C1E;
+  --text-primary: #F5F5F7;
+  --text-secondary: #86868B;
+  --primary-color: #0A84FF;
+  --primary-light: #5E5CE6;
+  --primary-hover: #007AFF;
+  --border-color: #38383A;
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 10px 40px rgba(0, 0, 0, 0.4);
+  --bg-hover: #2C2C2E;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -140,9 +143,44 @@ body {
 
 .btn-primary {
   background: var(--primary-color); color: white; border: none; padding: 10px 20px;
-  border-radius: 30px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s ease;
+  border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease;
+  box-shadow: 0 4px 10px rgba(0, 113, 227, 0.2);
 }
-.btn-primary:hover { background: var(--primary-hover); }
+.btn-primary:hover { background: var(--primary-hover); transform: scale(1.02); }
+
+.btn-outline {
+  background: transparent; color: var(--text-primary); border: 1px solid var(--border-color); padding: 10px 20px;
+  border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease;
+}
+.btn-outline:hover { background: var(--bg-hover); }
+
+/* Segmented Control (Apple style tabs) */
+.apple-segmented-control {
+  display: inline-flex;
+  background: var(--bg-canvas);
+  padding: 4px;
+  border-radius: 999px;
+  gap: 2px;
+}
+.apple-segment {
+  padding: 8px 20px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.apple-segment.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
 
 /* Dashboard Grid — new dashboard manages its own layout */
 .dashboard-grid {
@@ -194,10 +232,18 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
 
 /* Tables */
-.admin-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-.admin-table th { text-align: left; padding: 14px 16px; color: var(--text-secondary); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border-color); }
-.admin-table td { padding: 14px 16px; border-bottom: 1px solid var(--border-color); color: var(--text-primary); font-size: 13px; }
-.admin-table tbody tr:hover { background-color: var(--bg-hover); }
+.admin-table, .data-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 16px; }
+.admin-table th, .data-table th { 
+  text-align: left; padding: 16px 20px; color: var(--text-secondary); 
+  font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; 
+  border-bottom: 1px solid var(--border-color); background: var(--bg-card);
+}
+.admin-table td, .data-table td { 
+  padding: 16px 20px; border-bottom: 1px solid var(--border-color); 
+  color: var(--text-primary); font-size: 14px; transition: background-color 0.2s ease;
+}
+.admin-table tbody tr:hover td, .data-table tbody tr:hover td { background-color: var(--bg-hover); }
+.admin-table tbody tr:last-child td, .data-table tbody tr:last-child td { border-bottom: none; }
 
 /* Status Badges */
 .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; display: inline-block; }
@@ -210,8 +256,9 @@ body {
 .action-btn:hover { background: var(--bg-hover); color: var(--primary-color); }
 
 /* Page Layouts */
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.page-title { font-size: 18px; font-weight: 600; color: var(--text-primary); }
+.page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 32px; }
+.page-title { font-size: 32px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.8px; margin-bottom: 8px; }
+.page-subtitle { font-size: 15px; color: var(--text-secondary); }
 .page-actions { display: flex; gap: 12px; }
 
 /* Modals */

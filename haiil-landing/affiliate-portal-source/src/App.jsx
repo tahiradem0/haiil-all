@@ -430,6 +430,112 @@ function ProductsOffers({ user }) {
   );
 }
 
+function EarningsPayouts({ user, setUser }) {
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState('Chapa');
+  const [accountInfo, setAccountInfo] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const handleWithdraw = async (e) => {
+    e.preventDefault();
+    if (amount > (user?.pendingBalance || 0)) {
+      setMessage('Insufficient pending balance.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await axios.post(`${API_URL}/affiliates/withdraw/${user.appUserId}`, {
+        amount: Number(amount), method, accountInfo
+      });
+      const userRes = await axios.get(`${API_URL}/affiliates/me/${user.appUserId}`);
+      setUser(userRes.data);
+      setMessage('Payout requested successfully!');
+      setAmount('');
+      setAccountInfo('');
+    } catch (err) {
+      setMessage(err.response?.data?.message || 'Failed to request payout.');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="card-header" style={{marginBottom: '2rem'}}>
+        <div>
+          <h2 style={{fontSize: '1.5rem'}}>Earnings & Payouts</h2>
+          <p style={{color: 'var(--text-muted)'}}>Manage your earnings and request payouts to your Bank or Chapa account.</p>
+        </div>
+      </div>
+
+      <div className="stats-grid">
+        <div className="stat-card">
+          <div className="stat-info">
+            <p>Available for Payout</p>
+            <h3 style={{color: 'var(--success)'}}>{(user?.pendingBalance || 0).toLocaleString()} ETB</h3>
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{maxWidth: '600px'}}>
+        <h3 style={{marginBottom: '1.5rem', fontSize: '1.25rem'}}>Request Payout</h3>
+        {message && <div style={{padding: '1rem', background: '#F5F5F7', borderRadius: '12px', marginBottom: '1rem', fontWeight: 600}}>{message}</div>}
+        <form onSubmit={handleWithdraw}>
+          <div style={{marginBottom: '1rem'}}>
+            <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Amount (ETB)</label>
+            <input type="number" className="form-input" required max={user?.pendingBalance || 0} min="1" value={amount} onChange={e=>setAmount(e.target.value)} />
+          </div>
+          <div style={{marginBottom: '1rem'}}>
+            <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Payout Method</label>
+            <select className="form-input" value={method} onChange={e=>setMethod(e.target.value)}>
+              <option>Chapa</option>
+              <option>CBE (Commercial Bank of Ethiopia)</option>
+              <option>Telebirr</option>
+              <option>Awash Bank</option>
+              <option>Dashen Bank</option>
+            </select>
+          </div>
+          <div style={{marginBottom: '1.5rem'}}>
+            <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Account Info (Name & Number/Phone)</label>
+            <input type="text" className="form-input" required placeholder="e.g. Abebe Kebede - 1000123456789" value={accountInfo} onChange={e=>setAccountInfo(e.target.value)} />
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={loading || !user?.pendingBalance}>
+            {loading ? 'Processing...' : 'Request Payout'}
+          </button>
+        </form>
+      </div>
+      
+      <div className="card">
+        <h3 style={{marginBottom: '1.5rem', fontSize: '1.25rem'}}>Payout History</h3>
+        <div className="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Method</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {user?.withdrawals?.length > 0 ? user.withdrawals.map(w => (
+                <tr key={w.id}>
+                  <td>{new Date(w.requestedAt).toLocaleDateString()}</td>
+                  <td style={{fontWeight: 600}}>{w.method}</td>
+                  <td style={{fontWeight: 700}}>{w.amount.toLocaleString()} ETB</td>
+                  <td><span className={`badge ${w.status === 'Paid' ? 'paid' : w.status === 'Rejected' ? 'pending' : 'gray'}`}>{w.status}</span></td>
+                </tr>
+              )) : (
+                <tr><td colSpan="4" style={{textAlign: 'center', color: 'var(--text-muted)'}}>No payouts yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MainApp({ token, setToken, user, setUser }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const logout = () => {
@@ -475,6 +581,7 @@ function MainApp({ token, setToken, user, setUser }) {
           <Route path="/" element={<Dashboard user={user} />} />
           <Route path="/products" element={<ProductsOffers user={user} />} />
           <Route path="/marketing" element={<SalesKit />} />
+          <Route path="/earnings" element={<EarningsPayouts user={user} setUser={setUser} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

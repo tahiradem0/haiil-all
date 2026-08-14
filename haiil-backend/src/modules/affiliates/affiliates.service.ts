@@ -60,4 +60,69 @@ export class AffiliatesService {
       data: { status }
     });
   }
+
+  async requestWithdrawal(appUserId: string, data: { amount: number, method: string, accountInfo: string }) {
+    const affiliate = await this.prisma.affiliate.findUnique({ where: { appUserId } });
+    if (!affiliate) throw new Error('Affiliate not found');
+    if (affiliate.pendingBalance < data.amount) throw new Error('Insufficient balance');
+
+    const [updatedAffiliate, withdrawal] = await this.prisma.$transaction([
+      this.prisma.affiliate.update({
+        where: { id: affiliate.id },
+        data: { pendingBalance: { decrement: data.amount } }
+      }),
+      this.prisma.affiliateWithdrawal.create({
+        data: {
+          affiliateId: affiliate.id,
+          amount: data.amount,
+          method: data.method,
+          accountInfo: data.accountInfo
+        }
+      })
+    ]);
+    return withdrawal;
+  }
+
+  async getAllWithdrawals() {
+    return this.prisma.affiliateWithdrawal.findMany({
+      include: {
+        affiliate: {
+          include: { appUser: { select: { name: true, email: true, phone: true } } }
+        }
+      },
+      orderBy: { requestedAt: 'desc' }
+    });
+  }
+
+  async processWithdrawal(id: string, status: string) {
+    const withdrawal = await this.prisma.affiliateWithdrawal.findUnique({ where: { id } });
+    if (!withdrawal) throw new Error('Withdrawal not found');
+    if (withdrawal.status !== 'Pending') throw new Error('Withdrawal already processed');
+
+    if (status === 'Paid' || status === 'Approved') {
+      const [updatedWithdrawal] = await this.prisma.$transaction([
+        this.prisma.affiliateWithdrawal.update({
+          where: { id },
+          data: { status: 'Paid', processedAt: new Date() }
+        }),
+        this.prisma.affiliate.update({
+          where: { id: withdrawal.affiliateId },
+          data: { paidAmount: { increment: withdrawal.amount } }
+        })
+      ]);
+      return updatedWithdrawal;
+    } else if (status === 'Rejected') {
+      const [updatedWithdrawal] = await this.prisma.$transaction([
+        this.prisma.affiliateWithdrawal.update({
+          where: { id },
+          data: { status: 'Rejected', processedAt: new Date() }
+        }),
+        this.prisma.affiliate.update({
+          where: { id: withdrawal.affiliateId },
+          data: { pendingBalance: { increment: withdrawal.amount } }
+        })
+      ]);
+      return updatedWithdrawal;
+    }
+  }
 }

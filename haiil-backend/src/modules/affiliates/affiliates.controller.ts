@@ -14,6 +14,14 @@ export class AffiliatesController {
   async getMyDetails(@Param('appUserId') appUserId: string) {
     return this.affiliatesService.getAffiliateDetails(appUserId);
   }
+
+  @Post('withdraw/:appUserId')
+  async requestWithdrawal(
+    @Param('appUserId') appUserId: string,
+    @Body() body: { amount: number, method: string, accountInfo: string }
+  ) {
+    return this.affiliatesService.requestWithdrawal(appUserId, body);
+  }
 }
 
 @Controller('admin/affiliates')
@@ -38,5 +46,15 @@ export class AdminAffiliatesController {
   @Post('rules')
   async createRule(@Body() body: any) {
     return this.affiliatesService.createCommissionRule(body);
+  }
+
+  @Get('withdrawals')
+  async getAllWithdrawals() {
+    return this.affiliatesService.getAllWithdrawals();
+  }
+
+  @Put('withdrawals/:id/status')
+  async processWithdrawal(@Param('id') id: string, @Body('status') status: string) {
+    return this.affiliatesService.processWithdrawal(id, status);
   }
 }

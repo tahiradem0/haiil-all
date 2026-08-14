@@ -10,11 +10,8 @@ export declare class AffiliatesController {
         success: boolean;
         data: {
             id: string;
-            status: string;
-            createdAt: Date;
-            updatedAt: Date;
-            appUserId: string;
             referralCode: string;
+            status: string;
             totalEarnings: number;
             availableBalance: number;
             pendingBalance: number;
@@ -22,34 +19,37 @@ export declare class AffiliatesController {
             totalClicks: number;
             totalReferrals: number;
             totalConversions: number;
+            createdAt: Date;
+            updatedAt: Date;
+            appUserId: string;
         };
         message?: undefined;
     }>;
     getMyDetails(appUserId: string): Promise<({
         conversions: {
             id: string;
-            type: string;
             status: string;
+            affiliateId: string;
+            type: string;
             entityId: string;
             timestamp: Date;
-            affiliateId: string;
         }[];
         commissions: {
             id: string;
-            amount: number;
             status: string;
             createdAt: Date;
             updatedAt: Date;
             affiliateId: string;
-            ruleApplied: string | null;
             conversionId: string;
+            amount: number;
+            ruleApplied: string | null;
         }[];
         withdrawals: {
             id: string;
-            amount: number;
             status: string;
-            method: string;
             affiliateId: string;
+            amount: number;
+            method: string;
             accountInfo: string;
             adminNotes: string | null;
             requestedAt: Date;
@@ -57,11 +57,8 @@ export declare class AffiliatesController {
         }[];
     } & {
         id: string;
-        status: string;
-        createdAt: Date;
-        updatedAt: Date;
-        appUserId: string;
         referralCode: string;
+        status: string;
         totalEarnings: number;
         availableBalance: number;
         pendingBalance: number;
@@ -69,7 +66,25 @@ export declare class AffiliatesController {
         totalClicks: number;
         totalReferrals: number;
         totalConversions: number;
+        createdAt: Date;
+        updatedAt: Date;
+        appUserId: string;
     }) | null>;
+    requestWithdrawal(appUserId: string, body: {
+        amount: number;
+        method: string;
+        accountInfo: string;
+    }): Promise<{
+        id: string;
+        status: string;
+        affiliateId: string;
+        amount: number;
+        method: string;
+        accountInfo: string;
+        adminNotes: string | null;
+        requestedAt: Date;
+        processedAt: Date | null;
+    }>;
 }
 export declare class AdminAffiliatesController {
     private readonly affiliatesService;
@@ -82,11 +97,8 @@ export declare class AdminAffiliatesController {
         };
     } & {
         id: string;
-        status: string;
-        createdAt: Date;
-        updatedAt: Date;
-        appUserId: string;
         referralCode: string;
+        status: string;
         totalEarnings: number;
         availableBalance: number;
         pendingBalance: number;
@@ -94,14 +106,14 @@ export declare class AdminAffiliatesController {
         totalClicks: number;
         totalReferrals: number;
         totalConversions: number;
+        createdAt: Date;
+        updatedAt: Date;
+        appUserId: string;
     })[]>;
     updateStatus(id: string, status: string): Promise<{
         id: string;
-        status: string;
-        createdAt: Date;
-        updatedAt: Date;
-        appUserId: string;
         referralCode: string;
+        status: string;
         totalEarnings: number;
         availableBalance: number;
         pendingBalance: number;
@@ -109,12 +121,15 @@ export declare class AdminAffiliatesController {
         totalClicks: number;
         totalReferrals: number;
         totalConversions: number;
+        createdAt: Date;
+        updatedAt: Date;
+        appUserId: string;
     }>;
     getRules(): Promise<{
         id: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
+        name: string;
         targetType: string;
         targetId: string | null;
         commissionType: string;
@@ -124,12 +139,56 @@ export declare class AdminAffiliatesController {
     createRule(body: any): Promise<{
         id: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
+        name: string;
         targetType: string;
         targetId: string | null;
         commissionType: string;
         commissionValue: number;
         isActive: boolean;
     }>;
+    getAllWithdrawals(): Promise<({
+        affiliate: {
+            appUser: {
+                name: string;
+                email: string;
+                phone: string | null;
+            };
+        } & {
+            id: string;
+            referralCode: string;
+            status: string;
+            totalEarnings: number;
+            availableBalance: number;
+            pendingBalance: number;
+            paidAmount: number;
+            totalClicks: number;
+            totalReferrals: number;
+            totalConversions: number;
+            createdAt: Date;
+            updatedAt: Date;
+            appUserId: string;
+        };
+    } & {
+        id: string;
+        status: string;
+        affiliateId: string;
+        amount: number;
+        method: string;
+        accountInfo: string;
+        adminNotes: string | null;
+        requestedAt: Date;
+        processedAt: Date | null;
+    })[]>;
+    processWithdrawal(id: string, status: string): Promise<{
+        id: string;
+        status: string;
+        affiliateId: string;
+        amount: number;
+        method: string;
+        accountInfo: string;
+        adminNotes: string | null;
+        requestedAt: Date;
+        processedAt: Date | null;
+    } | undefined>;
 }

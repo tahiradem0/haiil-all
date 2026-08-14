@@ -5,6 +5,7 @@ const Affiliates = () => {
   const [activeTab, setActiveTab] = useState('Overview'); // Overview, Rules, Withdrawals
   const [affiliates, setAffiliates] = useState([]);
   const [rules, setRules] = useState([]);
+  const [withdrawals, setWithdrawals] = useState([]);
   const [newRule, setNewRule] = useState({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10 });
   const [loading, setLoading] = useState(false);
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
@@ -26,6 +27,11 @@ const Affiliates = () => {
         if (res.ok) {
           setRules(await res.json());
         }
+      } else if (activeTab === 'Withdrawals') {
+        const res = await fetch(`${API_URL}/admin/affiliates/withdrawals`);
+        if (res.ok) {
+          setWithdrawals(await res.json());
+        }
       }
     } catch (err) {
       console.error(err);
@@ -36,6 +42,21 @@ const Affiliates = () => {
   const handleUpdateStatus = async (id, status) => {
     try {
       const res = await fetch(`${API_URL}/admin/affiliates/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) {
+        fetchData();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleProcessWithdrawal = async (id, status) => {
+    try {
+      const res = await fetch(`${API_URL}/admin/affiliates/withdrawals/${id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status })
@@ -65,10 +86,10 @@ const Affiliates = () => {
   };
 
   const renderOverview = () => (
-    <div className="section-card">
-      <div className="card-header">
-        <h3>Registered Affiliates</h3>
-        <p>Manage and monitor partner performance</p>
+    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="card-header" style={{ padding: '24px 24px 0 24px' }}>
+        <h3 style={{ fontSize: 20, fontWeight: 700 }}>Registered Affiliates</h3>
+        <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Manage and monitor partner performance</p>
       </div>
       <div className="table-responsive">
         <table className="data-table">
@@ -86,27 +107,27 @@ const Affiliates = () => {
             {affiliates.map(aff => (
               <tr key={aff.id}>
                 <td>
-                  <strong>{aff.appUser?.name || 'Unknown'}</strong><br/>
-                  <small style={{color: 'var(--text-secondary)'}}>{aff.appUser?.email}</small>
+                  <strong style={{ fontSize: 15, color: 'var(--text-primary)' }}>{aff.appUser?.name || 'Unknown'}</strong><br/>
+                  <small style={{color: 'var(--text-secondary)', fontSize: 13}}>{aff.appUser?.email}</small>
                 </td>
-                <td><span className="badge" style={{background: 'rgba(109, 40, 217, 0.1)', color: '#6D28D9'}}>{aff.referralCode}</span></td>
+                <td><span className="badge" style={{background: 'rgba(0, 113, 227, 0.1)', color: 'var(--primary-color)'}}>{aff.referralCode}</span></td>
                 <td>
-                  <span className="badge" style={{
-                    background: aff.status === 'Active' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                    color: aff.status === 'Active' ? '#10B981' : '#EF4444'
+                  <span className="status-badge" style={{
+                    background: aff.status === 'Active' ? 'rgba(52, 199, 89, 0.1)' : 'rgba(255, 59, 48, 0.1)',
+                    color: aff.status === 'Active' ? '#34C759' : '#FF3B30'
                   }}>
                     {aff.status}
                   </span>
                 </td>
-                <td>{aff.totalConversions}</td>
-                <td>{aff.pendingBalance.toFixed(2)} ETB</td>
+                <td style={{ fontWeight: 600 }}>{aff.totalConversions}</td>
+                <td style={{ fontWeight: 600 }}>{aff.pendingBalance.toFixed(2)} ETB</td>
                 <td>
                   {aff.status === 'Active' ? (
-                    <button className="btn btn-outline" style={{borderColor: '#EF4444', color: '#EF4444'}} onClick={() => handleUpdateStatus(aff.id, 'Suspended')}>
+                    <button className="btn-outline" style={{borderColor: '#FF3B30', color: '#FF3B30', padding: '6px 16px', fontSize: 12}} onClick={() => handleUpdateStatus(aff.id, 'Suspended')}>
                       Suspend
                     </button>
                   ) : (
-                    <button className="btn btn-outline" style={{borderColor: '#10B981', color: '#10B981'}} onClick={() => handleUpdateStatus(aff.id, 'Active')}>
+                    <button className="btn-outline" style={{borderColor: '#34C759', color: '#34C759', padding: '6px 16px', fontSize: 12}} onClick={() => handleUpdateStatus(aff.id, 'Active')}>
                       Activate
                     </button>
                   )}
@@ -114,7 +135,7 @@ const Affiliates = () => {
               </tr>
             ))}
             {affiliates.length === 0 && !loading && (
-              <tr><td colSpan="6" style={{textAlign: 'center', padding: '2rem'}}>No affiliates found</td></tr>
+              <tr><td colSpan="6" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No affiliates found</td></tr>
             )}
           </tbody>
         </table>
@@ -123,39 +144,45 @@ const Affiliates = () => {
   );
 
   const renderRules = () => (
-    <div className="dashboard-grid" style={{ gridTemplateColumns: '1fr 2fr' }}>
-      <div className="section-card">
-        <h3>Create Commission Rule</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '15px' }}>
-          <div>
+    <div className="dashboard-grid" style={{ gridTemplateColumns: '1fr 2fr', gap: 24 }}>
+      <div className="card">
+        <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 24 }}>Create Rule</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="form-group" style={{ margin: 0 }}>
             <label>Rule Name</label>
-            <input type="text" className="form-input" value={newRule.name} onChange={e => setNewRule({...newRule, name: e.target.value})} placeholder="e.g. Summer Promo" />
+            <input type="text" value={newRule.name} onChange={e => setNewRule({...newRule, name: e.target.value})} placeholder="e.g. Summer Promo" />
           </div>
-          <div>
+          <div className="form-group" style={{ margin: 0 }}>
             <label>Target Type</label>
-            <select className="form-input" value={newRule.targetType} onChange={e => setNewRule({...newRule, targetType: e.target.value})}>
+            <select value={newRule.targetType} onChange={e => setNewRule({...newRule, targetType: e.target.value})}>
               <option value="marketplace_general">Marketplace General</option>
               <option value="gym_registration">Gym Registration</option>
             </select>
           </div>
-          <div>
+          <div className="form-group" style={{ margin: 0 }}>
             <label>Commission Type</label>
-            <select className="form-input" value={newRule.commissionType} onChange={e => setNewRule({...newRule, commissionType: e.target.value})}>
+            <select value={newRule.commissionType} onChange={e => setNewRule({...newRule, commissionType: e.target.value})}>
               <option value="percentage">Percentage (%)</option>
               <option value="fixed">Fixed Amount (ETB)</option>
             </select>
           </div>
-          <div>
+          <div className="form-group" style={{ margin: 0 }}>
             <label>Value</label>
-            <input type="number" className="form-input" value={newRule.commissionValue} onChange={e => setNewRule({...newRule, commissionValue: parseFloat(e.target.value)})} />
+            <input type="number" value={newRule.commissionValue} onChange={e => setNewRule({...newRule, commissionValue: parseFloat(e.target.value)})} />
           </div>
-          <button className="btn btn-primary" onClick={handleCreateRule}><Plus size={16}/> Create Rule</button>
+          <button className="btn-primary" style={{ marginTop: 8 }} onClick={handleCreateRule}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Plus size={16}/> Create Rule
+            </div>
+          </button>
         </div>
       </div>
 
-      <div className="section-card">
-        <h3>Active Rules</h3>
-        <div className="table-responsive" style={{ marginTop: '15px' }}>
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ padding: '24px 24px 0 24px' }}>
+          <h3 style={{ fontSize: 20, fontWeight: 700 }}>Active Rules</h3>
+        </div>
+        <div className="table-responsive">
           <table className="data-table">
             <thead>
               <tr>
@@ -168,18 +195,18 @@ const Affiliates = () => {
             <tbody>
               {rules.map(r => (
                 <tr key={r.id}>
-                  <td>{r.name}</td>
-                  <td><span className="badge">{r.targetType.replace('_', ' ')}</span></td>
-                  <td>{r.commissionValue}{r.commissionType === 'percentage' ? '%' : ' ETB'}</td>
+                  <td style={{ fontWeight: 600 }}>{r.name}</td>
+                  <td><span className="badge" style={{background: 'var(--bg-hover)', color: 'var(--text-primary)'}}>{r.targetType.replace('_', ' ')}</span></td>
+                  <td style={{ fontWeight: 700 }}>{r.commissionValue}{r.commissionType === 'percentage' ? '%' : ' ETB'}</td>
                   <td>
-                    <span className="badge" style={{background: r.isActive ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: r.isActive ? '#10B981' : '#EF4444'}}>
+                    <span className="status-badge" style={{background: r.isActive ? 'rgba(52, 199, 89, 0.1)' : 'rgba(255, 59, 48, 0.1)', color: r.isActive ? '#34C759' : '#FF3B30'}}>
                       {r.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
                 </tr>
               ))}
               {rules.length === 0 && !loading && (
-                <tr><td colSpan="4" style={{textAlign: 'center', padding: '2rem'}}>No rules found</td></tr>
+                <tr><td colSpan="4" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No rules found</td></tr>
               )}
             </tbody>
           </table>
@@ -188,25 +215,90 @@ const Affiliates = () => {
     </div>
   );
 
+  const renderWithdrawals = () => (
+    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div className="card-header" style={{ padding: '24px 24px 0 24px' }}>
+        <h3 style={{ fontSize: 20, fontWeight: 700 }}>Payout Requests</h3>
+        <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Review and process affiliate withdrawals</p>
+      </div>
+      <div className="table-responsive">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Affiliate Name</th>
+              <th>Method</th>
+              <th>Account Details</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {withdrawals.map(w => (
+              <tr key={w.id}>
+                <td>{new Date(w.requestedAt).toLocaleDateString()}</td>
+                <td>
+                  <strong style={{ fontSize: 15, color: 'var(--text-primary)' }}>{w.affiliate?.appUser?.name || 'Unknown'}</strong><br/>
+                  <small style={{color: 'var(--text-secondary)', fontSize: 13}}>{w.affiliate?.appUser?.phone}</small>
+                </td>
+                <td style={{ fontWeight: 600 }}>{w.method}</td>
+                <td>{w.accountInfo}</td>
+                <td style={{ fontWeight: 700 }}>{w.amount.toLocaleString()} ETB</td>
+                <td>
+                  <span className="status-badge" style={{
+                    background: w.status === 'Paid' ? 'rgba(52, 199, 89, 0.1)' : w.status === 'Rejected' ? 'rgba(255, 59, 48, 0.1)' : 'rgba(255, 149, 0, 0.1)',
+                    color: w.status === 'Paid' ? '#34C759' : w.status === 'Rejected' ? '#FF3B30' : '#FF9500'
+                  }}>
+                    {w.status}
+                  </span>
+                </td>
+                <td>
+                  {w.status === 'Pending' && (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button className="btn-primary" style={{ padding: '6px 12px', fontSize: 12, background: '#34C759', border: 'none' }} onClick={() => handleProcessWithdrawal(w.id, 'Paid')}>
+                        <Check size={14} style={{ marginRight: 4 }}/> Approve & Pay
+                      </button>
+                      <button className="btn-outline" style={{ borderColor: '#FF3B30', color: '#FF3B30', padding: '6px 12px', fontSize: 12 }} onClick={() => handleProcessWithdrawal(w.id, 'Rejected')}>
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {withdrawals.length === 0 && !loading && (
+              <tr><td colSpan="7" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No pending payout requests</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="page-container">
+    <div className="page-container" style={{ paddingBottom: 40 }}>
       <div className="page-header">
         <div>
           <h1 className="page-title">Affiliates & Referrals</h1>
           <p className="page-subtitle">Manage affiliate partners, commission rules, and payouts</p>
         </div>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button className={`btn ${activeTab === 'Overview' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('Overview')}>
+        <div className="apple-segmented-control">
+          <button className={`apple-segment ${activeTab === 'Overview' ? 'active' : ''}`} onClick={() => setActiveTab('Overview')}>
             <Users size={16}/> Overview
           </button>
-          <button className={`btn ${activeTab === 'Rules' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setActiveTab('Rules')}>
+          <button className={`apple-segment ${activeTab === 'Rules' ? 'active' : ''}`} onClick={() => setActiveTab('Rules')}>
             <Percent size={16}/> Rules
+          </button>
+          <button className={`apple-segment ${activeTab === 'Withdrawals' ? 'active' : ''}`} onClick={() => setActiveTab('Withdrawals')}>
+            <DollarSign size={16}/> Payouts
           </button>
         </div>
       </div>
 
       {activeTab === 'Overview' && renderOverview()}
       {activeTab === 'Rules' && renderRules()}
+      {activeTab === 'Withdrawals' && renderWithdrawals()}
     </div>
   );
 };
