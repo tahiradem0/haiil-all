@@ -463,9 +463,23 @@ function MainApp({ token, setToken, user, setUser }) {
 
 
 function App() {
-  const [token, setToken] = useState(null);
-  const [user, setUser] = useState(null);
+  const [token, setTokenState] = useState(() => localStorage.getItem('affiliate_token'));
+  const [user, setUserState] = useState(() => {
+    const savedUser = localStorage.getItem('affiliate_user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
 
+  const setToken = (newToken) => {
+    if (newToken) localStorage.setItem('affiliate_token', newToken);
+    else localStorage.removeItem('affiliate_token');
+    setTokenState(newToken);
+  };
+
+  const setUser = (newUser) => {
+    if (newUser) localStorage.setItem('affiliate_user', JSON.stringify(newUser));
+    else localStorage.removeItem('affiliate_user');
+    setUserState(newUser);
+  };
   return (
     <HashRouter>
       <Routes>
