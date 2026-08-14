@@ -72,6 +72,77 @@ export class AuthService {
     };
   }
 
+  async affiliateSignup(data: any) {
+    const existingUser = await this.prisma.app_users.findUnique({
+      where: { email: data.email },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email already in use');
+    }
+
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+    const user = await this.prisma.app_users.create({
+      data: {
+        name: `${data.firstName} ${data.lastName}`,
+        email: data.email,
+        phone: data.phone,
+        password_hash: hashedPassword,
+      },
+    });
+
+    const referralCode = 'HAIIL-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    const affiliate = await this.prisma.affiliate.create({
+      data: {
+        appUserId: user.user_id,
+        referralCode,
+        status: 'Active'
+      }
+    });
+
+    const payload = { sub: user.user_id, email: user.email, role: 'affiliate' };
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: {
+        id: user.user_id,
+        name: user.name,
+        email: user.email,
+      },
+      affiliate
+    };
+  }
+
+  async affiliateLogin(data: any) {
+    const user = await this.prisma.app_users.findUnique({
+      where: { email: data.email },
+      include: { affiliate: true }
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isMatch = await bcrypt.compare(data.password, user.password_hash);
+    if (!isMatch) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (!user.affiliate) {
+      throw new UnauthorizedException('User is not registered as an affiliate');
+    }
+
+    const payload = { sub: user.user_id, email: user.email, role: 'affiliate' };
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: {
+        id: user.user_id,
+        name: user.name,
+        email: user.email,
+      },
+      affiliate: user.affiliate
+    };
+  }
+
   async markPaid(adminId: string, tier?: string, price?: number) {
     const existing = await this.prisma.gymAdmin.findUnique({
       where: { id: adminId },

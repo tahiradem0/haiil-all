@@ -26,6 +26,12 @@ let AuthController = class AuthController {
     async login(body) {
         return this.authService.login(body);
     }
+    async affiliateSignup(body) {
+        return this.authService.affiliateSignup(body);
+    }
+    async affiliateLogin(body) {
+        return this.authService.affiliateLogin(body);
+    }
     async markPaid(body) {
         return this.authService.markPaid(body.adminId, body.tier, body.price);
     }
@@ -48,6 +54,20 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "login", null);
+__decorate([
+    (0, common_1.Post)('affiliate/signup'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "affiliateSignup", null);
+__decorate([
+    (0, common_1.Post)('affiliate/login'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "affiliateLogin", null);
 __decorate([
     (0, common_1.Post)('mark-paid'),
     __param(0, (0, common_1.Body)()),

@@ -20,6 +20,52 @@ export declare class AuthController {
             hasPaid: boolean;
         };
     }>;
+    affiliateSignup(body: any): Promise<{
+        access_token: string;
+        user: {
+            id: string;
+            name: string;
+            email: string;
+        };
+        affiliate: {
+            id: string;
+            status: string;
+            createdAt: Date;
+            updatedAt: Date;
+            appUserId: string;
+            referralCode: string;
+            totalEarnings: number;
+            availableBalance: number;
+            pendingBalance: number;
+            paidAmount: number;
+            totalClicks: number;
+            totalReferrals: number;
+            totalConversions: number;
+        };
+    }>;
+    affiliateLogin(body: any): Promise<{
+        access_token: string;
+        user: {
+            id: string;
+            name: string;
+            email: string;
+        };
+        affiliate: {
+            id: string;
+            status: string;
+            createdAt: Date;
+            updatedAt: Date;
+            appUserId: string;
+            referralCode: string;
+            totalEarnings: number;
+            availableBalance: number;
+            pendingBalance: number;
+            paidAmount: number;
+            totalClicks: number;
+            totalReferrals: number;
+            totalConversions: number;
+        };
+    }>;
     markPaid(body: {
         adminId: string;
         tier?: string;

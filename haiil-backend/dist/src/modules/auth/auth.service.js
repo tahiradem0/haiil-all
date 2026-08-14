@@ -47,12 +47,15 @@ const common_1 = require("@nestjs/common");
 const jwt_1 = require("@nestjs/jwt");
 const prisma_service_1 = require("../../prisma.service");
 const bcrypt = __importStar(require("bcryptjs"));
+const event_emitter_1 = require("@nestjs/event-emitter");
 let AuthService = class AuthService {
     prisma;
     jwtService;
-    constructor(prisma, jwtService) {
+    eventEmitter;
+    constructor(prisma, jwtService, eventEmitter) {
         this.prisma = prisma;
         this.jwtService = jwtService;
+        this.eventEmitter = eventEmitter;
     }
     async signup(data) {
         const existing = await this.prisma.gymAdmin.findUnique({
@@ -70,6 +73,7 @@ let AuthService = class AuthService {
                 address: data.address,
                 password: hashedPassword,
                 hasPaid: false,
+                referralCode: data.referralCode,
             },
         });
         const payload = { sub: admin.id, email: admin.email, hasPaid: admin.hasPaid };
@@ -105,6 +109,67 @@ let AuthService = class AuthService {
             }
         };
     }
+    async affiliateSignup(data) {
+        const existingUser = await this.prisma.app_users.findUnique({
+            where: { email: data.email },
+        });
+        if (existingUser) {
+            throw new common_1.ConflictException('Email already in use');
+        }
+        const hashedPassword = await bcrypt.hash(data.password, 10);
+        const user = await this.prisma.app_users.create({
+            data: {
+                name: `${data.firstName} ${data.lastName}`,
+                email: data.email,
+                phone: data.phone,
+                password_hash: hashedPassword,
+            },
+        });
+        const referralCode = 'HAIIL-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+        const affiliate = await this.prisma.affiliate.create({
+            data: {
+                appUserId: user.user_id,
+                referralCode,
+                status: 'Active'
+            }
+        });
+        const payload = { sub: user.user_id, email: user.email, role: 'affiliate' };
+        return {
+            access_token: this.jwtService.sign(payload),
+            user: {
+                id: user.user_id,
+                name: user.name,
+                email: user.email,
+            },
+            affiliate
+        };
+    }
+    async affiliateLogin(data) {
+        const user = await this.prisma.app_users.findUnique({
+            where: { email: data.email },
+            include: { affiliate: true }
+        });
+        if (!user) {
+            throw new common_1.UnauthorizedException('Invalid credentials');
+        }
+        const isMatch = await bcrypt.compare(data.password, user.password_hash);
+        if (!isMatch) {
+            throw new common_1.UnauthorizedException('Invalid credentials');
+        }
+        if (!user.affiliate) {
+            throw new common_1.UnauthorizedException('User is not registered as an affiliate');
+        }
+        const payload = { sub: user.user_id, email: user.email, role: 'affiliate' };
+        return {
+            access_token: this.jwtService.sign(payload),
+            user: {
+                id: user.user_id,
+                name: user.name,
+                email: user.email,
+            },
+            affiliate: user.affiliate
+        };
+    }
     async markPaid(adminId, tier, price) {
         const existing = await this.prisma.gymAdmin.findUnique({
             where: { id: adminId },
@@ -130,6 +195,10 @@ let AuthService = class AuthService {
                 type: 'subscription',
                 status: 'completed',
             }
+        });
+        this.eventEmitter.emit('gym.registered', {
+            gymId: adminId,
+            referralCode: admin.referralCode
         });
         return { success: true, hasPaid: admin.hasPaid };
     }
@@ -165,6 +234,10 @@ let AuthService = class AuthService {
                         status: 'completed',
                     }
                 });
+                this.eventEmitter.emit('gym.registered', {
+                    gymId: adminId,
+                    referralCode: admin.referralCode
+                });
                 return { success: true, hasPaid: admin.hasPaid };
             }
             return { success: false, message: 'Payment verification failed' };
@@ -179,6 +252,7 @@ exports.AuthService = AuthService;
 exports.AuthService = AuthService = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [prisma_service_1.PrismaService,
-        jwt_1.JwtService])
+        jwt_1.JwtService,
+        event_emitter_1.EventEmitter2])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

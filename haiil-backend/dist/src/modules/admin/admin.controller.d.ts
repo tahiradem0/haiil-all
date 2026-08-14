@@ -136,6 +136,7 @@ export declare class AdminController {
         latitude: number | null;
         longitude: number | null;
         haiilRating: number | null;
+        referralCode: string | null;
     }>;
     getDashboardStats(): Promise<{
         activeGyms: number;

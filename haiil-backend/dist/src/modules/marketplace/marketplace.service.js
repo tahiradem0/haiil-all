@@ -12,10 +12,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MarketplaceService = void 0;
 const common_1 = require("@nestjs/common");
 const prisma_service_1 = require("../../prisma.service");
+const event_emitter_1 = require("@nestjs/event-emitter");
 let MarketplaceService = class MarketplaceService {
     prisma;
-    constructor(prisma) {
+    eventEmitter;
+    constructor(prisma, eventEmitter) {
         this.prisma = prisma;
+        this.eventEmitter = eventEmitter;
     }
     async getAllProducts(filters) {
         const where = {};
@@ -83,6 +86,7 @@ let MarketplaceService = class MarketplaceService {
                 status: 'Pending',
                 shippingAddress: data.shippingAddress,
                 contactPhone: data.contactPhone,
+                referralCode: data.referralCode,
                 items: {
                     create: orderItemsData,
                 }
@@ -147,9 +151,14 @@ let MarketplaceService = class MarketplaceService {
         if (data.status === 'success') {
             const parts = txRef.split('-');
             const orderId = parts.slice(1, 6).join('-');
-            await this.prisma.marketOrder.update({
+            const updatedOrder = await this.prisma.marketOrder.update({
                 where: { id: orderId },
                 data: { status: 'Paid' }
+            });
+            this.eventEmitter.emit('order.completed', {
+                orderId: updatedOrder.id,
+                referralCode: updatedOrder.referralCode,
+                amount: updatedOrder.totalAmount
             });
             return { success: true, orderId };
         }
@@ -250,6 +259,7 @@ let MarketplaceService = class MarketplaceService {
 exports.MarketplaceService = MarketplaceService;
 exports.MarketplaceService = MarketplaceService = __decorate([
     (0, common_1.Injectable)(),
-    __metadata("design:paramtypes", [prisma_service_1.PrismaService])
+    __metadata("design:paramtypes", [prisma_service_1.PrismaService,
+        event_emitter_1.EventEmitter2])
 ], MarketplaceService);
 //# sourceMappingURL=marketplace.service.js.map

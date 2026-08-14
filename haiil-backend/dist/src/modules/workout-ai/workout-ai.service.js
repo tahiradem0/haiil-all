@@ -119,13 +119,13 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
         const exerciseDbIdMap = {};
         for (const ex of availableExercises) {
             if (ex.exercisedb_id) {
-                exerciseDbIdMap[ex.name] = ex.exercisedb_id;
+                exerciseDbIdMap[ex.name.toLowerCase()] = ex.exercisedb_id;
             }
         }
         const adminMediaMap = {};
         for (const m of exerciseMedia) {
-            if (!adminMediaMap[m.exercise_name]) {
-                adminMediaMap[m.exercise_name] = m.media_url;
+            if (!adminMediaMap[m.exercise_name.toLowerCase()]) {
+                adminMediaMap[m.exercise_name.toLowerCase()] = m.media_url;
             }
         }
         this.logger.log(`Generating workout for ${contact}: ${dayOfWeek} — ${todayMuscleGroups.join(', ')}`);
@@ -141,12 +141,12 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
         });
         const exercisesWithGifs = await Promise.all((generatedData.exercises || []).map(async (ex) => {
             let gifUrl = '';
-            const adminMedia = adminMediaMap[ex.name];
+            const adminMedia = adminMediaMap[ex.name.toLowerCase()];
             if (adminMedia) {
                 gifUrl = adminMedia;
             }
             else {
-                const adminId = exerciseDbIdMap[ex.name];
+                const adminId = exerciseDbIdMap[ex.name.toLowerCase()];
                 if (adminId) {
                     gifUrl = `https://v2.exercisedb.io/image/${adminId}`;
                 }
@@ -157,12 +157,12 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
             }
             const alternatives = await Promise.all((ex.alternatives || []).map(async (alt) => {
                 let altGifUrl = '';
-                const altAdminMedia = adminMediaMap[alt.name];
+                const altAdminMedia = adminMediaMap[alt.name.toLowerCase()];
                 if (altAdminMedia) {
                     altGifUrl = altAdminMedia;
                 }
                 else {
-                    const altAdminId = exerciseDbIdMap[alt.name];
+                    const altAdminId = exerciseDbIdMap[alt.name.toLowerCase()];
                     if (altAdminId) {
                         altGifUrl = `https://v2.exercisedb.io/image/${altAdminId}`;
                     }
@@ -247,12 +247,12 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
       `;
             const mediaMap = {};
             for (const m of exerciseMedia) {
-                if (!mediaMap[m.exercise_name]) {
-                    mediaMap[m.exercise_name] = { url: m.media_url, type: m.media_type };
+                if (!mediaMap[m.exercise_name.toLowerCase()]) {
+                    mediaMap[m.exercise_name.toLowerCase()] = { url: m.media_url, type: m.media_type };
                 }
             }
             workout.exercises = workout.exercises.map(ex => {
-                const media = mediaMap[ex.name];
+                const media = mediaMap[ex.name.toLowerCase()];
                 if (media) {
                     ex.gifUrl = media.url;
                     ex.mediaType = media.type;
@@ -261,7 +261,7 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
                     ex.mediaType = 'image';
                 }
                 ex.alternatives = ex.alternatives.map(alt => {
-                    const altMedia = mediaMap[alt.name];
+                    const altMedia = mediaMap[alt.name.toLowerCase()];
                     if (altMedia) {
                         alt.gifUrl = altMedia.url;
                         alt.mediaType = altMedia.type;

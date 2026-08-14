@@ -1,0 +1,486 @@
+import React, { useState, useEffect } from 'react';
+import { HashRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import { 
+  LayoutDashboard, 
+  Link2, 
+  DollarSign, 
+  LogOut, 
+  ArrowUpRight, 
+  TrendingUp, 
+  Activity, 
+  Image as ImageIcon,
+  Menu,
+  X,
+  CreditCard,
+  Video,
+  FileText,
+  MessageSquare,
+  QrCode,
+  ShoppingCart
+} from 'lucide-react';
+import axios from 'axios';
+import './index.css';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+
+function Login({ setToken, setUser }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await axios.post(`${API_URL}/auth/affiliate/login`, { email, password });
+      if (res.data.access_token) {
+        setToken(res.data.access_token);
+        
+        // Fetch detailed affiliate stats
+        const affRes = await axios.get(`${API_URL}/affiliates/me/${res.data.user.id}`);
+        setUser(affRes.data);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Login failed. Check your credentials.');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="app-container" style={{alignItems: 'center', justifyContent: 'center', background: '#F9FAFB'}}>
+      <div className="card" style={{maxWidth: '400px', width: '100%', margin: '2rem'}}>
+        <div className="logo-container" style={{justifyContent: 'center', marginBottom: '2rem'}}>
+          <h1 style={{fontSize: '2rem'}}>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+        </div>
+        <h2 style={{marginBottom: '0.5rem', textAlign: 'center'}}>Sign In</h2>
+        <p style={{color: 'var(--text-muted)', marginBottom: '2rem', textAlign: 'center'}}>Access your partner dashboard</p>
+        
+        {error && <div style={{padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', borderRadius: '0.75rem', marginBottom: '1.5rem'}}>{error}</div>}
+        
+        <form onSubmit={handleLogin} style={{textAlign: 'left'}}>
+          <div style={{marginBottom: '1rem'}}>
+            <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Email Address</label>
+            <input type="email" id="login-email" name="email" autoComplete="username" required className="form-input" value={email} onChange={e=>setEmail(e.target.value)} />
+          </div>
+          <div style={{marginBottom: '2rem'}}>
+            <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Password</label>
+            <input type="password" name="password" autoComplete="current-password" required className="form-input" value={password} onChange={e=>setPassword(e.target.value)} />
+          </div>
+          <button type="submit" className="btn btn-primary" style={{width: '100%', justifyContent: 'center', padding: '0.875rem'}} disabled={loading}>
+            {loading ? 'Authenticating...' : 'Sign In'}
+          </button>
+        </form>
+        <div style={{marginTop: '1.5rem', textAlign: 'center'}}>
+          <Link to="/signup" style={{color: 'var(--primary)', fontWeight: 600, textDecoration: 'none'}}>Don't have an account? Sign Up</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Signup({ setToken, setUser }) {
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSignup = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await axios.post(`${API_URL}/auth/affiliate/signup`, {
+        firstName, lastName, email, phone, password
+      });
+      if (res.data.access_token) {
+        setToken(res.data.access_token);
+        
+        const affRes = await axios.get(`${API_URL}/affiliates/me/${res.data.user.id}`);
+        setUser(affRes.data);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Registration failed.');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="app-container" style={{alignItems: 'center', justifyContent: 'center', background: '#F9FAFB'}}>
+      <div className="card" style={{maxWidth: '450px', width: '100%', margin: '2rem'}}>
+        <div className="logo-container" style={{justifyContent: 'center', marginBottom: '1.5rem'}}>
+          <h1 style={{fontSize: '2rem'}}>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+        </div>
+        
+        <h2 style={{marginBottom: '0.5rem', textAlign: 'center'}}>Create an Account</h2>
+        <p style={{color: 'var(--text-muted)', marginBottom: '2rem', textAlign: 'center'}}>Join the partner program and start earning.</p>
+        
+        {error && <div style={{padding: '1rem', background: 'rgba(239, 68, 68, 0.1)', color: '#EF4444', borderRadius: '0.75rem', marginBottom: '1.5rem'}}>{error}</div>}
+
+        <form onSubmit={handleSignup} style={{textAlign: 'left'}}>
+          <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem'}}>
+            <div>
+              <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>First Name</label>
+              <input type="text" name="firstName" autoComplete="given-name" required className="form-input" placeholder="John" value={firstName} onChange={e=>setFirstName(e.target.value)} />
+            </div>
+            <div>
+              <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Last Name</label>
+              <input type="text" name="lastName" autoComplete="family-name" required className="form-input" placeholder="Doe" value={lastName} onChange={e=>setLastName(e.target.value)} />
+            </div>
+          </div>
+          
+          <div style={{marginBottom: '1rem'}}>
+            <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Email Address</label>
+            <input type="email" name="email" autoComplete="email" required className="form-input" placeholder="john@example.com" value={email} onChange={e=>setEmail(e.target.value)} />
+          </div>
+
+          <div style={{marginBottom: '1rem'}}>
+            <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Phone Number</label>
+            <input type="tel" name="phone" autoComplete="tel" required className="form-input" placeholder="+251 911 234 567" value={phone} onChange={e=>setPhone(e.target.value)} />
+          </div>
+          
+          <div style={{marginBottom: '2rem'}}>
+            <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Password</label>
+            <input type="password" name="password" autoComplete="new-password" required className="form-input" placeholder="••••••••" value={password} onChange={e=>setPassword(e.target.value)} />
+          </div>
+          
+          <button type="submit" className="btn btn-primary" style={{width: '100%', justifyContent: 'center', padding: '0.875rem'}} disabled={loading}>
+            {loading ? 'Creating Account...' : 'Sign Up'}
+          </button>
+        </form>
+        
+        <div style={{marginTop: '1.5rem', textAlign: 'center'}}>
+          <Link to="/login" style={{color: 'var(--primary)', fontWeight: 600, textDecoration: 'none'}}>Already have an account? Sign In</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Sidebar({ logout, isOpen, toggle }) {
+  const location = useLocation();
+  const navs = [
+    { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20}/> },
+    { name: 'Products & Offers', path: '/products', icon: <ShoppingCart size={20}/> },
+    { name: 'Marketing Materials', path: '/marketing', icon: <ImageIcon size={20}/> },
+    { name: 'Earnings & Payouts', path: '/earnings', icon: <DollarSign size={20}/> },
+  ];
+
+  return (
+    <div className={`sidebar ${isOpen ? 'open' : ''}`} style={isOpen ? {display: 'flex'} : {}}>
+      <div className="logo-container" style={{justifyContent: 'space-between'}}>
+        <h1>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+        <button className="btn btn-outline mobile-only" onClick={toggle} style={{padding: '0.5rem', border: 'none'}}>
+          <X size={24} />
+        </button>
+      </div>
+      <div className="nav-links">
+        {navs.map(nav => (
+          <Link key={nav.name} to={nav.path} className={`nav-link ${location.pathname === nav.path ? 'active' : ''}`} onClick={toggle}>
+            {nav.icon} {nav.name}
+          </Link>
+        ))}
+      </div>
+      <button className="btn btn-outline" style={{width: '100%', justifyContent: 'center', marginTop: 'auto'}} onClick={logout}>
+        <LogOut size={16} /> Sign Out
+      </button>
+    </div>
+  );
+}
+
+function Dashboard({ user }) {
+  const conversions = user?.conversions || [];
+  const prodConv = user?.productConversions || { gym_os: 0, haiil_ai: 0, smart_door: 0, marketplace: 0 };
+
+  return (
+    <div>
+      <div className="card-header">
+        <div>
+          <h2 style={{fontSize: '1.5rem'}}>Overview</h2>
+          <p style={{color: 'var(--text-muted)'}}>Here is your HAIIL Affiliate performance.</p>
+        </div>
+      </div>
+
+      <div className="stats-grid">
+        <div className="stat-card">
+          <div className="stat-info">
+            <p>Total Earnings</p>
+            <h3>{user?.totalEarnings?.toLocaleString() || '0'} ETB</h3>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-info">
+            <p>Pending Commission</p>
+            <h3 style={{color: 'var(--pending)'}}>{user?.pendingBalance?.toLocaleString() || '0'} ETB</h3>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-info">
+            <p>Paid Commission</p>
+            <h3 style={{color: 'var(--success)'}}>{user?.paidAmount?.toLocaleString() || '0'} ETB</h3>
+          </div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-info">
+            <p>Successful Referrals</p>
+            <h3>{user?.totalConversions || 0}</h3>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header">
+          <h3>Your Referral Link</h3>
+        </div>
+        <div style={{display: 'flex', gap: '1rem', flexDirection: 'column', sm: {flexDirection: 'row'}}}>
+          <input 
+            type="text" 
+            className="form-input" 
+            readOnly 
+            value={`haiil.pro.et/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`} 
+            style={{fontSize: '1.125rem', fontWeight: 600, background: '#F9FAFB', textAlign: 'center'}} 
+          />
+          <button className="btn btn-primary" onClick={() => navigator.clipboard.writeText(`https://haiil.pro.et/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`)}>
+            Copy Link
+          </button>
+        </div>
+      </div>
+
+      <div className="stats-grid">
+        <div className="card">
+          <div className="card-header">
+            <h3>Conversions</h3>
+          </div>
+          <div style={{display: 'flex', flexDirection: 'column', gap: '1rem'}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border)'}}>
+              <span style={{fontWeight: 600}}>Gym OS</span>
+              <span>{prodConv.gym_os}</span>
+            </div>
+            <div style={{display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border)'}}>
+              <span style={{fontWeight: 600}}>HAIIL AI</span>
+              <span>{prodConv.haiil_ai}</span>
+            </div>
+            <div style={{display: 'flex', justifyContent: 'space-between', paddingBottom: '0.5rem', borderBottom: '1px solid var(--border)'}}>
+              <span style={{fontWeight: 600}}>Smart Door</span>
+              <span>{prodConv.smart_door}</span>
+            </div>
+            <div style={{display: 'flex', justifyContent: 'space-between'}}>
+              <span style={{fontWeight: 600}}>Marketplace</span>
+              <span>{prodConv.marketplace}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="card" style={{gridColumn: 'span 3'}}>
+          <div className="card-header">
+            <h3>Recent Referrals</h3>
+          </div>
+          <div className="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Product</th>
+                  <th>Status</th>
+                  <th>Commission</th>
+                </tr>
+              </thead>
+              <tbody>
+                {conversions.slice(0, 5).map(conv => (
+                  <tr key={conv.id}>
+                    <td style={{fontWeight: 600}}>{conv.customer}</td>
+                    <td><span className="badge gray">{conv.type}</span></td>
+                    <td><span className={`badge ${conv.status === 'Paid' ? 'paid' : 'pending'}`}>{conv.status}</span></td>
+                    <td style={{fontWeight: 700}}>{conv.amount.toLocaleString()} ETB</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SalesKit() {
+  const assets = [
+    { title: 'HAIIL Logos & Branding', type: 'Image', icon: <ImageIcon/>, desc: 'High resolution transparent PNGs and SVGs for your website.' },
+    { title: 'Gym OS Demo Video', type: 'Video', icon: <Video/>, desc: 'Full 3-minute walkthrough video of Gym OS features.' },
+    { title: 'Product Screenshots', type: 'Image', icon: <ImageIcon/>, desc: 'Mobile and Desktop mockups of the entire ecosystem.' },
+    { title: 'Gym OS Presentation', type: 'Document', icon: <FileText/>, desc: 'PDF pitch deck perfect for sending to gym owners.' },
+    { title: 'Pricing Sheets', type: 'Document', icon: <FileText/>, desc: 'Breakdown of Gym OS tiers and Marketplace fees.' },
+    { title: 'WhatsApp Promo Messages', type: 'Copy', icon: <MessageSquare/>, desc: 'Pre-written swipe copy that converts instantly.' },
+    { title: 'Referral QR Code', type: 'Tool', icon: <QrCode/>, desc: 'Printable QR code for your physical gym or flyers.' }
+  ];
+
+  return (
+    <div>
+      <div className="card-header" style={{marginBottom: '2rem'}}>
+        <div>
+          <h2 style={{fontSize: '1.5rem'}}>Marketing Materials</h2>
+          <p style={{color: 'var(--text-muted)'}}>Everything you need to sell the HAIIL Ecosystem. Just download and share.</p>
+        </div>
+      </div>
+
+      <div className="sales-kit-grid">
+        {assets.map((asset, i) => (
+          <div key={i} className="asset-card">
+            <div className="asset-preview">
+              {React.cloneElement(asset.icon, { size: 48, strokeWidth: 1.5, opacity: 0.5 })}
+            </div>
+            <div className="asset-info">
+              <span className="badge gray" style={{marginBottom: '0.5rem'}}>{asset.type}</span>
+              <h4>{asset.title}</h4>
+              <p>{asset.desc}</p>
+              <button className="btn btn-outline" style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem'}}>
+                Download Asset
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProductsOffers({ user }) {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [copiedId, setCopiedId] = useState(null);
+
+  useEffect(() => {
+    axios.get(`${API_URL}/market/products`)
+      .then(res => {
+        setProducts(res.data);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setLoading(false);
+      });
+  }, []);
+
+  const copyLink = (productId) => {
+    const link = `https://haiil.pro.et/product/${productId}?ref=${user?.referralCode || 'tahir'}`;
+    navigator.clipboard.writeText(link);
+    setCopiedId(productId);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  return (
+    <div>
+      <div className="card-header" style={{marginBottom: '2rem'}}>
+        <div>
+          <h2 style={{fontSize: '1.5rem'}}>Products & Offers</h2>
+          <p style={{color: 'var(--text-muted)'}}>Browse active marketplace products and generate your custom referral links.</p>
+        </div>
+      </div>
+
+      {loading ? (
+        <p>Loading products...</p>
+      ) : (
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1.5rem'}}>
+          {products.map(product => (
+            <div key={product.id} className="card" style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
+              {product.imageUrls && product.imageUrls.length > 0 ? (
+                <div style={{width: '100%', height: '200px', borderRadius: '0.5rem', overflow: 'hidden', marginBottom: '1rem'}}>
+                  <img src={product.imageUrls[0]} alt={product.title} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+                </div>
+              ) : (
+                <div style={{width: '100%', height: '200px', borderRadius: '0.5rem', background: '#f3f4f6', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem'}}>
+                  <ImageIcon size={48} opacity={0.2} />
+                </div>
+              )}
+              
+              <div style={{flex: 1}}>
+                <span className="badge gray" style={{marginBottom: '0.5rem', fontSize: '0.75rem'}}>{product.category}</span>
+                <h3 style={{fontSize: '1.125rem', marginBottom: '0.5rem'}}>{product.title}</h3>
+                <p style={{fontWeight: 700, color: 'var(--success)', marginBottom: '1rem'}}>{product.price.toLocaleString()} ETB</p>
+              </div>
+
+              <button 
+                onClick={() => copyLink(product.id)}
+                className={`btn ${copiedId === product.id ? 'btn-outline' : 'btn-primary'}`} 
+                style={{width: '100%', justifyContent: 'center', padding: '0.75rem'}}
+              >
+                <Link2 size={16} /> 
+                {copiedId === product.id ? 'Link Copied!' : 'Copy Affiliate Link'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MainApp({ token, setToken, user, setUser }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+  };
+
+  return (
+    <div className="app-container">
+      <style>{`
+        @media (max-width: 767px) {
+          .sidebar { display: none; position: fixed; z-index: 50; height: 100vh; }
+          .sidebar.open { display: flex; }
+          .mobile-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; background: var(--bg-card); border-bottom: 1px solid var(--border); }
+        }
+        @media (min-width: 768px) {
+          .mobile-only { display: none !important; }
+          .mobile-header { display: none; }
+        }
+      `}</style>
+      
+      <div className="mobile-header">
+        <h1 style={{fontSize: '1.25rem', fontWeight: 800}}>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+        <button className="btn btn-outline" style={{padding: '0.5rem', border: 'none'}} onClick={() => setSidebarOpen(true)}>
+          <Menu size={24} />
+        </button>
+      </div>
+
+      <Sidebar logout={logout} isOpen={sidebarOpen} toggle={() => setSidebarOpen(false)} />
+      
+      <div className="main-content">
+        <Routes>
+          <Route path="/" element={<Dashboard user={user} />} />
+          <Route path="/products" element={<ProductsOffers user={user} />} />
+          <Route path="/marketing" element={<SalesKit />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </div>
+    </div>
+  );
+}
+
+
+function App() {
+  const [token, setToken] = useState(null);
+  const [user, setUser] = useState(null);
+
+  return (
+    <HashRouter>
+      <Routes>
+        {token && user ? (
+          <Route path="/*" element={<MainApp token={token} setToken={setToken} user={user} setUser={setUser} />} />
+        ) : (
+          <>
+            <Route path="/login" element={<Login setToken={setToken} setUser={setUser} />} />
+            <Route path="/signup" element={<Signup setToken={setToken} setUser={setUser} />} />
+            <Route path="*" element={<Navigate to="/signup" replace />} />
+          </>
+        )}
+      </Routes>
+    </HashRouter>
+  );
+}
+
+export default App;

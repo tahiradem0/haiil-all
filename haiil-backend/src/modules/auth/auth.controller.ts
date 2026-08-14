@@ -15,6 +15,16 @@ export class AuthController {
     return this.authService.login(body);
   }
 
+  @Post('affiliate/signup')
+  async affiliateSignup(@Body() body: any) {
+    return this.authService.affiliateSignup(body);
+  }
+
+  @Post('affiliate/login')
+  async affiliateLogin(@Body() body: any) {
+    return this.authService.affiliateLogin(body);
+  }
+
   @Post('mark-paid')
   async markPaid(@Body() body: { adminId: string; tier?: string; price?: number }) {
     return this.authService.markPaid(body.adminId, body.tier, body.price);

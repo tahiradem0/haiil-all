@@ -1,7 +1,9 @@
 import { PrismaService } from '../../prisma.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 export declare class MarketplaceService {
     private readonly prisma;
-    constructor(prisma: PrismaService);
+    private readonly eventEmitter;
+    constructor(prisma: PrismaService, eventEmitter: EventEmitter2);
     getAllProducts(filters?: {
         category?: string;
         isB2BOnly?: boolean;
@@ -82,6 +84,7 @@ export declare class MarketplaceService {
         }[];
         shippingAddress?: string;
         contactPhone?: string;
+        referralCode?: string;
     }): Promise<{
         order: {
             items: ({
@@ -109,6 +112,7 @@ export declare class MarketplaceService {
             status: string;
             createdAt: Date;
             updatedAt: Date;
+            referralCode: string | null;
             buyerType: string;
             buyerId: string;
             totalAmount: number;
@@ -145,6 +149,7 @@ export declare class MarketplaceService {
             status: string;
             createdAt: Date;
             updatedAt: Date;
+            referralCode: string | null;
             buyerType: string;
             buyerId: string;
             totalAmount: number;
@@ -192,6 +197,7 @@ export declare class MarketplaceService {
         status: string;
         createdAt: Date;
         updatedAt: Date;
+        referralCode: string | null;
         buyerType: string;
         buyerId: string;
         totalAmount: number;
@@ -203,6 +209,7 @@ export declare class MarketplaceService {
         status: string;
         createdAt: Date;
         updatedAt: Date;
+        referralCode: string | null;
         buyerType: string;
         buyerId: string;
         totalAmount: number;

@@ -15,27 +15,27 @@ export declare class WorkoutAiController {
         } & {
             id: string;
             name: string;
+            description: string;
+            workoutPlanId: string;
             sets: number;
             reps: string;
             weight: string;
             restSeconds: number;
             muscleGroup: string;
-            description: string;
             equipment: string;
             emoji: string;
             gifUrl: string;
-            workoutPlanId: string;
         })[];
     } & {
         id: string;
         name: string;
+        user_id: string;
+        date: Date;
+        calories: number;
         duration: number;
         exerciseCount: number;
-        calories: number;
         difficulty: string;
         muscleGroups: string[];
-        date: Date;
-        user_id: string;
     }) | {
         statusCode: number;
         message: any;
@@ -54,27 +54,27 @@ export declare class WorkoutAiController {
         } & {
             id: string;
             name: string;
+            description: string;
+            workoutPlanId: string;
             sets: number;
             reps: string;
             weight: string;
             restSeconds: number;
             muscleGroup: string;
-            description: string;
             equipment: string;
             emoji: string;
             gifUrl: string;
-            workoutPlanId: string;
         })[];
     } & {
         id: string;
         name: string;
+        user_id: string;
+        date: Date;
+        calories: number;
         duration: number;
         exerciseCount: number;
-        calories: number;
         difficulty: string;
         muscleGroups: string[];
-        date: Date;
-        user_id: string;
     }>;
     proxyImage(id: string, res: Response): Promise<void>;
 }

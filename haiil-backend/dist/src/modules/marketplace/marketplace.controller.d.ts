@@ -105,6 +105,7 @@ export declare class MarketplaceController {
             status: string;
             createdAt: Date;
             updatedAt: Date;
+            referralCode: string | null;
             buyerType: string;
             buyerId: string;
             totalAmount: number;
@@ -141,6 +142,7 @@ export declare class MarketplaceController {
             status: string;
             createdAt: Date;
             updatedAt: Date;
+            referralCode: string | null;
             buyerType: string;
             buyerId: string;
             totalAmount: number;
@@ -186,6 +188,7 @@ export declare class MarketplaceController {
         status: string;
         createdAt: Date;
         updatedAt: Date;
+        referralCode: string | null;
         buyerType: string;
         buyerId: string;
         totalAmount: number;
@@ -197,6 +200,7 @@ export declare class MarketplaceController {
         status: string;
         createdAt: Date;
         updatedAt: Date;
+        referralCode: string | null;
         buyerType: string;
         buyerId: string;
         totalAmount: number;

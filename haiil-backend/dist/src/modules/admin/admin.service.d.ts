@@ -322,5 +322,6 @@ export declare class AdminService implements OnModuleInit {
         latitude: number | null;
         longitude: number | null;
         haiilRating: number | null;
+        referralCode: string | null;
     }>;
 }
