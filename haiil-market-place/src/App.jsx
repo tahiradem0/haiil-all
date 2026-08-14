@@ -106,6 +106,12 @@ export default function App() {
 
   // Listen to browser back/forward
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref');
+    if (ref) {
+      localStorage.setItem('haiil_referral_code', ref);
+    }
+
     const onPopState = () => {
       const route = getRouteFromURL();
       setPage(route);

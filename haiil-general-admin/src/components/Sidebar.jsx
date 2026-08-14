@@ -51,6 +51,7 @@ const Sidebar = ({ theme, setTheme, onLogout }) => {
     { name: 'Operations',   path: '/operations',     icon: <Truck size={20} />,        badge: '12' },
     { name: 'Finance',      path: '/finance',        icon: <DollarSign size={20} /> },
     { name: 'Invoices',     path: '/invoices',       icon: <Receipt size={20} /> },
+    { name: 'Affiliates',   path: '/affiliates',     icon: <Users size={20} /> },
     { name: 'Settings',     path: '/settings',       icon: <Settings size={20} /> },
   ];
 

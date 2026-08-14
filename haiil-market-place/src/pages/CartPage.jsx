@@ -42,6 +42,7 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
           items: cart.map(c => ({ productId: c.id, quantity: c.qty })),
           shippingAddress: deliveryInfo.address,
           contactPhone: deliveryInfo.phone,
+          referralCode: localStorage.getItem('haiil_referral_code') || undefined,
         })
       });
 

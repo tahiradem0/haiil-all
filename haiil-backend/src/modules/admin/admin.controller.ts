@@ -7,8 +7,12 @@ export class AdminController {
 
   @Post('super-login')
   superLogin(@Body() body: any) {
-    const email = process.env.SUPERADMIN_EMAIL || 'admin@haiil.com';
-    const pass = process.env.SUPERADMIN_PASSWORD || 'haiil2025';
+    const email = process.env.SUPERADMIN_EMAIL;
+    const pass = process.env.SUPERADMIN_PASSWORD;
+    
+    if (!email || !pass) {
+      throw new UnauthorizedException('Super admin credentials not configured on the server.');
+    }
     
     if (body.email === email && body.password === pass) {
       return { access_token: 'super_admin_token_mock', success: true };

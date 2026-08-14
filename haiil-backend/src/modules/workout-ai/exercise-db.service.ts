@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import * as process from 'process';
 
-const RAPIDAPI_KEY = '6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa';
+const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY || '';
 const RAPIDAPI_HOST = 'exercisedb.p.rapidapi.com';
 const BASE_URL = `https://${RAPIDAPI_HOST}`;
 

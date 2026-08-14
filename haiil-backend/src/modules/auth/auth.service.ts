@@ -2,12 +2,14 @@ import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/co
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma.service';
 import * as bcrypt from 'bcryptjs';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly eventEmitter: EventEmitter2
   ) {}
 
   async signup(data: any) {
@@ -28,6 +30,7 @@ export class AuthService {
         address: data.address,
         password: hashedPassword,
         hasPaid: false,
+        referralCode: data.referralCode,
       },
     });
 
@@ -101,6 +104,11 @@ export class AuthService {
       }
     });
 
+    this.eventEmitter.emit('gym.registered', {
+      gymId: adminId,
+      referralCode: admin.referralCode
+    });
+
     return { success: true, hasPaid: admin.hasPaid };
   }
 
@@ -139,6 +147,11 @@ export class AuthService {
             type: 'subscription',
             status: 'completed',
           }
+        });
+
+        this.eventEmitter.emit('gym.registered', {
+          gymId: adminId,
+          referralCode: admin.referralCode
         });
 
         return { success: true, hasPaid: admin.hasPaid };

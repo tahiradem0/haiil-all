@@ -1,9 +1,13 @@
 import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class MarketplaceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly eventEmitter: EventEmitter2
+  ) {}
 
   // --- Products ---
 
@@ -62,6 +66,7 @@ export class MarketplaceService {
     items: { productId: string, quantity: number }[];
     shippingAddress?: string;
     contactPhone?: string;
+    referralCode?: string;
   }) {
     if (!data.buyerId) {
       throw new Error("buyerId is required to create an order");
@@ -100,6 +105,7 @@ export class MarketplaceService {
         status: 'Pending',
         shippingAddress: data.shippingAddress,
         contactPhone: data.contactPhone,
+        referralCode: data.referralCode,
         items: {
           create: orderItemsData,
         }
@@ -177,10 +183,17 @@ export class MarketplaceService {
       // UUID has 5 parts. parts[0] is 'm', parts[1] to parts[5] are UUID, parts[6] is random.
       const orderId = parts.slice(1, 6).join('-');
 
-      await this.prisma.marketOrder.update({
+      const updatedOrder = await this.prisma.marketOrder.update({
         where: { id: orderId },
         data: { status: 'Paid' } // Mark as Paid
       });
+      
+      this.eventEmitter.emit('order.completed', {
+        orderId: updatedOrder.id,
+        referralCode: updatedOrder.referralCode,
+        amount: updatedOrder.totalAmount
+      });
+      
       return { success: true, orderId };
     }
     

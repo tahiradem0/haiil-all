@@ -20,6 +20,7 @@ import Login from './pages/Login';
 import GlobalActionModal from './components/GlobalActionModal';
 import Orders from './pages/Orders';
 import SystemEquipmentPage from './pages/SystemEquipmentPage';
+import Affiliates from './pages/Affiliates';
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
@@ -71,6 +72,7 @@ function AppContent() {
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/messaging" element={<MessagingPage />} />
           <Route path="/system-equipment" element={<SystemEquipmentPage />} />
+          <Route path="/affiliates" element={<Affiliates />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

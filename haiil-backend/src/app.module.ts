@@ -16,6 +16,8 @@ import { AiCoreModule } from './modules/ai-core/ai-core.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { NutritionAIModule } from './modules/nutrition-ai/nutrition-ai.module';
 import { WorkoutAiModule } from './modules/workout-ai/workout-ai.module';
+import { AffiliatesModule } from './modules/affiliates/affiliates.module';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
   imports: [
@@ -23,7 +25,8 @@ import { WorkoutAiModule } from './modules/workout-ai/workout-ai.module';
       ttl: 60000,
       limit: 100, // 100 requests per minute
     }]),
-    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule
+    EventEmitterModule.forRoot(),
+    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule
   ],
   controllers: [AppController],
   providers: [

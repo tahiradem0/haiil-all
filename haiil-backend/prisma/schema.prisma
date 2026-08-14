@@ -31,6 +31,7 @@ model app_users {
   mealPlans            MealPlan[]
   hydrationLogs        hydration_logs[]
   workoutPlans         WorkoutPlan[]
+  affiliate            Affiliate?
 }
 
 model attendance_logs {
@@ -533,6 +534,7 @@ model GymAdmin {
   latitude           Float?
   longitude          Float?
   haiilRating        Float?    @default(0)
+  referralCode       String?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -659,6 +661,7 @@ model MarketOrder {
   status          String   @default("Pending") // Pending, Paid, Shipped, Delivered
   shippingAddress String?
   contactPhone    String?
+  referralCode    String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -807,4 +810,110 @@ model WorkoutAlternative {
   name      String @db.VarChar(200)
   equipment String @db.VarChar(100)
   gifUrl    String @db.VarChar(500)
+}
+
+model Affiliate {
+  id                 String                @id @default(uuid())
+  appUserId          String                @unique @db.Uuid
+  appUser            app_users             @relation(fields: [appUserId], references: [user_id], onDelete: Cascade)
+  referralCode       String                @unique @db.VarChar(50)
+  status             String                @default("Pending") // Pending, Active, Suspended, Rejected
+  totalEarnings      Float                 @default(0)
+  availableBalance   Float                 @default(0)
+  pendingBalance     Float                 @default(0)
+  paidAmount         Float                 @default(0)
+  totalClicks        Int                   @default(0)
+  totalReferrals     Int                   @default(0)
+  totalConversions   Int                   @default(0)
+  createdAt          DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime              @updatedAt @db.Timestamptz(6)
+
+  clicks             AffiliateClick[]
+  conversions        AffiliateConversion[]
+  commissions        AffiliateCommission[]
+  withdrawals        AffiliateWithdrawal[]
+}
+
+model AffiliateClick {
+  id              String      @id @default(uuid())
+  affiliateId     String
+  affiliate       Affiliate   @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  ipAddress       String?
+  userAgent       String?
+  landingPage     String?
+  timestamp       DateTime    @default(now()) @db.Timestamptz(6)
+}
+
+model AffiliateConversion {
+  id              String      @id @default(uuid())
+  affiliateId     String
+  affiliate       Affiliate   @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  type            String      // 'marketplace', 'gym_registration', 'gym_os', etc.
+  entityId        String      // references MarketOrder.id or GymAdmin.id
+  status          String      @default("Pending") // Pending, Validated, Rejected
+  timestamp       DateTime    @default(now()) @db.Timestamptz(6)
+
+  commission      AffiliateCommission?
+}
+
+model AffiliateCommission {
+  id              String      @id @default(uuid())
+  affiliateId     String
+  affiliate       Affiliate   @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  conversionId    String      @unique
+  conversion      AffiliateConversion @relation(fields: [conversionId], references: [id], onDelete: Cascade)
+  amount          Float
+  status          String      @default("Pending") // Pending, Approved, Available, Paid, Cancelled
+  ruleApplied     String?     // Name or ID of the CommissionRule
+  createdAt       DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(6)
+}
+
+model AffiliateWithdrawal {
+  id              String      @id @default(uuid())
+  affiliateId     String
+  affiliate       Affiliate   @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  amount          Float
+  method          String      // Telebirr, CBE, etc.
+  accountInfo     String      // Account number / phone number
+  status          String      @default("Pending") // Pending, Approved, Processing, Paid, Rejected
+  adminNotes      String?
+  requestedAt     DateTime    @default(now()) @db.Timestamptz(6)
+  processedAt     DateTime?   @db.Timestamptz(6)
+}
+
+model CommissionRule {
+  id              String      @id @default(uuid())
+  name            String
+  targetType      String      // 'marketplace_product', 'marketplace_general', 'gym_registration', 'gym_os_subscription'
+  targetId        String?     // Product ID or '*'
+  commissionType  String      // 'percentage' or 'fixed'
+  commissionValue Float
+  isActive        Boolean     @default(true)
+  createdAt       DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @db.Timestamptz(6)
+}
+
+model AffiliateCampaign {
+  id              String      @id @default(uuid())
+  name            String
+  description     String?
+  startDate       DateTime?   @db.Timestamptz(6)
+  endDate         DateTime?   @db.Timestamptz(6)
+  targetType      String      // What this campaign is for
+  isActive        Boolean     @default(true)
+  createdAt       DateTime    @default(now()) @db.Timestamptz(6)
+
+  materials       AffiliateMarketingMaterial[]
+}
+
+model AffiliateMarketingMaterial {
+  id              String      @id @default(uuid())
+  campaignId      String?
+  campaign        AffiliateCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  title           String
+  url             String
+  type            String      // 'image', 'video', 'document', 'copy'
+  description     String?
+  createdAt       DateTime    @default(now()) @db.Timestamptz(6)
 }

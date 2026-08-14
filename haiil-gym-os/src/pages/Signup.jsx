@@ -13,9 +13,19 @@ const Signup = () => {
     email: '',
     phone: '',
     address: '',
-    password: ''
+    password: '',
+    referralCode: ''
   });
   const [loading, setLoading] = useState(false);
+
+  // Capture referral code from URL
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref');
+    if (ref) {
+      setFormData(prev => ({ ...prev, referralCode: ref }));
+    }
+  }, []);
 
   // React to state changes AFTER they've been committed
   useEffect(() => {
