@@ -241,10 +241,10 @@ function Dashboard({ user }) {
             type="text" 
             className="form-input" 
             readOnly 
-            value={`haiil.pro.et/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`} 
+            value={`haiil-all.vercel.app/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`} 
             style={{fontSize: '1.125rem', fontWeight: 600, background: '#F9FAFB', textAlign: 'center'}} 
           />
-          <button className="btn btn-primary" onClick={() => navigator.clipboard.writeText(`https://haiil.pro.et/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`)}>
+          <button className="btn btn-primary" onClick={() => navigator.clipboard.writeText(`https://haiil-all.vercel.app/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`)}>
             Copy Link
           </button>
         </div>
@@ -366,7 +366,7 @@ function ProductsOffers({ user }) {
   }, []);
 
   const copyLink = (productId) => {
-    const link = `https://haiil.pro.et/product/${productId}?ref=${user?.referralCode || 'tahir'}`;
+    const link = `https://haiil-all.vercel.app/product/${productId}?ref=${user?.referralCode || 'tahir'}`;
     navigator.clipboard.writeText(link);
     setCopiedId(productId);
     setTimeout(() => setCopiedId(null), 2000);
