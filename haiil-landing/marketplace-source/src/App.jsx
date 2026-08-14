@@ -271,7 +271,7 @@ function MainContent() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <a href="https://haiil-gym-os.vercel.app/" style={{ textDecoration: 'none', color: 'var(--purple)', fontWeight: 600, fontSize: 14, display: 'none', '@media(minWidth: 768px)': { display: 'block' } }} className="desktop-only-link">Gym OS</a>
+          <a href="https://haiil.pro.et/gym-os/" style={{ textDecoration: 'none', color: 'var(--purple)', fontWeight: 600, fontSize: 14, display: 'none', '@media(minWidth: 768px)': { display: 'block' } }} className="desktop-only-link">Gym OS</a>
           <a href="https://haiil.vercel.app/" style={{ textDecoration: 'none', color: 'var(--gray-500)', fontWeight: 600, fontSize: 14, display: 'none', '@media(minWidth: 768px)': { display: 'block' } }} className="desktop-only-link">Website</a>
           <div style={{ width: 1, height: 24, background: 'var(--gray-200)' }} className="desktop-only-link"></div>
           <button className="cart-badge" onClick={() => handleNavigate('cart')} style={{ background: 'none', border: 'none', padding: 8, cursor: 'pointer' }}>
@@ -299,7 +299,7 @@ function MainContent() {
           )
         ))}
         <div style={{ margin: '24px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-           <a href="https://haiil-gym-os.vercel.app/" className="btn btn-primary" style={{ textDecoration: 'none', justifyContent: 'center' }}>Login to Gym OS</a>
+           <a href="https://haiil.pro.et/gym-os/" className="btn btn-primary" style={{ textDecoration: 'none', justifyContent: 'center' }}>Login to Gym OS</a>
            <a href="https://haiil.vercel.app/" className="btn btn-outline" style={{ textDecoration: 'none', justifyContent: 'center', background: 'transparent' }}>Back to Website</a>
         </div>
       </div>

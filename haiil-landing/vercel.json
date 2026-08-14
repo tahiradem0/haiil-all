@@ -1,4 +1,5 @@
 {
+{
   "crons": [
     {
       "path": "/api/cron-daily-post",
@@ -8,6 +9,7 @@
   "rewrites": [
     { "source": "/affiliate/(.*)", "destination": "/affiliate/index.html" },
     { "source": "/marketplace/(.*)", "destination": "/marketplace/index.html" },
+    { "source": "/gym-os/(.*)", "destination": "/gym-os/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

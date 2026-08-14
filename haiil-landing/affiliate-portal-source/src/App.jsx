@@ -247,19 +247,40 @@ function Dashboard({ user }) {
 
       <div className="card">
         <div className="card-header">
-          <h3>Your Referral Link</h3>
+          <h3>Your Referral Links</h3>
+          <p style={{color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '0.5rem'}}>Use these links to refer customers to the marketplace or gyms to Gym OS.</p>
         </div>
-        <div style={{display: 'flex', gap: '1rem', flexDirection: 'column', sm: {flexDirection: 'row'}}}>
-          <input 
-            type="text" 
-            className="form-input" 
-            readOnly 
-            value={`haiil.pro.et/marketplace/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`} 
-            style={{fontSize: '1.125rem', fontWeight: 600, background: '#F9FAFB', textAlign: 'center'}} 
-          />
-          <button className="btn btn-primary" onClick={() => navigator.clipboard.writeText(`https://haiil.pro.et/marketplace/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`)}>
-            Copy Link
-          </button>
+        
+        <div style={{marginBottom: '1.5rem'}}>
+          <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Marketplace Link (For Customers)</label>
+          <div style={{display: 'flex', gap: '1rem', flexDirection: 'column', sm: {flexDirection: 'row'}}}>
+            <input 
+              type="text" 
+              className="form-input" 
+              readOnly 
+              value={`https://haiil.pro.et/marketplace/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`} 
+              style={{fontSize: '1rem', fontWeight: 600, background: '#F9FAFB', flex: 1}} 
+            />
+            <button className="btn btn-primary" onClick={() => navigator.clipboard.writeText(`https://haiil.pro.et/marketplace/ref/${user?.referralCode?.toLowerCase() || 'tahir'}`)}>
+              Copy Link
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label style={{display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem'}}>Gym OS Link (For Gym Owners)</label>
+          <div style={{display: 'flex', gap: '1rem', flexDirection: 'column', sm: {flexDirection: 'row'}}}>
+            <input 
+              type="text" 
+              className="form-input" 
+              readOnly 
+              value={`https://haiil.pro.et/gym-os/signup?ref=${user?.referralCode?.toLowerCase() || 'tahir'}`} 
+              style={{fontSize: '1rem', fontWeight: 600, background: '#F9FAFB', flex: 1}} 
+            />
+            <button className="btn btn-outline" onClick={() => navigator.clipboard.writeText(`https://haiil.pro.et/gym-os/signup?ref=${user?.referralCode?.toLowerCase() || 'tahir'}`)}>
+              Copy Link
+            </button>
+          </div>
         </div>
       </div>
 

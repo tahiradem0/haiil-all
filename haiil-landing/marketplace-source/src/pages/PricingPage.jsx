@@ -58,7 +58,7 @@ export default function PricingPage({ Icons }) {
               ))}
             </ul>
             <a 
-              href="https://haiil-gym-os.vercel.app/signup" 
+              href="https://haiil.pro.et/gym-os/signup" 
               className={`btn ${plan.highlight ? 'btn-purple' : 'btn-outline'} btn-lg`} 
               style={{ width: '100%', justifyContent: 'center', textDecoration: 'none', fontWeight: 700 }}
             >
