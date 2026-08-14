@@ -10,9 +10,10 @@ async function bootstrap() {
   // Security
   app.use(helmet());
   
-  // CORS (allow specified origins in prod, or all locally)
+  // CORS (allow specified origins in prod, or dynamically reflect if *)
+  const allowedOrigins = process.env.ALLOWED_ORIGINS;
   app.enableCors({
-    origin: process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : '*',
+    origin: allowedOrigins === '*' ? true : (allowedOrigins ? allowedOrigins.split(',') : true),
     credentials: true,
   });
 
