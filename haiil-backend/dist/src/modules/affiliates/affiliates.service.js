@@ -134,8 +134,7 @@ let AffiliatesService = class AffiliatesService {
             const chapaData = await chapaRes.json();
             if (!chapaRes.ok || chapaData.status !== 'success') {
                 console.error('Chapa transfer failed:', chapaData);
-                throw new ;
-                import('@nestjs/common').BadRequestException(`Chapa payout failed: ${chapaData.message || 'Unknown error'}`);
+                throw new common_1.BadRequestException(`Chapa payout failed: ${chapaData.message || 'Unknown error'}`);
             }
             const [updatedWithdrawal] = await this.prisma.$transaction([
                 this.prisma.affiliateWithdrawal.update({

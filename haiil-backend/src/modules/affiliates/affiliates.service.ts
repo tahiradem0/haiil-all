@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
 
 @Injectable()
@@ -137,7 +137,7 @@ export class AffiliatesService {
       
       if (!chapaRes.ok || chapaData.status !== 'success') {
         console.error('Chapa transfer failed:', chapaData);
-        throw new import('@nestjs/common').BadRequestException(`Chapa payout failed: ${chapaData.message || 'Unknown error'}`);
+        throw new BadRequestException(`Chapa payout failed: ${chapaData.message || 'Unknown error'}`);
       }
 
       const [updatedWithdrawal] = await this.prisma.$transaction([

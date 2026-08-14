@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
@@ -79,7 +79,7 @@ export class MarketplaceService {
     for (const item of data.items) {
       const product = await this.getProductById(item.productId);
       if (product.stock < item.quantity) {
-        throw new import('@nestjs/common').BadRequestException(`Not enough stock for product ${product.title}`);
+        throw new BadRequestException(`Not enough stock for product ${product.title}`);
       }
       totalAmount += product.price * item.quantity;
       
