@@ -557,7 +557,7 @@ function MainApp({ token, setToken, user, setUser }) {
     <div className="app-container">
       <style>{`
         @media (max-width: 767px) {
-          .sidebar { display: none; position: fixed; z-index: 50; height: 100vh; }
+          .sidebar { display: none; position: fixed; z-index: 50; height: 100vh; width: 100%; top: 0; left: 0; }
           .sidebar.open { display: flex; }
           .mobile-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; background: var(--bg-card); border-bottom: 1px solid var(--border); }
         }
