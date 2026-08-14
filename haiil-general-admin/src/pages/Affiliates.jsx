@@ -64,9 +64,13 @@ const Affiliates = () => {
       });
       if (res.ok) {
         fetchData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(`Failed to process: ${err.message || 'Server error'}`);
       }
     } catch (err) {
       console.error(err);
+      alert('Network error while processing payout.');
     }
   };
 

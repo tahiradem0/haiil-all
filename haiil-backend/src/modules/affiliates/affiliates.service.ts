@@ -137,7 +137,7 @@ export class AffiliatesService {
       
       if (!chapaRes.ok || chapaData.status !== 'success') {
         console.error('Chapa transfer failed:', chapaData);
-        throw new Error(`Chapa payout failed: ${chapaData.message || 'Unknown error'}`);
+        throw new import('@nestjs/common').BadRequestException(`Chapa payout failed: ${chapaData.message || 'Unknown error'}`);
       }
 
       const [updatedWithdrawal] = await this.prisma.$transaction([
