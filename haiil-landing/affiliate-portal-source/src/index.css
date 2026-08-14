@@ -1,14 +1,14 @@
 :root {
-  --primary: #8B5CF6; /* Purple */
-  --primary-hover: #7C3AED;
-  --secondary: #10B981; /* Green */
-  --bg-main: #F3F4F6; /* Light gray bg */
+  --primary: #0071E3; /* Apple Blue */
+  --primary-hover: #0077ED;
+  --secondary: #34C759; /* Apple Green */
+  --bg-main: #F5F5F7; /* Apple Silver/Gray */
   --bg-card: #FFFFFF;
-  --text-main: #111827;
-  --text-muted: #6B7280;
-  --border: #E5E7EB;
-  --success: #10B981;
-  --pending: #F59E0B;
+  --text-main: #1D1D1F;
+  --text-muted: #86868B;
+  --border: #E5E5EA;
+  --success: #34C759;
+  --pending: #FF9F0A;
 }
 
 * {
@@ -18,10 +18,11 @@
 }
 
 body {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
   background-color: var(--bg-main);
   color: var(--text-main);
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 .app-container {
@@ -126,11 +127,11 @@ body {
 /* Cards & Layout */
 .card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  border: none;
+  border-radius: 24px;
   padding: 1.5rem;
   margin-bottom: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
 }
 
 .card-header {
@@ -166,13 +167,13 @@ body {
 
 .stat-card {
   background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  border: none;
+  border-radius: 24px;
   padding: 1.5rem;
   display: flex;
   align-items: center;
   gap: 1rem;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
 }
 
 .stat-icon {
@@ -222,7 +223,7 @@ th {
 }
 
 td {
-  padding: 1rem;
+  padding: 1.25rem 1rem;
   border-bottom: 1px solid var(--border);
   font-size: 0.875rem;
   color: var(--text-main);
@@ -249,21 +250,23 @@ tr:last-child td {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.625rem 1.25rem;
-  border-radius: 0.5rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 9999px;
   font-weight: 600;
   font-size: 0.875rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   border: none;
 }
 
 .btn-primary {
   background: var(--primary);
   color: white;
+  box-shadow: 0 4px 10px rgba(0, 113, 227, 0.2);
 }
 .btn-primary:hover {
   background: var(--primary-hover);
+  transform: scale(1.02);
 }
 
 .btn-outline {
@@ -272,22 +275,22 @@ tr:last-child td {
   color: var(--text-main);
 }
 .btn-outline:hover {
-  background: #F9FAFB;
+  background: var(--bg-main);
 }
 
 .form-input {
   width: 100%;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--bg-card);
   color: var(--text-main);
   outline: none;
   font-size: 0.875rem;
+  transition: border-color 0.2s;
 }
 .form-input:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
 }
 
 /* Sales Kit Grid */

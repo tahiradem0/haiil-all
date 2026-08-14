@@ -52,7 +52,7 @@ function Login({ setToken, setUser }) {
     <div className="app-container" style={{alignItems: 'center', justifyContent: 'center', background: '#F9FAFB'}}>
       <div className="card" style={{maxWidth: '400px', width: '100%', margin: '2rem'}}>
         <div className="logo-container" style={{justifyContent: 'center', marginBottom: '2rem'}}>
-          <h1 style={{fontSize: '2rem'}}>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+          <h1 style={{fontSize: '2rem'}}>HAIIL <span style={{color: 'var(--primary)'}}>Affiliates</span></h1>
         </div>
         <h2 style={{marginBottom: '0.5rem', textAlign: 'center'}}>Sign In</h2>
         <p style={{color: 'var(--text-muted)', marginBottom: '2rem', textAlign: 'center'}}>Access your partner dashboard</p>
@@ -113,7 +113,7 @@ function Signup({ setToken, setUser }) {
     <div className="app-container" style={{alignItems: 'center', justifyContent: 'center', background: '#F9FAFB'}}>
       <div className="card" style={{maxWidth: '450px', width: '100%', margin: '2rem'}}>
         <div className="logo-container" style={{justifyContent: 'center', marginBottom: '1.5rem'}}>
-          <h1 style={{fontSize: '2rem'}}>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+          <h1 style={{fontSize: '2rem'}}>HAIIL <span style={{color: 'var(--primary)'}}>Affiliates</span></h1>
         </div>
         
         <h2 style={{marginBottom: '0.5rem', textAlign: 'center'}}>Create an Account</h2>
@@ -173,7 +173,7 @@ function Sidebar({ logout, isOpen, toggle }) {
   return (
     <div className={`sidebar ${isOpen ? 'open' : ''}`} style={isOpen ? {display: 'flex'} : {}}>
       <div className="logo-container" style={{justifyContent: 'space-between'}}>
-        <h1>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+        <h1>HAIIL <span style={{color: 'var(--primary)'}}>Affiliates</span></h1>
         <button className="btn btn-outline mobile-only" onClick={toggle} style={{padding: '0.5rem', border: 'none'}}>
           <X size={24} />
         </button>
@@ -451,7 +451,7 @@ function MainApp({ token, setToken, user, setUser }) {
       `}</style>
       
       <div className="mobile-header">
-        <h1 style={{fontSize: '1.25rem', fontWeight: 800}}>HAIIL <span style={{color: 'var(--primary)'}}>Partners</span></h1>
+        <h1 style={{fontSize: '1.25rem', fontWeight: 800}}>HAIIL <span style={{color: 'var(--primary)'}}>Affiliates</span></h1>
         <button className="btn btn-outline" style={{padding: '0.5rem', border: 'none'}} onClick={() => setSidebarOpen(true)}>
           <Menu size={24} />
         </button>
