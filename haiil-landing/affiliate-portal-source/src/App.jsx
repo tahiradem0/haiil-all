@@ -194,7 +194,18 @@ function Sidebar({ logout, isOpen, toggle }) {
 
 function Dashboard({ user }) {
   const conversions = user?.conversions || [];
-  const prodConv = user?.productConversions || { gym_os: 0, haiil_ai: 0, smart_door: 0, marketplace: 0 };
+  const prodConv = { gym_os: 0, haiil_ai: 0, smart_door: 0, marketplace: 0 };
+  conversions.forEach(c => {
+    if (c.type === 'gym_os') prodConv.gym_os++;
+    else if (c.type === 'haiil_ai') prodConv.haiil_ai++;
+    else if (c.type === 'smart_door') prodConv.smart_door++;
+    else if (c.type === 'marketplace') prodConv.marketplace++;
+  });
+
+  const getCommissionAmount = (convId) => {
+    const commission = (user?.commissions || []).find(c => c.conversionId === convId);
+    return commission ? commission.amount : 0;
+  };
 
   return (
     <div>
@@ -292,10 +303,10 @@ function Dashboard({ user }) {
               <tbody>
                 {conversions.slice(0, 5).map(conv => (
                   <tr key={conv.id}>
-                    <td style={{fontWeight: 600}}>{conv.customer || 'Customer'}</td>
+                    <td style={{fontWeight: 600}}>Order #{conv.entityId ? conv.entityId.substring(0, 6).toUpperCase() : 'N/A'}</td>
                     <td><span className="badge gray">{conv.type}</span></td>
                     <td><span className={`badge ${conv.status === 'Paid' ? 'paid' : 'pending'}`}>{conv.status}</span></td>
-                    <td style={{fontWeight: 700}}>{(conv.amount || 0).toLocaleString()} ETB</td>
+                    <td style={{fontWeight: 700}}>{getCommissionAmount(conv.id).toLocaleString()} ETB</td>
                   </tr>
                 ))}
               </tbody>
