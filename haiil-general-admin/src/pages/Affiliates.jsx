@@ -100,6 +100,7 @@ const Affiliates = () => {
               <th>Status</th>
               <th>Total Conversions</th>
               <th>Pending Balance</th>
+              <th>Payout Info</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -122,6 +123,13 @@ const Affiliates = () => {
                 <td style={{ fontWeight: 600 }}>{aff.totalConversions}</td>
                 <td style={{ fontWeight: 600 }}>{aff.pendingBalance.toFixed(2)} ETB</td>
                 <td>
+                  <span style={{fontSize: 13, color: 'var(--text-secondary)'}}>
+                    {aff.withdrawals && aff.withdrawals.length > 0 
+                      ? `${aff.withdrawals[0].method}: ${aff.withdrawals[0].accountInfo}` 
+                      : 'None'}
+                  </span>
+                </td>
+                <td>
                   {aff.status === 'Active' ? (
                     <button className="btn-outline" style={{borderColor: '#FF3B30', color: '#FF3B30', padding: '6px 16px', fontSize: 12}} onClick={() => handleUpdateStatus(aff.id, 'Suspended')}>
                       Suspend
@@ -135,7 +143,7 @@ const Affiliates = () => {
               </tr>
             ))}
             {affiliates.length === 0 && !loading && (
-              <tr><td colSpan="6" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No affiliates found</td></tr>
+              <tr><td colSpan="7" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No affiliates found</td></tr>
             )}
           </tbody>
         </table>

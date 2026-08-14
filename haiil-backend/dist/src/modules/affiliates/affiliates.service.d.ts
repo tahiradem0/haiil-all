@@ -76,6 +76,17 @@ export declare class AffiliatesService {
             email: string;
             phone: string | null;
         };
+        withdrawals: {
+            id: string;
+            status: string;
+            affiliateId: string;
+            amount: number;
+            method: string;
+            accountInfo: string;
+            adminNotes: string | null;
+            requestedAt: Date;
+            processedAt: Date | null;
+        }[];
     } & {
         id: string;
         referralCode: string;

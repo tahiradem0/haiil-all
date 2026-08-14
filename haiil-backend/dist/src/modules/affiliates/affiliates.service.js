@@ -48,6 +48,10 @@ let AffiliatesService = class AffiliatesService {
             include: {
                 appUser: {
                     select: { name: true, email: true, phone: true }
+                },
+                withdrawals: {
+                    orderBy: { requestedAt: 'desc' },
+                    take: 1
                 }
             }
         });
