@@ -224,6 +224,7 @@ function MainContent() {
   ];
 
 
+  return (
     <div className="app">
       {/* ---- LOCATION POPUP ---- */}
       {locationGranted === null && (
