@@ -3,6 +3,7 @@ import { Users, DollarSign, Activity, Percent, Plus, Check, X, CreditCard } from
 
 const Affiliates = () => {
   const [activeTab, setActiveTab] = useState('Overview'); // Overview, Rules, Withdrawals
+  const [payoutTab, setPayoutTab] = useState('Pending'); // Pending, Completed
   const [affiliates, setAffiliates] = useState([]);
   const [rules, setRules] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
@@ -223,13 +224,25 @@ const Affiliates = () => {
     </div>
   );
 
+  const displayWithdrawals = withdrawals.filter(w => payoutTab === 'Pending' ? w.status === 'Pending' : w.status !== 'Pending');
+
   const renderWithdrawals = () => (
     <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div className="card-header" style={{ padding: '24px 24px 0 24px' }}>
-        <h3 style={{ fontSize: 20, fontWeight: 700 }}>Payout Requests</h3>
-        <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Review and process affiliate withdrawals</p>
+      <div className="card-header" style={{ padding: '24px 24px 0 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h3 style={{ fontSize: 20, fontWeight: 700 }}>Payout Requests</h3>
+          <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Review and process affiliate withdrawals</p>
+        </div>
+        <div className="apple-segmented-control" style={{ margin: 0 }}>
+          <button className={`apple-segment ${payoutTab === 'Pending' ? 'active' : ''}`} onClick={() => setPayoutTab('Pending')}>
+            Pending
+          </button>
+          <button className={`apple-segment ${payoutTab === 'Completed' ? 'active' : ''}`} onClick={() => setPayoutTab('Completed')}>
+            Completed
+          </button>
+        </div>
       </div>
-      <div className="table-responsive">
+      <div className="table-responsive" style={{ marginTop: '1rem' }}>
         <table className="data-table">
           <thead>
             <tr>
@@ -243,7 +256,7 @@ const Affiliates = () => {
             </tr>
           </thead>
           <tbody>
-            {withdrawals.map(w => (
+            {displayWithdrawals.map(w => (
               <tr key={w.id}>
                 <td>{new Date(w.requestedAt).toLocaleDateString()}</td>
                 <td>
@@ -275,8 +288,8 @@ const Affiliates = () => {
                 </td>
               </tr>
             ))}
-            {withdrawals.length === 0 && !loading && (
-              <tr><td colSpan="7" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No pending payout requests</td></tr>
+            {displayWithdrawals.length === 0 && !loading && (
+              <tr><td colSpan="7" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No {payoutTab.toLowerCase()} payout requests</td></tr>
             )}
           </tbody>
         </table>

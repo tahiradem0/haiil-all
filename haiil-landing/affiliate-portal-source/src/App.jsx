@@ -436,6 +436,7 @@ function EarningsPayouts({ user, setUser }) {
   const [accountInfo, setAccountInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [submitted, setSubmitted] = useState(false);
 
   const handleWithdraw = async (e) => {
     e.preventDefault();
@@ -450,9 +451,7 @@ function EarningsPayouts({ user, setUser }) {
       });
       const userRes = await axios.get(`${API_URL}/affiliates/me/${user.appUserId}`);
       setUser(userRes.data);
-      setMessage('Payout requested successfully!');
-      setAmount('');
-      setAccountInfo('');
+      setSubmitted(true);
     } catch (err) {
       setMessage(err.response?.data?.message || 'Failed to request payout.');
     }
@@ -479,30 +478,43 @@ function EarningsPayouts({ user, setUser }) {
 
       <div className="card" style={{maxWidth: '600px'}}>
         <h3 style={{marginBottom: '1.5rem', fontSize: '1.25rem'}}>Request Payout</h3>
-        {message && <div style={{padding: '1rem', background: '#F5F5F7', borderRadius: '12px', marginBottom: '1rem', fontWeight: 600}}>{message}</div>}
-        <form onSubmit={handleWithdraw}>
-          <div style={{marginBottom: '1rem'}}>
-            <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Amount (ETB)</label>
-            <input type="number" className="form-input" required max={user?.pendingBalance || 0} min="1" value={amount} onChange={e=>setAmount(e.target.value)} />
+        {submitted ? (
+          <div style={{ textAlign: 'center', padding: '2rem 1rem' }}>
+            <div style={{ width: '64px', height: '64px', background: 'rgba(52, 199, 89, 0.1)', color: '#34C759', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+              <Check size={32} />
+            </div>
+            <h4 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem' }}>Payout Requested!</h4>
+            <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>Your payout is now being processed. It will be sent to your account shortly.</p>
+            <button className="btn btn-primary" onClick={() => { setSubmitted(false); setAmount(''); setAccountInfo(''); }}>
+              Submit Another Request
+            </button>
           </div>
-          <div style={{marginBottom: '1rem'}}>
-            <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Payout Method</label>
-            <select className="form-input" value={method} onChange={e=>setMethod(e.target.value)}>
-              <option>Chapa</option>
-              <option>CBE (Commercial Bank of Ethiopia)</option>
-              <option>Telebirr</option>
-              <option>Awash Bank</option>
-              <option>Dashen Bank</option>
-            </select>
-          </div>
-          <div style={{marginBottom: '1.5rem'}}>
-            <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Account Info (Name & Number/Phone)</label>
-            <input type="text" className="form-input" required placeholder="e.g. Abebe Kebede - 1000123456789" value={accountInfo} onChange={e=>setAccountInfo(e.target.value)} />
-          </div>
-          <button type="submit" className="btn btn-primary" disabled={loading || !user?.pendingBalance}>
-            {loading ? 'Processing...' : 'Request Payout'}
-          </button>
-        </form>
+        ) : (
+          <form onSubmit={handleWithdraw}>
+            {message && <div style={{padding: '1rem', background: 'rgba(255, 59, 48, 0.1)', color: '#FF3B30', borderRadius: '12px', marginBottom: '1rem', fontWeight: 600}}>{message}</div>}
+            <div style={{marginBottom: '1rem'}}>
+              <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Amount (ETB)</label>
+              <input type="number" className="form-input" required max={user?.pendingBalance || 0} min="1" value={amount} onChange={e=>setAmount(e.target.value)} />
+            </div>
+            <div style={{marginBottom: '1rem'}}>
+              <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Payout Method</label>
+              <select className="form-input" value={method} onChange={e=>setMethod(e.target.value)}>
+                <option>Chapa</option>
+                <option>CBE (Commercial Bank of Ethiopia)</option>
+                <option>Telebirr</option>
+                <option>Awash Bank</option>
+                <option>Dashen Bank</option>
+              </select>
+            </div>
+            <div style={{marginBottom: '1.5rem'}}>
+              <label style={{display: 'block', marginBottom: '0.5rem', fontWeight: 600}}>Account Info (Name & Number/Phone)</label>
+              <input type="text" className="form-input" required placeholder="e.g. Abebe Kebede - 1000123456789" value={accountInfo} onChange={e=>setAccountInfo(e.target.value)} />
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={loading || !user?.pendingBalance}>
+              {loading ? 'Processing...' : 'Request Payout'}
+            </button>
+          </form>
+        )}
       </div>
       
       <div className="card">
