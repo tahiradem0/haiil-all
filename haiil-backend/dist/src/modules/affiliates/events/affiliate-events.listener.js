@@ -67,8 +67,13 @@ let AffiliateEventsListener = AffiliateEventsListener_1 = class AffiliateEventsL
         this.logger.log(`Handling gym.registered for gym ${payload.gymId}`);
         if (!payload.referralCode)
             return;
-        const affiliate = await this.prisma.affiliate.findUnique({
-            where: { referralCode: payload.referralCode }
+        const affiliate = await this.prisma.affiliate.findFirst({
+            where: {
+                referralCode: {
+                    equals: payload.referralCode,
+                    mode: 'insensitive'
+                }
+            }
         });
         if (!affiliate || affiliate.status !== 'Active')
             return;
