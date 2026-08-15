@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Volume2, VolumeX, ArrowRight, Smartphone, CreditCard, ShoppingBag, ShieldCheck, Activity, Zap, Flame, BarChart3, Users } from 'lucide-react';
+import { Volume2, VolumeX, ArrowRight, Smartphone, CreditCard, ShoppingBag, ShieldCheck, Activity, Zap, Flame, BarChart3, Users, Globe } from 'lucide-react';
 import './index.css';
 
 const content = {
@@ -92,13 +92,13 @@ function App() {
 
       {/* Header */}
       <header className="container header">
-        <div className="logo">HAIIL <span>.</span></div>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+        <div className="logo"><img src="logo.png" alt="HAIIL Logo" style={{ height: '28px' }} /></div>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
           <button 
             onClick={toggleLanguage} 
-            className="btn-secondary" 
-            style={{ padding: '8px 16px', fontSize: '0.9rem', borderRadius: '8px' }}
+            className="lang-toggle-btn" 
           >
+            <Globe size={18} />
             {t.toggleLang}
           </button>
           <a href="https://haiil-frontend.onrender.com/signup" className="btn-primary">
