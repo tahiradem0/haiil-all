@@ -91,12 +91,12 @@ function App() {
       <div className="bg-blob blob-3"></div>
 
       <div className="header-wrapper">
-        <header className="container header">
-          <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-            <img src="logo.png" alt="HAIIL Logo" style={{ height: '32px', borderRadius: '8px' }} />
-            <span style={{ fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.04em', color: '#1d1d1f' }}>HAIIL</span>
+        <header className="header" style={{ maxWidth: '1440px', margin: '0 auto' }}>
+          <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+            <img src="logo.png" alt="HAIIL Logo" style={{ height: '36px', borderRadius: '8px' }} />
+            <span style={{ fontSize: '1.5rem', fontWeight: 800, letterSpacing: '-0.04em', color: '#1d1d1f' }}>HAIIL</span>
           </div>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <button 
             onClick={toggleLanguage} 
             className="lang-toggle-btn" 

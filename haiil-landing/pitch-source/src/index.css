@@ -53,6 +53,7 @@ h1, h2, h3, h4 {
 
 .header {
   height: 72px;
+  padding: 0 48px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -369,7 +370,7 @@ h1, h2, h3, h4 {
 }
 
 @media (max-width: 768px) {
-  .header { padding: 16px 0; }
+  .header { padding: 0 16px; }
   .hero { padding: 80px 16px 40px 16px; min-height: 70vh; }
   .hero h1 { font-size: 2.8rem; margin-bottom: 24px; }
   .hero p { font-size: 1.15rem; margin-bottom: 32px; }
