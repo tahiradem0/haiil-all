@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Volume2, VolumeX, ArrowRight, Smartphone, CreditCard, ShoppingBag, ShieldCheck } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Volume2, VolumeX, ArrowRight, Smartphone, CreditCard, ShoppingBag, ShieldCheck, Activity, Zap } from 'lucide-react';
 import './index.css';
 
 function App() {
@@ -15,6 +15,11 @@ function App() {
 
   return (
     <div>
+      {/* Background Blobs */}
+      <div className="bg-blob blob-1"></div>
+      <div className="bg-blob blob-2"></div>
+      <div className="bg-blob blob-3"></div>
+
       {/* Header */}
       <header className="container header">
         <div className="logo">HAIIL <span>.</span></div>
@@ -35,17 +40,15 @@ function App() {
         >
           <source src="hero-video.mp4" type="video/mp4" />
         </video>
-        <div className="hero-overlay"></div>
         
         <div className="hero-content">
-          <div className="badge">Gym Management Reinvented</div>
-          <h1>Transform Your Gym into a <span>Smart Hub</span></h1>
+          <div className="badge">The Future of Fitness Operations</div>
+          <h1>Turn your gym into a <span>Smart Ecosystem.</span></h1>
           <p>
-            Automate your operations, boost your revenue with built-in commerce, 
-            and keep your members coming back with the ultimate fitness ecosystem in Ethiopia.
+            Stop managing spreadsheets and start scaling your business. HAIIL automates your operations, secures your entry, and unlocks entirely new revenue streams through integrated commerce.
           </p>
           <div className="hero-actions">
-            <a href="https://haiil-frontend.onrender.com/signup" className="btn-primary" style={{ padding: '16px 32px', fontSize: '1.1rem' }}>
+            <a href="https://haiil-frontend.onrender.com/signup" className="btn-primary" style={{ padding: '16px 36px', fontSize: '1.15rem' }}>
               Upgrade Your Gym <ArrowRight size={20} />
             </a>
           </div>
@@ -57,77 +60,98 @@ function App() {
         {isMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
       </div>
 
-      {/* Benefits Section */}
-      <section className="section container">
-        <div className="section-header">
-          <h2>Everything you need to scale</h2>
-          <p>We provide a completely integrated suite of tools so you can focus on building your community while we handle the operations.</p>
-        </div>
+      {/* Bento Grid Section */}
+      <section className="bento-section container">
+        <h2 className="section-title">Everything you need. Nothing you don't.</h2>
 
-        <div className="features-grid">
-          <div className="feature-card">
-            <div className="feature-icon">
-              <ShieldCheck size={24} />
-            </div>
-            <h3>Gym OS (Admin Panel)</h3>
-            <p>Total control over your gym. Manage memberships, track analytics, and automate payments from one dashboard.</p>
-          </div>
-          <div className="feature-card">
-            <div className="feature-icon">
-              <Smartphone size={24} />
-            </div>
-            <h3>The Member App</h3>
-            <p>Give your clients a premium mobile app for digital entry (QR), booking classes, and AI-driven nutrition tracking.</p>
-          </div>
-          <div className="feature-card">
-            <div className="feature-icon">
-              <ShoppingBag size={24} />
+        <div className="bento-grid">
+          
+          {/* Row 1 */}
+          <div className="bento-card col-8">
+            <div className="bento-icon">
+              <ShoppingBag size={28} />
             </div>
             <h3>Integrated Commerce</h3>
-            <p>Sell supplements and gear directly to members in-app. We handle inventory and fulfillment, you earn a commission.</p>
+            <p>
+              Your gym shouldn't just sell memberships; it should be a complete wellness hub. 
+              Through our app, members buy high-quality meals and supplements instantly. 
+              We handle the stock, the packaging, and the delivery. You simply collect a new, passive revenue stream without the inventory risk.
+            </p>
+            <div className="showcase-image-wrapper">
+              <img src="delivery-package.jpg" alt="HAIIL Nutrition" className="showcase-image" />
+            </div>
           </div>
-          <div className="feature-card">
-            <div className="feature-icon">
-              <CreditCard size={24} />
+
+          <div className="bento-card col-4">
+            <div className="bento-icon">
+              <ShieldCheck size={28} />
+            </div>
+            <h3>Gym OS</h3>
+            <p>
+              Total control from one stunning dashboard. Manage memberships, track powerful analytics, and oversee your entire facility from anywhere in the world.
+            </p>
+          </div>
+
+          {/* Row 2 */}
+          <div className="bento-card col-4">
+            <div className="bento-icon">
+              <CreditCard size={28} />
             </div>
             <h3>Automated Payments</h3>
-            <p>Stop chasing members for cash. Automated reminders and seamless digital payments ensure your revenue flows.</p>
+            <p>
+              Never chase a member for cash again. 
+              Automated reminders and seamless digital payments ensure your revenue flows effortlessly, on time, every time.
+            </p>
           </div>
-        </div>
-      </section>
 
-      {/* Detail Section 1 */}
-      <section className="section container split-section">
-        <div className="split-content">
-          <h2>Sell supplements without the hassle</h2>
-          <p>Why lose revenue to outside stores? With our integrated e-commerce platform, your members can buy high-quality supplements right from your gym's app.</p>
-          <p>We provide the packaging, the delivery, and the stock. You just earn the revenue.</p>
-        </div>
-        <div className="split-image">
-          <img src="delivery-package.jpg" alt="HAIIL Delivery Package" />
-        </div>
-      </section>
+          <div className="bento-card col-8">
+            <div className="bento-icon">
+              <Smartphone size={28} />
+            </div>
+            <h3>Smart Entry & Security</h3>
+            <p>
+              Say goodbye to lost cards and unauthorized access. 
+              Our digital QR pass syncs directly with smart locks and turnstiles. Members walk in seamlessly, and you get real-time attendance analytics without lifting a finger.
+            </p>
+            <div className="showcase-image-wrapper">
+              <img src="door-lock.png" alt="Smart Door Access" className="showcase-image" style={{ objectFit: 'cover' }} />
+            </div>
+          </div>
 
-      {/* Detail Section 2 */}
-      <section className="section container split-section reverse">
-        <div className="split-content">
-          <h2>Smart Entry & Security</h2>
-          <p>Say goodbye to lost membership cards and unauthorized access. Members use their secure digital QR pass to scan in.</p>
-          <p>Fully compatible with smart locks and turnstiles, automating your front desk 24/7.</p>
-        </div>
-        <div className="split-image">
-          <img src="door-lock.png" alt="Smart Gym Access" style={{ background: '#fff', padding: '24px' }} />
+          {/* Row 3 */}
+          <div className="bento-card col-6">
+            <div className="bento-icon">
+              <Activity size={28} />
+            </div>
+            <h3>The Member App</h3>
+            <p>
+              Give your clients the premium experience they deserve. A single app for digital entry, booking classes, tracking workouts, and ordering supplements.
+            </p>
+          </div>
+
+          <div className="bento-card col-6">
+            <div className="bento-icon">
+              <Zap size={28} />
+            </div>
+            <h3>AI-Driven Nutrition</h3>
+            <p>
+              Members receive personalized, AI-generated nutrition plans based on their exact fitness goals, seamlessly linked to the meals available in your gym's commerce store.
+            </p>
+          </div>
+
         </div>
       </section>
 
       {/* CTA Section */}
-      <section className="cta-section">
-        <h2>Ready to modernize your gym?</h2>
-        <p>Join the growing network of smart fitness centers in Ethiopia today.</p>
-        <a href="https://haiil-frontend.onrender.com/signup" className="btn-primary" style={{ padding: '16px 40px', fontSize: '1.25rem' }}>
-          Create Your Account Now
-        </a>
-      </section>
+      <div className="cta-wrapper container">
+        <section className="cta-section">
+          <h2>Ready to modernize?</h2>
+          <p>Join the growing network of smart fitness centers in Ethiopia today.</p>
+          <a href="https://haiil-frontend.onrender.com/signup" className="btn-primary" style={{ padding: '18px 48px', fontSize: '1.25rem' }}>
+            Create Your Account Now
+          </a>
+        </section>
+      </div>
     </div>
   );
 }
