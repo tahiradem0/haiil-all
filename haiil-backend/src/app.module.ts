@@ -19,6 +19,8 @@ import { WorkoutAiModule } from './modules/workout-ai/workout-ai.module';
 import { AffiliatesModule } from './modules/affiliates/affiliates.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { SurveyModule } from './modules/survey/survey.module';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { join } from 'path';
 
 @Module({
   imports: [
@@ -26,6 +28,10 @@ import { SurveyModule } from './modules/survey/survey.module';
       ttl: 60000,
       limit: 100, // 100 requests per minute
     }]),
+    ServeStaticModule.forRoot({
+      rootPath: join(__dirname, '..', 'public'),
+      serveRoot: '/survey-app',
+    }),
     EventEmitterModule.forRoot(),
     UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule
   ],

@@ -1,15 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { PrismaService } from '../../prisma.service';
 
 @Injectable()
 export class SurveyService {
   private readonly logger = new Logger(SurveyService.name);
 
+  constructor(private readonly prisma: PrismaService) {}
+
   async submitSurvey(data: { name: string; language: string; answers: any }) {
     try {
-      const surveyResponse = await prisma.surveyResponse.create({
+      const surveyResponse = await this.prisma.surveyResponse.create({
         data: {
           name: data.name,
           language: data.language || 'English',
@@ -24,7 +24,7 @@ export class SurveyService {
   }
 
   async getSurveys() {
-    return prisma.surveyResponse.findMany({
+    return this.prisma.surveyResponse.findMany({
       orderBy: { createdAt: 'desc' },
     });
   }
