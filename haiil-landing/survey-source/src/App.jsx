@@ -117,43 +117,44 @@ const questions = [
     ]
   },
   {
-    id: 'ai_coach',
-    en: '12. Do you trust an AI coach to build your workout plan, or do you prefer a human personal trainer?',
-    am: '12. የእርስዎን የስፖርት ፕሮግራም ለማዘጋጀት በ AI ያምናሉ ወይስ የሰው አሰልጣኝ ይመርጣሉ?',
+    id: 'shake_preference',
+    en: '12. Do you prefer your daily nutrition/food needs to be delivered as a milk shake or protein shake?',
+    am: '12. ለሰውነትዎ የሚፈልጉትን ምግብ በሚልክ ሼክ ወይስ በፕሮቲን ሼክ መልክ ቢቀርብልዎ ይመርጣሉ?',
     options: [
-      { id: 'ai', en: 'AI Coach', am: 'AI አሰልጣኝ' },
-      { id: 'human', en: 'Human Trainer', am: 'የሰው አሰልጣኝ' },
-      { id: 'both', en: 'A mix of both', am: 'የሁለቱንም ቅልቅል' }
+      { id: 'milk_shake', en: 'Milk Shake', am: 'ሚልክ ሼክ (Milk Shake)' },
+      { id: 'protein_shake', en: 'Protein Shake', am: 'ፕሮቲን ሼክ (Protein Shake)' },
+      { id: 'solid_food', en: 'Solid Food', am: 'መደበኛ ምግብ (Solid Food)' },
+      { id: 'both', en: 'A mix of shakes and food', am: 'የሁለቱም ቅልቅል' }
     ]
   },
   {
-    id: 'ai_vision',
-    en: '13. If your phone camera could analyze your workout form and count reps, would you find it helpful?',
-    am: '13. የስልክዎ ካሜራ የስፖርት አሰራርዎን ቢያስተካክል እና ቢቆጥርልዎ ጠቃሚ ነው ብለው ያስባሉ?',
+    id: 'smart_gym',
+    en: '13. Are you comfortable using a fully automated/smart gym?',
+    am: '13. ሙሉ በሙሉ በቴክኖሎጂ የተደገፈ (Smart) ጂም ለመጠቀም ምቹ ነዎት?',
     options: [
-      { id: 'very_helpful', en: 'Very helpful', am: 'በጣም ጠቃሚ ነው' },
-      { id: 'somewhat', en: 'Somewhat helpful', am: 'በመጠኑ ጠቃሚ ነው' },
-      { id: 'not_helpful', en: 'Not helpful / I wouldn\'t use it', am: 'ጠቃሚ አይደለም / አልጠቀምበትም' }
+      { id: 'very_comfortable', en: 'Yes, very comfortable', am: 'አዎ፣ በጣም ምቹ ነው' },
+      { id: 'with_help', en: 'Yes, if someone shows me how', am: 'አዎ፣ የሚያሳየኝ ሰው ካለ' },
+      { id: 'no', en: 'No, I prefer traditional gyms', am: 'አይ፣ የተለመደው ጂም እመርጣለሁ' }
     ]
   },
   {
-    id: 'all_in_one',
-    en: '14. Would an "All-in-One" app that handles your gym access, meals, and supplements be easier than using 3 different apps?',
-    am: '14. ከ 3 የተለያዩ መተግበሪያዎች ይልቅ ሁሉንም የያዘ አንድ መተግበሪያ መጠቀም ይቀልዎታል?',
+    id: 'buy_marketplace',
+    en: '14. Are you comfortable buying gym products on an online marketplace?',
+    am: '14. የጂም እቃዎችን እና ማሟያዎችን (Supplements) በኦንላይን ገበያ ላይ መግዛት ምቹ ነው?',
     options: [
-      { id: 'yes', en: 'Yes, much easier', am: 'አዎ፣ በጣም ይቀላል' },
-      { id: 'no', en: 'No, I prefer separate apps', am: 'አይ፣ የተለያዩ መተግበሪያዎችን እመርጣለሁ' }
+      { id: 'yes', en: 'Yes, absolutely', am: 'አዎ፣ በእርግጠኝነት' },
+      { id: 'maybe', en: 'Maybe, depends on the trust/seller', am: 'ምናልባት፣ በሻጩ ታማኝነት ይወሰናል' },
+      { id: 'no', en: 'No, I prefer physical shops', am: 'አይ፣ በአካል ሱቅ መግዛት እመርጣለሁ' }
     ]
   },
   {
-    id: 'willingness_to_pay',
-    en: '15. What is the MAXIMUM you would pay monthly for a premium all-in-one fitness ecosystem app?',
-    am: '15. ለሁሉም-በአንድ ፕሪሚየም መተግበሪያ በወር እስከ ስንት ለመክፈል ፈቃደኛ ነዎት?',
+    id: 'single_dose_supplements',
+    en: '15. Would you buy supplements in single-day dosages (e.g., buying one scoop of creatine for daily usage)?',
+    am: '15. ማሟያዎችን ለዕለታዊ ፍጆታ (ለምሳሌ የአንድ ቀን ክሬቲን) በሚል ተከፋፍለው ቢሸጡ ይገዛሉ?',
     options: [
-      { id: 'free', en: 'I would only use a free version', am: 'ነፃውን ብቻ ነው የምጠቀመው' },
-      { id: '200', en: 'Up to 200 ETB', am: 'እስከ 200 ብር' },
-      { id: '500', en: 'Up to 500 ETB', am: 'እስከ 500 ብር' },
-      { id: '1000+', en: '1000 ETB or more', am: '1000 ብር ወይም ከዚያ በላይ' }
+      { id: 'yes_convenient', en: 'Yes, it is very convenient', am: 'አዎ፣ በጣም አመቺ ነው' },
+      { id: 'sometimes', en: 'Only sometimes (e.g., when I forget mine)', am: 'አንዳንዴ ብቻ (የራሴን ስረሳ)' },
+      { id: 'no_bulk', en: 'No, I prefer buying bulk/tubs', am: 'አይ፣ በጅምላ/በእቃው መግዛት እመርጣለሁ' }
     ]
   }
 ];
