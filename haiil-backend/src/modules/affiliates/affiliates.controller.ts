@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete } from '@nestjs/common';
 import { AffiliatesService } from './affiliates.service';
 
 @Controller('affiliates')
@@ -13,6 +13,11 @@ export class AffiliatesController {
   @Get('rules')
   async getRules() {
     return this.affiliatesService.getCommissionRules();
+  }
+
+  @Get('materials')
+  async getMaterials() {
+    return this.affiliatesService.getAllMaterials();
   }
 
   @Get('me/:appUserId')
@@ -66,5 +71,26 @@ export class AdminAffiliatesController {
   @Put('withdrawals/:id/status')
   async processWithdrawal(@Param('id') id: string, @Body('status') status: string) {
     return this.affiliatesService.processWithdrawal(id, status);
+  }
+
+  // Marketing Materials
+  @Get('materials')
+  async getAllMaterials() {
+    return this.affiliatesService.getAllMaterials();
+  }
+
+  @Post('materials')
+  async createMaterial(@Body() body: any) {
+    return this.affiliatesService.createMaterial(body);
+  }
+
+  @Put('materials/:id')
+  async updateMaterial(@Param('id') id: string, @Body() body: any) {
+    return this.affiliatesService.updateMaterial(id, body);
+  }
+
+  @Delete('materials/:id')
+  async deleteMaterial(@Param('id') id: string) {
+    return this.affiliatesService.deleteMaterial(id);
   }
 }

@@ -36,12 +36,21 @@ export declare class AffiliatesController {
         commissionValue: number;
         isActive: boolean;
     }[]>;
+    getMaterials(): Promise<{
+        id: string;
+        createdAt: Date;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        type: string;
+        description: string | null;
+    }[]>;
     getMyDetails(appUserId: string): Promise<({
         conversions: {
             id: string;
             status: string;
-            affiliateId: string;
             type: string;
+            affiliateId: string;
             entityId: string;
             timestamp: Date;
         }[];
@@ -224,4 +233,40 @@ export declare class AdminAffiliatesController {
         requestedAt: Date;
         processedAt: Date | null;
     } | undefined>;
+    getAllMaterials(): Promise<{
+        id: string;
+        createdAt: Date;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        type: string;
+        description: string | null;
+    }[]>;
+    createMaterial(body: any): Promise<{
+        id: string;
+        createdAt: Date;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        type: string;
+        description: string | null;
+    }>;
+    updateMaterial(id: string, body: any): Promise<{
+        id: string;
+        createdAt: Date;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        type: string;
+        description: string | null;
+    }>;
+    deleteMaterial(id: string): Promise<{
+        id: string;
+        createdAt: Date;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        type: string;
+        description: string | null;
+    }>;
 }

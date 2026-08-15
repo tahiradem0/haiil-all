@@ -2,13 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { Users, DollarSign, Activity, Percent, Plus, Check, X, CreditCard } from 'lucide-react';
 
 const Affiliates = () => {
-  const [activeTab, setActiveTab] = useState('Overview'); // Overview, Rules, Withdrawals
+  const [activeTab, setActiveTab] = useState('Overview'); // Overview, Rules, Withdrawals, Materials
   const [payoutTab, setPayoutTab] = useState('Pending'); // Pending, Completed
   const [affiliates, setAffiliates] = useState([]);
   const [rules, setRules] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [materials, setMaterials] = useState([]);
   const [newRule, setNewRule] = useState({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10, isActive: true });
   const [editingRuleId, setEditingRuleId] = useState(null);
+  const [newMaterial, setNewMaterial] = useState({ title: '', url: '', type: 'Image', description: '' });
+  const [editingMaterialId, setEditingMaterialId] = useState(null);
   const [loading, setLoading] = useState(false);
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
@@ -33,6 +36,11 @@ const Affiliates = () => {
         const res = await fetch(`${API_URL}/admin/affiliates/withdrawals`);
         if (res.ok) {
           setWithdrawals(await res.json());
+        }
+      } else if (activeTab === 'Materials') {
+        const res = await fetch(`${API_URL}/admin/affiliates/materials`);
+        if (res.ok) {
+          setMaterials(await res.json());
         }
       }
     } catch (err) {
@@ -111,6 +119,53 @@ const Affiliates = () => {
   const handleCancelEdit = () => {
     setNewRule({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10, isActive: true });
     setEditingRuleId(null);
+  };
+
+  const handleCreateMaterial = async () => {
+    try {
+      const url = editingMaterialId 
+        ? `${API_URL}/admin/affiliates/materials/${editingMaterialId}` 
+        : `${API_URL}/admin/affiliates/materials`;
+      const method = editingMaterialId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newMaterial)
+      });
+      if (res.ok) {
+        setNewMaterial({ title: '', url: '', type: 'Image', description: '' });
+        setEditingMaterialId(null);
+        fetchData();
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleEditMaterial = (m) => {
+    setNewMaterial({
+      title: m.title,
+      url: m.url,
+      type: m.type,
+      description: m.description
+    });
+    setEditingMaterialId(m.id);
+  };
+
+  const handleDeleteMaterial = async (id) => {
+    if(!confirm("Delete this material?")) return;
+    try {
+      const res = await fetch(`${API_URL}/admin/affiliates/materials/${id}`, { method: 'DELETE' });
+      if (res.ok) fetchData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCancelMaterialEdit = () => {
+    setNewMaterial({ title: '', url: '', type: 'Image', description: '' });
+    setEditingMaterialId(null);
   };
 
   const renderOverview = () => (
@@ -355,6 +410,87 @@ const Affiliates = () => {
     </div>
   );
 
+  const renderMaterials = () => (
+    <div className="dashboard-grid" style={{ gridTemplateColumns: '1fr 2fr', gap: 24 }}>
+      <div className="card">
+        <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 24 }}>{editingMaterialId ? 'Edit Material' : 'Add Material'}</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label>Title</label>
+            <input type="text" value={newMaterial.title} onChange={e => setNewMaterial({...newMaterial, title: e.target.value})} placeholder="e.g. Gym OS Promo Video" />
+          </div>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label>Type</label>
+            <select value={newMaterial.type} onChange={e => setNewMaterial({...newMaterial, type: e.target.value})}>
+              <option value="Image">Image</option>
+              <option value="Video">Video</option>
+              <option value="Document">Document</option>
+              <option value="Copy">Copy (Text)</option>
+              <option value="Tool">Tool</option>
+            </select>
+          </div>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label>URL / Link</label>
+            <input type="url" value={newMaterial.url} onChange={e => setNewMaterial({...newMaterial, url: e.target.value})} placeholder="https://..." />
+          </div>
+          <div className="form-group" style={{ margin: 0 }}>
+            <label>Description</label>
+            <textarea style={{ width: '100%', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-input)' }} rows="3" value={newMaterial.description} onChange={e => setNewMaterial({...newMaterial, description: e.target.value})} placeholder="Short description..." />
+          </div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button className="btn-primary" style={{ flex: 1 }} onClick={handleCreateMaterial} disabled={!newMaterial.title || !newMaterial.url}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                {editingMaterialId ? <Check size={16}/> : <Plus size={16}/>} 
+                {editingMaterialId ? 'Update Material' : 'Add Material'}
+              </div>
+            </button>
+            {editingMaterialId && (
+              <button className="btn-outline" onClick={handleCancelMaterialEdit}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ padding: '24px 24px 0 24px' }}>
+          <h3 style={{ fontSize: 20, fontWeight: 700 }}>Available Materials</h3>
+        </div>
+        <div className="table-responsive">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>URL</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {materials.map(m => (
+                <tr key={m.id}>
+                  <td style={{ fontWeight: 600 }}>{m.title}<br/><small style={{color: 'var(--text-secondary)'}}>{m.description}</small></td>
+                  <td><span className="badge" style={{background: 'var(--bg-hover)', color: 'var(--text-primary)'}}>{m.type}</span></td>
+                  <td><a href={m.url} target="_blank" rel="noopener noreferrer" style={{color: 'var(--primary-color)', fontSize: 13}}>View Link</a></td>
+                  <td>
+                    <div style={{display: 'flex', gap: 8}}>
+                      <button className="btn-outline" style={{ padding: '4px 12px', fontSize: 12 }} onClick={() => handleEditMaterial(m)}>Edit</button>
+                      <button className="btn-outline" style={{ padding: '4px 12px', fontSize: 12, borderColor: '#EF4444', color: '#EF4444' }} onClick={() => handleDeleteMaterial(m.id)}>Delete</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {materials.length === 0 && !loading && (
+                <tr><td colSpan="4" style={{textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)'}}>No materials found</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="page-container" style={{ paddingBottom: 40 }}>
       <div className="page-header">
@@ -372,12 +508,16 @@ const Affiliates = () => {
           <button className={`apple-segment ${activeTab === 'Withdrawals' ? 'active' : ''}`} onClick={() => setActiveTab('Withdrawals')}>
             <DollarSign size={16}/> Payouts
           </button>
+          <button className={`apple-segment ${activeTab === 'Materials' ? 'active' : ''}`} onClick={() => setActiveTab('Materials')}>
+            <Plus size={16}/> Materials
+          </button>
         </div>
       </div>
 
       {activeTab === 'Overview' && renderOverview()}
       {activeTab === 'Rules' && renderRules()}
       {activeTab === 'Withdrawals' && renderWithdrawals()}
+      {activeTab === 'Materials' && renderMaterials()}
     </div>
   );
 };

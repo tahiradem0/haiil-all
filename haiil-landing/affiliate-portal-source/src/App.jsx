@@ -325,15 +325,31 @@ function Dashboard({ user }) {
 }
 
 function SalesKit() {
-  const assets = [
-    { title: 'HAIIL Logos & Branding', type: 'Image', icon: <ImageIcon/>, desc: 'High resolution transparent PNGs and SVGs for your website.' },
-    { title: 'Gym OS Demo Video', type: 'Video', icon: <Video/>, desc: 'Full 3-minute walkthrough video of Gym OS features.' },
-    { title: 'Product Screenshots', type: 'Image', icon: <ImageIcon/>, desc: 'Mobile and Desktop mockups of the entire ecosystem.' },
-    { title: 'Gym OS Presentation', type: 'Document', icon: <FileText/>, desc: 'PDF pitch deck perfect for sending to gym owners.' },
-    { title: 'Pricing Sheets', type: 'Document', icon: <FileText/>, desc: 'Breakdown of Gym OS tiers and Marketplace fees.' },
-    { title: 'WhatsApp Promo Messages', type: 'Copy', icon: <MessageSquare/>, desc: 'Pre-written swipe copy that converts instantly.' },
-    { title: 'Referral QR Code', type: 'Tool', icon: <QrCode/>, desc: 'Printable QR code for your physical gym or flyers.' }
-  ];
+  const [materials, setMaterials] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    axios.get(`${API_URL}/affiliates/materials`)
+      .then(res => {
+        setMaterials(res.data);
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setLoading(false);
+      });
+  }, []);
+
+  const getIcon = (type) => {
+    switch(type) {
+      case 'Image': return <ImageIcon/>;
+      case 'Video': return <Video/>;
+      case 'Document': return <FileText/>;
+      case 'Copy': return <MessageSquare/>;
+      case 'Tool': return <QrCode/>;
+      default: return <ImageIcon/>;
+    }
+  };
 
   return (
     <div>
@@ -344,23 +360,34 @@ function SalesKit() {
         </div>
       </div>
 
-      <div className="sales-kit-grid">
-        {assets.map((asset, i) => (
-          <div key={i} className="asset-card">
-            <div className="asset-preview">
-              {React.cloneElement(asset.icon, { size: 48, strokeWidth: 1.5, opacity: 0.5 })}
+      {loading ? (
+        <p>Loading materials...</p>
+      ) : materials.length > 0 ? (
+        <div className="sales-kit-grid">
+          {materials.map((asset) => (
+            <div key={asset.id} className="asset-card">
+              <div className="asset-preview">
+                {React.cloneElement(getIcon(asset.type), { size: 48, strokeWidth: 1.5, opacity: 0.5 })}
+              </div>
+              <div className="asset-info">
+                <span className="badge gray" style={{marginBottom: '0.5rem'}}>{asset.type}</span>
+                <h4>{asset.title}</h4>
+                <p>{asset.description}</p>
+                <a href={asset.url} target="_blank" rel="noopener noreferrer" style={{textDecoration: 'none'}}>
+                  <button className="btn btn-outline" style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem', cursor: 'pointer'}}>
+                    {asset.type === 'Copy' ? 'Copy Text' : 'Download Asset'}
+                  </button>
+                </a>
+              </div>
             </div>
-            <div className="asset-info">
-              <span className="badge gray" style={{marginBottom: '0.5rem'}}>{asset.type}</span>
-              <h4>{asset.title}</h4>
-              <p>{asset.desc}</p>
-              <button className="btn btn-outline" style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem'}}>
-                Download Asset
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="card" style={{textAlign: 'center', padding: '4rem 2rem', color: 'var(--text-muted)'}}>
+          <ImageIcon size={48} opacity={0.2} style={{margin: '0 auto 1rem'}}/>
+          <p>No marketing materials available yet.</p>
+        </div>
+      )}
     </div>
   );
 }

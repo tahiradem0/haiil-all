@@ -172,4 +172,28 @@ export class AffiliatesService {
       return updatedWithdrawal;
     }
   }
+
+  // Marketing Materials Methods
+  async getAllMaterials() {
+    return this.prisma.affiliateMarketingMaterial.findMany({
+      orderBy: { createdAt: 'desc' }
+    });
+  }
+
+  async createMaterial(data: { title: string, url: string, type: string, description?: string }) {
+    return this.prisma.affiliateMarketingMaterial.create({ data });
+  }
+
+  async updateMaterial(id: string, data: any) {
+    return this.prisma.affiliateMarketingMaterial.update({
+      where: { id },
+      data
+    });
+  }
+
+  async deleteMaterial(id: string) {
+    return this.prisma.affiliateMarketingMaterial.delete({
+      where: { id }
+    });
+  }
 }

@@ -26,6 +26,9 @@ let AffiliatesController = class AffiliatesController {
     async getRules() {
         return this.affiliatesService.getCommissionRules();
     }
+    async getMaterials() {
+        return this.affiliatesService.getAllMaterials();
+    }
     async getMyDetails(appUserId) {
         return this.affiliatesService.getAffiliateDetails(appUserId);
     }
@@ -47,6 +50,12 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], AffiliatesController.prototype, "getRules", null);
+__decorate([
+    (0, common_1.Get)('materials'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], AffiliatesController.prototype, "getMaterials", null);
 __decorate([
     (0, common_1.Get)('me/:appUserId'),
     __param(0, (0, common_1.Param)('appUserId')),
@@ -91,6 +100,18 @@ let AdminAffiliatesController = class AdminAffiliatesController {
     }
     async processWithdrawal(id, status) {
         return this.affiliatesService.processWithdrawal(id, status);
+    }
+    async getAllMaterials() {
+        return this.affiliatesService.getAllMaterials();
+    }
+    async createMaterial(body) {
+        return this.affiliatesService.createMaterial(body);
+    }
+    async updateMaterial(id, body) {
+        return this.affiliatesService.updateMaterial(id, body);
+    }
+    async deleteMaterial(id) {
+        return this.affiliatesService.deleteMaterial(id);
     }
 };
 exports.AdminAffiliatesController = AdminAffiliatesController;
@@ -143,6 +164,34 @@ __decorate([
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", Promise)
 ], AdminAffiliatesController.prototype, "processWithdrawal", null);
+__decorate([
+    (0, common_1.Get)('materials'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], AdminAffiliatesController.prototype, "getAllMaterials", null);
+__decorate([
+    (0, common_1.Post)('materials'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], AdminAffiliatesController.prototype, "createMaterial", null);
+__decorate([
+    (0, common_1.Put)('materials/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], AdminAffiliatesController.prototype, "updateMaterial", null);
+__decorate([
+    (0, common_1.Delete)('materials/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], AdminAffiliatesController.prototype, "deleteMaterial", null);
 exports.AdminAffiliatesController = AdminAffiliatesController = __decorate([
     (0, common_1.Controller)('admin/affiliates'),
     __metadata("design:paramtypes", [affiliates_service_1.AffiliatesService])

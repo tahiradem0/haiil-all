@@ -168,6 +168,25 @@ let AffiliatesService = class AffiliatesService {
             return updatedWithdrawal;
         }
     }
+    async getAllMaterials() {
+        return this.prisma.affiliateMarketingMaterial.findMany({
+            orderBy: { createdAt: 'desc' }
+        });
+    }
+    async createMaterial(data) {
+        return this.prisma.affiliateMarketingMaterial.create({ data });
+    }
+    async updateMaterial(id, data) {
+        return this.prisma.affiliateMarketingMaterial.update({
+            where: { id },
+            data
+        });
+    }
+    async deleteMaterial(id) {
+        return this.prisma.affiliateMarketingMaterial.delete({
+            where: { id }
+        });
+    }
 };
 exports.AffiliatesService = AffiliatesService;
 exports.AffiliatesService = AffiliatesService = __decorate([

@@ -209,4 +209,45 @@ export declare class AffiliatesService {
         requestedAt: Date;
         processedAt: Date | null;
     } | undefined>;
+    getAllMaterials(): Promise<{
+        id: string;
+        createdAt: Date;
+        type: string;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        description: string | null;
+    }[]>;
+    createMaterial(data: {
+        title: string;
+        url: string;
+        type: string;
+        description?: string;
+    }): Promise<{
+        id: string;
+        createdAt: Date;
+        type: string;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        description: string | null;
+    }>;
+    updateMaterial(id: string, data: any): Promise<{
+        id: string;
+        createdAt: Date;
+        type: string;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        description: string | null;
+    }>;
+    deleteMaterial(id: string): Promise<{
+        id: string;
+        createdAt: Date;
+        type: string;
+        campaignId: string | null;
+        title: string;
+        url: string;
+        description: string | null;
+    }>;
 }
