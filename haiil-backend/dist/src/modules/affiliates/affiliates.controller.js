@@ -147,7 +147,7 @@ let AdminAffiliatesController = class AdminAffiliatesController {
         });
         return new Promise((resolve, reject) => {
             const uploadStream = cloudinary_1.v2.uploader.upload_stream({ resource_type: 'auto', folder: 'haiil_affiliates' }, (error, result) => {
-                if (error)
+                if (error || !result)
                     return reject(new common_1.BadRequestException('Upload failed'));
                 resolve({ url: result.secure_url });
             });

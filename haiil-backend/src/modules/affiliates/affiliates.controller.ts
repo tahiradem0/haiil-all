@@ -92,7 +92,7 @@ export class AdminAffiliatesController {
       const uploadStream = cloudinary.uploader.upload_stream(
         { resource_type: 'auto', folder: 'haiil_affiliates' },
         (error, result) => {
-          if (error) return reject(new BadRequestException('Upload failed'));
+          if (error || !result) return reject(new BadRequestException('Upload failed'));
           resolve({ url: result.secure_url });
         }
       );

@@ -15,9 +15,9 @@ export declare class MarketplaceService {
         category: string;
         price: number;
         title: string;
+        isB2BOnly: boolean;
         stock: number;
         imageUrls: string[];
-        isB2BOnly: boolean;
     }[]>;
     getProductById(id: string): Promise<{
         id: string;
@@ -27,9 +27,9 @@ export declare class MarketplaceService {
         category: string;
         price: number;
         title: string;
+        isB2BOnly: boolean;
         stock: number;
         imageUrls: string[];
-        isB2BOnly: boolean;
     }>;
     createProduct(data: {
         title: string;
@@ -47,9 +47,9 @@ export declare class MarketplaceService {
         category: string;
         price: number;
         title: string;
+        isB2BOnly: boolean;
         stock: number;
         imageUrls: string[];
-        isB2BOnly: boolean;
     }>;
     updateProduct(id: string, data: any): Promise<{
         id: string;
@@ -59,9 +59,9 @@ export declare class MarketplaceService {
         category: string;
         price: number;
         title: string;
+        isB2BOnly: boolean;
         stock: number;
         imageUrls: string[];
-        isB2BOnly: boolean;
     }>;
     deleteProduct(id: string): Promise<{
         id: string;
@@ -71,9 +71,9 @@ export declare class MarketplaceService {
         category: string;
         price: number;
         title: string;
+        isB2BOnly: boolean;
         stock: number;
         imageUrls: string[];
-        isB2BOnly: boolean;
     }>;
     createOrder(data: {
         buyerType: string;
@@ -96,9 +96,9 @@ export declare class MarketplaceService {
                     category: string;
                     price: number;
                     title: string;
+                    isB2BOnly: boolean;
                     stock: number;
                     imageUrls: string[];
-                    isB2BOnly: boolean;
                 };
             } & {
                 id: string;
@@ -133,9 +133,9 @@ export declare class MarketplaceService {
                     category: string;
                     price: number;
                     title: string;
+                    isB2BOnly: boolean;
                     stock: number;
                     imageUrls: string[];
-                    isB2BOnly: boolean;
                 };
             } & {
                 id: string;
@@ -181,9 +181,9 @@ export declare class MarketplaceService {
                 category: string;
                 price: number;
                 title: string;
+                isB2BOnly: boolean;
                 stock: number;
                 imageUrls: string[];
-                isB2BOnly: boolean;
             };
         } & {
             id: string;

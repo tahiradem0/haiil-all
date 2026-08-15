@@ -49,10 +49,10 @@ export declare class AffiliatesService {
             amount: number;
             status: string;
             method: string;
+            requestedAt: Date;
             affiliateId: string;
             accountInfo: string;
             adminNotes: string | null;
-            requestedAt: Date;
             processedAt: Date | null;
         }[];
     } & {
@@ -81,10 +81,10 @@ export declare class AffiliatesService {
             amount: number;
             status: string;
             method: string;
+            requestedAt: Date;
             affiliateId: string;
             accountInfo: string;
             adminNotes: string | null;
-            requestedAt: Date;
             processedAt: Date | null;
         }[];
     } & {
@@ -159,10 +159,10 @@ export declare class AffiliatesService {
         amount: number;
         status: string;
         method: string;
+        requestedAt: Date;
         affiliateId: string;
         accountInfo: string;
         adminNotes: string | null;
-        requestedAt: Date;
         processedAt: Date | null;
     }>;
     getAllWithdrawals(): Promise<({
@@ -192,10 +192,10 @@ export declare class AffiliatesService {
         amount: number;
         status: string;
         method: string;
+        requestedAt: Date;
         affiliateId: string;
         accountInfo: string;
         adminNotes: string | null;
-        requestedAt: Date;
         processedAt: Date | null;
     })[]>;
     processWithdrawal(id: string, status: string): Promise<{
@@ -203,10 +203,10 @@ export declare class AffiliatesService {
         amount: number;
         status: string;
         method: string;
+        requestedAt: Date;
         affiliateId: string;
         accountInfo: string;
         adminNotes: string | null;
-        requestedAt: Date;
         processedAt: Date | null;
     } | undefined>;
     getAllMaterials(): Promise<{
