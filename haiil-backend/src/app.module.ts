@@ -29,7 +29,7 @@ import { join } from 'path';
       limit: 100, // 100 requests per minute
     }]),
     ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'public'),
+      rootPath: join(process.cwd(), 'public'),
       serveRoot: '/survey-app',
     }),
     EventEmitterModule.forRoot(),
