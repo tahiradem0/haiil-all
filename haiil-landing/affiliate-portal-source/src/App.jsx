@@ -355,6 +355,32 @@ function SalesKit() {
   const documentMaterials = materials.filter(m => m.type === 'Document' || m.type === 'Tool');
   const copyMaterials = materials.filter(m => m.type === 'Copy');
 
+  const handleDownload = async (url, title) => {
+    try {
+      if (url.includes('cloudinary.com')) {
+        const downloadUrl = url.replace('/upload/', '/upload/fl_attachment/');
+        window.location.href = downloadUrl;
+        return;
+      }
+      
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      // create safe filename
+      const filename = title.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error('Download failed:', err);
+      window.open(url, '_blank');
+    }
+  };
+
   const renderMaterialGrid = (mats) => (
     <div className="sales-kit-grid" style={{ marginBottom: '2.5rem' }}>
       {mats.map((asset) => (
@@ -379,11 +405,13 @@ function SalesKit() {
                 Copy Text
               </button>
             ) : (
-              <a href={asset.url} target="_blank" rel="noopener noreferrer" style={{textDecoration: 'none'}}>
-                <button className="btn btn-outline" style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem', cursor: 'pointer'}}>
-                  Download Asset
-                </button>
-              </a>
+              <button 
+                className="btn btn-outline" 
+                style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem', cursor: 'pointer'}}
+                onClick={() => handleDownload(asset.url, asset.title)}
+              >
+                Download Asset
+              </button>
             )}
           </div>
         </div>
