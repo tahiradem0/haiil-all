@@ -90,10 +90,13 @@ function App() {
       <div className="bg-blob blob-2"></div>
       <div className="bg-blob blob-3"></div>
 
-      {/* Header */}
-      <header className="container header">
-        <div className="logo"><img src="logo.png" alt="HAIIL Logo" style={{ height: '28px' }} /></div>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+      <div className="header-wrapper">
+        <header className="container header">
+          <div className="logo" style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+            <img src="logo.png" alt="HAIIL Logo" style={{ height: '32px', borderRadius: '8px' }} />
+            <span style={{ fontSize: '1.4rem', fontWeight: 800, letterSpacing: '-0.04em', color: '#1d1d1f' }}>HAIIL</span>
+          </div>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
           <button 
             onClick={toggleLanguage} 
             className="lang-toggle-btn" 
@@ -105,7 +108,8 @@ function App() {
             Join HAIIL
           </a>
         </div>
-      </header>
+        </header>
+      </div>
 
       {/* Hero Section */}
       <section className="hero">
