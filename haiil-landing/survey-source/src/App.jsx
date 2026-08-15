@@ -59,12 +59,12 @@ const questions = [
   },
   {
     id: 'ai_recipe',
-    en: '6. If an AI could scan your fridge and generate a healthy recipe, would you use it?',
-    am: '6. ፎቶ በማንሳት ብቻ ካሉዎት ግብዓቶች ጤናማ ምግብ የሚያዘጋጅልዎ ቴክኖሎጂ ቢኖር ይጠቀማሉ?',
+    en: '6. What if you had an app that suggests daily nutrition foods and tells you exactly how much your body needs to reach your goal?',
+    am: '6. ግብዎ ላይ ለመድረስ ምን ያህል እና ምን አይነት ምግብ በየቀኑ መብላት እንዳለብዎ የሚጠቁም መተግበሪያ ቢኖር ይጠቀማሉ?',
     options: [
-      { id: 'yes_always', en: 'Yes, all the time', am: 'አዎ፣ ሁልጊዜ' },
-      { id: 'yes_sometimes', en: 'Yes, sometimes', am: 'አዎ፣ አንዳንዴ' },
-      { id: 'no', en: 'No, I prefer my own recipes', am: 'አይ፣ የራሴን ምግብ እመርጣለሁ' }
+      { id: 'yes_definitely', en: 'Yes, definitely', am: 'አዎ፣ በእርግጠኝነት' },
+      { id: 'maybe', en: 'Maybe', am: 'ምናልባት' },
+      { id: 'no_prefer_self', en: 'No, I prefer deciding myself', am: 'አይ፣ ራሴ መወሰን እመርጣለሁ' }
     ]
   },
   {
@@ -159,16 +159,22 @@ function App() {
   const t = (en, am) => lang === 'en' ? en : am;
 
   const handleSelect = (questionId, optionId) => {
-    setAnswers(prev => ({
-      ...prev,
-      [questionId]: optionId
-    }));
+    setAnswers(prev => {
+      const current = prev[questionId] || [];
+      if (current.includes(optionId)) {
+        return { ...prev, [questionId]: current.filter(id => id !== optionId) };
+      } else {
+        return { ...prev, [questionId]: [...current, optionId] };
+      }
+    });
   };
+
+  const isFormValid = name.trim() && Object.keys(answers).filter(k => answers[k].length > 0).length === questions.length;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!name.trim()) return alert(t('Please enter your name', 'እባክዎ ስምዎን ያስገቡ'));
-    if (Object.keys(answers).length < questions.length) {
+    if (!isFormValid) {
       return alert(t('Please answer all questions before submitting.', 'እባክዎ ከመላክዎ በፊት ሁሉንም ጥያቄዎች ይመልሱ።'));
     }
 
@@ -260,11 +266,11 @@ function App() {
                 <div className="question-title">{t(q.en, q.am)}</div>
                 <div className="options-grid">
                   {q.options.map(opt => {
-                    const isSelected = answers[q.id] === opt.id;
+                    const isSelected = (answers[q.id] || []).includes(opt.id);
                     return (
                       <label key={opt.id} className={`option-label ${isSelected ? 'selected' : ''}`}>
                         <input 
-                          type="radio" 
+                          type="checkbox" 
                           name={q.id} 
                           value={opt.id}
                           checked={isSelected}
@@ -283,7 +289,7 @@ function App() {
           <button 
             type="submit" 
             className="btn-primary" 
-            disabled={isSubmitting || Object.keys(answers).length < questions.length || !name.trim()}
+            disabled={isSubmitting || !isFormValid}
           >
             {isSubmitting ? (
               <Loader2 className="animate-spin" />
