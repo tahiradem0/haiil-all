@@ -28,10 +28,16 @@ import { join } from 'path';
       ttl: 60000,
       limit: 100, // 100 requests per minute
     }]),
-    ServeStaticModule.forRoot({
-      rootPath: join(process.cwd(), 'public'),
-      serveRoot: '/survey-app',
-    }),
+    ServeStaticModule.forRoot(
+      {
+        rootPath: join(process.cwd(), 'public'),
+        serveRoot: '/survey-app',
+      },
+      {
+        rootPath: join(process.cwd(), 'public/pitch'),
+        serveRoot: '/pitch',
+      }
+    ),
     EventEmitterModule.forRoot(),
     UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule
   ],
