@@ -47,19 +47,9 @@ const questions = [
     ]
   },
   {
-    id: 'multi_gym',
-    en: '5. How appealing is a single membership that allows access to multiple gyms?',
-    am: '5. በአንድ አባልነት ወደ ተለያዩ ጂሞች መግባት መቻል ምን ያህል ይማርክዎታል?',
-    options: [
-      { id: 'very', en: 'Very appealing', am: 'በጣም ይማርከኛል' },
-      { id: 'somewhat', en: 'Somewhat appealing', am: 'በመጠኑ ይማርከኛል' },
-      { id: 'not_really', en: 'Not really appealing', am: 'አይማርከኝም' }
-    ]
-  },
-  {
     id: 'diet_struggle',
-    en: '6. What is your biggest struggle with eating healthy?',
-    am: '6. ጤናማ አመጋገብን ለመከተል ትልቁ ችግርዎ ምንድነው?',
+    en: '5. What is your biggest struggle with eating healthy?',
+    am: '5. ጤናማ አመጋገብን ለመከተል ትልቁ ችግርዎ ምንድነው?',
     options: [
       { id: 'expensive', en: 'Too expensive', am: 'በጣም ውድ ነው' },
       { id: 'hard_to_cook', en: 'Hard/takes time to cook', am: 'ለማብሰል ጊዜ ይወስዳል' },
@@ -69,8 +59,8 @@ const questions = [
   },
   {
     id: 'ai_recipe',
-    en: '7. If an AI could scan your fridge and generate a healthy recipe, would you use it?',
-    am: '7. ፎቶ በማንሳት ብቻ ካሉዎት ግብዓቶች ጤናማ ምግብ የሚያዘጋጅልዎ ቴክኖሎጂ ቢኖር ይጠቀማሉ?',
+    en: '6. If an AI could scan your fridge and generate a healthy recipe, would you use it?',
+    am: '6. ፎቶ በማንሳት ብቻ ካሉዎት ግብዓቶች ጤናማ ምግብ የሚያዘጋጅልዎ ቴክኖሎጂ ቢኖር ይጠቀማሉ?',
     options: [
       { id: 'yes_always', en: 'Yes, all the time', am: 'አዎ፣ ሁልጊዜ' },
       { id: 'yes_sometimes', en: 'Yes, sometimes', am: 'አዎ፣ አንዳንዴ' },
@@ -79,8 +69,8 @@ const questions = [
   },
   {
     id: 'fake_supplements',
-    en: '8. Have you ever bought fake or expired fitness supplements?',
-    am: '8. ከዚህ በፊት የውሸት ወይም ጊዜያቸው ያለፈባቸው ማሟያዎችን (Supplements) ገዝተው ያውቃሉ?',
+    en: '7. Have you ever bought fake or expired fitness supplements?',
+    am: '7. ከዚህ በፊት የውሸት ወይም ጊዜያቸው ያለፈባቸው ማሟያዎችን (Supplements) ገዝተው ያውቃሉ?',
     options: [
       { id: 'yes', en: 'Yes', am: 'አዎ' },
       { id: 'no', en: 'No', am: 'አይ' },
@@ -89,8 +79,8 @@ const questions = [
   },
   {
     id: 'buy_in_app',
-    en: '9. Would you buy supplements directly through a gym app if it guaranteed authenticity and same-day delivery?',
-    am: '9. ትክክለኛነታቸውን እና ፈጣን አቅርቦትን የሚያረጋግጥ የጂም መተግበሪያ ቢኖር ማሟያዎችን በዛው ይገዛሉ?',
+    en: '8. Would you buy supplements directly through a gym app if it guaranteed authenticity and same-day delivery?',
+    am: '8. ትክክለኛነታቸውን እና ፈጣን አቅርቦትን የሚያረጋግጥ የጂም መተግበሪያ ቢኖር ማሟያዎችን በዛው ይገዛሉ?',
     options: [
       { id: 'yes', en: 'Yes, absolutely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'maybe', en: 'Maybe, depends on price', am: 'ምናልባት፣ በዋጋው ይወሰናል' },
@@ -99,8 +89,8 @@ const questions = [
   },
   {
     id: 'rewards',
-    en: '10. If an app rewarded you with discounts for hitting your weekly gym targets, would it motivate you?',
-    am: '10. ሳምንታዊ ግቦችዎን በማሳካትዎ የዋጋ ቅናሽ ሽልማት ቢያገኙ ያነሳሳዎታል?',
+    en: '9. If an app rewarded you with discounts for hitting your weekly gym targets, would it motivate you?',
+    am: '9. ሳምንታዊ ግቦችዎን በማሳካትዎ የዋጋ ቅናሽ ሽልማት ቢያገኙ ያነሳሳዎታል?',
     options: [
       { id: 'very_much', en: 'Yes, very much', am: 'አዎ፣ በጣም' },
       { id: 'a_little', en: 'Yes, a little', am: 'አዎ፣ ትንሽ' },
@@ -109,8 +99,8 @@ const questions = [
   },
   {
     id: 'leaderboard',
-    en: '11. Would you enjoy competing on a public gym leaderboard for monthly prizes?',
-    am: '11. ለወርሃዊ ሽልማቶች ከሌሎች አባላት ጋር መወዳደር ይፈልጋሉ?',
+    en: '10. Would you enjoy competing on a public gym leaderboard for monthly prizes?',
+    am: '10. ለወርሃዊ ሽልማቶች ከሌሎች አባላት ጋር መወዳደር ይፈልጋሉ?',
     options: [
       { id: 'yes', en: 'Yes, I love competition', am: 'አዎ፣ ውድድር እወዳለሁ' },
       { id: 'no', en: 'No, I prefer working out privately', am: 'አይ፣ ለብቻዬ መስራት እመርጣለሁ' }
@@ -118,8 +108,8 @@ const questions = [
   },
   {
     id: 'shake_preference',
-    en: '12. Do you prefer your daily nutrition/food needs to be delivered as a milk shake or protein shake?',
-    am: '12. ለሰውነትዎ የሚፈልጉትን ምግብ በሚልክ ሼክ ወይስ በፕሮቲን ሼክ መልክ ቢቀርብልዎ ይመርጣሉ?',
+    en: '11. Do you prefer your daily nutrition/food needs to be delivered as a milk shake or protein shake?',
+    am: '11. ለሰውነትዎ የሚፈልጉትን ምግብ በሚልክ ሼክ ወይስ በፕሮቲን ሼክ መልክ ቢቀርብልዎ ይመርጣሉ?',
     options: [
       { id: 'milk_shake', en: 'Milk Shake', am: 'ሚልክ ሼክ (Milk Shake)' },
       { id: 'protein_shake', en: 'Protein Shake', am: 'ፕሮቲን ሼክ (Protein Shake)' },
@@ -129,8 +119,8 @@ const questions = [
   },
   {
     id: 'smart_gym',
-    en: '13. Are you comfortable using a fully automated/smart gym?',
-    am: '13. ሙሉ በሙሉ በቴክኖሎጂ የተደገፈ (Smart) ጂም ለመጠቀም ምቹ ነዎት?',
+    en: '12. Are you comfortable using a fully automated/smart gym?',
+    am: '12. ሙሉ በሙሉ በቴክኖሎጂ የተደገፈ (Smart) ጂም ለመጠቀም ምቹ ነዎት?',
     options: [
       { id: 'very_comfortable', en: 'Yes, very comfortable', am: 'አዎ፣ በጣም ምቹ ነው' },
       { id: 'with_help', en: 'Yes, if someone shows me how', am: 'አዎ፣ የሚያሳየኝ ሰው ካለ' },
@@ -139,8 +129,8 @@ const questions = [
   },
   {
     id: 'buy_marketplace',
-    en: '14. Are you comfortable buying gym products on an online marketplace?',
-    am: '14. የጂም እቃዎችን እና ማሟያዎችን (Supplements) በኦንላይን ገበያ ላይ መግዛት ምቹ ነው?',
+    en: '13. Are you comfortable buying gym products on an online marketplace?',
+    am: '13. የጂም እቃዎችን እና ማሟያዎችን (Supplements) በኦንላይን ገበያ ላይ መግዛት ምቹ ነው?',
     options: [
       { id: 'yes', en: 'Yes, absolutely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'maybe', en: 'Maybe, depends on the trust/seller', am: 'ምናልባት፣ በሻጩ ታማኝነት ይወሰናል' },
@@ -149,8 +139,8 @@ const questions = [
   },
   {
     id: 'single_dose_supplements',
-    en: '15. Would you buy supplements in single-day dosages (e.g., buying one scoop of creatine for daily usage)?',
-    am: '15. ማሟያዎችን ለዕለታዊ ፍጆታ (ለምሳሌ የአንድ ቀን ክሬቲን) በሚል ተከፋፍለው ቢሸጡ ይገዛሉ?',
+    en: '14. Would you buy supplements in single-day dosages (e.g., buying one scoop of creatine for daily usage)?',
+    am: '14. ማሟያዎችን ለዕለታዊ ፍጆታ (ለምሳሌ የአንድ ቀን ክሬቲን) በሚል ተከፋፍለው ቢሸጡ ይገዛሉ?',
     options: [
       { id: 'yes_convenient', en: 'Yes, it is very convenient', am: 'አዎ፣ በጣም አመቺ ነው' },
       { id: 'sometimes', en: 'Only sometimes (e.g., when I forget mine)', am: 'አንዳንዴ ብቻ (የራሴን ስረሳ)' },
