@@ -151,6 +151,7 @@ const TenantsTab = ({ gymTenants, refreshStats }) => {
   const [onboardModal, setOnboardModal] = useState(false);
   const [configModal, setConfigModal] = useState(null);
   const [rateModal, setRateModal] = useState(null);
+  const [deleteModal, setDeleteModal] = useState(null);
   const [ratingInput, setRatingInput] = useState(0);
   const [viewGym, setViewGym] = useState(null);
   const [onboardForm, setOnboardForm] = useState({ name: '', location: '', plan: 'Premium', owner: '', email: '', phone: '', capacity: '', modules: ['Members', 'Payments', 'Attendance'] });
@@ -245,6 +246,29 @@ const TenantsTab = ({ gymTenants, refreshStats }) => {
           </div>
         </div>
       </div>}
+      {/* Delete Modal */}
+      {deleteModal && <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setDeleteModal(null)}>
+        <div style={{ width: '100%', maxWidth: 420, background: 'var(--bg-card)', borderRadius: 24, padding: 32, boxShadow: '0 32px 80px rgba(0,0,0,0.3)', border: '1px solid #EF444440', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+          <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#EF444415', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
+            <Trash2 size={32} />
+          </div>
+          <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, color: 'var(--text-primary)' }}>Delete {deleteModal.name}?</h3>
+          <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 24, lineHeight: 1.5 }}>
+            This action cannot be undone. All gym data, members, equipment, and settings will be permanently erased.
+          </p>
+          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+            <button className="btn-secondary" style={{ padding: '10px 24px', fontSize: 14, flex: 1 }} onClick={() => setDeleteModal(null)}>Cancel</button>
+            <button className="btn-primary" style={{ padding: '10px 24px', fontSize: 14, background: '#EF4444', border: 'none', flex: 1 }} onClick={() => {
+              fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${deleteModal.originalId}`, {
+                method: 'DELETE',
+              }).then(() => {
+                setDeleteModal(null);
+                refreshStats();
+              });
+            }}>Yes, Delete</button>
+          </div>
+        </div>
+      </div>}
       <div className="card" style={{ padding: '18px 20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h4 style={{ fontSize: 13, fontWeight: 700 }}>Gym OS Tenant Instances</h4>
@@ -286,7 +310,8 @@ const TenantsTab = ({ gymTenants, refreshStats }) => {
                           <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setViewGym(g.id); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Eye size={12} />View Dashboard</button>
                           <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setConfigModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Settings size={12} />Config</button>
                           <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setRatingInput(g.haiilRating || 0); setRateModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Star size={12} />Rate</button>
-                          <button className="btn-secondary" style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4, color: '#EF4444' }}><Power size={12} />Suspend</button>
+                          <button className="btn-secondary" style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4, color: '#F59E0B' }}><Power size={12} />Suspend</button>
+                          <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setDeleteModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4, color: '#EF4444', border: '1px solid #EF444430', background: '#EF444410' }}><Trash2 size={12} />Delete</button>
                         </div>
                       </div>
                     </div>

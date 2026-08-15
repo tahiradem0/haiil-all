@@ -102,4 +102,9 @@ export class AdminController {
   updateEquipmentRequestStatus(@Param('id') id: string, @Body('status') status: string) {
     return this.adminService.updateEquipmentRequestStatus(id, status);
   }
+
+  @Delete('gym/:id')
+  deleteGym(@Param('id') id: string) {
+    return this.adminService.deleteGym(id);
+  }
 }

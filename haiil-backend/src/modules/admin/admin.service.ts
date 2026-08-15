@@ -562,4 +562,10 @@ export class AdminService implements OnModuleInit {
       data: { haiilRating: rating }
     });
   }
+
+  async deleteGym(gymId: string) {
+    return this.prisma.gymAdmin.delete({
+      where: { id: gymId }
+    });
+  }
 }

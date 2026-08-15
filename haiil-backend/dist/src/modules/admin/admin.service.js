@@ -500,6 +500,11 @@ let AdminService = AdminService_1 = class AdminService {
             data: { haiilRating: rating }
         });
     }
+    async deleteGym(gymId) {
+        return this.prisma.gymAdmin.delete({
+            where: { id: gymId }
+        });
+    }
 };
 exports.AdminService = AdminService;
 exports.AdminService = AdminService = AdminService_1 = __decorate([

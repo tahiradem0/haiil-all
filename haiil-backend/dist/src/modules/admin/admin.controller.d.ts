@@ -81,15 +81,12 @@ export declare class AdminController {
         };
     }>;
     getAllGyms(): Promise<{
+        hasPaid: boolean;
         id: string;
-        _count: {
-            members: number;
-        };
+        gymName: string;
         email: string;
         phone: string;
-        gymName: string;
         address: string;
-        hasPaid: boolean;
         maxCapacity: number;
         openingTime: string;
         closingTime: string;
@@ -107,22 +104,24 @@ export declare class AdminController {
             createdAt: Date;
             name: string;
             updatedAt: Date;
+            duration: string;
             active: boolean;
             price: number;
-            duration: string;
             features: string[];
         }[];
+        _count: {
+            members: number;
+        };
     }[]>;
     rateGym(gymId: string, rating: number): Promise<{
+        hasPaid: boolean;
         id: string;
         createdAt: Date;
-        updatedAt: Date;
+        gymName: string;
         email: string;
         phone: string;
-        gymName: string;
         address: string;
         password: string;
-        hasPaid: boolean;
         maxCapacity: number;
         openingTime: string;
         closingTime: string;
@@ -137,6 +136,7 @@ export declare class AdminController {
         longitude: number | null;
         haiilRating: number | null;
         referralCode: string | null;
+        updatedAt: Date;
     }>;
     getDashboardStats(): Promise<{
         activeGyms: number;
@@ -224,22 +224,22 @@ export declare class AdminController {
         gymId: string;
         status: string;
         name: string;
-        quantity: number;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
         img: string | null;
+        quantity: number;
     }>;
     deleteEquipment(id: string): Promise<{
         id: string;
         gymId: string;
         status: string;
         name: string;
-        quantity: number;
         category: string;
         lastMaintained: Date | null;
         price: string | null;
         img: string | null;
+        quantity: number;
     }>;
     getSystemEquipment(): Promise<{
         id: string;
@@ -316,5 +316,30 @@ export declare class AdminController {
         notes: string | null;
         hasImage: boolean;
         submittedDate: Date;
+    }>;
+    deleteGym(id: string): Promise<{
+        hasPaid: boolean;
+        id: string;
+        createdAt: Date;
+        gymName: string;
+        email: string;
+        phone: string;
+        address: string;
+        password: string;
+        maxCapacity: number;
+        openingTime: string;
+        closingTime: string;
+        subscriptionTier: string | null;
+        subscriptionPrice: number | null;
+        subscriptionPaidAt: Date | null;
+        logoUrl: string | null;
+        gallery: string[];
+        additionalPhones: string[];
+        additionalEmails: string[];
+        latitude: number | null;
+        longitude: number | null;
+        haiilRating: number | null;
+        referralCode: string | null;
+        updatedAt: Date;
     }>;
 }

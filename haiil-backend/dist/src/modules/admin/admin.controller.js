@@ -79,6 +79,9 @@ let AdminController = class AdminController {
     updateEquipmentRequestStatus(id, status) {
         return this.adminService.updateEquipmentRequestStatus(id, status);
     }
+    deleteGym(id) {
+        return this.adminService.deleteGym(id);
+    }
 };
 exports.AdminController = AdminController;
 __decorate([
@@ -199,6 +202,13 @@ __decorate([
     __metadata("design:paramtypes", [String, String]),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "updateEquipmentRequestStatus", null);
+__decorate([
+    (0, common_1.Delete)('gym/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "deleteGym", null);
 exports.AdminController = AdminController = __decorate([
     (0, common_1.Controller)('admin'),
     __metadata("design:paramtypes", [admin_service_1.AdminService])
