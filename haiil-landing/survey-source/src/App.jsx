@@ -15,20 +15,9 @@ const questions = [
     ]
   },
   {
-    id: 'days_per_week',
-    en: '2. How many days a week do you usually work out?',
-    am: '2. በሳምንት ስንት ቀናት ስፖርት ይሰራሉ?',
-    options: [
-      { id: '0-1', en: '0-1 days', am: '0-1 ቀናት' },
-      { id: '2-3', en: '2-3 days', am: '2-3 ቀናት' },
-      { id: '4-5', en: '4-5 days', am: '4-5 ቀናት' },
-      { id: '6-7', en: '6-7 days', am: '6-7 ቀናት' }
-    ]
-  },
-  {
     id: 'gym_frustration',
-    en: '3. What is the most frustrating part of your current gym experience?',
-    am: '3. አሁን ባለዎት የጂም ተሞክሮ ውስጥ በጣም የሚያበሳጭዎ ነገር ምንድነው?',
+    en: '2. What is the most frustrating part of your current gym experience?',
+    am: '2. አሁን ባለዎት የጂም ተሞክሮ ውስጥ በጣም የሚያበሳጭዎ ነገር ምንድነው?',
     options: [
       { id: 'crowds', en: 'Too crowded', am: 'በጣም የተጨናነቀ ነው' },
       { id: 'equipment', en: 'Old/broken equipment', am: 'አሮጌ ወይም የተበላሹ እቃዎች' },
@@ -38,8 +27,8 @@ const questions = [
   },
   {
     id: 'digital_pass',
-    en: '4. Would you prefer a digital QR/NFC pass on your phone over a physical gym ID card?',
-    am: '4. ከካርድ ይልቅ በስልክዎ ላይ ዲጂታል መግቢያ (QR) መጠቀምን ይመርጣሉ?',
+    en: '3. Would you prefer a digital QR/NFC pass on your phone over a physical gym ID card?',
+    am: '3. ከካርድ ይልቅ በስልክዎ ላይ ዲጂታል መግቢያ (QR) መጠቀምን ይመርጣሉ?',
     options: [
       { id: 'yes', en: 'Yes, definitely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'no', en: 'No, I prefer physical cards', am: 'አይ፣ ካርድ እመርጣለሁ' },
@@ -48,8 +37,8 @@ const questions = [
   },
   {
     id: 'diet_struggle',
-    en: '5. What is your biggest struggle with eating healthy?',
-    am: '5. ጤናማ አመጋገብን ለመከተል ትልቁ ችግርዎ ምንድነው?',
+    en: '4. What is your biggest struggle with eating healthy?',
+    am: '4. ጤናማ አመጋገብን ለመከተል ትልቁ ችግርዎ ምንድነው?',
     options: [
       { id: 'expensive', en: 'Too expensive', am: 'በጣም ውድ ነው' },
       { id: 'hard_to_cook', en: 'Hard/takes time to cook', am: 'ለማብሰል ጊዜ ይወስዳል' },
@@ -59,8 +48,8 @@ const questions = [
   },
   {
     id: 'ai_recipe',
-    en: '6. What if you had an app that suggests daily nutrition foods and tells you exactly how much your body needs to reach your goal?',
-    am: '6. ግብዎ ላይ ለመድረስ ምን ያህል እና ምን አይነት ምግብ በየቀኑ መብላት እንዳለብዎ የሚጠቁም መተግበሪያ ቢኖር ይጠቀማሉ?',
+    en: '5. What if you had an app that suggests daily nutrition foods and tells you exactly how much your body needs to reach your goal?',
+    am: '5. ግብዎ ላይ ለመድረስ ምን ያህል እና ምን አይነት ምግብ በየቀኑ መብላት እንዳለብዎ የሚጠቁም መተግበሪያ ቢኖር ይጠቀማሉ?',
     options: [
       { id: 'yes_definitely', en: 'Yes, definitely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'maybe', en: 'Maybe', am: 'ምናልባት' },
@@ -69,8 +58,8 @@ const questions = [
   },
   {
     id: 'fake_supplements',
-    en: '7. Have you ever bought fake or expired fitness supplements?',
-    am: '7. ከዚህ በፊት የውሸት ወይም ጊዜያቸው ያለፈባቸው ማሟያዎችን (Supplements) ገዝተው ያውቃሉ?',
+    en: '6. Have you ever bought fake or expired fitness supplements?',
+    am: '6. ከዚህ በፊት የውሸት ወይም ጊዜያቸው ያለፈባቸው ማሟያዎችን (Supplements) ገዝተው ያውቃሉ?',
     options: [
       { id: 'yes', en: 'Yes', am: 'አዎ' },
       { id: 'no', en: 'No', am: 'አይ' },
@@ -79,8 +68,8 @@ const questions = [
   },
   {
     id: 'buy_in_app',
-    en: '8. Would you buy supplements directly through a gym app if it guaranteed authenticity and same-day delivery?',
-    am: '8. ትክክለኛነታቸውን እና ፈጣን አቅርቦትን የሚያረጋግጥ የጂም መተግበሪያ ቢኖር ማሟያዎችን በዛው ይገዛሉ?',
+    en: '7. Would you buy supplements directly through a gym app if it guaranteed authenticity and same-day delivery?',
+    am: '7. ትክክለኛነታቸውን እና ፈጣን አቅርቦትን የሚያረጋግጥ የጂም መተግበሪያ ቢኖር ማሟያዎችን በዛው ይገዛሉ?',
     options: [
       { id: 'yes', en: 'Yes, absolutely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'maybe', en: 'Maybe, depends on price', am: 'ምናልባት፣ በዋጋው ይወሰናል' },
@@ -89,8 +78,8 @@ const questions = [
   },
   {
     id: 'rewards',
-    en: '9. If an app rewarded you with discounts for hitting your weekly gym targets, would it motivate you?',
-    am: '9. ሳምንታዊ ግቦችዎን በማሳካትዎ የዋጋ ቅናሽ ሽልማት ቢያገኙ ያነሳሳዎታል?',
+    en: '8. If an app rewarded you with discounts for hitting your weekly gym targets, would it motivate you?',
+    am: '8. ሳምንታዊ ግቦችዎን በማሳካትዎ የዋጋ ቅናሽ ሽልማት ቢያገኙ ያነሳሳዎታል?',
     options: [
       { id: 'very_much', en: 'Yes, very much', am: 'አዎ፣ በጣም' },
       { id: 'a_little', en: 'Yes, a little', am: 'አዎ፣ ትንሽ' },
@@ -99,8 +88,8 @@ const questions = [
   },
   {
     id: 'leaderboard',
-    en: '10. Would you enjoy competing on a public gym leaderboard for monthly prizes?',
-    am: '10. ለወርሃዊ ሽልማቶች ከሌሎች አባላት ጋር መወዳደር ይፈልጋሉ?',
+    en: '9. Would you enjoy competing on a public gym leaderboard for monthly prizes?',
+    am: '9. ለወርሃዊ ሽልማቶች ከሌሎች አባላት ጋር መወዳደር ይፈልጋሉ?',
     options: [
       { id: 'yes', en: 'Yes, I love competition', am: 'አዎ፣ ውድድር እወዳለሁ' },
       { id: 'no', en: 'No, I prefer working out privately', am: 'አይ፣ ለብቻዬ መስራት እመርጣለሁ' }
@@ -108,8 +97,8 @@ const questions = [
   },
   {
     id: 'shake_preference',
-    en: '11. Do you prefer your daily nutrition/food needs to be delivered as a milk shake or protein shake?',
-    am: '11. ለሰውነትዎ የሚፈልጉትን ምግብ በሚልክ ሼክ ወይስ በፕሮቲን ሼክ መልክ ቢቀርብልዎ ይመርጣሉ?',
+    en: '10. Do you prefer your daily nutrition/food needs to be delivered as a milk shake or protein shake?',
+    am: '10. ለሰውነትዎ የሚፈልጉትን ምግብ በሚልክ ሼክ ወይስ በፕሮቲን ሼክ መልክ ቢቀርብልዎ ይመርጣሉ?',
     options: [
       { id: 'milk_shake', en: 'Milk Shake', am: 'ሚልክ ሼክ (Milk Shake)' },
       { id: 'protein_shake', en: 'Protein Shake', am: 'ፕሮቲን ሼክ (Protein Shake)' },
@@ -119,8 +108,8 @@ const questions = [
   },
   {
     id: 'smart_gym',
-    en: '12. Are you comfortable using a fully automated/smart gym?',
-    am: '12. ሙሉ በሙሉ በቴክኖሎጂ የተደገፈ (Smart) ጂም ለመጠቀም ምቹ ነዎት?',
+    en: '11. Are you comfortable using a fully automated/smart gym?',
+    am: '11. ሙሉ በሙሉ በቴክኖሎጂ የተደገፈ (Smart) ጂም ለመጠቀም ምቹ ነዎት?',
     options: [
       { id: 'very_comfortable', en: 'Yes, very comfortable', am: 'አዎ፣ በጣም ምቹ ነው' },
       { id: 'with_help', en: 'Yes, if someone shows me how', am: 'አዎ፣ የሚያሳየኝ ሰው ካለ' },
@@ -129,8 +118,8 @@ const questions = [
   },
   {
     id: 'buy_marketplace',
-    en: '13. Are you comfortable buying gym products on an online marketplace?',
-    am: '13. የጂም እቃዎችን እና ማሟያዎችን (Supplements) በኦንላይን ገበያ ላይ መግዛት ምቹ ነው?',
+    en: '12. Are you comfortable buying gym products on an online marketplace?',
+    am: '12. የጂም እቃዎችን እና ማሟያዎችን (Supplements) በኦንላይን ገበያ ላይ መግዛት ምቹ ነው?',
     options: [
       { id: 'yes', en: 'Yes, absolutely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'maybe', en: 'Maybe, depends on the trust/seller', am: 'ምናልባት፣ በሻጩ ታማኝነት ይወሰናል' },
@@ -139,8 +128,8 @@ const questions = [
   },
   {
     id: 'single_dose_supplements',
-    en: '14. Would you buy supplements in single-day dosages (e.g., buying one scoop of creatine for daily usage)?',
-    am: '14. ማሟያዎችን ለዕለታዊ ፍጆታ (ለምሳሌ የአንድ ቀን ክሬቲን) በሚል ተከፋፍለው ቢሸጡ ይገዛሉ?',
+    en: '13. Would you buy supplements in single-day dosages (e.g., buying one scoop of creatine for daily usage)?',
+    am: '13. ማሟያዎችን ለዕለታዊ ፍጆታ (ለምሳሌ የአንድ ቀን ክሬቲን) በሚል ተከፋፍለው ቢሸጡ ይገዛሉ?',
     options: [
       { id: 'yes_convenient', en: 'Yes, it is very convenient', am: 'አዎ፣ በጣም አመቺ ነው' },
       { id: 'sometimes', en: 'Only sometimes (e.g., when I forget mine)', am: 'አንዳንዴ ብቻ (የራሴን ስረሳ)' },
