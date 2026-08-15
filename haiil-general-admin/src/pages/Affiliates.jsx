@@ -7,7 +7,8 @@ const Affiliates = () => {
   const [affiliates, setAffiliates] = useState([]);
   const [rules, setRules] = useState([]);
   const [withdrawals, setWithdrawals] = useState([]);
-  const [newRule, setNewRule] = useState({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10 });
+  const [newRule, setNewRule] = useState({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10, isActive: true });
+  const [editingRuleId, setEditingRuleId] = useState(null);
   const [loading, setLoading] = useState(false);
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
@@ -76,18 +77,40 @@ const Affiliates = () => {
 
   const handleCreateRule = async () => {
     try {
-      const res = await fetch(`${API_URL}/admin/affiliates/rules`, {
-        method: 'POST',
+      const url = editingRuleId 
+        ? `${API_URL}/admin/affiliates/rules/${editingRuleId}` 
+        : `${API_URL}/admin/affiliates/rules`;
+      const method = editingRuleId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newRule)
       });
       if (res.ok) {
-        setNewRule({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10 });
+        setNewRule({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10, isActive: true });
+        setEditingRuleId(null);
         fetchData();
       }
     } catch (err) {
       console.error(err);
     }
+  };
+
+  const handleEditRule = (rule) => {
+    setNewRule({
+      name: rule.name,
+      targetType: rule.targetType,
+      commissionType: rule.commissionType,
+      commissionValue: rule.commissionValue,
+      isActive: rule.isActive
+    });
+    setEditingRuleId(rule.id);
+  };
+
+  const handleCancelEdit = () => {
+    setNewRule({ name: '', targetType: 'marketplace_general', commissionType: 'percentage', commissionValue: 10, isActive: true });
+    setEditingRuleId(null);
   };
 
   const renderOverview = () => (
@@ -159,7 +182,7 @@ const Affiliates = () => {
   const renderRules = () => (
     <div className="dashboard-grid" style={{ gridTemplateColumns: '1fr 2fr', gap: 24 }}>
       <div className="card">
-        <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 24 }}>Create Rule</h3>
+        <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 24 }}>{editingRuleId ? 'Edit Rule' : 'Create Rule'}</h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div className="form-group" style={{ margin: 0 }}>
             <label>Rule Name</label>
@@ -183,11 +206,28 @@ const Affiliates = () => {
             <label>Value</label>
             <input type="number" value={newRule.commissionValue} onChange={e => setNewRule({...newRule, commissionValue: parseFloat(e.target.value)})} />
           </div>
-          <button className="btn-primary" style={{ marginTop: 8 }} onClick={handleCreateRule}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <Plus size={16}/> Create Rule
+          {editingRuleId && (
+            <div className="form-group" style={{ margin: 0 }}>
+              <label>Status</label>
+              <select value={newRule.isActive ? 'true' : 'false'} onChange={e => setNewRule({...newRule, isActive: e.target.value === 'true'})}>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
             </div>
-          </button>
+          )}
+          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <button className="btn-primary" style={{ flex: 1 }} onClick={handleCreateRule}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                {editingRuleId ? <Check size={16}/> : <Plus size={16}/>} 
+                {editingRuleId ? 'Update Rule' : 'Create Rule'}
+              </div>
+            </button>
+            {editingRuleId && (
+              <button className="btn-outline" onClick={handleCancelEdit}>
+                Cancel
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -203,6 +243,7 @@ const Affiliates = () => {
                 <th>Target</th>
                 <th>Value</th>
                 <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -215,6 +256,11 @@ const Affiliates = () => {
                     <span className="status-badge" style={{background: r.isActive ? 'rgba(52, 199, 89, 0.1)' : 'rgba(255, 59, 48, 0.1)', color: r.isActive ? '#34C759' : '#FF3B30'}}>
                       {r.isActive ? 'Active' : 'Inactive'}
                     </span>
+                  </td>
+                  <td>
+                    <button className="btn-outline" style={{ padding: '4px 12px', fontSize: 12 }} onClick={() => handleEditRule(r)}>
+                      Edit
+                    </button>
                   </td>
                 </tr>
               ))}

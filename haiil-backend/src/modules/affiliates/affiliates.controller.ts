@@ -53,6 +53,11 @@ export class AdminAffiliatesController {
     return this.affiliatesService.createCommissionRule(body);
   }
 
+  @Put('rules/:id')
+  async updateRule(@Param('id') id: string, @Body() body: any) {
+    return this.affiliatesService.updateCommissionRule(id, body);
+  }
+
   @Get('withdrawals')
   async getAllWithdrawals() {
     return this.affiliatesService.getAllWithdrawals();

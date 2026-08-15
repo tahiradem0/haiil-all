@@ -169,6 +169,17 @@ export declare class AdminAffiliatesController {
         commissionValue: number;
         isActive: boolean;
     }>;
+    updateRule(id: string, body: any): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        name: string;
+        targetType: string;
+        targetId: string | null;
+        commissionType: string;
+        commissionValue: number;
+        isActive: boolean;
+    }>;
     getAllWithdrawals(): Promise<({
         affiliate: {
             appUser: {

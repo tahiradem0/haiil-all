@@ -58,6 +58,13 @@ export class AffiliatesService {
     return this.prisma.commissionRule.create({ data });
   }
 
+  async updateCommissionRule(id: string, data: any) {
+    return this.prisma.commissionRule.update({
+      where: { id },
+      data
+    });
+  }
+
   async updateAffiliateStatus(id: string, status: string) {
     return this.prisma.affiliate.update({
       where: { id },

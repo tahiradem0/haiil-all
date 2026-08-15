@@ -62,6 +62,12 @@ let AffiliatesService = class AffiliatesService {
     async createCommissionRule(data) {
         return this.prisma.commissionRule.create({ data });
     }
+    async updateCommissionRule(id, data) {
+        return this.prisma.commissionRule.update({
+            where: { id },
+            data
+        });
+    }
     async updateAffiliateStatus(id, status) {
         return this.prisma.affiliate.update({
             where: { id },

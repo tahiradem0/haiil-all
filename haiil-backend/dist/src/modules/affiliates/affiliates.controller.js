@@ -83,6 +83,9 @@ let AdminAffiliatesController = class AdminAffiliatesController {
     async createRule(body) {
         return this.affiliatesService.createCommissionRule(body);
     }
+    async updateRule(id, body) {
+        return this.affiliatesService.updateCommissionRule(id, body);
+    }
     async getAllWithdrawals() {
         return this.affiliatesService.getAllWithdrawals();
     }
@@ -118,6 +121,14 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AdminAffiliatesController.prototype, "createRule", null);
+__decorate([
+    (0, common_1.Put)('rules/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], AdminAffiliatesController.prototype, "updateRule", null);
 __decorate([
     (0, common_1.Get)('withdrawals'),
     __metadata("design:type", Function),

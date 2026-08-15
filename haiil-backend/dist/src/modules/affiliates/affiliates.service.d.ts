@@ -124,6 +124,17 @@ export declare class AffiliatesService {
         commissionValue: number;
         isActive: boolean;
     }>;
+    updateCommissionRule(id: string, data: any): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        name: string;
+        targetType: string;
+        targetId: string | null;
+        commissionType: string;
+        commissionValue: number;
+        isActive: boolean;
+    }>;
     updateAffiliateStatus(id: string, status: string): Promise<{
         id: string;
         referralCode: string;
