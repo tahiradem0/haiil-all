@@ -359,8 +359,12 @@ function SalesKit() {
     <div className="sales-kit-grid" style={{ marginBottom: '2.5rem' }}>
       {mats.map((asset) => (
         <div key={asset.id} className="asset-card">
-          <div className="asset-preview">
-            {React.cloneElement(getIcon(asset.type), { size: 48, strokeWidth: 1.5, opacity: 0.5 })}
+          <div className="asset-preview" style={{ padding: asset.type === 'Image' ? 0 : 'auto', overflow: 'hidden' }}>
+            {asset.type === 'Image' ? (
+              <img src={asset.url} alt={asset.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            ) : (
+              React.cloneElement(getIcon(asset.type), { size: 48, strokeWidth: 1.5, opacity: 0.5 })
+            )}
           </div>
           <div className="asset-info">
             <span className="badge gray" style={{marginBottom: '0.5rem'}}>{asset.type}</span>
