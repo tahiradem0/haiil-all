@@ -49,7 +49,7 @@ const questions = [
   {
     id: 'fake_supplements',
     en: '5. Have you ever bought fake or expired fitness supplements?',
-    am: '5. ከዚህ በፊት የውሸት ወይም ጊዜያቸው ያለፈባቸው ማሟያዎችን (Supplements) ገዝተው ያውቃሉ?',
+    am: '5. ከዚህ በፊት ጊዜያቸው ያለፈባቸው (Supplements) ገዝተው ያውቃሉ?',
     options: [
       { id: 'yes', en: 'Yes', am: 'አዎ' },
       { id: 'no', en: 'No', am: 'አይ' },
