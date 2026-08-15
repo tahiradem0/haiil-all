@@ -91,14 +91,16 @@ export default function Orders() {
                           onChange={() => toggleDelivered(order)}
                           style={{ display: 'none' }}
                         />
-                        <div style={{
-                          width: 22, height: 22, borderRadius: 6,
-                          border: isDelivered ? 'none' : '2px solid var(--gray-300)',
-                          background: isDelivered ? '#10B981' : 'transparent',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          transition: 'all 0.2s',
-                        }}>
-                          {isDelivered && <CheckCircle size={14} color="#fff" />}
+                        <div 
+                          style={{ 
+                            width: 24, height: 24, borderRadius: 8, cursor: 'pointer',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            border: isDelivered ? 'none' : '2px solid var(--border-color)',
+                            background: isDelivered ? '#10B981' : 'transparent',
+                            transition: 'all 0.2s',
+                            boxShadow: isDelivered ? '0 4px 12px rgba(16, 185, 129, 0.25)' : 'none'
+                          }}
+                        >  {isDelivered && <CheckCircle size={14} color="#fff" />}
                         </div>
                       </label>
                     </td>

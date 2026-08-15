@@ -38,20 +38,20 @@ const Sidebar = ({ theme, setTheme, onLogout }) => {
 
   const navItems = [
     { name: 'Dashboard',    path: '/',               icon: <LayoutDashboard size={20} /> },
-    { name: 'Gym OS',       path: '/gym-os',         icon: <Server size={20} />,       badge: '5' },
+    { name: 'Gym OS',       path: '/gym-os',         icon: <Server size={20} /> },
     { name: 'Users App',    path: '/users-app',      icon: <Smartphone size={20} /> },
     { name: 'Marketplace',  path: '/marketplace',    icon: <ShoppingBag size={20} /> },
     { name: 'Orders',       path: '/orders',         icon: <Package size={20} />,      badge: pendingOrdersCount > 0 ? pendingOrdersCount.toString() : null },
+    { name: 'Affiliates',   path: '/affiliates',     icon: <Users size={20} /> },
     { name: 'Food Hub',     path: '/food-hub',       icon: <Utensils size={20} /> },
     { name: 'Gamification', path: '/gamification',   icon: <Award size={20} /> },
-    { name: 'Content Hub',  path: '/content-hub',    icon: <Database size={20} />,     badge: '3' },
-    { name: 'System Equip', path: '/system-equipment',icon: <Dumbbell size={20} /> },
+    { name: 'Content Hub',  path: '/content-hub',    icon: <Database size={20} /> },
+    { name: 'System Equipment', path: '/system-equipment',icon: <Dumbbell size={20} /> },
     { name: 'AI Vision',    path: '/ai-vision',      icon: <Eye size={20} /> },
     { name: 'Hardware',     path: '/hardware',       icon: <Cpu size={20} /> },
-    { name: 'Operations',   path: '/operations',     icon: <Truck size={20} />,        badge: '12' },
+    { name: 'Operations',   path: '/operations',     icon: <Truck size={20} /> },
     { name: 'Finance',      path: '/finance',        icon: <DollarSign size={20} /> },
     { name: 'Invoices',     path: '/invoices',       icon: <Receipt size={20} /> },
-    { name: 'Affiliates',   path: '/affiliates',     icon: <Users size={20} /> },
     { name: 'Settings',     path: '/settings',       icon: <Settings size={20} /> },
   ];
 
