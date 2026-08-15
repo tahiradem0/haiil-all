@@ -18,6 +18,7 @@ import { NutritionAIModule } from './modules/nutrition-ai/nutrition-ai.module';
 import { WorkoutAiModule } from './modules/workout-ai/workout-ai.module';
 import { AffiliatesModule } from './modules/affiliates/affiliates.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { SurveyModule } from './modules/survey/survey.module';
 
 @Module({
   imports: [
@@ -26,7 +27,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
       limit: 100, // 100 requests per minute
     }]),
     EventEmitterModule.forRoot(),
-    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule
+    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule
   ],
   controllers: [AppController],
   providers: [

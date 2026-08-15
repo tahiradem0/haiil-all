@@ -1,0 +1,226 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-canvas: #F5F5F7;
+  --bg-card: #FFFFFF;
+  --text-primary: #1D1D1F;
+  --text-secondary: #86868B;
+  --primary-color: #0071E3;
+  --primary-hover: #0077ED;
+  --border-color: rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 4px 24px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 20px 40px rgba(0, 0, 0, 0.06);
+  --radius-lg: 32px;
+  --radius-md: 24px;
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --transition-apple: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100vh;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  display: flex;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+.container {
+  width: 100%;
+  max-width: 700px;
+}
+
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  padding: 40px;
+  box-shadow: var(--shadow-sm);
+  transition: var(--transition-apple);
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.card:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.header {
+  text-align: center;
+}
+.header h1 {
+  font-size: 32px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+.header p {
+  color: var(--text-secondary);
+  font-size: 16px;
+}
+
+.lang-toggle {
+  display: flex;
+  background: var(--bg-canvas);
+  border-radius: 999px;
+  padding: 4px;
+  margin: 0 auto 20px;
+  width: fit-content;
+}
+.lang-btn {
+  padding: 8px 24px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: var(--transition-apple);
+}
+.lang-btn.active {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.lang-btn:active {
+  transform: scale(0.95);
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.form-group label {
+  font-weight: 600;
+  font-size: 16px;
+}
+.form-group input {
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  font-size: 16px;
+  font-family: inherit;
+  transition: var(--transition-apple);
+  outline: none;
+  background: var(--bg-canvas);
+}
+.form-group input:focus {
+  border-color: var(--primary-color);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.1);
+}
+
+.question {
+  margin-bottom: 30px;
+}
+.question-title {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+
+.options-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.option-label {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  transition: var(--transition-apple);
+  font-size: 15px;
+  font-weight: 500;
+}
+.option-label:hover {
+  background: var(--bg-canvas);
+}
+.option-label:active {
+  transform: scale(0.98);
+}
+.option-label.selected {
+  border-color: var(--primary-color);
+  background: rgba(0, 113, 227, 0.05);
+}
+.option-label input {
+  margin-right: 16px;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  padding: 16px 32px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+  transition: var(--transition-apple);
+  width: 100%;
+  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.2);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.btn-primary:hover {
+  background: var(--primary-hover);
+  transform: translateY(-1px);
+}
+.btn-primary:active {
+  transform: scale(0.97);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.success-state {
+  text-align: center;
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.success-icon {
+  width: 80px;
+  height: 80px;
+  background: rgba(16, 185, 129, 0.1);
+  color: #10B981;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.success-state h2 {
+  font-size: 28px;
+  font-weight: 800;
+}
+.success-state p {
+  color: var(--text-secondary);
+  font-size: 16px;
+  max-width: 300px;
+  margin: 0 auto;
+}

@@ -917,3 +917,11 @@ model AffiliateMarketingMaterial {
   description     String?
   createdAt       DateTime    @default(now()) @db.Timestamptz(6)
 }
+
+model SurveyResponse {
+  id        String   @id @default(uuid())
+  name      String
+  language  String   @default("English")
+  answers   Json
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+}

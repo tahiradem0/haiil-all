@@ -41,8 +41,8 @@ export declare class AffiliatesService {
             createdAt: Date;
             updatedAt: Date;
             affiliateId: string;
-            conversionId: string;
             ruleApplied: string | null;
+            conversionId: string;
         }[];
         withdrawals: {
             id: string;
@@ -214,9 +214,9 @@ export declare class AffiliatesService {
         type: string;
         createdAt: Date;
         description: string | null;
-        url: string;
         title: string;
         campaignId: string | null;
+        url: string;
     }[]>;
     createMaterial(data: {
         title: string;
@@ -228,26 +228,26 @@ export declare class AffiliatesService {
         type: string;
         createdAt: Date;
         description: string | null;
-        url: string;
         title: string;
         campaignId: string | null;
+        url: string;
     }>;
     updateMaterial(id: string, data: any): Promise<{
         id: string;
         type: string;
         createdAt: Date;
         description: string | null;
-        url: string;
         title: string;
         campaignId: string | null;
+        url: string;
     }>;
     deleteMaterial(id: string): Promise<{
         id: string;
         type: string;
         createdAt: Date;
         description: string | null;
-        url: string;
         title: string;
         campaignId: string | null;
+        url: string;
     }>;
 }
