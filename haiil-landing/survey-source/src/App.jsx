@@ -208,7 +208,7 @@ function App() {
       <div className="card">
         <div className="header">
           <h1>{t('HAIIL Survey', 'የ HAIIL መጠይቅ')}</h1>
-          <p>{t('Help us build the ultimate fitness ecosystem.', 'የተሻለ የአካል ብቃት ስነ-ምህዳር እንድንገነባ ይርዱን።')}</p>
+          <p>{t('Help us build the ultimate fitness ecosystem.', 'በኢትዮጵያ ውስጥ ምርጥ የ Fitness Ecosystem ለመገንባት ሀሳብዎን ያካፍሉን!')}</p>
         </div>
 
         <div className="lang-toggle">
