@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import HaiilLogo from '../components/HaiilLogo';
 import {
   LayoutDashboard, Server, Smartphone, ShoppingBag, Database, Package,
-  Cpu, Settings, Users, LogOut, Truck, DollarSign, Utensils, Award, Eye, Receipt, Dumbbell
+  Cpu, Settings, Users, LogOut, Truck, DollarSign, Utensils, Award, Eye, Receipt, Dumbbell, FileText
 } from 'lucide-react';
 
 const Sidebar = ({ theme, setTheme, onLogout }) => {
@@ -45,6 +45,7 @@ const Sidebar = ({ theme, setTheme, onLogout }) => {
     { name: 'Affiliates',   path: '/affiliates',     icon: <Users size={20} /> },
     { name: 'Food Hub',     path: '/food-hub',       icon: <Utensils size={20} /> },
     { name: 'Gamification', path: '/gamification',   icon: <Award size={20} /> },
+    { name: 'Survey Results', path: '/survey-results', icon: <FileText size={20} /> },
     { name: 'Content Hub',  path: '/content-hub',    icon: <Database size={20} /> },
     { name: 'System Equipment', path: '/system-equipment',icon: <Dumbbell size={20} /> },
     { name: 'AI Vision',    path: '/ai-vision',      icon: <Eye size={20} /> },

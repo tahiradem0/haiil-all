@@ -21,6 +21,7 @@ import GlobalActionModal from './components/GlobalActionModal';
 import Orders from './pages/Orders';
 import SystemEquipmentPage from './pages/SystemEquipmentPage';
 import Affiliates from './pages/Affiliates';
+import SurveyResults from './pages/SurveyResults';
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
@@ -62,6 +63,7 @@ function AppContent() {
           <Route path="/orders" element={<Orders />} />
           <Route path="/food-hub" element={<FoodDelivery />} />
           <Route path="/gamification" element={<Gamification />} />
+          <Route path="/survey-results" element={<SurveyResults />} />
           <Route path="/content-hub" element={<ContentAdmin />} />
           <Route path="/ai-vision" element={<AIVisionLog />} />
           <Route path="/hardware" element={<Hardware />} />
