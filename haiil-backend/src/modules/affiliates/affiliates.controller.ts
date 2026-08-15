@@ -1,5 +1,8 @@
-import { Controller, Get, Post, Body, Param, Put, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { v2 as cloudinary } from 'cloudinary';
 import { AffiliatesService } from './affiliates.service';
+import * as stream from 'stream';
 
 @Controller('affiliates')
 export class AffiliatesController {
@@ -74,6 +77,31 @@ export class AdminAffiliatesController {
   }
 
   // Marketing Materials
+  @Post('materials/upload')
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadMaterialFile(@UploadedFile() file: any) {
+    if (!file) throw new BadRequestException('No file provided');
+    
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
+    });
+    
+    return new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        { resource_type: 'auto', folder: 'haiil_affiliates' },
+        (error, result) => {
+          if (error) return reject(new BadRequestException('Upload failed'));
+          resolve({ url: result.secure_url });
+        }
+      );
+      const readable = new stream.PassThrough();
+      readable.end(file.buffer);
+      readable.pipe(uploadStream);
+    });
+  }
+
   @Get('materials')
   async getAllMaterials() {
     return this.affiliatesService.getAllMaterials();

@@ -351,6 +351,42 @@ function SalesKit() {
     }
   };
 
+  const visualMaterials = materials.filter(m => m.type === 'Image' || m.type === 'Video');
+  const documentMaterials = materials.filter(m => m.type === 'Document' || m.type === 'Tool');
+  const copyMaterials = materials.filter(m => m.type === 'Copy');
+
+  const renderMaterialGrid = (mats) => (
+    <div className="sales-kit-grid" style={{ marginBottom: '2.5rem' }}>
+      {mats.map((asset) => (
+        <div key={asset.id} className="asset-card">
+          <div className="asset-preview">
+            {React.cloneElement(getIcon(asset.type), { size: 48, strokeWidth: 1.5, opacity: 0.5 })}
+          </div>
+          <div className="asset-info">
+            <span className="badge gray" style={{marginBottom: '0.5rem'}}>{asset.type}</span>
+            <h4>{asset.title}</h4>
+            <p>{asset.description}</p>
+            {asset.type === 'Copy' ? (
+              <button 
+                className="btn btn-outline" 
+                style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem', cursor: 'pointer'}}
+                onClick={() => navigator.clipboard.writeText(asset.url)}
+              >
+                Copy Text
+              </button>
+            ) : (
+              <a href={asset.url} target="_blank" rel="noopener noreferrer" style={{textDecoration: 'none'}}>
+                <button className="btn btn-outline" style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem', cursor: 'pointer'}}>
+                  Download Asset
+                </button>
+              </a>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div>
       <div className="card-header" style={{marginBottom: '2rem'}}>
@@ -363,24 +399,25 @@ function SalesKit() {
       {loading ? (
         <p>Loading materials...</p>
       ) : materials.length > 0 ? (
-        <div className="sales-kit-grid">
-          {materials.map((asset) => (
-            <div key={asset.id} className="asset-card">
-              <div className="asset-preview">
-                {React.cloneElement(getIcon(asset.type), { size: 48, strokeWidth: 1.5, opacity: 0.5 })}
-              </div>
-              <div className="asset-info">
-                <span className="badge gray" style={{marginBottom: '0.5rem'}}>{asset.type}</span>
-                <h4>{asset.title}</h4>
-                <p>{asset.description}</p>
-                <a href={asset.url} target="_blank" rel="noopener noreferrer" style={{textDecoration: 'none'}}>
-                  <button className="btn btn-outline" style={{width: '100%', justifyContent: 'center', fontSize: '0.75rem', padding: '0.5rem', cursor: 'pointer'}}>
-                    {asset.type === 'Copy' ? 'Copy Text' : 'Download Asset'}
-                  </button>
-                </a>
-              </div>
-            </div>
-          ))}
+        <div>
+          {visualMaterials.length > 0 && (
+            <>
+              <h3 style={{ fontSize: '1.25rem', marginBottom: '1rem' }}>Images & Videos</h3>
+              {renderMaterialGrid(visualMaterials)}
+            </>
+          )}
+          {documentMaterials.length > 0 && (
+            <>
+              <h3 style={{ fontSize: '1.25rem', marginBottom: '1rem', marginTop: '1rem' }}>Documents & Resources</h3>
+              {renderMaterialGrid(documentMaterials)}
+            </>
+          )}
+          {copyMaterials.length > 0 && (
+            <>
+              <h3 style={{ fontSize: '1.25rem', marginBottom: '1rem', marginTop: '1rem' }}>Marketing Copy Snippets</h3>
+              {renderMaterialGrid(copyMaterials)}
+            </>
+          )}
         </div>
       ) : (
         <div className="card" style={{textAlign: 'center', padding: '4rem 2rem', color: 'var(--text-muted)'}}>

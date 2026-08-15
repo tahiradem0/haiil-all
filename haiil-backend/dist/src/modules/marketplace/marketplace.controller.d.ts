@@ -20,78 +20,78 @@ export declare class MarketplaceController {
     }>;
     getProducts(category?: string, isB2BOnly?: string): Promise<{
         id: string;
-        title: string;
-        description: string | null;
-        price: number;
-        stock: number;
-        category: string;
-        imageUrls: string[];
-        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
+        description: string | null;
+        category: string;
+        price: number;
+        title: string;
+        stock: number;
+        imageUrls: string[];
+        isB2BOnly: boolean;
     }[]>;
     getProduct(id: string): Promise<{
         id: string;
-        title: string;
-        description: string | null;
-        price: number;
-        stock: number;
-        category: string;
-        imageUrls: string[];
-        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
+        description: string | null;
+        category: string;
+        price: number;
+        title: string;
+        stock: number;
+        imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     createProduct(data: any): Promise<{
         id: string;
-        title: string;
-        description: string | null;
-        price: number;
-        stock: number;
-        category: string;
-        imageUrls: string[];
-        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
+        description: string | null;
+        category: string;
+        price: number;
+        title: string;
+        stock: number;
+        imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     updateProduct(id: string, data: any): Promise<{
         id: string;
-        title: string;
-        description: string | null;
-        price: number;
-        stock: number;
-        category: string;
-        imageUrls: string[];
-        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
+        description: string | null;
+        category: string;
+        price: number;
+        title: string;
+        stock: number;
+        imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     deleteProduct(id: string): Promise<{
         id: string;
-        title: string;
-        description: string | null;
-        price: number;
-        stock: number;
-        category: string;
-        imageUrls: string[];
-        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
+        description: string | null;
+        category: string;
+        price: number;
+        title: string;
+        stock: number;
+        imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     checkout(data: any): Promise<{
         order: {
             items: ({
                 product: {
                     id: string;
-                    title: string;
-                    description: string | null;
-                    price: number;
-                    stock: number;
-                    category: string;
-                    imageUrls: string[];
-                    isB2BOnly: boolean;
                     createdAt: Date;
                     updatedAt: Date;
+                    description: string | null;
+                    category: string;
+                    price: number;
+                    title: string;
+                    stock: number;
+                    imageUrls: string[];
+                    isB2BOnly: boolean;
                 };
             } & {
                 id: string;
@@ -102,15 +102,15 @@ export declare class MarketplaceController {
             })[];
         } & {
             id: string;
+            status: string;
             createdAt: Date;
             updatedAt: Date;
+            referralCode: string | null;
             buyerType: string;
             buyerId: string;
             totalAmount: number;
-            status: string;
             shippingAddress: string | null;
             contactPhone: string | null;
-            referralCode: string | null;
         };
         checkout_url: any;
         tx_ref: string;
@@ -120,15 +120,15 @@ export declare class MarketplaceController {
             items: ({
                 product: {
                     id: string;
-                    title: string;
-                    description: string | null;
-                    price: number;
-                    stock: number;
-                    category: string;
-                    imageUrls: string[];
-                    isB2BOnly: boolean;
                     createdAt: Date;
                     updatedAt: Date;
+                    description: string | null;
+                    category: string;
+                    price: number;
+                    title: string;
+                    stock: number;
+                    imageUrls: string[];
+                    isB2BOnly: boolean;
                 };
             } & {
                 id: string;
@@ -139,15 +139,15 @@ export declare class MarketplaceController {
             })[];
         } & {
             id: string;
+            status: string;
             createdAt: Date;
             updatedAt: Date;
+            referralCode: string | null;
             buyerType: string;
             buyerId: string;
             totalAmount: number;
-            status: string;
             shippingAddress: string | null;
             contactPhone: string | null;
-            referralCode: string | null;
         };
         checkout_url: null;
         tx_ref: string;
@@ -166,15 +166,15 @@ export declare class MarketplaceController {
         items: ({
             product: {
                 id: string;
-                title: string;
-                description: string | null;
-                price: number;
-                stock: number;
-                category: string;
-                imageUrls: string[];
-                isB2BOnly: boolean;
                 createdAt: Date;
                 updatedAt: Date;
+                description: string | null;
+                category: string;
+                price: number;
+                title: string;
+                stock: number;
+                imageUrls: string[];
+                isB2BOnly: boolean;
             };
         } & {
             id: string;
@@ -185,26 +185,26 @@ export declare class MarketplaceController {
         })[];
     } & {
         id: string;
+        status: string;
         createdAt: Date;
         updatedAt: Date;
+        referralCode: string | null;
         buyerType: string;
         buyerId: string;
         totalAmount: number;
-        status: string;
         shippingAddress: string | null;
         contactPhone: string | null;
-        referralCode: string | null;
     })[]>;
     updateOrderStatus(id: string, status: string): Promise<{
         id: string;
+        status: string;
         createdAt: Date;
         updatedAt: Date;
+        referralCode: string | null;
         buyerType: string;
         buyerId: string;
         totalAmount: number;
-        status: string;
         shippingAddress: string | null;
         contactPhone: string | null;
-        referralCode: string | null;
     }>;
 }

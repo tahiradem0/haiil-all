@@ -8,14 +8,15 @@ export declare class WorkoutAiController {
             alternatives: {
                 id: string;
                 name: string;
-                equipment: string;
                 gifUrl: string;
+                equipment: string;
                 workoutExerciseId: string;
             }[];
         } & {
             id: string;
             name: string;
             description: string;
+            gifUrl: string;
             workoutPlanId: string;
             sets: number;
             reps: string;
@@ -24,7 +25,6 @@ export declare class WorkoutAiController {
             muscleGroup: string;
             equipment: string;
             emoji: string;
-            gifUrl: string;
         })[];
     } & {
         id: string;
@@ -47,14 +47,15 @@ export declare class WorkoutAiController {
             alternatives: {
                 id: string;
                 name: string;
-                equipment: string;
                 gifUrl: string;
+                equipment: string;
                 workoutExerciseId: string;
             }[];
         } & {
             id: string;
             name: string;
             description: string;
+            gifUrl: string;
             workoutPlanId: string;
             sets: number;
             reps: string;
@@ -63,7 +64,6 @@ export declare class WorkoutAiController {
             muscleGroup: string;
             equipment: string;
             emoji: string;
-            gifUrl: string;
         })[];
     } & {
         id: string;

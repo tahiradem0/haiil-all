@@ -12,6 +12,7 @@ const Affiliates = () => {
   const [editingRuleId, setEditingRuleId] = useState(null);
   const [newMaterial, setNewMaterial] = useState({ title: '', url: '', type: 'Image', description: '' });
   const [editingMaterialId, setEditingMaterialId] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [loading, setLoading] = useState(false);
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
@@ -166,6 +167,32 @@ const Affiliates = () => {
   const handleCancelMaterialEdit = () => {
     setNewMaterial({ title: '', url: '', type: 'Image', description: '' });
     setEditingMaterialId(null);
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    setIsUploading(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+      const res = await fetch(`${API_URL}/admin/affiliates/materials/upload`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setNewMaterial(prev => ({...prev, url: data.url}));
+      } else {
+        alert(data.message || 'Upload failed');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Upload failed');
+    }
+    setIsUploading(false);
   };
 
   const renderOverview = () => (
@@ -421,7 +448,7 @@ const Affiliates = () => {
           </div>
           <div className="form-group" style={{ margin: 0 }}>
             <label>Type</label>
-            <select value={newMaterial.type} onChange={e => setNewMaterial({...newMaterial, type: e.target.value})}>
+            <select value={newMaterial.type} onChange={e => setNewMaterial({...newMaterial, type: e.target.value, url: ''})}>
               <option value="Image">Image</option>
               <option value="Video">Video</option>
               <option value="Document">Document</option>
@@ -429,10 +456,18 @@ const Affiliates = () => {
               <option value="Tool">Tool</option>
             </select>
           </div>
-          <div className="form-group" style={{ margin: 0 }}>
-            <label>URL / Link</label>
-            <input type="url" value={newMaterial.url} onChange={e => setNewMaterial({...newMaterial, url: e.target.value})} placeholder="https://..." />
-          </div>
+          {newMaterial.type !== 'Copy' ? (
+            <div className="form-group" style={{ margin: 0 }}>
+              <label>Upload File {newMaterial.url && <span style={{color: '#34C759'}}>(Uploaded ✓)</span>}</label>
+              <input type="file" onChange={handleFileUpload} accept={newMaterial.type === 'Image' ? 'image/*' : newMaterial.type === 'Video' ? 'video/*' : '*/*'} />
+              {isUploading && <p style={{fontSize: 12, color: 'var(--text-secondary)', marginTop: 4}}>Uploading file, please wait...</p>}
+            </div>
+          ) : (
+            <div className="form-group" style={{ margin: 0 }}>
+              <label>Copy Text Snippet</label>
+              <textarea style={{ width: '100%', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-input)' }} rows="4" value={newMaterial.url} onChange={e => setNewMaterial({...newMaterial, url: e.target.value})} placeholder="Paste your exact copy here..." />
+            </div>
+          )}
           <div className="form-group" style={{ margin: 0 }}>
             <label>Description</label>
             <textarea style={{ width: '100%', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--border-color)', background: 'var(--bg-input)' }} rows="3" value={newMaterial.description} onChange={e => setNewMaterial({...newMaterial, description: e.target.value})} placeholder="Short description..." />

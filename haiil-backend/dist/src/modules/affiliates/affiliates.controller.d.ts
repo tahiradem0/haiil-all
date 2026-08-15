@@ -233,6 +233,7 @@ export declare class AdminAffiliatesController {
         requestedAt: Date;
         processedAt: Date | null;
     } | undefined>;
+    uploadMaterialFile(file: any): Promise<unknown>;
     getAllMaterials(): Promise<{
         id: string;
         createdAt: Date;
