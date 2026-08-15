@@ -104,7 +104,7 @@ function App() {
             <Globe size={18} />
             {t.toggleLang}
           </button>
-          <a href="https://haiil.pro.et/signup" className="btn-primary">
+          <a href="https://haiil.pro.et/gym-os/signup" className="btn-primary">
             Join HAIIL
           </a>
         </div>
@@ -131,7 +131,7 @@ function App() {
             {t.heroDesc}
           </p>
           <div className="hero-actions">
-            <a href="https://haiil.pro.et/signup" className="btn-primary" style={{ padding: '16px 36px', fontSize: '1.15rem' }}>
+            <a href="https://haiil.pro.et/gym-os/signup" className="btn-primary" style={{ padding: '16px 36px', fontSize: '1.15rem' }}>
               {t.upgradeBtn} <ArrowRight size={20} />
             </a>
           </div>
@@ -239,7 +239,7 @@ function App() {
         <section className="cta-section">
           <h2>{t.ctaTitle}</h2>
           <p>{t.ctaDesc}</p>
-          <a href="https://haiil.pro.et/signup" className="btn-primary" style={{ padding: '18px 48px', fontSize: '1.25rem' }}>
+          <a href="https://haiil.pro.et/gym-os/signup" className="btn-primary" style={{ padding: '18px 48px', fontSize: '1.25rem' }}>
             {t.createAccBtn}
           </a>
         </section>
