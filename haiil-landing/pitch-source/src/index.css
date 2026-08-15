@@ -15,6 +15,12 @@
   padding: 0;
 }
 
+html, body, #root {
+  overflow-x: hidden;
+  width: 100%;
+  position: relative;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-color);
@@ -149,8 +155,8 @@ h1, h2, h3, h4 {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   opacity: 0.1;
   z-index: -3;
@@ -370,8 +376,9 @@ h1, h2, h3, h4 {
 }
 
 @media (max-width: 768px) {
-  .header { padding: 0 16px; }
-  .hero { padding: 80px 16px 40px 16px; min-height: 70vh; }
+  .container { padding: 0 20px; }
+  .header { padding: 0 20px; }
+  .hero { padding: 100px 20px 40px 20px; min-height: 70vh; }
   .hero h1 { font-size: 2.8rem; margin-bottom: 24px; }
   .hero p { font-size: 1.15rem; margin-bottom: 32px; }
   .hero-actions .btn-primary { width: 100%; justify-content: center; }
