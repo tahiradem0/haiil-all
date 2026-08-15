@@ -33,7 +33,7 @@ function App() {
           muted={isMuted} 
           playsInline
         >
-          <source src="/hero-video.mp4" type="video/mp4" />
+          <source src="hero-video.mp4" type="video/mp4" />
         </video>
         <div className="hero-overlay"></div>
         
@@ -104,7 +104,7 @@ function App() {
           <p>We provide the packaging, the delivery, and the stock. You just earn the revenue.</p>
         </div>
         <div className="split-image">
-          <img src="/delivery-package.jpg" alt="HAIIL Delivery Package" />
+          <img src="delivery-package.jpg" alt="HAIIL Delivery Package" />
         </div>
       </section>
 
@@ -116,7 +116,7 @@ function App() {
           <p>Fully compatible with smart locks and turnstiles, automating your front desk 24/7.</p>
         </div>
         <div className="split-image">
-          <img src="/door-lock.png" alt="Smart Gym Access" style={{ background: '#fff', padding: '24px' }} />
+          <img src="door-lock.png" alt="Smart Gym Access" style={{ background: '#fff', padding: '24px' }} />
         </div>
       </section>
 
