@@ -6,7 +6,7 @@ const questions = [
   {
     id: 'struggle',
     en: '1. What is your biggest struggle when trying to stay consistent with fitness?',
-    am: '1. የአካል ብቃት እንቅስቃሴዎን አዘውትሮ ለመስራት ትልቁ ፈተናዎ ምንድነው?',
+    am: '1. Gym ወይም ሌሎች እንቅስቃሴዎችን እናዳይሰሩ ያስቸገርዎት ነገር ምንድን ነው?',
     options: [
       { id: 'time', en: 'Time', am: 'ጊዜ ማጣት' },
       { id: 'motivation', en: 'Motivation', am: 'መነሳሳት ማጣት' },
@@ -17,7 +17,7 @@ const questions = [
   {
     id: 'gym_frustration',
     en: '2. What is the most frustrating part of your current gym experience?',
-    am: '2. አሁን ባለዎት የጂም ተሞክሮ ውስጥ በጣም የሚያበሳጭዎ ነገር ምንድነው?',
+    am: '2. አሁን ባሉበት ወይም በነበሩበት የ Gym ቆይታ ምን ነገሮች ያበሳጭዎታል?',
     options: [
       { id: 'crowds', en: 'Too crowded', am: 'በጣም የተጨናነቀ ነው' },
       { id: 'equipment', en: 'Old/broken equipment', am: 'አሮጌ ወይም የተበላሹ እቃዎች' },
@@ -28,7 +28,7 @@ const questions = [
   {
     id: 'diet_struggle',
     en: '3. What is your biggest struggle with eating healthy?',
-    am: '3. ጤናማ አመጋገብን ለመከተል ትልቁ ችግርዎ ምንድነው?',
+    am: '3. ጤናማ አመጋገብ እንዳይከተሉ ያደረግዎ ምንድን ነው?',
     options: [
       { id: 'expensive', en: 'Too expensive', am: 'በጣም ውድ ነው' },
       { id: 'hard_to_cook', en: 'Hard/takes time to cook', am: 'ለማብሰል ጊዜ ይወስዳል' },
@@ -39,7 +39,7 @@ const questions = [
   {
     id: 'ai_recipe',
     en: '4. What if you had an app that suggests daily nutrition foods and tells you exactly how much your body needs to reach your goal?',
-    am: '4. ግብዎ ላይ ለመድረስ ምን ያህል እና ምን አይነት ምግብ በየቀኑ መብላት እንዳለብዎ የሚጠቁም መተግበሪያ ቢኖር ይጠቀማሉ?',
+    am: '4. ግብዎን ወይም fitness goal (የሰውነት ቅርፅ ፣ ጤናማነት...) ለማሳካት ሚጠቅም application ወይም መተግበሪያ ቢኖር ይጠቀማሉ?',
     options: [
       { id: 'yes_definitely', en: 'Yes, definitely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'maybe', en: 'Maybe', am: 'ምናልባት' },
@@ -59,7 +59,7 @@ const questions = [
   {
     id: 'buy_in_app',
     en: '6. Would you buy supplements directly through a gym app if it guaranteed authenticity and same-day delivery?',
-    am: '6. ትክክለኛነታቸውን እና ፈጣን አቅርቦትን የሚያረጋግጥ የጂም መተግበሪያ ቢኖር ማሟያዎችን በዛው ይገዛሉ?',
+    am: '6. ትክክለኛ እና ፈጣን የሆነ online መተግበሪያ (application) ቢያገኙ supplement (creatinine ,protein powder ...) እና ሌሎችን ለሰውነት ግንባታ ሚጠቅሙ ነገሮችን ይገዛሉ?',
     options: [
       { id: 'yes', en: 'Yes, absolutely', am: 'አዎ፣ በእርግጠኝነት' },
       { id: 'maybe', en: 'Maybe, depends on price', am: 'ምናልባት፣ በዋጋው ይወሰናል' },
@@ -69,7 +69,7 @@ const questions = [
   {
     id: 'rewards',
     en: '7. If an app rewarded you with discounts for hitting your weekly gym targets, would it motivate you?',
-    am: '7. ሳምንታዊ ግቦችዎን በማሳካትዎ የዋጋ ቅናሽ ሽልማት ቢያገኙ ያነሳሳዎታል?',
+    am: '7. በሳምንት ውስጥ ከእረፍት ቀናቶች ውጭ ያለማቋረጥ እንቅስቃሴ ስላደረጉ ወይም gym ስላልቀሩ ሽልማት ቢያገኙ gym ይቀሩ ነበር?',
     options: [
       { id: 'very_much', en: 'Yes, very much', am: 'አዎ፣ በጣም' },
       { id: 'a_little', en: 'Yes, a little', am: 'አዎ፣ ትንሽ' },
@@ -79,7 +79,7 @@ const questions = [
   {
     id: 'leaderboard',
     en: '8. Would you enjoy competing on a public gym leaderboard for monthly prizes?',
-    am: '8. ለወርሃዊ ሽልማቶች ከሌሎች አባላት ጋር መወዳደር ይፈልጋሉ?',
+    am: '8. ጂም streak ወይም ጅም ላለመቅረት ከጓደኛዎ ጋር መወዳደር ይፈልጋሉ?',
     options: [
       { id: 'yes', en: 'Yes, I love competition', am: 'አዎ፣ ውድድር እወዳለሁ' },
       { id: 'no', en: 'No, I prefer working out privately', am: 'አይ፣ ለብቻዬ መስራት እመርጣለሁ' }
