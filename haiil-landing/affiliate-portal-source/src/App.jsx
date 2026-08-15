@@ -198,7 +198,7 @@ function Dashboard({ user }) {
   const conversions = user?.conversions || [];
   const prodConv = { gym_os: 0, haiil_ai: 0, smart_door: 0, marketplace: 0 };
   conversions.forEach(c => {
-    if (c.type === 'gym_os') prodConv.gym_os++;
+    if (c.type === 'gym_os' || c.type === 'gym_registration') prodConv.gym_os++;
     else if (c.type === 'haiil_ai') prodConv.haiil_ai++;
     else if (c.type === 'smart_door') prodConv.smart_door++;
     else if (c.type === 'marketplace') prodConv.marketplace++;
