@@ -26,37 +26,60 @@ export const DeliveryProvider = ({ children }) => {
     }
   }, [activeDelivery]);
 
-  const startDelivery = (itemData) => {
-    setActiveDelivery(itemData);
-    setProgress(0);
-    setModalVisible(true);
-    
-    let current = 0;
-    const interval = setInterval(() => {
-      current += (100 / 30);
-      if (current >= 100) {
-        current = 100;
-        clearInterval(interval);
-        setTimeout(() => {
+  const fetchActiveDelivery = async () => {
+    try {
+      const storage = await import('@react-native-async-storage/async-storage');
+      const contact = await storage.default.getItem('@haiil_user_contact');
+      if (!contact) return;
+
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/orders/active/${encodeURIComponent(contact)}`);
+      if (res.ok) {
+        const order = await res.json();
+        if (order) {
+          setActiveDelivery(order);
+          // Map status to progress
+          if (order.status === 'pending') setProgress(10);
+          else if (order.status === 'preparing') setProgress(40);
+          else if (order.status === 'delivering') setProgress(80);
+          else if (order.status === 'delivered') {
+            setProgress(100);
+            setTimeout(() => {
+              setActiveDelivery(null);
+              setModalVisible(false);
+            }, 4000);
+          }
+        } else {
           setActiveDelivery(null);
-          setModalVisible(false);
-        }, 4000);
+        }
       }
-      setProgress(current);
-    }, 1000);
+    } catch (err) {
+      // suppress polling errors
+    }
+  };
+
+  useEffect(() => {
+    // Initial fetch and then poll every 5 seconds
+    fetchActiveDelivery();
+    const interval = setInterval(fetchActiveDelivery, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const startDelivery = () => {
+    setModalVisible(true);
+    fetchActiveDelivery();
   };
 
   const cancelDelivery = () => {
-    setActiveDelivery(null);
     setModalVisible(false);
   };
 
   const getStatusText = () => {
-    if (progress < 10) return 'Confirming Order...';
-    if (progress < 40) return 'Preparing at Kitchen...';
-    if (progress < 80) return 'Out for Delivery...';
-    if (progress < 100) return 'Arriving now!';
-    return 'Delivered!';
+    if (!activeDelivery) return 'No active delivery';
+    if (activeDelivery.status === 'pending') return 'Confirming Order...';
+    if (activeDelivery.status === 'preparing') return 'Preparing at Kitchen...';
+    if (activeDelivery.status === 'delivering') return 'Out for Delivery...';
+    if (activeDelivery.status === 'delivered') return 'Delivered!';
+    return 'Processing...';
   };
 
   return (

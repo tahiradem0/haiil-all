@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
 import { HaiilButton, HaiilCard, SectionHeader, Tag } from '../components/UIComponents';
-import { MOCK_WORKOUTS } from '../data/mockData';
 import { useNotification } from '../components/NotificationProvider';
 import { MuscleMap } from '../components/MuscleMap';
 import { Feather, FontAwesome5 } from '@expo/vector-icons';
@@ -669,8 +668,8 @@ const WorkoutOverview = ({ workout, onStart }) => {
             </View>
           </View>
           
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', marginTop: -55, marginLeft: -20, zIndex: 1 }}>
-            <MuscleMap size={220} muscles={workout.muscleGroups} />
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', marginTop: 10, marginLeft: -10, zIndex: 1 }}>
+            <MuscleMap size={160} muscles={workout.muscleGroups} />
           </View>
         </View>
       </Animated.View>
@@ -741,6 +740,10 @@ export const WorkoutScreen = () => {
       const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/workout-ai/generate?contact=${userContact}`, { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
+        if (data.statusCode >= 400 || data.error) {
+           showNotification('Coach AI', data.message || 'Failed to generate workout', 'error');
+           return;
+        }
         setWorkout(data);
         showNotification('Coach AI', 'Workout generated successfully!', 'success');
       }

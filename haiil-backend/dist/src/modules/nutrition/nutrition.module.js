@@ -10,13 +10,18 @@ exports.NutritionModule = void 0;
 const common_1 = require("@nestjs/common");
 const nutrition_controller_1 = require("./nutrition.controller");
 const nutrition_service_1 = require("./nutrition.service");
+const nutrition_orders_controller_1 = require("./nutrition-orders.controller");
+const nutrition_orders_service_1 = require("./nutrition-orders.service");
+const prisma_service_1 = require("../../prisma.service");
 let NutritionModule = class NutritionModule {
 };
 exports.NutritionModule = NutritionModule;
 exports.NutritionModule = NutritionModule = __decorate([
     (0, common_1.Module)({
-        controllers: [nutrition_controller_1.NutritionController],
-        providers: [nutrition_service_1.NutritionService]
+        imports: [],
+        controllers: [nutrition_controller_1.NutritionController, nutrition_orders_controller_1.NutritionOrdersController],
+        providers: [nutrition_service_1.NutritionService, nutrition_orders_service_1.NutritionOrdersService, prisma_service_1.PrismaService],
+        exports: [nutrition_service_1.NutritionService, nutrition_orders_service_1.NutritionOrdersService]
     })
 ], NutritionModule);
 //# sourceMappingURL=nutrition.module.js.map

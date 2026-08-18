@@ -6,7 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { HaiilButton, HaiilCard, SectionHeader, Tag } from '../components/UIComponents';
-import { EMPTY_USER, MOCK_GYM_RADAR, MOCK_MEALS } from '../data/mockData';
+import { EMPTY_USER } from '../data/mockData';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useGlobalContext } from '../context/GlobalContext';
 import { useTranslation } from 'react-i18next';
@@ -314,10 +314,9 @@ const TodayWorkout = ({ onStart, user }) => {
 };
 
 // ── Next Meal Card ───────────────────────────────────────────────────────
-const NextMealCard = ({ onPress }) => {
+const NextMealCard = ({ onPress, meal }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
-  const meal = MOCK_MEALS[0];
   if (!meal) return (
     <HaiilCard onPress={onPress}>
       <Text style={[st.mealName, { color: colors.textMuted }]}>No nutrition plan available</Text>
@@ -396,7 +395,7 @@ const MarketplaceWidget = () => {
                 {/* Top Image Section */}
                 <View style={{ width: '100%', height: 160, backgroundColor: '#F8F9FA', alignItems: 'center', justifyContent: 'center' }}>
                   {imgUrl ? (
-                    <Image source={{ uri: imgUrl }} style={{ width: '85%', height: '85%', resizeMode: 'contain' }} />
+                    <Image source={{ uri: imgUrl }} resizeMode="contain" style={{ width: '85%', height: '85%' }} />
                   ) : (
                     <Text style={{ fontSize: 40 }}>{item.emoji || '💊'}</Text>
                   )}
@@ -447,6 +446,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
   const { t } = useTranslation();
   const [qrVisible, setQrVisible] = useState(false);
   const [user, setUser] = useState(EMPTY_USER);
+  const [nextMeal, setNextMeal] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   
   const onStartWorkout = () => navigation.navigate('Workout');
@@ -455,26 +455,31 @@ export const HomeScreen = ({ navigation, onLogout }) => {
   const opacity = useRef(new Animated.Value(0)).current;
   const slideY = useRef(new Animated.Value(24)).current;
 
-  const fetchUser = async () => {
+  const fetchUserAndMeal = async () => {
     try {
       let currentContact = userContact;
       if (!currentContact) {
         currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
       }
       if (!currentContact) return;
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data);
+      
+      const resUser = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
+      if (resUser.ok) setUser(await resUser.json());
+
+      const resMeal = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan/${encodeURIComponent(currentContact)}`);
+      if (resMeal.ok) {
+        const mealData = await resMeal.json();
+        if (mealData && mealData.length > 0) setNextMeal(mealData[0]);
+        else setNextMeal(null);
       }
     } catch (err) {
-      console.log('Failed to fetch user data on home', err);
+      console.log('Failed to fetch data on home', err);
     }
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchUser();
+    await fetchUserAndMeal();
     setRefreshing(false);
   };
 
@@ -484,7 +489,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
       Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }),
     ]).start();
     
-    fetchUser();
+    fetchUserAndMeal();
   }, [userContact]);
 
   const hour = new Date().getHours();
@@ -520,7 +525,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         <SectionHeader title={t('home.gymRadar')} subtitle={t('home.live')} />
         <GymRadar user={user} />
         <SectionHeader title={t('home.nextMeal')} action={t('home.allMeals')} onAction={onViewNutrition} />
-        <NextMealCard onPress={onViewNutrition} />
+        <NextMealCard onPress={onViewNutrition} meal={nextMeal} />
         <SectionHeader title={t('home.marketplace')} subtitle={t('home.featured')} />
         <MarketplaceWidget />
           <View style={{ height: Spacing.xl * 2 }} />

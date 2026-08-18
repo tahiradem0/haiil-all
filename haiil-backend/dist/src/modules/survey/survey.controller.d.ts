@@ -12,9 +12,9 @@ export declare class SurveyController {
     }>;
     getSurveys(): Promise<{
         id: string;
+        createdAt: Date;
         name: string;
         language: string;
         answers: import("@prisma/client/runtime/client").JsonValue;
-        createdAt: Date;
     }[]>;
 }

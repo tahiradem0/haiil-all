@@ -41,9 +41,9 @@ export declare class AffiliatesController {
         type: string;
         createdAt: Date;
         description: string | null;
+        url: string;
         title: string;
         campaignId: string | null;
-        url: string;
     }[]>;
     getMyDetails(appUserId: string): Promise<({
         conversions: {
@@ -239,35 +239,35 @@ export declare class AdminAffiliatesController {
         type: string;
         createdAt: Date;
         description: string | null;
+        url: string;
         title: string;
         campaignId: string | null;
-        url: string;
     }[]>;
     createMaterial(body: any): Promise<{
         id: string;
         type: string;
         createdAt: Date;
         description: string | null;
+        url: string;
         title: string;
         campaignId: string | null;
-        url: string;
     }>;
     updateMaterial(id: string, body: any): Promise<{
         id: string;
         type: string;
         createdAt: Date;
         description: string | null;
+        url: string;
         title: string;
         campaignId: string | null;
-        url: string;
     }>;
     deleteMaterial(id: string): Promise<{
         id: string;
         type: string;
         createdAt: Date;
         description: string | null;
+        url: string;
         title: string;
         campaignId: string | null;
-        url: string;
     }>;
 }

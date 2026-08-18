@@ -22,6 +22,7 @@ import Orders from './pages/Orders';
 import SystemEquipmentPage from './pages/SystemEquipmentPage';
 import Affiliates from './pages/Affiliates';
 import SurveyResults from './pages/SurveyResults';
+import NutritionOrders from './pages/NutritionOrders';
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
@@ -61,6 +62,7 @@ function AppContent() {
           <Route path="/users-app" element={<UsersApp />} />
           <Route path="/marketplace" element={<Marketplace />} />
           <Route path="/orders" element={<Orders />} />
+          <Route path="/nutrition-orders" element={<NutritionOrders />} />
           <Route path="/food-hub" element={<FoodDelivery />} />
           <Route path="/gamification" element={<Gamification />} />
           <Route path="/survey-results" element={<SurveyResults />} />

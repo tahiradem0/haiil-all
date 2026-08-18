@@ -10,13 +10,14 @@ exports.SurveyModule = void 0;
 const common_1 = require("@nestjs/common");
 const survey_controller_1 = require("./survey.controller");
 const survey_service_1 = require("./survey.service");
+const prisma_service_1 = require("../../prisma.service");
 let SurveyModule = class SurveyModule {
 };
 exports.SurveyModule = SurveyModule;
 exports.SurveyModule = SurveyModule = __decorate([
     (0, common_1.Module)({
         controllers: [survey_controller_1.SurveyController],
-        providers: [survey_service_1.SurveyService],
+        providers: [survey_service_1.SurveyService, prisma_service_1.PrismaService],
     })
 ], SurveyModule);
 //# sourceMappingURL=survey.module.js.map

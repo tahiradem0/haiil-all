@@ -103,9 +103,9 @@ export declare class MarketplaceService {
             } & {
                 id: string;
                 quantity: number;
+                orderId: string;
                 priceAtPurchase: number;
                 productId: string;
-                orderId: string;
             })[];
         } & {
             id: string;
@@ -113,11 +113,11 @@ export declare class MarketplaceService {
             createdAt: Date;
             updatedAt: Date;
             referralCode: string | null;
+            totalAmount: number;
+            contactPhone: string | null;
             buyerType: string;
             buyerId: string;
-            totalAmount: number;
             shippingAddress: string | null;
-            contactPhone: string | null;
         };
         checkout_url: any;
         tx_ref: string;
@@ -140,9 +140,9 @@ export declare class MarketplaceService {
             } & {
                 id: string;
                 quantity: number;
+                orderId: string;
                 priceAtPurchase: number;
                 productId: string;
-                orderId: string;
             })[];
         } & {
             id: string;
@@ -150,11 +150,11 @@ export declare class MarketplaceService {
             createdAt: Date;
             updatedAt: Date;
             referralCode: string | null;
+            totalAmount: number;
+            contactPhone: string | null;
             buyerType: string;
             buyerId: string;
-            totalAmount: number;
             shippingAddress: string | null;
-            contactPhone: string | null;
         };
         checkout_url: null;
         tx_ref: string;
@@ -188,9 +188,9 @@ export declare class MarketplaceService {
         } & {
             id: string;
             quantity: number;
+            orderId: string;
             priceAtPurchase: number;
             productId: string;
-            orderId: string;
         })[];
     } & {
         id: string;
@@ -198,11 +198,11 @@ export declare class MarketplaceService {
         createdAt: Date;
         updatedAt: Date;
         referralCode: string | null;
+        totalAmount: number;
+        contactPhone: string | null;
         buyerType: string;
         buyerId: string;
-        totalAmount: number;
         shippingAddress: string | null;
-        contactPhone: string | null;
     })[]>;
     updateOrderStatus(id: string, status: string): Promise<{
         id: string;
@@ -210,11 +210,11 @@ export declare class MarketplaceService {
         createdAt: Date;
         updatedAt: Date;
         referralCode: string | null;
+        totalAmount: number;
+        contactPhone: string | null;
         buyerType: string;
         buyerId: string;
-        totalAmount: number;
         shippingAddress: string | null;
-        contactPhone: string | null;
     }>;
     getAnalytics(): Promise<{
         gmvTrend: {

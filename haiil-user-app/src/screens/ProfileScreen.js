@@ -16,6 +16,8 @@ import { useNavigation } from '@react-navigation/native';
 import { HaiilButton, HaiilCard, SectionHeader, Divider, SmoothCollapsible } from '../components/UIComponents';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { EMPTY_USER } from '../data/mockData';
+import { ChapaPaymentSheet } from '../components/ChapaPaymentSheet';
+import { chapaService } from '../services/chapaService';
 import { useNotification } from '../components/NotificationProvider';
 import { useTranslation } from 'react-i18next';
 
@@ -220,137 +222,7 @@ const BiometricsModal = ({ visible, user, onClose, onSave }) => {
   );
 };
 
-const PaymentModal = ({ visible, invoice, onClose, onConfirm }) => {
-  const { colors } = useGlobalContext();
-  const st = getStyles(colors);
-  const { showNotification } = useNotification();
-  const [method, setMethod] = useState('chapa');
-  const [step, setStep] = useState('select'); // select | details | otp | confirm | done
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
-  const slideY = useRef(new Animated.Value(600)).current;
 
-  useEffect(() => {
-    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
-    else { slideY.setValue(600); setTimeout(() => setStep('select'), 400); }
-  }, [visible]);
-
-  const methods = [
-    { id: 'chapa', label: 'Chapa', icon: 'credit-card', brandColor: '#8B5CF6' },
-  ];
-
-  if (!invoice) return null;
-  const selected = methods.find(m => m.id === method);
-
-  return (
-    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
-      <View style={st.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 0, maxHeight: '90%' }]}>
-          <View style={{ flex: 1, paddingBottom: 40 }}>
-            <View style={st.handle} />
-            {step === 'select' && (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-                {/* Checkout Summary Box */}
-                <View style={st.checkoutSummary}>
-                  <Text style={st.checkoutLabel}>Total Due</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginBottom: 16 }}>
-                    <Text style={st.checkoutAmount}>{invoice.amount}</Text>
-                    <Text style={{ fontSize: 20, color: colors.textMuted, fontWeight: Typography.bold }}>ETB</Text>
-                  </View>
-                  <View style={st.checkoutDivider} />
-                  <View style={st.checkoutRow}>
-                    <Text style={st.checkoutRowLabel}>Invoice Period</Text>
-                    <Text style={st.checkoutRowVal}>{invoice.month}</Text>
-                  </View>
-                </View>
-
-                <Text style={st.paySub}>Payment Method</Text>
-
-                <View style={{ gap: 12 }}>
-                  {methods.map(m => {
-                    const isActive = method === m.id;
-                    return (
-                      <Pressable key={m.id} style={[st.methodRowCard, isActive && st.methodRowCardActive]} onPress={() => setMethod(m.id)}>
-                        <View style={[st.methodIconWrap, { backgroundColor: m.brandColor + '15' }]}>
-                          <FontAwesome5 name={m.icon} size={18} color={m.brandColor} />
-                        </View>
-                        <Text style={st.methodRowLabel}>{m.label}</Text>
-                        <View style={[st.radioCircle, isActive && st.radioCircleActive]}>
-                          {isActive && <View style={st.radioDot} />}
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <HaiilButton title={`Continue with ${selected?.label}`} onPress={() => setStep('confirm')} style={{ marginTop: Spacing.xxl }} />
-              </ScrollView>
-            )}
-
-            {step === 'details' && (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-                <View style={{ alignItems: 'center', marginBottom: Spacing.xl, marginTop: Spacing.md }}>
-                  <Text style={{ fontSize: 48, marginBottom: Spacing.sm }}>{selected?.emoji}</Text>
-                  <Text style={{ fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.black }}>{selected?.label} Gateway</Text>
-                  <Text style={{ fontSize: Typography.sm, color: colors.textMuted }}>Amount: {invoice.amount} ETB</Text>
-                </View>
-                <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.textSecondary, marginBottom: Spacing.sm }}>Enter Phone Number / Account</Text>
-                <TextInput style={st.editInput} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+251 911 234 567" placeholderTextColor={colors.textMuted} />
-
-                <HaiilButton title="Send Verification Code" onPress={() => setStep('otp')} style={{ marginTop: Spacing.xl }} />
-                <HaiilButton title="Back" onPress={() => setStep('select')} variant="ghost" style={{ marginTop: Spacing.sm }} />
-              </ScrollView>
-            )}
-
-            {step === 'otp' && (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-                <View style={{ alignItems: 'center', marginBottom: Spacing.xl, marginTop: Spacing.md }}>
-                  <Text style={{ fontSize: Typography.xl, fontWeight: Typography.bold, color: colors.black }}>Verification</Text>
-                  <Text style={{ fontSize: Typography.sm, color: colors.textMuted }}>We've sent a 6-digit code to {phone || 'your phone'}</Text>
-                </View>
-                <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.textSecondary, marginBottom: Spacing.sm }}>Enter OTP Code</Text>
-                <TextInput style={[st.editInput, { textAlign: 'center', fontSize: Typography.xxl, letterSpacing: 10 }]} value={otp} onChangeText={setOtp} keyboardType="number-pad" placeholder="------" placeholderTextColor={colors.borderStrong} maxLength={6} />
-
-                <HaiilButton title="Verify & Continue ✓" onPress={() => setStep('confirm')} style={{ marginTop: Spacing.xl }} />
-                <HaiilButton title="Back" onPress={() => setStep('details')} variant="ghost" style={{ marginTop: Spacing.sm }} />
-              </ScrollView>
-            )}
-
-            {step === 'confirm' && (
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-                {[['Gym', invoice.gymName || user?.gym?.name], ['Period', invoice.month], ['Amount', `${invoice.amount} ETB`], ['Method', selected?.label]].map(([k, v]) => (
-                  <View key={k} style={st.confirmRow}>
-                    <Text style={st.confirmKey}>{k}</Text>
-                    <Text style={[st.confirmVal, k === 'Amount' && { fontWeight: Typography.bold, fontSize: Typography.md }]}>{v}</Text>
-                  </View>
-                ))}
-                <HaiilButton title="Confirm Payment ✓" onPress={() => {
-                  if (onConfirm) onConfirm(method);
-                  if (method !== 'chapa') {
-                    setStep('done');
-                    showNotification('Payment Successful', 'Your gym membership is active.', 'success');
-                  }
-                }} style={{ marginTop: Spacing.xl }} />
-                <HaiilButton title="Back" onPress={() => setStep('select')} variant="ghost" style={{ marginTop: Spacing.sm }} />
-              </ScrollView>
-            )}
-
-            {step === 'done' && (
-              <View style={st.doneWrap}>
-                <Text style={{ fontSize: 72, marginBottom: Spacing.md }}>✅</Text>
-                <Text style={st.sheetTitle}>Payment Complete</Text>
-                <Text style={st.doneSub}>Payment of {invoice.amount} ETB processed successfully.</Text>
-                <Text style={st.doneEmail}>Receipt sent to {user?.email}</Text>
-                <HaiilButton title="Close" onPress={onClose} style={{ marginTop: Spacing.xl }} />
-              </View>
-            )}
-          </View>
-        </Animated.View>
-      </View>
-    </Modal>
-  );
-};
 
 // ── Workout Plan Modal ─────────────────────────────────────────────────────
 const WorkoutPlanModal = ({ visible, plan, onClose, onSave }) => {
@@ -742,41 +614,7 @@ export const ProfileScreen = ({ onLogout }) => {
     isReal: true
   }));
 
-  const handlePaymentConfirm = async (invoice, method) => {
-    if (invoice.isReal) {
-      if (method === 'chapa') {
-        try {
-          const returnUrl = Platform.OS === 'web' ? window.location.href : 'haiiluserapp://';
-          const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/bills/${invoice.id}/pay-chapa`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ returnUrl })
-          });
-          if (res.ok) {
-            const data = await res.json();
-            if (Platform.OS === 'web') {
-              window.open(data.checkout_url, '_blank');
-            } else {
-              import('react-native').then(({ Linking }) => Linking.openURL(data.checkout_url));
-            }
-          }
-        } catch (err) {
-          console.error('Chapa init error', err);
-        }
-      } else {
-        try {
-          await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/bills/${invoice.id}/pay`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ appUserId: user.id })
-          });
-          fetchBills(); // Refresh after payment
-        } catch (err) {
-          console.error('Payment error', err);
-        }
-      }
-    }
-  };
+
 
   const bioRotation = useRef(new Animated.Value(0)).current;
   const scheduleRotation = useRef(new Animated.Value(0)).current;
@@ -803,11 +641,22 @@ export const ProfileScreen = ({ onLogout }) => {
 
   return (
     <>
-      <PaymentModal 
-        visible={payVisible} 
-        invoice={payInvoice} 
-        onClose={() => setPayVisible(false)} 
-        onConfirm={(method) => handlePaymentConfirm(payInvoice, method)}
+      <ChapaPaymentSheet
+        visible={payVisible}
+        amount={payInvoice?.amount}
+        description={`Gym Membership - ${payInvoice?.month}`}
+        details={[
+          { label: 'Gym', value: payInvoice?.gymName || user?.gym?.name },
+          { label: 'Period', value: payInvoice?.month }
+        ]}
+        type="bill"
+        onInitialize={() => chapaService.initBillPayment(payInvoice.id, user.id)}
+        onVerified={() => {
+          setPayVisible(false);
+          showNotification('Payment Successful', 'Your gym membership is active.', 'success');
+          fetchBills();
+        }}
+        onClose={() => setPayVisible(false)}
       />
       <WorkoutPlanModal 
         visible={planVisible} 

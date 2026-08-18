@@ -44,6 +44,7 @@ const Sidebar = ({ theme, setTheme, onLogout }) => {
     { name: 'Orders',       path: '/orders',         icon: <Package size={20} />,      badge: pendingOrdersCount > 0 ? pendingOrdersCount.toString() : null },
     { name: 'Affiliates',   path: '/affiliates',     icon: <Users size={20} /> },
     { name: 'Food Hub',     path: '/food-hub',       icon: <Utensils size={20} /> },
+    { name: 'Nutrition Orders', path: '/nutrition-orders', icon: <Package size={20} /> },
     { name: 'Gamification', path: '/gamification',   icon: <Award size={20} /> },
     { name: 'Survey Results', path: '/survey-results', icon: <FileText size={20} /> },
     { name: 'Content Hub',  path: '/content-hub',    icon: <Database size={20} /> },

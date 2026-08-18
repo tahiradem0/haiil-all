@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 import Body from 'react-native-body-highlighter';
 
 const MUSCLE_DICTIONARY = {
@@ -30,13 +30,15 @@ export const MuscleMap = ({ size = 160, muscles = [], side = 'front' }) => {
     });
   });
 
+  const scale = Platform.OS === 'web' ? size / 100 : size / 230;
+
   return (
     <View style={[styles.container, { width: size, height: size * 1.4 }]}>
       <Body
         data={data}
         gender="male"
         side={side}
-        scale={size / 100}
+        scale={scale}
         colors={['#ff4b4b']}
         border="#e0e0e0"
         defaultFill="#f0f0f0"

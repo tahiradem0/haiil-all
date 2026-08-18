@@ -9,9 +9,10 @@ import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
 import { HaiilButton, HaiilCard, SectionHeader, Tag, Divider } from '../components/UIComponents';
 import { FontAwesome5, Feather, Ionicons } from '@expo/vector-icons';
-import { MOCK_MEALS, MOCK_MARKETPLACE_ITEMS } from '../data/mockData';
 import { useNotification } from '../components/NotificationProvider';
 import { useDelivery } from '../components/DeliveryProvider';
+import { ChapaPaymentSheet } from '../components/ChapaPaymentSheet';
+import { chapaService } from '../services/chapaService';
 import { useTranslation } from 'react-i18next';
 
 // ── Daily Modal ────────────────────────────────────────────────────────────
@@ -561,17 +562,13 @@ const RecoveryWidget = () => {
 };
 
 // ── Delivery Modal ─────────────────────────────────────────────────────────
-const DeliveryModal = ({ visible, items, periodName, onClose }) => {
+const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, onChapaCheckout }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
-  const { showNotification } = useNotification();
-  const { startDelivery } = useDelivery();
-  const [step, setStep] = useState('cart'); // cart | location | payment | pay_details | pay_otp
+  const [step, setStep] = useState('cart'); // cart | location | payment
   const [locType, setLocType] = useState('gym'); // gym | custom
   const [address, setAddress] = useState('');
-  const [method, setMethod] = useState('telebirr');
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
+  const [method, setMethod] = useState('chapa');
   const slideY = useRef(new Animated.Value(700)).current;
 
   useEffect(() => {
@@ -584,11 +581,11 @@ const DeliveryModal = ({ visible, items, periodName, onClose }) => {
   }, [visible]);
 
   const confirmOrder = () => {
-    onClose();
-    setTimeout(() => {
-      startDelivery({ items, periodName });
-      showNotification('Order Confirmed', 'Your delivery is being tracked globally!', 'success');
-    }, 300);
+    if (method === 'cash') {
+      onCashCheckout(total, address, locType);
+    } else if (method === 'chapa') {
+      onChapaCheckout(total, address, locType);
+    }
   };
 
   if (!items || items.length === 0) return null;
@@ -598,8 +595,6 @@ const DeliveryModal = ({ visible, items, periodName, onClose }) => {
   const total = subtotal + deliveryFee;
 
   const paymentMethods = [
-    { id: 'telebirr', label: 'Telebirr', emoji: '📱' },
-    { id: 'cbe',      label: 'CBE Birr', emoji: '🏦' },
     { id: 'chapa',    label: 'Chapa',    emoji: '💳' },
     { id: 'cash',     label: 'Cash',     emoji: '💵' },
   ];
@@ -689,39 +684,9 @@ const DeliveryModal = ({ visible, items, periodName, onClose }) => {
                 </View>
                 <HaiilButton 
                   title={`Continue with ${paymentMethods.find(m => m.id === method)?.label} →`} 
-                  onPress={() => {
-                    if (method === 'cash') confirmOrder();
-                    else setStep('pay_details');
-                  }} 
+                  onPress={confirmOrder} 
                   style={{ marginTop: Spacing.xl, marginBottom: 40 }} 
                 />
-              </ScrollView>
-            )}
-
-            {step === 'pay_details' && (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <View style={st.gatewayHeader}>
-                  <Text style={{ fontSize: 48, marginBottom: Spacing.sm }}>{paymentMethods.find(m => m.id === method)?.emoji}</Text>
-                  <Text style={st.gatewayTitle}>{paymentMethods.find(m => m.id === method)?.label} Gateway</Text>
-                  <Text style={st.gatewaySub}>Amount to pay: {total} ETB</Text>
-                </View>
-                <Text style={st.inputLabel}>Enter Phone Number / Account</Text>
-                <TextInput style={st.payInput} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+251 911 234 567" placeholderTextColor={colors.textMuted} />
-                
-                <HaiilButton title="Send Verification Code" onPress={() => setStep('pay_otp')} style={{ marginTop: Spacing.xl, marginBottom: 40 }} />
-              </ScrollView>
-            )}
-
-            {step === 'pay_otp' && (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <View style={st.gatewayHeader}>
-                  <Text style={st.gatewayTitle}>Verification</Text>
-                  <Text style={st.gatewaySub}>We've sent a 6-digit code to {phone || 'your phone'}</Text>
-                </View>
-                <Text style={st.inputLabel}>Enter OTP Code</Text>
-                <TextInput style={[st.payInput, { textAlign: 'center', fontSize: Typography.xxl, letterSpacing: 10 }]} value={otp} onChangeText={setOtp} keyboardType="number-pad" placeholder="------" placeholderTextColor={colors.borderStrong} maxLength={6} />
-                
-                <HaiilButton title="Verify & Pay ✓" onPress={confirmOrder} style={{ marginTop: Spacing.xl, marginBottom: 40 }} />
               </ScrollView>
             )}
 
@@ -752,8 +717,13 @@ export const NutritionScreen = ({ navigation }) => {
   const [deliveryPeriod, setDeliveryPeriod] = useState('');
   const [deliveryVisible, setDeliveryVisible] = useState(false);
 
+  const [chapaVisible, setChapaVisible] = useState(false);
+  const [pendingOrderData, setPendingOrderData] = useState(null);
+
   const [dailyVisible, setDailyVisible] = useState(false);
   const [weeklyVisible, setWeeklyVisible] = useState(false);
+  
+  const { startDelivery } = useDelivery();
 
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -828,13 +798,10 @@ export const NutritionScreen = ({ navigation }) => {
            if (transformedMeals.length > 0) {
              setActivePeriod(transformedMeals[0].period);
            }
-        } else {
-           setMeals(MOCK_MEALS);
         }
       })
       .catch(err => {
         console.error('Failed to load AI meal plan', err);
-        setMeals(MOCK_MEALS);
       })
       .finally(() => setLoadingMeals(false));
     });
@@ -928,8 +895,41 @@ export const NutritionScreen = ({ navigation }) => {
   const activeMeal = meals.find(m => m.period === activePeriod);
 
 
+  const handleCashCheckout = async (total, address, locType) => {
+    try {
+      const contact = await AsyncStorage.getItem('@haiil_user_contact') || 'unknown';
+      const payload = {
+        contact,
+        items: deliveryItems,
+        totalAmount: total - (locType === 'gym' ? 0 : 50),
+        deliveryType: locType,
+        deliveryAddress: address,
+        gymName: 'Iron Wolf Fitness',
+        paymentMethod: 'cash'
+      };
+      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        setDeliveryVisible(false);
+        startDelivery({ items: deliveryItems, periodName: deliveryPeriod });
+        showNotification('Order Confirmed', 'Pay with cash upon delivery.', 'success');
+      }
+    } catch (err) {
+      console.error('Cash checkout error', err);
+    }
+  };
+
+  const handleChapaCheckout = (total, address, locType) => {
+    setPendingOrderData({ items: deliveryItems, periodName: deliveryPeriod, total, deliveryFee: locType === 'gym' ? 0 : 50, address, locType });
+    setDeliveryVisible(false);
+    setChapaVisible(true);
+  };
+
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8F8FA' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
       <FoodModal 
           food={selectedFood} 
           detailedFood={detailedFood}
@@ -941,7 +941,50 @@ export const NutritionScreen = ({ navigation }) => {
           onDislike={handleDislike}
           onOrder={handleOrderSingle}
         />
-        <DeliveryModal visible={deliveryVisible} items={deliveryItems} periodName={deliveryPeriod} onClose={() => setDeliveryVisible(false)} />
+        <DeliveryModal 
+          visible={deliveryVisible} 
+          items={deliveryItems} 
+          periodName={deliveryPeriod} 
+          onClose={() => setDeliveryVisible(false)} 
+          onCashCheckout={handleCashCheckout}
+          onChapaCheckout={handleChapaCheckout}
+        />
+        <ChapaPaymentSheet
+          visible={chapaVisible}
+          amount={pendingOrderData?.total}
+          description={`${pendingOrderData?.periodName} Order`}
+          details={[
+            { label: 'Items', value: pendingOrderData?.items?.length + ' items' },
+            { label: 'Delivery', value: pendingOrderData?.locType === 'gym' ? 'Gym Pickup' : 'Custom Address' }
+          ]}
+          type="nutrition"
+          onInitialize={async () => {
+            const contact = await AsyncStorage.getItem('@haiil_user_contact') || 'unknown';
+            const payload = {
+              contact,
+              items: pendingOrderData.items,
+              totalAmount: pendingOrderData.total - pendingOrderData.deliveryFee,
+              deliveryType: pendingOrderData.locType,
+              deliveryAddress: pendingOrderData.address,
+              gymName: 'Iron Wolf Fitness',
+              paymentMethod: 'chapa',
+            };
+            const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/orders`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error('Failed to create order');
+            const data = await res.json();
+            return { checkout_url: data.checkout_url, tx_ref: data.tx_ref };
+          }}
+          onVerified={() => {
+            setChapaVisible(false);
+            showNotification('Payment Successful', 'Your food is being prepared!', 'success');
+            startDelivery({ items: pendingOrderData.items, periodName: pendingOrderData.periodName });
+          }}
+          onClose={() => setChapaVisible(false)}
+        />
       <DailyModal visible={dailyVisible} onClose={() => setDailyVisible(false)} />
       <WeeklyModal visible={weeklyVisible} onClose={() => setWeeklyVisible(false)} />
 
@@ -1080,7 +1123,7 @@ export const NutritionScreen = ({ navigation }) => {
                 {/* Top Image Section */}
                 <View style={{ width: '100%', height: 160, backgroundColor: '#F8F9FA', alignItems: 'center', justifyContent: 'center' }}>
                   {imgUrl ? (
-                    <Image source={{ uri: imgUrl }} style={{ width: '85%', height: '85%', resizeMode: 'contain' }} />
+                    <Image source={{ uri: imgUrl }} resizeMode="contain" style={{ width: '85%', height: '85%' }} />
                   ) : (
                     <Text style={{ fontSize: 40 }}>{item.emoji || '💊'}</Text>
                   )}
