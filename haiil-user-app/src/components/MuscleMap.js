@@ -30,8 +30,8 @@ export const MuscleMap = ({ size = 160, muscles = [], side = 'front' }) => {
     });
   });
 
-  const scale = Platform.OS === 'web' ? size / 100 : size / 230;
-
+  // Adjust scale factor based on visual feedback. The react-native-body-highlighter handles scale differently on web.
+  const scale = Platform.OS === 'web' ? size / 230 : size / 230;
   return (
     <View style={[styles.container, { width: size, height: size * 1.4 }]}>
       <Body

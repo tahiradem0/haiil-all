@@ -1,9 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Animated,
-  Platform, useWindowDimensions
+  Platform, useWindowDimensions, LogBox
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+
+LogBox.ignoreLogs([
+  'Received `true` for a non-boolean attribute `accessible`',
+  'Unknown event handler property',
+]);
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
