@@ -466,7 +466,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
       const resUser = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
       if (resUser.ok) setUser(await resUser.json());
 
-      const resMeal = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan/${encodeURIComponent(currentContact)}`);
+      const resMeal = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(currentContact)}`);
       if (resMeal.ok) {
         const mealData = await resMeal.json();
         if (mealData && mealData.length > 0) setNextMeal(mealData[0]);
