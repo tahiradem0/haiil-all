@@ -78,7 +78,7 @@ let NutritionOrdersService = class NutritionOrdersService {
             return_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/nutrition/orders/chapa-return?tx_ref=${txRef}&order_id=${order.id}&app_return_url=${encodeURIComponent(appReturnUrl)}`,
             customization: {
                 title: "Haiil Nutrition",
-                description: `Order #${order.id.slice(0, 8).toUpperCase()}`
+                description: `Order ${order.id.slice(0, 8).toUpperCase()}`
             }
         };
         const response = await fetch(CHAPA_URL, {
