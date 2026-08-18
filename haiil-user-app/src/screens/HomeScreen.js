@@ -262,27 +262,52 @@ const StreakCard = ({ user }) => {
 };
 
 // ── Activity Stats ───────────────────────────────────────────────────────
-const ActivityRings = () => {
+const ActivityRings = ({ user }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
+
+  // Extract stats from user or fallback to defaults
+  const caloriesBurned = 0; // Backend not tracking daily burn yet
+  const caloriesMax = 2500;
+  
+  const workoutDone = user?.stats?.attendance > 0 ? 1 : 0;
+  const workoutMax = 1;
+  
+  const waterMl = user?.stats?.todayHydrationMl || 0;
+  const waterCups = Math.floor(waterMl / 250);
+  const waterMax = 8; // 8 cups = 2000ml
+
   const stats = [
-    { label: t('home.calories'), val: 420, max: 600, color: '#FF5E5E', icon: 'flame' },
-    { label: t('home.workout'), val: 1, max: 1, color: '#10B981', icon: 'checkmark-circle' },
-    { label: t('home.water'), val: 5, max: 8, color: '#3B82F6', icon: 'water' },
+    { label: t('home.calories') || 'CALORIES', val: caloriesBurned, max: caloriesMax, color: '#FF5E5E', icon: 'flame' },
+    { label: t('home.workout') || 'WORKOUT', val: workoutDone, max: workoutMax, color: '#10B981', icon: 'checkmark-circle' },
+    { label: t('home.water') || 'WATER', val: waterCups, max: waterMax, color: '#3B82F6', icon: 'water' },
   ];
+
   return (
     <View style={st.activityRow}>
-      {stats.map(s => {
+      {stats.map((s, idx) => {
         const pct = Math.min(s.val / s.max, 1) * 100;
+        
+        // Animated value for progress bar
+        const animWidth = useRef(new Animated.Value(0)).current;
+        useEffect(() => {
+          Animated.timing(animWidth, {
+            toValue: pct,
+            duration: 1000,
+            delay: idx * 150,
+            useNativeDriver: false // width cannot use native driver
+          }).start();
+        }, [pct]);
+
         return (
-          <View key={s.label} style={[st.activityTile, { backgroundColor: s.color + '08' }]}>
+          <View key={s.label} style={[st.activityTile, { backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.border, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } }]}>
             <View style={[st.activityIconCircle, { backgroundColor: s.color + '18' }]}>
               <Ionicons name={s.icon} size={18} color={s.color} />
             </View>
             <Text style={[st.activityVal, { color: s.color }]}>{s.val}<Text style={st.activityMax}>/{s.max}</Text></Text>
             <View style={st.activityBarBg}>
-              <View style={[st.activityBarFill, { width: `${pct}%`, backgroundColor: s.color }]} />
+              <Animated.View style={[st.activityBarFill, { width: animWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }), backgroundColor: s.color }]} />
             </View>
             <Text style={st.activityLabel}>{s.label}</Text>
           </View>
@@ -469,8 +494,14 @@ export const HomeScreen = ({ navigation, onLogout }) => {
       const resMeal = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(currentContact)}`);
       if (resMeal.ok) {
         const mealData = await resMeal.json();
-        if (mealData && mealData.length > 0) setNextMeal(mealData[0]);
-        else setNextMeal(null);
+        if (mealData && mealData.success && mealData.plan && mealData.plan.items && mealData.plan.items.length > 0) {
+          const firstItem = mealData.plan.items[0];
+          setNextMeal({
+            name: firstItem.foodName,
+            calories: firstItem.calories,
+            image: firstItem.imageUrl
+          });
+        } else setNextMeal(null);
       }
     } catch (err) {
       console.log('Failed to fetch data on home', err);
@@ -521,7 +552,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         <SectionHeader title={t('home.todaysPlan')} action={t('common.seeAll')} onAction={onStartWorkout} />
         <TodayWorkout onStart={onStartWorkout} user={user} />
         <SectionHeader title={t('home.activity')} subtitle={t('home.today')} />
-        <ActivityRings />
+        <ActivityRings user={user} />
         <SectionHeader title={t('home.gymRadar')} subtitle={t('home.live')} />
         <GymRadar user={user} />
         <SectionHeader title={t('home.nextMeal')} action={t('home.allMeals')} onAction={onViewNutrition} />
