@@ -743,15 +743,34 @@ export const NutritionScreen = ({ navigation }) => {
       .catch(err => console.log('Marketplace error in Nutrition:', err));
 
     // Fetch AI Meal Plan from Backend using the logged-in user
-    AsyncStorage.getItem('@haiil_user_contact').then(contact => {
+    AsyncStorage.getItem('@haiil_user_contact').then(async (contact) => {
       const url = contact 
         ? `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(contact)}`
         : `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`;
         
-      fetch(url)
-        .then(res => res.json())
-        .then(data => {
-        if (data.success && data.plan) {
+      try {
+        let res = await fetch(url);
+        let data = await res.json();
+
+        // If no plan exists for today, auto-generate one
+        if (data.success && !data.plan) {
+          console.log('[Nutrition] No plan found, triggering generation...');
+          try {
+            const genBody = contact ? { phone: contact } : {};
+            await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/generate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(genBody)
+            });
+            // Re-fetch the plan after generation
+            res = await fetch(url);
+            data = await res.json();
+          } catch (genErr) {
+            console.warn('[Nutrition] Auto-generation failed:', genErr);
+          }
+        }
+
+        if (data.success && data.plan && data.plan.items) {
            const rawItems = data.plan.items;
            
            const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
@@ -798,12 +817,14 @@ export const NutritionScreen = ({ navigation }) => {
            if (transformedMeals.length > 0) {
              setActivePeriod(transformedMeals[0].period);
            }
+        } else {
+          console.log('[Nutrition] No meal plan available:', data.message || 'Unknown reason');
         }
-      })
-      .catch(err => {
+      } catch (err) {
         console.error('Failed to load AI meal plan', err);
-      })
-      .finally(() => setLoadingMeals(false));
+      } finally {
+        setLoadingMeals(false);
+      }
     });
   }, []);
 

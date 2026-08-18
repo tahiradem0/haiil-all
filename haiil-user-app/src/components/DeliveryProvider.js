@@ -33,24 +33,26 @@ export const DeliveryProvider = ({ children }) => {
       if (!contact) return;
 
       const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/orders/active/${encodeURIComponent(contact)}`);
-      if (res.ok) {
-        const order = await res.json();
-        if (order) {
-          setActiveDelivery(order);
-          // Map status to progress
-          if (order.status === 'pending') setProgress(10);
-          else if (order.status === 'preparing') setProgress(40);
-          else if (order.status === 'delivering') setProgress(80);
-          else if (order.status === 'delivered') {
-            setProgress(100);
-            setTimeout(() => {
-              setActiveDelivery(null);
-              setModalVisible(false);
-            }, 4000);
-          }
-        } else {
-          setActiveDelivery(null);
+      if (!res.ok) {
+        // Endpoint might not exist yet or no orders — silently ignore
+        return;
+      }
+      const order = await res.json();
+      if (order) {
+        setActiveDelivery(order);
+        // Map status to progress
+        if (order.status === 'pending') setProgress(10);
+        else if (order.status === 'preparing') setProgress(40);
+        else if (order.status === 'delivering') setProgress(80);
+        else if (order.status === 'delivered') {
+          setProgress(100);
+          setTimeout(() => {
+            setActiveDelivery(null);
+            setModalVisible(false);
+          }, 4000);
         }
+      } else {
+        setActiveDelivery(null);
       }
     } catch (err) {
       // suppress polling errors
@@ -58,9 +60,9 @@ export const DeliveryProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    // Initial fetch and then poll every 5 seconds
+    // Initial fetch and then poll every 30 seconds
     fetchActiveDelivery();
-    const interval = setInterval(fetchActiveDelivery, 5000);
+    const interval = setInterval(fetchActiveDelivery, 30000);
     return () => clearInterval(interval);
   }, []);
 
