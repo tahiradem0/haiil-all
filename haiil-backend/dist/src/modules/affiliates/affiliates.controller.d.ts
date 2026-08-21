@@ -61,8 +61,8 @@ export declare class AffiliatesController {
             createdAt: Date;
             updatedAt: Date;
             affiliateId: string;
-            ruleApplied: string | null;
             conversionId: string;
+            ruleApplied: string | null;
         }[];
         withdrawals: {
             id: string;

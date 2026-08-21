@@ -19,6 +19,7 @@ import { WorkoutAiModule } from './modules/workout-ai/workout-ai.module';
 import { AffiliatesModule } from './modules/affiliates/affiliates.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { SurveyModule } from './modules/survey/survey.module';
+import { SeoModule } from './modules/seo/seo.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 
@@ -39,7 +40,7 @@ import { join } from 'path';
       }
     ),
     EventEmitterModule.forRoot(),
-    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule
+    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule, SeoModule
   ],
   controllers: [AppController],
   providers: [

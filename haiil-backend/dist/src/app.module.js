@@ -28,6 +28,7 @@ const workout_ai_module_1 = require("./modules/workout-ai/workout-ai.module");
 const affiliates_module_1 = require("./modules/affiliates/affiliates.module");
 const event_emitter_1 = require("@nestjs/event-emitter");
 const survey_module_1 = require("./modules/survey/survey.module");
+const seo_module_1 = require("./modules/seo/seo.module");
 const serve_static_1 = require("@nestjs/serve-static");
 const path_1 = require("path");
 let AppModule = class AppModule {
@@ -48,7 +49,7 @@ exports.AppModule = AppModule = __decorate([
                 serveRoot: '/pitch',
             }),
             event_emitter_1.EventEmitterModule.forRoot(),
-            users_module_1.UsersModule, gyms_module_1.GymsModule, workouts_module_1.WorkoutsModule, nutrition_module_1.NutritionModule, auth_module_1.AuthModule, admin_module_1.AdminModule, members_module_1.MembersModule, schedule_1.ScheduleModule.forRoot(), marketplace_module_1.MarketplaceModule, ai_core_module_1.AiCoreModule, nutrition_ai_module_1.NutritionAIModule, workout_ai_module_1.WorkoutAiModule, affiliates_module_1.AffiliatesModule, survey_module_1.SurveyModule
+            users_module_1.UsersModule, gyms_module_1.GymsModule, workouts_module_1.WorkoutsModule, nutrition_module_1.NutritionModule, auth_module_1.AuthModule, admin_module_1.AdminModule, members_module_1.MembersModule, schedule_1.ScheduleModule.forRoot(), marketplace_module_1.MarketplaceModule, ai_core_module_1.AiCoreModule, nutrition_ai_module_1.NutritionAIModule, workout_ai_module_1.WorkoutAiModule, affiliates_module_1.AffiliatesModule, survey_module_1.SurveyModule, seo_module_1.SeoModule
         ],
         controllers: [app_controller_1.AppController],
         providers: [

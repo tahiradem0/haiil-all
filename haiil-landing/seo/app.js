@@ -1055,7 +1055,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.lucide) lucide.createIcons();
         
         try {
-          const res = await fetch('http://localhost:4001/api/schedule-social', {
+          const res = await fetch('https://haiil-backend.onrender.com/api/schedule-social', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ topic, platform, postDate, phone })
@@ -1084,7 +1084,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
       
       try {
-        const response = await fetch('http://localhost:4001/api/generate-social', {
+        const response = await fetch('https://haiil-backend.onrender.com/api/generate-social', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ topic, platform })
@@ -1289,7 +1289,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadScheduledPosts() {
     try {
-      const res = await fetch('http://localhost:4001/api/schedule-social');
+      const res = await fetch('https://haiil-backend.onrender.com/api/schedule-social');
       const data = await res.json();
       
       if (data.success) {
@@ -1311,7 +1311,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.deleteScheduledPost = async function(id) {
     if(!confirm('Are you sure you want to delete this post?')) return;
     try {
-      await fetch('http://localhost:4001/api/schedule-social/' + id, { method: 'DELETE' });
+      await fetch('https://haiil-backend.onrender.com/api/schedule-social/' + id, { method: 'DELETE' });
       loadScheduledPosts();
     } catch (err) {
       console.error(err);
@@ -1374,7 +1374,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.lucide) window.lucide.createIcons();
         
         try {
-          const url = editingPostId ? `http://localhost:4001/api/schedule-social/${editingPostId}` : 'http://localhost:4001/api/schedule-social';
+          const url = editingPostId ? `https://haiil-backend.onrender.com/api/schedule-social/${editingPostId}` : 'https://haiil-backend.onrender.com/api/schedule-social';
           const method = editingPostId ? 'PUT' : 'POST';
           
           const res = await fetch(url, {
