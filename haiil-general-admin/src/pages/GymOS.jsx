@@ -161,9 +161,24 @@ const TenantsTab = ({ gymTenants, refreshStats }) => {
     const g = gymTenants.find(x => x.id === viewGym);
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button onClick={() => setViewGym(null)} className="btn-secondary" style={{ fontSize: 11, padding: '6px 14px' }}>← Back to Tenants</button>
-          <h4 style={{ fontSize: 14, fontWeight: 700 }}>{g?.name} — Admin Dashboard</h4>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button onClick={() => setViewGym(null)} className="btn-secondary" style={{ fontSize: 11, padding: '6px 14px' }}>← Back to Tenants</button>
+            <h4 style={{ fontSize: 14, fontWeight: 700 }}>{g?.name} — Admin Dashboard</h4>
+          </div>
+          <button 
+            className="btn-primary" 
+            style={{ fontSize: 12, padding: '8px 16px', background: '#10B981', display: 'flex', alignItems: 'center', gap: 6 }}
+            onClick={() => {
+              fetch(`${import.meta.env.VITE_API_URL}/hardware/trigger-unlock`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ gymId: g.id })
+              }).then(() => alert('Unlock signal sent to smart door!'));
+            }}
+          >
+            <Unlock size={14} /> Unlock Smart Door
+          </button>
         </div>
         <div style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid var(--border-color)', height: 600, background: 'var(--bg-card)' }}>
           <div style={{ padding: '14px 20px', background: 'var(--bg-hover)', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

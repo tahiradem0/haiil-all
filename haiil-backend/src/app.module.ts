@@ -23,6 +23,8 @@ import { SeoModule } from './modules/seo/seo.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 
+import { HardwareModule } from './modules/hardware/hardware.module';
+
 @Module({
   imports: [
     ThrottlerModule.forRoot([{
@@ -40,7 +42,7 @@ import { join } from 'path';
       }
     ),
     EventEmitterModule.forRoot(),
-    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule, SeoModule
+    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule, SeoModule, HardwareModule
   ],
   controllers: [AppController],
   providers: [
