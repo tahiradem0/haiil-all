@@ -2,28 +2,22 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://haiil.pro.et/</loc>
-    <lastmod>2026-07-19</lastmod>
-    <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://haiil.pro.et/blog/nutrition.html</loc>
-    <lastmod>2026-07-20</lastmod>
+    <loc>https://haiil.pro.et/gym-os/</loc>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://haiil.pro.et/blog/shiro-food</loc>
-    <lastmod>2026-07-20</lastmod>
+    <loc>https://haiil.pro.et/marketplace/</loc>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://haiil.pro.et/blog/how-to-build-muscle-at-home</loc>
-    <lastmod>2026-07-21</lastmod>
+    <loc>https://haiil.pro.et/affiliate/</loc>
+    <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://haiil.pro.et/blog/modern-gym-managment-softwares-and-their-uses</loc>
-    <lastmod>2026-08-02</lastmod>
-  </url>
-  <url>
-    <loc>https://haiil.pro.et/blog/how-nutriation-affect-our-workout</loc>
-    <lastmod>2026-08-04</lastmod>
+    <loc>https://haiil.pro.et/survey/</loc>
+    <priority>0.5</priority>
   </url>
 </urlset>
