@@ -218,7 +218,7 @@ function MainContent() {
   const navItems = [
     { id: '/', label: 'Home Page' },
     { id: '/gyms', label: 'Market Place' },
-    { id: 'haiil', label: 'Haiil', isExternal: true, url: 'https://haiil.vercel.app/' },
+    { id: 'haiil', label: 'Haiil', isExternal: true, url: 'https://haiil.pro.et/' },
     { id: '/contact', label: 'Contact Us' },
     { id: '/pricing', label: 'Price Plans' },
   ];
@@ -272,7 +272,7 @@ function MainContent() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <a href="https://haiil.pro.et/gym-os/" style={{ textDecoration: 'none', color: 'var(--purple)', fontWeight: 600, fontSize: 14, display: 'none', '@media(minWidth: 768px)': { display: 'block' } }} className="desktop-only-link">Gym OS</a>
-          <a href="https://haiil.vercel.app/" style={{ textDecoration: 'none', color: 'var(--gray-500)', fontWeight: 600, fontSize: 14, display: 'none', '@media(minWidth: 768px)': { display: 'block' } }} className="desktop-only-link">Website</a>
+          <a href="https://haiil.pro.et/" style={{ textDecoration: 'none', color: 'var(--gray-500)', fontWeight: 600, fontSize: 14, display: 'none', '@media(minWidth: 768px)': { display: 'block' } }} className="desktop-only-link">Website</a>
           <div style={{ width: 1, height: 24, background: 'var(--gray-200)' }} className="desktop-only-link"></div>
           <button className="cart-badge" onClick={() => handleNavigate('cart')} style={{ background: 'none', border: 'none', padding: 8, cursor: 'pointer' }}>
             <Icons.ShoppingCart width={22} height={22} />
@@ -292,7 +292,11 @@ function MainContent() {
           <button className="mobile-close" onClick={() => setMenuOpen(false)}><Icons.X width={18} height={18} /></button>
         </div>
         {navItems.map(n => (
-          !n.isExternal && (
+          n.isExternal ? (
+            <a key={n.id} href={n.url} target="_blank" rel="noopener noreferrer" className="mobile-nav-link" style={{ textDecoration: 'none', display: 'block' }} onClick={() => setMenuOpen(false)}>
+              {n.label}
+            </a>
+          ) : (
             <button key={n.id} className={`mobile-nav-link ${currentPath === n.id ? 'active' : ''}`} onClick={() => navigate(n.id)}>
               {n.label}
             </button>
