@@ -33,7 +33,7 @@ const Marketplace = () => {
   const { executeAction } = useGlobalState();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [products, setProducts] = useState([]);
-  const [newProduct, setNewProduct] = useState({ name: '', price: '', stock: '', category: 'Supplements', isB2BOnly: false, description: '', vendor: '', sku: '' });
+  const [newProduct, setNewProduct] = useState({ name: '', price: '', stock: '', category: 'Supplements', isB2BOnly: false, description: '', vendor: '', sku: '', rating: 4.8, soldCount: 120 });
   const [imagePreview, setImagePreview] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [editingProductId, setEditingProductId] = useState(null);
@@ -128,9 +128,11 @@ const Marketplace = () => {
           title: newProduct.name,
           description: newProduct.description,
           price: parseFloat(newProduct.price),
-          stock: stockNum,
-          category: newProduct.category || 'General',
+          stock: parseInt(newProduct.stock),
+          category: newProduct.category,
           isB2BOnly: newProduct.isB2BOnly,
+          rating: parseFloat(newProduct.rating),
+          soldCount: parseInt(newProduct.soldCount),
           imageUrls: imagePreview ? [imagePreview] : []
         })
       });
@@ -154,7 +156,9 @@ const Marketplace = () => {
       isB2BOnly: !!p.isB2BOnly,
       description: p.description || '',
       vendor: p.vendor || '',
-      sku: p.sku || ''
+      sku: p.sku || '',
+      rating: p.rating || 4.8,
+      soldCount: p.soldCount || 120
     });
     setImagePreview(p.imageUrls && p.imageUrls.length > 0 ? p.imageUrls[0] : null);
     setImageFile(null);
@@ -164,7 +168,7 @@ const Marketplace = () => {
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingProductId(null);
-    setNewProduct({ name: '', price: '', stock: '', category: 'Supplements', isB2BOnly: false, description: '', vendor: '', sku: '' });
+    setNewProduct({ name: '', price: '', stock: '', category: 'Supplements', isB2BOnly: false, description: '', vendor: '', sku: '', rating: 4.8, soldCount: 120 });
     setImagePreview(null);
     setImageFile(null);
   };
@@ -432,6 +436,14 @@ const Marketplace = () => {
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>SKU / Barcode</label>
               <input className="input-field" placeholder="e.g. WP-2KG-001" value={newProduct.sku} onChange={e => setNewProduct({...newProduct, sku: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)', fontFamily: 'monospace' }} />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Rating</label>
+              <input type="number" step="0.1" className="input-field" placeholder="e.g. 4.8" value={newProduct.rating} onChange={e => setNewProduct({...newProduct, rating: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)' }} />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Sold Count</label>
+              <input type="number" className="input-field" placeholder="e.g. 120" value={newProduct.soldCount} onChange={e => setNewProduct({...newProduct, soldCount: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)' }} />
             </div>
           </div>
 
