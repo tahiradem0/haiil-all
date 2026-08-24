@@ -135,12 +135,23 @@ export class MarketplaceService {
     const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
     const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
 
+    let firstName = "Customer";
+    let lastName = "Haiil";
+    if (data.buyerId && data.buyerId.includes(" ")) {
+      const parts = data.buyerId.split(" ");
+      firstName = parts[0];
+      lastName = parts.slice(1).join(" ");
+    } else if (data.buyerId) {
+      firstName = data.buyerId;
+    }
+
     const payload = {
       amount: totalAmount.toString(),
       currency: "ETB",
       email: "buyer@haiil.com",
-      first_name: "Customer",
-      last_name: "Haiil",
+      first_name: firstName,
+      last_name: lastName,
+      phone_number: data.contactPhone,
       tx_ref: txRef,
       callback_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/market/checkout/chapa-webhook`,
       return_url: `${(process.env.FRONTEND_URL_MARKETPLACE || '').includes('vercel.app') ? 'https://haiil.pro.et' : (process.env.FRONTEND_URL_MARKETPLACE || 'http://localhost:3004')}/marketplace/verify?tx_ref=${txRef}`,
@@ -170,7 +181,23 @@ export class MarketplaceService {
       return { order, checkout_url: dataJson.data.checkout_url, tx_ref: txRef };
     } catch (error) {
       console.error('Failed to initialize Chapa for Marketplace:', error);
-      return { order, checkout_url: null, tx_ref: txRef, error: 'Payment gateway unavailable' };
+      
+      // ROLLBACK: Delete the pending order and restore stock since payment failed
+      if (order && order.id) {
+        try {
+          await this.prisma.marketOrder.delete({ where: { id: order.id } });
+          for (const item of data.items) {
+            await this.prisma.marketProduct.update({
+              where: { id: item.productId },
+              data: { stock: { increment: item.quantity } }
+            });
+          }
+        } catch (rollbackErr) {
+          console.error('Failed to rollback order and stock:', rollbackErr);
+        }
+      }
+      
+      return { order: null, checkout_url: null, tx_ref: null, error: 'Payment gateway unavailable. Please check API keys.' };
     }
   }
 
