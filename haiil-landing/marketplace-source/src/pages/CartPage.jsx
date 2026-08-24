@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAffiliateTracking } from '../hooks/useAffiliateTracking';
 
 export default function CartPage({ cart, setCart, navigate, Icons }) {
@@ -6,6 +6,18 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
   const [payStep, setPayStep] = useState('cart'); // cart | checkout | processing | success
   const [receiptData, setReceiptData] = useState(null);
   const [deliveryInfo, setDeliveryInfo] = useState({ name: '', phone: '', address: '' });
+  const [deliveryFeeRate, setDeliveryFeeRate] = useState(500);
+
+  useEffect(() => {
+    fetch('https://haiil-backend.onrender.com/admin/settings/MARKETPLACE_DELIVERY_FEE')
+      .then(res => res.text())
+      .then(text => {
+        if (text && !isNaN(Number(text))) {
+          setDeliveryFeeRate(Number(text));
+        }
+      })
+      .catch(err => console.error('Failed to fetch delivery fee:', err));
+  }, []);
 
   const updateQty = (id, delta) => {
     setCart(prev => prev.map(item => {
@@ -18,7 +30,7 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
   };
 
   const subtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-  const delivery = subtotal > 0 ? (subtotal > 50000 ? 0 : 500) : 0;
+  const delivery = subtotal > 0 ? (subtotal > 50000 ? 0 : deliveryFeeRate) : 0;
   const total = subtotal + delivery;
 
   const handleCheckout = () => {
