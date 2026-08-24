@@ -125,7 +125,8 @@ export class MarketplaceService {
     const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
     const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
     const isLive = modeSetting?.value === 'live';
-    const CHAPA_KEY = (isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+    const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+    const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
 
     const payload = {
       amount: totalAmount.toString(),
@@ -170,7 +171,8 @@ export class MarketplaceService {
     const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
     const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
     const isLive = modeSetting?.value === 'live';
-    const CHAPA_KEY = (isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+    const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+    const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
     
     const response = await fetch(CHAPA_URL, {
       method: "GET",
