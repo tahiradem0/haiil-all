@@ -96,6 +96,13 @@ export class MarketplaceService {
       });
     }
 
+    // Add delivery fee if applicable
+    const modeSettingDelivery = await this.prisma.systemSetting.findUnique({ where: { key: 'MARKETPLACE_DELIVERY_FEE' } });
+    const deliveryFee = modeSettingDelivery?.value ? Number(modeSettingDelivery.value) : 500;
+    if (totalAmount > 0 && totalAmount <= 50000) {
+      totalAmount += deliveryFee;
+    }
+
     // Create Order
     const order = await this.prisma.marketOrder.create({
       data: {
