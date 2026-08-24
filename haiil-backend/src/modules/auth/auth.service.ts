@@ -185,7 +185,9 @@ export class AuthService {
 
   async verifyPayment(adminId: string, txRef: string, tier?: string, price?: number) {
     const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
-    const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+    const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+    const isLive = modeSetting?.value === 'live';
+    const CHAPA_KEY = (isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
     
     try {
       const response = await fetch(CHAPA_URL, {

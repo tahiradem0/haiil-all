@@ -919,6 +919,21 @@ model AffiliateMarketingMaterial {
   createdAt   DateTime           @default(now()) @db.Timestamptz(6)
 }
 
+model AdminActionLog {
+  id        String   @id @default(uuid())
+  adminId   String
+  action    String
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
+
+model SystemSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+}
+
 model SurveyResponse {
   id        String   @id @default(uuid())
   name      String

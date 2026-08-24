@@ -1442,7 +1442,10 @@ export class MembersService {
 
     const txRef = `tx-${bill.id.split('-')[0]}-${Date.now()}`;
     const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
-    const CHAPA_KEY = process.env.CHAPA_SECRET_KEY;
+    
+    const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+    const isLive = modeSetting?.value === 'live';
+    const CHAPA_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
 
     if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
 
@@ -1482,7 +1485,10 @@ export class MembersService {
 
   async verifyChapaPayment(txRef: string, billId: string) {
     const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
-    const CHAPA_KEY = process.env.CHAPA_SECRET_KEY;
+    
+    const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+    const isLive = modeSetting?.value === 'live';
+    const CHAPA_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
     
     if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
 

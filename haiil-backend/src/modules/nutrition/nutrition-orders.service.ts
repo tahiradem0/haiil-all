@@ -59,7 +59,9 @@ export class NutritionOrdersService {
     // tx_ref limit is 50 chars in Chapa
     const txRef = `no-${order.id.split('-')[0]}-${Date.now()}`;
     const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
-    const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+    const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+    const isLive = modeSetting?.value === 'live';
+    const CHAPA_KEY = (isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
 
     if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
 
@@ -107,7 +109,9 @@ export class NutritionOrdersService {
 
   async verifyChapaPayment(txRef: string) {
     const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
-    const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+    const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+    const isLive = modeSetting?.value === 'live';
+    const CHAPA_KEY = (isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
     
     if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
 

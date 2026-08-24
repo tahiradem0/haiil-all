@@ -41,6 +41,22 @@ export class AdminService implements OnModuleInit {
       this.logger.error('Failed to seed SystemEquipment:', e);
     }
   }
+
+  async getSystemSetting(key: string) {
+    const setting = await this.prisma.systemSetting.findUnique({
+      where: { key }
+    });
+    return setting ? setting.value : null;
+  }
+
+  async updateSystemSetting(key: string, value: string) {
+    return this.prisma.systemSetting.upsert({
+      where: { key },
+      update: { value },
+      create: { key, value }
+    });
+  }
+
   async getAllGyms() {
     return this.prisma.gymAdmin.findMany({
       select: {

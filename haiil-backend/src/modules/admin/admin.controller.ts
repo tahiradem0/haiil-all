@@ -25,6 +25,16 @@ export class AdminController {
     return this.adminService.getGymOsStats();
   }
 
+  @Get('settings/:key')
+  getSystemSetting(@Param('key') key: string) {
+    return this.adminService.getSystemSetting(key);
+  }
+
+  @Put('settings/:key')
+  updateSystemSetting(@Param('key') key: string, @Body('value') value: string) {
+    return this.adminService.updateSystemSetting(key, value);
+  }
+
   @Get('gyms')
   getAllGyms() {
     return this.adminService.getAllGyms();
