@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Haiil Blog | Fitness & Technology Insights</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <link rel="stylesheet" href="../assets/css/style.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  
+  <style>
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .blog-header {
+      padding: 120px 20px 60px;
+      text-align: center;
+      background: radial-gradient(circle at top, rgba(109, 40, 217, 0.15) 0%, transparent 70%);
+    }
+    .blog-header h1 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 3rem;
+      font-weight: 800;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, #A78BFA 0%, #6D28D9 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .blog-header p {
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .blog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 30px;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    .blog-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      display: flex;
+      flex-direction: column;
+    }
+    .blog-card:hover {
+      transform: translateY(-5px);
+      border-color: rgba(167, 139, 250, 0.5);
+      box-shadow: 0 10px 30px rgba(109, 40, 217, 0.1);
+    }
+    .blog-img {
+      width: 100%;
+      height: 200px;
+      background: linear-gradient(45deg, #1f2937, #374151);
+      position: relative;
+    }
+    .blog-img::after {
+      content: 'H';
+      font-family: 'Outfit', sans-serif;
+      font-size: 4rem;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.1);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    .blog-content {
+      padding: 24px;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .blog-tag {
+      font-size: 0.8rem;
+      color: #A78BFA;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .blog-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 15px;
+      line-height: 1.4;
+      font-family: 'Outfit', sans-serif;
+    }
+    .blog-link {
+      margin-top: auto;
+      color: #A78BFA;
+      text-decoration: none;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: color 0.3s ease;
+    }
+    .blog-link:hover {
+      color: #C4B5FD;
+    }
+    .back-btn {
+      position: absolute;
+      top: 30px;
+      left: 40px;
+      color: #fff;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 10px 20px;
+      border-radius: 30px;
+      transition: background 0.3s ease;
+    }
+    .back-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body>
+  
+  <a href="/" class="back-btn">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    Back to Home
+  </a>
+
+  <header class="blog-header">
+    <h1>Haiil Insights</h1>
+    <p>Explore the latest trends in fitness technology, nutrition science, and the future of smart gyms in Africa.</p>
+  </header>
+
+  <main class="blog-grid">
+
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Affordable Gym Software for Ethiopian Fitness Centers</h2>
+        <a href="/blog/affordable-gym-software-for-ethiopian-fitness-centers" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">Ai Workout Plans for Beginners</h2>
+        <a href="/blog/ai-workout-plans-for-beginners" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Automated Billing for Gyms in Ethiopia</h2>
+        <a href="/blog/automated-billing-for-gyms-in-ethiopia" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Benefits of a 24 7 Smart Gym</h2>
+        <a href="/blog/benefits-of-a-24-7-smart-gym" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Benefits of a Smart Door Lock for Gyms</h2>
+        <a href="/blog/benefits-of-a-smart-door-lock-for-gyms" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">Best Fitness App in Addis Ababa</h2>
+        <a href="/blog/best-fitness-app-in-addis-ababa" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">Best Nutrition and Workout Tracker App</h2>
+        <a href="/blog/best-nutrition-and-workout-tracker-app" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Nutrition</span>
+        <h2 class="blog-title">Best Protein Sources in Ethiopian Cuisine</h2>
+        <a href="/blog/best-protein-sources-in-ethiopian-cuisine" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">Cardio Vs Weightlifting for Fat Loss</h2>
+        <a href="/blog/cardio-vs-weightlifting-for-fat-loss" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">Connecting Physical Gyms with Digital Apps</h2>
+        <a href="/blog/connecting-physical-gyms-with-digital-apps" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Cost of Opening a Gym in Addis Ababa</h2>
+        <a href="/blog/cost-of-opening-a-gym-in-addis-ababa" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">Creating a Digital Fitness Community</h2>
+        <a href="/blog/creating-a-digital-fitness-community" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">Digital Fitness Solutions for African Gyms</h2>
+        <a href="/blog/digital-fitness-solutions-for-african-gyms" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Nutrition</span>
+        <h2 class="blog-title">Ethiopian Diet Plan for Muscle Gain</h2>
+        <a href="/blog/ethiopian-diet-plan-for-muscle-gain" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">Ethiopian Runners Training Secrets</h2>
+        <a href="/blog/ethiopian-runners-training-secrets" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Nutrition</span>
+        <h2 class="blog-title">Ethiopian Traditional Food Calories and Macros</h2>
+        <a href="/blog/ethiopian-traditional-food-calories-and-macros" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Fitness Marketing Strategies for Ethiopian Gyms</h2>
+        <a href="/blog/fitness-marketing-strategies-for-ethiopian-gyms" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Gym Access Control Systems Explained</h2>
+        <a href="/blog/gym-access-control-systems-explained" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Gym Retention Strategies for Ethiopian Owners</h2>
+        <a href="/blog/gym-retention-strategies-for-ethiopian-owners" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">How Nutriation Affect Our Workout</h2>
+        <a href="/blog/how-nutriation-affect-our-workout" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">How to Build a Home Gym in Ethiopia</h2>
+        <a href="/blog/how-to-build-a-home-gym-in-ethiopia" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">How to Build Muscle at Home</h2>
+        <a href="/blog/how-to-build-muscle-at-home" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">How to Get Fit at Home Without Equipment</h2>
+        <a href="/blog/how-to-get-fit-at-home-without-equipment" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">How to Increase Gym Memberships in Addis Ababa</h2>
+        <a href="/blog/how-to-increase-gym-memberships-in-addis-ababa" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">How to Launch a Successful Gym in Africa</h2>
+        <a href="/blog/how-to-launch-a-successful-gym-in-africa" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">How to Manage a Gym in Ethiopia</h2>
+        <a href="/blog/how-to-manage-a-gym-in-ethiopia" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">How to Track Gym Attendance Automatically</h2>
+        <a href="/blog/how-to-track-gym-attendance-automatically" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">How to Use Qr Codes for Gym Access</h2>
+        <a href="/blog/how-to-use-qr-codes-for-gym-access" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Integrating Chapa Payments for Gym Memberships</h2>
+        <a href="/blog/integrating-chapa-payments-for-gym-memberships" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Modern Gym Managment Softwares and Their Uses</h2>
+        <a href="/blog/modern-gym-managment-softwares-and-their-uses" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Nutrition</span>
+        <h2 class="blog-title">Nutrition Coaching Software for Ethiopian Trainers</h2>
+        <a href="/blog/nutrition-coaching-software-for-ethiopian-trainers" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Qr Code Gym Check in Systems</h2>
+        <a href="/blog/qr-code-gym-check-in-systems" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Saas for Gym Owners in East Africa</h2>
+        <a href="/blog/saas-for-gym-owners-in-east-africa" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Nutrition</span>
+        <h2 class="blog-title">Shiro Food</h2>
+        <a href="/blog/shiro-food" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Business</span>
+        <h2 class="blog-title">Smart Gym Management Software Guide</h2>
+        <a href="/blog/smart-gym-management-software-guide" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">Smart Gym Technology in Ethiopia</h2>
+        <a href="/blog/smart-gym-technology-in-ethiopia" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">Smart Scale Integration for Fitness Apps</h2>
+        <a href="/blog/smart-scale-integration-for-fitness-apps" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">the Future of Fitness in Africa</h2>
+        <a href="/blog/the-future-of-fitness-in-africa" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Technology</span>
+        <h2 class="blog-title">the Impact of Technology on Fitness Motivation</h2>
+        <a href="/blog/the-impact-of-technology-on-fitness-motivation" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">the Importance of Hydration During Workouts</h2>
+        <a href="/blog/the-importance-of-hydration-during-workouts" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">Top 5 Workout Routines for Busy Professionals</h2>
+        <a href="/blog/top-5-workout-routines-for-busy-professionals" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+    <article class="blog-card">
+      <div class="blog-img"></div>
+      <div class="blog-content">
+        <span class="blog-tag">Fitness</span>
+        <h2 class="blog-title">Top Fitness Trends in Ethiopia 2026</h2>
+        <a href="/blog/top-fitness-trends-in-ethiopia-2026" class="blog-link">Read Article 
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+      </div>
+    </article>
+  
+  </main>
+</body>
+</html>
