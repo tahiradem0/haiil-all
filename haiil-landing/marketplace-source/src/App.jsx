@@ -112,8 +112,8 @@ function MainContent() {
           category: p.category,
           price: p.price,
           image: p.imageUrls && p.imageUrls.length > 0 ? p.imageUrls[0] : 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?w=800&q=80',
-          rating: 4.8,
-          sold: 120,
+          rating: p.rating ?? 4.8,
+          sold: p.soldCount ?? 120,
           description: p.description || 'Premium Haiil product.',
           isB2BOnly: p.isB2BOnly
         }));
