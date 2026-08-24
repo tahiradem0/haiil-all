@@ -33,6 +33,8 @@ export class MarketplaceService {
     category?: string;
     imageUrls?: string[];
     isB2BOnly?: boolean;
+    rating?: number;
+    soldCount?: number;
   }) {
     return this.prisma.marketProduct.create({
       data: {
@@ -43,6 +45,8 @@ export class MarketplaceService {
         category: data.category || 'General',
         imageUrls: data.imageUrls || [],
         isB2BOnly: data.isB2BOnly || false,
+        rating: data.rating || 4.8,
+        soldCount: data.soldCount || 120,
       }
     });
   }

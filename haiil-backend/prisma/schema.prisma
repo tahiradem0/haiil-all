@@ -645,6 +645,8 @@ model MarketProduct {
   description String?
   price       Float
   stock       Int      @default(0)
+  rating      Float    @default(4.8)
+  soldCount   Int      @default(120)
   category    String   @default("General")
   imageUrls   String[] @default([])
   isB2BOnly   Boolean  @default(false)
