@@ -45,11 +45,21 @@ const Marketplace = () => {
     categoryPie: [],
     kpis: { totalMonthlyGMV: 0, growth: 0, platformCommission: 0 }
   });
+  
+  const [deliveryFee, setDeliveryFee] = useState(500);
+  const [isUpdatingFee, setIsUpdatingFee] = useState(false);
 
   React.useEffect(() => {
     fetchProducts();
     fetchOrders();
     fetchAnalytics();
+    
+    fetch(`${import.meta.env.VITE_API_URL}/admin/settings/MARKETPLACE_DELIVERY_FEE`)
+      .then(res => res.text())
+      .then(text => {
+        if (text && !isNaN(Number(text))) setDeliveryFee(Number(text));
+      })
+      .catch(err => console.error('Failed to fetch delivery fee', err));
   }, []);
 
   const fetchAnalytics = async () => {
@@ -187,12 +197,50 @@ const Marketplace = () => {
 
   const pendingOrdersCount = orders.filter(o => o.status === 'Pending').length;
 
+  const handleUpdateDeliveryFee = async () => {
+    setIsUpdatingFee(true);
+    try {
+      await fetch(`${import.meta.env.VITE_API_URL}/admin/settings/MARKETPLACE_DELIVERY_FEE`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value: deliveryFee.toString() })
+      });
+      executeAction('Settings Updated', `Marketplace delivery fee updated to ${deliveryFee} ETB`);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to update delivery fee');
+    }
+    setIsUpdatingFee(false);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, overflowY: 'auto' }}>
-      <div className="page-header" style={{ marginBottom: 0 }}>
-        <h2 className="page-title">E-Commerce & Marketplace Oversight</h2>
-        <div className="page-actions">
-          <button className="btn-primary" onClick={() => { closeModal(); setIsModalOpen(true); }} style={{ background: 'var(--primary-color)' }}>+ Add Product</button>
+      <div className="card" style={{ flex: 1 }}>
+        <div className="header-actions">
+          <h2 className="page-title">E-Commerce & Marketplace Oversight</h2>
+          
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-canvas)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 8px' }}>
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '8px' }}>Delivery Fee:</span>
+              <input 
+                type="number" 
+                value={deliveryFee}
+                onChange={(e) => setDeliveryFee(e.target.value)}
+                style={{ width: '60px', padding: '4px', border: 'none', background: 'transparent', fontWeight: 700, outline: 'none' }}
+              />
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '4px', marginRight: '8px' }}>ETB</span>
+              <button 
+                onClick={handleUpdateDeliveryFee} 
+                disabled={isUpdatingFee}
+                style={{ background: 'var(--primary-color)', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+              >
+                {isUpdatingFee ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+            <button className="btn-primary" onClick={() => setIsModalOpen(true)}>
+              <ShoppingBag width={18} height={18} /> Add Product
+            </button>
+          </div>
         </div>
       </div>
 
