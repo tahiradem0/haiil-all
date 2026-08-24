@@ -82,7 +82,12 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
           }, 1500);
         }
       } else {
-        alert('Failed to place your order. Please try again.');
+        try {
+          const errData = await res.json();
+          alert(`Checkout failed: ${errData.message || 'Unknown error'}`);
+        } catch(e) {
+          alert('Failed to place your order. Please try again.');
+        }
         setPayStep('checkout');
       }
     } catch (err) {
