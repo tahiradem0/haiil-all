@@ -93,11 +93,7 @@ export class MarketplaceService {
         priceAtPurchase: product.price,
       });
 
-      // Decrement stock
-      await this.prisma.marketProduct.update({
-        where: { id: product.id },
-        data: { stock: { decrement: item.quantity } }
-      });
+      // Stock is NOT decremented here anymore. It will be decremented upon successful payment.
     }
 
     // Add delivery fee if applicable
@@ -186,18 +182,12 @@ export class MarketplaceService {
     } catch (error) {
       console.error('Failed to initialize Chapa for Marketplace:', error);
       
-      // ROLLBACK: Delete the pending order and restore stock since payment failed
+      // ROLLBACK: Delete the pending order since payment failed to initialize
       if (order && order.id) {
         try {
           await this.prisma.marketOrder.delete({ where: { id: order.id } });
-          for (const item of data.items) {
-            await this.prisma.marketProduct.update({
-              where: { id: item.productId },
-              data: { stock: { increment: item.quantity } }
-            });
-          }
         } catch (rollbackErr) {
-          console.error('Failed to rollback order and stock:', rollbackErr);
+          console.error('Failed to rollback order:', rollbackErr);
         }
       }
       
@@ -227,10 +217,31 @@ export class MarketplaceService {
       // UUID has 5 parts. parts[0] is 'm', parts[1] to parts[5] are UUID, parts[6] is random.
       const orderId = parts.slice(1, 6).join('-');
 
-      const updatedOrder = await this.prisma.marketOrder.update({
+      const order = await this.prisma.marketOrder.findUnique({
         where: { id: orderId },
-        data: { status: 'Paid' } // Mark as Paid
+        include: { items: true }
       });
+
+      if (order && order.status !== 'Paid') {
+        // Decrement stock since payment is confirmed
+        for (const item of order.items) {
+          await this.prisma.marketProduct.update({
+            where: { id: item.productId },
+            data: { stock: { decrement: item.quantity } }
+          });
+        }
+
+        const updatedOrder = await this.prisma.marketOrder.update({
+          where: { id: orderId },
+          data: { status: 'Paid' } // Mark as Paid
+        });
+
+        this.eventEmitter.emit('order.completed', {
+          orderId: updatedOrder.id,
+          referralCode: updatedOrder.referralCode,
+          amount: updatedOrder.totalAmount
+        });
+      }
       
       this.eventEmitter.emit('order.completed', {
         orderId: updatedOrder.id,
