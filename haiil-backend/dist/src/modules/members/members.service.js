@@ -1044,6 +1044,14 @@ let MembersService = MembersService_1 = class MembersService {
                 }
             });
             const todayHydrationMl = hydrationLogsToday.reduce((sum, log) => sum + log.amount_ml, 0);
+            const todayWorkout = await this.prisma.workoutPlan.findFirst({
+                where: {
+                    user_id: appUser.user_id,
+                    date: { gte: todayStart }
+                }
+            });
+            const todayCaloriesBurned = todayWorkout ? todayWorkout.calories : 0;
+            const todayWorkoutDone = todayWorkout ? 1 : 0;
             return {
                 id: appUser.user_id,
                 name: member?.name || appUser.name,
@@ -1061,6 +1069,8 @@ let MembersService = MembersService_1 = class MembersService {
                     goal: profile.goal,
                     hydrationFactors: profile.hydration_factors || [],
                     todayHydrationMl: todayHydrationMl,
+                    todayCaloriesBurned: todayCaloriesBurned,
+                    todayWorkoutDone: todayWorkoutDone,
                 },
                 schedule: {
                     customSplit: profile.custom_split,
@@ -1099,11 +1109,12 @@ let MembersService = MembersService_1 = class MembersService {
             updateData.name = data.name;
         if (data.email)
             updateData.email = data.email;
-        const updatedUser = await this.prisma.app_users.update({
-            where: { user_id: appUser.user_id },
-            data: updateData,
-        });
-        if (data.name || data.email) {
+        let updatedUser = appUser;
+        if (Object.keys(updateData).length > 0) {
+            updatedUser = await this.prisma.app_users.update({
+                where: { user_id: appUser.user_id },
+                data: updateData,
+            });
             const memberUpdate = {};
             if (data.name)
                 memberUpdate.name = data.name;
@@ -1112,6 +1123,25 @@ let MembersService = MembersService_1 = class MembersService {
             await this.prisma.gymMember.updateMany({
                 where: { appUserId: appUser.user_id },
                 data: memberUpdate,
+            });
+        }
+        if (data.daily_budget !== undefined || data.meals_today_override !== undefined || data.current_sickness !== undefined || data.weekly_feedback !== undefined) {
+            const profileUpdate = { updated_at: new Date() };
+            if (data.daily_budget !== undefined)
+                profileUpdate.daily_budget = data.daily_budget;
+            if (data.meals_today_override !== undefined)
+                profileUpdate.meals_today_override = data.meals_today_override ? parseInt(data.meals_today_override) : null;
+            if (data.current_sickness !== undefined)
+                profileUpdate.current_sickness = data.current_sickness;
+            if (data.weekly_feedback !== undefined)
+                profileUpdate.weekly_feedback = data.weekly_feedback;
+            await this.prisma.user_profiles.upsert({
+                where: { user_id: appUser.user_id },
+                update: profileUpdate,
+                create: {
+                    user_id: appUser.user_id,
+                    ...profileUpdate
+                }
             });
         }
         return {

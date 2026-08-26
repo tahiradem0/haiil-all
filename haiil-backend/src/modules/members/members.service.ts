@@ -1234,7 +1234,17 @@ export class MembersService {
     }
   }
 
-  async updateMobileUserProfile(contact: string, data: { name?: string; email?: string }) {
+  async updateMobileUserProfile(
+    contact: string, 
+    data: { 
+      name?: string; 
+      email?: string;
+      daily_budget?: string;
+      meals_today_override?: number;
+      current_sickness?: string[];
+      weekly_feedback?: any;
+    }
+  ) {
     const appUser = await this.prisma.app_users.findFirst({
       where: { OR: [{ phone: contact }, { email: contact }] },
     });
@@ -1248,14 +1258,15 @@ export class MembersService {
     if (data.name) updateData.name = data.name;
     if (data.email) updateData.email = data.email;
 
-    // Update the app_users record
-    const updatedUser = await this.prisma.app_users.update({
-      where: { user_id: appUser.user_id },
-      data: updateData,
-    });
+    // Update the app_users record if there's anything to update
+    let updatedUser = appUser;
+    if (Object.keys(updateData).length > 0) {
+      updatedUser = await this.prisma.app_users.update({
+        where: { user_id: appUser.user_id },
+        data: updateData,
+      });
 
-    // Also sync name/email to all connected GymMember records
-    if (data.name || data.email) {
+      // Also sync name/email to all connected GymMember records
       const memberUpdate: any = {};
       if (data.name) memberUpdate.name = data.name;
       if (data.email) memberUpdate.email = data.email;
@@ -1263,6 +1274,24 @@ export class MembersService {
       await this.prisma.gymMember.updateMany({
         where: { appUserId: appUser.user_id },
         data: memberUpdate,
+      });
+    }
+
+    // Update the user_profiles table if there are nutrition preferences provided
+    if (data.daily_budget !== undefined || data.meals_today_override !== undefined || data.current_sickness !== undefined || data.weekly_feedback !== undefined) {
+      const profileUpdate: any = { updated_at: new Date() };
+      if (data.daily_budget !== undefined) profileUpdate.daily_budget = data.daily_budget;
+      if (data.meals_today_override !== undefined) profileUpdate.meals_today_override = data.meals_today_override ? parseInt(data.meals_today_override as any) : null;
+      if (data.current_sickness !== undefined) profileUpdate.current_sickness = data.current_sickness;
+      if (data.weekly_feedback !== undefined) profileUpdate.weekly_feedback = data.weekly_feedback;
+
+      await this.prisma.user_profiles.upsert({
+        where: { user_id: appUser.user_id },
+        update: profileUpdate,
+        create: {
+          user_id: appUser.user_id,
+          ...profileUpdate
+        }
       });
     }
 

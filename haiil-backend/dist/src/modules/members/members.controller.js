@@ -95,8 +95,10 @@ let MembersController = class MembersController {
     async getMobileUserProfile(contact) {
         return this.membersService.getMobileUserProfile(contact);
     }
-    async updateMobileUserProfile(contact, name, email) {
-        return this.membersService.updateMobileUserProfile(contact, { name, email });
+    async updateMobileUserProfile(contact, name, email, daily_budget, meals_today_override, current_sickness, weekly_feedback) {
+        return this.membersService.updateMobileUserProfile(contact, {
+            name, email, daily_budget, meals_today_override, current_sickness, weekly_feedback
+        });
     }
     async updateBiometrics(contact, data) {
         return this.membersService.updateBiometrics(contact, data);
@@ -360,8 +362,12 @@ __decorate([
     __param(0, (0, common_1.Param)('contact')),
     __param(1, (0, common_1.Body)('name')),
     __param(2, (0, common_1.Body)('email')),
+    __param(3, (0, common_1.Body)('daily_budget')),
+    __param(4, (0, common_1.Body)('meals_today_override')),
+    __param(5, (0, common_1.Body)('current_sickness')),
+    __param(6, (0, common_1.Body)('weekly_feedback')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, String]),
+    __metadata("design:paramtypes", [String, String, String, String, Number, Array, Object]),
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "updateMobileUserProfile", null);
 __decorate([

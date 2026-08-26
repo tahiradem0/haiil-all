@@ -24,16 +24,36 @@ export class NutritionAIService {
       userProfile.sex || 'male'
     );
     const tdee = CalculatorService.calculateTDEE(bmr, userProfile.fitness_level || 5);
-    const dailyCalories = CalculatorService.calculateDailyMacros(
+    let dailyCalories = CalculatorService.calculateDailyMacros(
       CalculatorService.adjustCaloriesForGoal(tdee, userProfile.goal || 'maintenance'),
       userProfile.weight_kg || 70,
       userProfile.goal || 'maintenance'
     );
 
+    // Apply Weekly Reflection Adjustments
+    if (userProfile.weekly_feedback) {
+      const fb = userProfile.weekly_feedback as any;
+      if (fb.hungry === 'Yes' || fb.portion === 'Too Small') {
+        dailyCalories.calories += 200;
+        dailyCalories.carbs += 30;
+        console.log(`[Nutrition AI] Increased calories due to weekly feedback (hungry/small portions)`);
+      }
+      if (fb.portion === 'Too Large') {
+        dailyCalories.calories -= 150;
+        dailyCalories.carbs -= 20;
+        console.log(`[Nutrition AI] Decreased calories due to weekly feedback (large portions)`);
+      }
+    }
+
+    // Apply override if it exists
+    const mealsPerDay = userProfile.meals_today_override 
+      ? String(userProfile.meals_today_override) 
+      : (userProfile.meals_per_day || '3');
+
     const mealSplits = CalculatorService.calculateMealSplits(
       CalculatorService.adjustCaloriesForGoal(tdee, userProfile.goal || 'maintenance'),
       dailyCalories,
-      userProfile.meals_per_day || '3'
+      mealsPerDay
     );
 
     // 2. Fetch all foods from DB

@@ -487,6 +487,10 @@ model user_profiles {
   nutrition_profiled     Boolean?  @default(false)
   streak                 Int?      @default(0)
   missed_days_this_month Int?      @default(0)
+  daily_budget           String?   @db.VarChar(30)
+  meals_today_override   Int?
+  current_sickness       String[]  @default([])
+  weekly_feedback        Json?
   last_miss_month        String?
   total_workouts         Int?      @default(0)
   updated_at             DateTime? @default(now()) @db.Timestamptz(6)

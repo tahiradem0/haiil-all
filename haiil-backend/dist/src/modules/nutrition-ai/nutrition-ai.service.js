@@ -14,8 +14,24 @@ class NutritionAIService {
             throw new Error('User profile not found');
         const bmr = calculator_service_1.CalculatorService.calculateBMR(userProfile.weight_kg || 70, userProfile.height_cm || 170, userProfile.age || 25, userProfile.sex || 'male');
         const tdee = calculator_service_1.CalculatorService.calculateTDEE(bmr, userProfile.fitness_level || 5);
-        const dailyCalories = calculator_service_1.CalculatorService.calculateDailyMacros(calculator_service_1.CalculatorService.adjustCaloriesForGoal(tdee, userProfile.goal || 'maintenance'), userProfile.weight_kg || 70, userProfile.goal || 'maintenance');
-        const mealSplits = calculator_service_1.CalculatorService.calculateMealSplits(calculator_service_1.CalculatorService.adjustCaloriesForGoal(tdee, userProfile.goal || 'maintenance'), dailyCalories, userProfile.meals_per_day || '3');
+        let dailyCalories = calculator_service_1.CalculatorService.calculateDailyMacros(calculator_service_1.CalculatorService.adjustCaloriesForGoal(tdee, userProfile.goal || 'maintenance'), userProfile.weight_kg || 70, userProfile.goal || 'maintenance');
+        if (userProfile.weekly_feedback) {
+            const fb = userProfile.weekly_feedback;
+            if (fb.hungry === 'Yes' || fb.portion === 'Too Small') {
+                dailyCalories.calories += 200;
+                dailyCalories.carbs += 30;
+                console.log(`[Nutrition AI] Increased calories due to weekly feedback (hungry/small portions)`);
+            }
+            if (fb.portion === 'Too Large') {
+                dailyCalories.calories -= 150;
+                dailyCalories.carbs -= 20;
+                console.log(`[Nutrition AI] Decreased calories due to weekly feedback (large portions)`);
+            }
+        }
+        const mealsPerDay = userProfile.meals_today_override
+            ? String(userProfile.meals_today_override)
+            : (userProfile.meals_per_day || '3');
+        const mealSplits = calculator_service_1.CalculatorService.calculateMealSplits(calculator_service_1.CalculatorService.adjustCaloriesForGoal(tdee, userProfile.goal || 'maintenance'), dailyCalories, mealsPerDay);
         const foodsResult = await prisma.$queryRaw `
       SELECT f.*, 
              (SELECT json_agg(fa.*) FROM food_allergens fa JOIN allergens a ON fa.allergen_id = a.allergen_id WHERE fa.food_id = f.food_id) as food_allergens,

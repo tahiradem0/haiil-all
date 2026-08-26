@@ -78,10 +78,27 @@ const DailyModal = ({ visible, onClose }) => {
                 })}
               </View>
 
-              <HaiilButton title={t('nutrition.saveDailySetup')} onPress={() => {
-                showNotification('Daily Setup Saved', 'Your adjustments have been recorded.');
-                onClose();
-              }} />
+                <HaiilButton title={t('nutrition.saveDailySetup')} onPress={async () => {
+                  try {
+                    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+                    const contact = await AsyncStorage.getItem('@haiil_user_contact');
+                    if (!contact) return;
+                    await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${contact}`, {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        daily_budget: form.budget,
+                        meals_today_override: form.meals ? parseInt(form.meals) : undefined,
+                        current_sickness: form.sickness
+                      })
+                    });
+                    showNotification('Daily Setup Saved', 'Your adjustments have been recorded.', 'success');
+                    onClose();
+                  } catch (e) {
+                    console.error('Failed to save daily setup', e);
+                    showNotification('Error', 'Failed to save daily setup', 'error');
+                  }
+                }} />
             </ScrollView>
           </Pressable>
         </Animated.View>
@@ -151,10 +168,25 @@ const WeeklyModal = ({ visible, onClose }) => {
                 ))}
               </View>
 
-              <HaiilButton title={t('nutrition.submitWeeklyFeedback') || 'Submit Weekly Feedback'} onPress={() => {
-                showNotification('Feedback Submitted', 'AI models updated successfully.');
-                onClose();
-              }} />
+                <HaiilButton title={t('nutrition.submitWeeklyFeedback') || 'Submit Weekly Feedback'} onPress={async () => {
+                  try {
+                    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+                    const contact = await AsyncStorage.getItem('@haiil_user_contact');
+                    if (!contact) return;
+                    await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${contact}`, {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        weekly_feedback: form
+                      })
+                    });
+                    showNotification('Feedback Submitted', 'AI models updated successfully.', 'success');
+                    onClose();
+                  } catch (e) {
+                    console.error('Failed to submit weekly feedback', e);
+                    showNotification('Error', 'Failed to submit weekly feedback', 'error');
+                  }
+                }} />
             </ScrollView>
           </Pressable>
         </Animated.View>
@@ -1023,12 +1055,6 @@ export const NutritionScreen = ({ navigation }) => {
             </Pressable>
             <Pressable style={st.topActionBtn} onPress={() => setWeeklyVisible(true)}>
               <Feather name="activity" size={18} color={colors.black} />
-            </Pressable>
-            <Pressable 
-              style={[st.topActionBtn, { backgroundColor: colors.black }]}
-              onPress={() => navigation.navigate('Scanner')}
-            >
-              <Ionicons name="scan-outline" size={18} color={colors.white} />
             </Pressable>
           </View>
         </View>

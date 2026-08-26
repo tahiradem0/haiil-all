@@ -268,10 +268,10 @@ const ActivityRings = ({ user }) => {
   const st = getStyles(colors);
 
   // Extract stats from user or fallback to defaults
-  const caloriesBurned = 0; // Backend not tracking daily burn yet
+  const caloriesBurned = user?.stats?.todayCaloriesBurned || 0; 
   const caloriesMax = 2500;
   
-  const workoutDone = user?.stats?.attendance > 0 ? 1 : 0;
+  const workoutDone = user?.stats?.todayWorkoutDone || 0;
   const workoutMax = 1;
   
   const waterMl = user?.stats?.todayHydrationMl || 0;
@@ -497,9 +497,19 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         if (mealData && mealData.success && mealData.plan && mealData.plan.items && mealData.plan.items.length > 0) {
           const firstItem = mealData.plan.items[0];
           setNextMeal({
-            name: firstItem.foodName,
-            calories: firstItem.calories,
-            image: firstItem.imageUrl
+            time: 'Upcoming',
+            period: firstItem.mealType || 'Next Meal',
+            items: [
+              {
+                name: firstItem.foodName || 'Meal',
+                emoji: '🍽️',
+                calories: firstItem.calories || 0,
+                protein: firstItem.protein || 0,
+                carbs: firstItem.carbs || 0,
+                fat: firstItem.fat || 0,
+                image: firstItem.imageUrl
+              }
+            ]
           });
         } else setNextMeal(null);
       }

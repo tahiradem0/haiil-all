@@ -717,14 +717,19 @@ export const WorkoutScreen = () => {
           'Expires': '0',
         },
       });
+      
       if (res.ok) {
         const data = await res.json();
         setWorkout(data);
+      } else if (res.status === 404) {
+        // Automatically generate if no workout exists for today
+        await generateAIWorkout();
       } else {
         setWorkout(null);
       }
     } catch (err) {
       console.warn('Failed to load workout', err);
+      setWorkout(null);
     } finally {
       setLoading(false);
     }

@@ -224,8 +224,14 @@ export class MembersController {
     @Param('contact') contact: string,
     @Body('name') name?: string,
     @Body('email') email?: string,
+    @Body('daily_budget') daily_budget?: string,
+    @Body('meals_today_override') meals_today_override?: number,
+    @Body('current_sickness') current_sickness?: string[],
+    @Body('weekly_feedback') weekly_feedback?: any,
   ) {
-    return this.membersService.updateMobileUserProfile(contact, { name, email });
+    return this.membersService.updateMobileUserProfile(contact, { 
+      name, email, daily_budget, meals_today_override, current_sickness, weekly_feedback 
+    });
   }
 
   @Put('biometrics/:contact')

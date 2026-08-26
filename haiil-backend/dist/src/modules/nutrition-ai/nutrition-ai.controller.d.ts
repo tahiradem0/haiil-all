@@ -17,13 +17,13 @@ export declare class NutritionAIController {
         success: boolean;
         plan: {
             items: {
+                calories: number;
                 id: string;
                 mealType: string;
                 foodId: string;
                 foodName: string;
                 portionName: string;
                 quantity: number;
-                calories: number;
                 protein: number;
                 carbs: number;
                 fat: number;
@@ -31,14 +31,14 @@ export declare class NutritionAIController {
                 mealPlanId: string;
             }[];
         } & {
-            id: string;
-            createdAt: Date;
             userId: string;
             date: Date;
+            id: string;
             totalCalories: number;
             totalProtein: number;
             totalCarbs: number;
             totalFat: number;
+            createdAt: Date;
             updatedAt: Date;
         };
         message?: undefined;

@@ -70,6 +70,22 @@ export class FoodFilterService {
         score += 10;
       }
 
+      // Sickness logic (boost soups/soft foods if sick)
+      if (userProfile.current_sickness && userProfile.current_sickness.length > 0) {
+        const isSoupOrSoft = food.name.toLowerCase().includes('soup') || food.name.toLowerCase().includes('broth') || food.name.toLowerCase().includes('oatmeal') || food.name.toLowerCase().includes('tea');
+        if (isSoupOrSoft) {
+          score += 40; // Massive boost for sickness recovery foods
+        }
+      }
+
+      // Budget logic (boost cheaper items if budget is low)
+      if (userProfile.daily_budget === 'low') {
+        const foodTags = food.food_tag_map ? food.food_tag_map.map((t: any) => t.food_tags?.name?.toLowerCase()) : [];
+        if (foodTags.includes('cheap') || foodTags.includes('budget')) {
+          score += 20;
+        }
+      }
+
       // Variety Penalty! 
       // If food was eaten recently, drastically reduce score to prevent repetition
       const recentCount = recentFoods.filter(id => id === food.food_id).length;

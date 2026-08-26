@@ -265,7 +265,12 @@
     "high": "High",
     "mealsOverride": "Meals Today Override",
     "currentSickness": "Current Sickness (Optional)",
-    "saveDailySetup": "Save Daily Setup"
+    "saveDailySetup": "Save Daily Setup",
+    "wereYouHungry": "Were you often hungry?",
+    "portionSizes": "Portion Sizes",
+    "lowEnergy": "Any low energy periods?",
+    "discomfort": "Any digestion discomfort?",
+    "submitWeeklyFeedback": "Submit Feedback"
   },
   "calorieTracker": {
     "title": "Daily Intake",

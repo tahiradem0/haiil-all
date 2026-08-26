@@ -45,6 +45,18 @@ class FoodFilterService {
             if (food.in_season_months && food.in_season_months.includes(currentMonth)) {
                 score += 10;
             }
+            if (userProfile.current_sickness && userProfile.current_sickness.length > 0) {
+                const isSoupOrSoft = food.name.toLowerCase().includes('soup') || food.name.toLowerCase().includes('broth') || food.name.toLowerCase().includes('oatmeal') || food.name.toLowerCase().includes('tea');
+                if (isSoupOrSoft) {
+                    score += 40;
+                }
+            }
+            if (userProfile.daily_budget === 'low') {
+                const foodTags = food.food_tag_map ? food.food_tag_map.map((t) => t.food_tags?.name?.toLowerCase()) : [];
+                if (foodTags.includes('cheap') || foodTags.includes('budget')) {
+                    score += 20;
+                }
+            }
             const recentCount = recentFoods.filter(id => id === food.food_id).length;
             if (recentCount > 0) {
                 score -= (recentCount * 30);
