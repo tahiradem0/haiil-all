@@ -681,14 +681,20 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                   </HaiilCard>
                 ) : (
                   <>
-                    <View style={st.mapSelector}>
-                      <FontAwesome5 name="map-marker-alt" size={42} color={colors.info} style={{ opacity: 0.8 }} />
-                      <Text style={{fontWeight: 'bold', marginTop: 8}}>Current GPS Location</Text>
-                      <Text style={{color: colors.textMuted, fontSize: Typography.xs, marginBottom: Spacing.sm}}>Accuracy: ±5 meters</Text>
-                      <HaiilButton title="Use GPS Location" variant="secondary" onPress={() => setAddress('Bole, Addis Ababa (via GPS)')} />
-                    </View>
-                    <TextInput style={st.addrInput} value={address} onChangeText={setAddress}
-                      placeholder="Or enter full address details manually..." placeholderTextColor={colors.textMuted} multiline />
+                  <View style={{ marginTop: Spacing.sm }}>
+                    <Text style={{ fontWeight: 'bold', fontSize: Typography.md, marginBottom: 8, color: colors.textSecondary }}>Delivery Details</Text>
+                    <TextInput 
+                      style={[st.addrInput, { textAlignVertical: 'top' }]} 
+                      value={address} 
+                      onChangeText={setAddress}
+                      placeholder="e.g. Bole Sub-city, Woreda 03, House No. 123, near XYZ building..." 
+                      placeholderTextColor={colors.textMuted} 
+                      multiline 
+                    />
+                    <Text style={{ color: colors.textMuted, fontSize: Typography.xs, marginTop: 8, fontStyle: 'italic' }}>
+                      Please provide accurate details (street name, building, floor, etc.) so our driver can easily find you.
+                    </Text>
+                  </View>
                   </>
                 )}
                 
