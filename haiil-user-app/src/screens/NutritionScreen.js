@@ -779,7 +779,7 @@ export const NutritionScreen = ({ navigation }) => {
       const url = contact 
         ? `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(contact)}`
         : `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`;
-        
+
       const processPlan = (data) => {
         if (data.success && data.plan && data.plan.items) {
            const rawItems = data.plan.items;
@@ -813,7 +813,7 @@ export const NutritionScreen = ({ navigation }) => {
                  servingSize: (item.portionName.toLowerCase() === '1 serving' || item.portionName.toLowerCase() === 'serving') 
                    ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}` 
                    : `${item.quantity}x ${item.portionName}`,
-                 emoji: '🥘',
+                 emoji: '🍲',
                  image: item.imageUrl,
                  tags: ['AI Plan'],
                  liked: null,
@@ -829,7 +829,40 @@ export const NutritionScreen = ({ navigation }) => {
              setActivePeriod(transformedMeals[0].period);
            }
         } else {
-          console.log('[Nutrition] No meal plan available:', data.message || 'Unknown reason');
+          console.log('[Nutrition] No meal plan available:', data?.message || 'Unknown reason');
+        }
+      };
+
+      try {
+        const cached = await AsyncStorage.getItem('@haiil_nutrition_today');
+        if (cached) {
+          processPlan(JSON.parse(cached));
+        }
+
+        let res = await fetch(url);
+        let data = await res.json();
+
+        // If no plan exists for today, auto-generate one
+        if (data.success && !data.plan) {
+          console.log('[Nutrition] No plan found, triggering generation...');
+          try {
+            const genBody = contact ? { phone: contact } : {};
+            await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/generate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(genBody)
+            });
+            // Re-fetch the plan after generation
+            res = await fetch(url);
+            data = await res.json();
+          } catch (genErr) {
+            console.warn('[Nutrition] Auto-generation failed:', genErr);
+          }
+        }
+
+        if (data.success && data.plan) {
+           await AsyncStorage.setItem('@haiil_nutrition_today', JSON.stringify(data));
+           processPlan(data);
         }
       } catch (err) {
         console.error('Failed to load AI meal plan', err);
