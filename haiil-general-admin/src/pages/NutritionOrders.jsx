@@ -89,13 +89,13 @@ const NutritionOrders = () => {
                     </span>
                   </td>
                   <td>
-                    <span className={`status-badge ${order.status === 'delivered' ? 'status-active' : order.status === 'delivering' ? 'status-pending' : 'status-offline'}`}>
-                      {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                    <span className={`status-badge ${order.status === 'delivered' ? 'status-active' : order.status === 'delivering' ? 'status-pending' : order.status === 'pending' ? 'status-offline' : 'status-pending'}`} style={{ backgroundColor: order.status === 'pending' ? '#FEE2E2' : undefined, color: order.status === 'pending' ? '#EF4444' : undefined }}>
+                      {order.status === 'pending' ? 'Unpaid' : order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                     </span>
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 6 }}>
-                      {(order.status === 'pending' || order.status === 'preparing') && (
+                      {order.status === 'preparing' && (
                         <button className="action-btn" title="Mark as Delivering" onClick={() => updateStatus(order.id, 'delivering')}>
                           <Truck size={15} color="#0EA5E9" />
                         </button>
