@@ -3,6 +3,12 @@ import { DollarSign, TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Plu
 import { AreaChart, Area, BarChart, Bar, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { useGlobalState } from '../context/GlobalState';
 
+const formatK = (val) => {
+  if (val === 0) return '0';
+  if (val < 1000 && val > -1000) return val.toString();
+  return (val/1000).toFixed(1).replace(/\.0$/, '') + 'K';
+};
+
 const outcomeCategories = [
   { key:'servers', label:'Cloud & Servers', icon: Cpu, color:'#0EA5E9' },
   { key:'salaries', label:'Salaries & Payroll', icon: Building2, color:'#6D28D9' },
@@ -20,7 +26,7 @@ const PremiumTooltip = ({ active, payload, label }) => {
         <div key={i} className="premium-tooltip-row">
           <span className="premium-tooltip-dot" style={{ background: p.color }} />
           <span className="premium-tooltip-name">{p.name}</span>
-          <span className="premium-tooltip-val" style={{ color: p.color }}>{typeof p.value === 'number' ? `${(p.value/1000).toFixed(0)}K` : p.value}</span>
+          <span className="premium-tooltip-val" style={{ color: p.color }}>{typeof p.value === 'number' ? formatK(p.value) : p.value}</span>
         </div>
       ))}
     </div>
@@ -122,7 +128,7 @@ const FinancePage = () => {
           </div>
           <div style={{ position:'relative', zIndex:1 }}>
             <p className="grad-kpi-label">Total Income ({currentMonthLabel})</p>
-            <p className="grad-kpi-value">{(totalIncome/1000).toFixed(0)}K ETB</p>
+            <p className="grad-kpi-value">{formatK(totalIncome)} ETB</p>
             <p className="grad-kpi-sub">Auto-calculated from ecosystem</p>
           </div>
         </div>
@@ -133,7 +139,7 @@ const FinancePage = () => {
           </div>
           <div style={{ position:'relative', zIndex:1 }}>
             <p className="grad-kpi-label">Total Outcomes ({currentMonthLabel})</p>
-            <p className="grad-kpi-value">{(totalOutcome/1000).toFixed(0)}K ETB</p>
+            <p className="grad-kpi-value">{formatK(totalOutcome)} ETB</p>
             <p className="grad-kpi-sub">{outcomes.length} total recorded expenses</p>
           </div>
         </div>
@@ -145,7 +151,7 @@ const FinancePage = () => {
           </div>
           <div style={{ position:'relative', zIndex:1 }}>
             <p className="grad-kpi-label">Net Profit ({currentMonthLabel})</p>
-            <p className="grad-kpi-value">{netProfit >= 0 ? '+' : ''}{(netProfit/1000).toFixed(0)}K ETB</p>
+            <p className="grad-kpi-value">{netProfit > 0 ? '+' : ''}{formatK(netProfit)} ETB</p>
             <p className="grad-kpi-sub">Margin: {totalIncome > 0 ? ((netProfit/totalIncome)*100).toFixed(1) : 0}%</p>
           </div>
         </div>
@@ -156,7 +162,7 @@ const FinancePage = () => {
           </div>
           <div style={{ position:'relative', zIndex:1 }}>
             <p className="grad-kpi-label">Recurring Expenses</p>
-            <p className="grad-kpi-value">{(outcomes.filter(o=>o.recurring).reduce((s,o)=>s+o.amount,0)/1000).toFixed(0)}K ETB</p>
+            <p className="grad-kpi-value">{formatK(outcomes.filter(o=>o.recurring).reduce((s,o)=>s+o.amount,0))} ETB</p>
             <p className="grad-kpi-sub">{outcomes.filter(o=>o.recurring).length} recurring items</p>
           </div>
         </div>
@@ -179,15 +185,15 @@ const FinancePage = () => {
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} strokeOpacity={0.3} />
               <XAxis dataKey="m" tick={{ fontSize:10, fill:'var(--text-secondary)', fontWeight:600 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize:10, fill:'var(--text-secondary)', fontWeight:500 }} axisLine={false} tickLine={false} tickFormatter={v=>`${(v/1000).toFixed(0)}k`} />
+              <YAxis tick={{ fontSize:10, fill:'var(--text-secondary)', fontWeight:500 }} axisLine={false} tickLine={false} tickFormatter={v=>formatK(v)} />
               <Tooltip content={<PremiumTooltip />} />
               <Bar dataKey="income" name="Income" fill="url(#incGrad)" radius={[8,8,2,2]} />
               <Bar dataKey="outcome" name="Outcome" fill="url(#outGrad)" radius={[8,8,2,2]} />
             </BarChart>
           </ResponsiveContainer>
           <div className="chart-metrics-strip">
-            <div className="chart-metric"><div className="chart-metric-dot" style={{ background:'#10B981' }} /><div><p className="chart-metric-label">Income (5m)</p><p className="chart-metric-value">{(incomeYTD/1000).toFixed(1)}k</p></div></div>
-            <div className="chart-metric"><div className="chart-metric-dot" style={{ background:'#EF4444' }} /><div><p className="chart-metric-label">Outcome (5m)</p><p className="chart-metric-value">{(outcomeYTD/1000).toFixed(1)}k</p></div></div>
+            <div className="chart-metric"><div className="chart-metric-dot" style={{ background:'#10B981' }} /><div><p className="chart-metric-label">Income (5m)</p><p className="chart-metric-value">{formatK(incomeYTD)}</p></div></div>
+            <div className="chart-metric"><div className="chart-metric-dot" style={{ background:'#EF4444' }} /><div><p className="chart-metric-label">Outcome (5m)</p><p className="chart-metric-value">{formatK(outcomeYTD)}</p></div></div>
           </div>
         </div>
 
@@ -207,7 +213,7 @@ const FinancePage = () => {
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} strokeOpacity={0.3} />
               <XAxis dataKey="m" tick={{ fontSize:10, fill:'var(--text-secondary)', fontWeight:600 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize:10, fill:'var(--text-secondary)', fontWeight:500 }} axisLine={false} tickLine={false} tickFormatter={v=>`${(v/1000).toFixed(0)}k`} />
+              <YAxis tick={{ fontSize:10, fill:'var(--text-secondary)', fontWeight:500 }} axisLine={false} tickLine={false} tickFormatter={v=>formatK(v)} />
               <Tooltip content={<PremiumTooltip />} />
               <Area type="monotone" dataKey="gymSubs" name="Gym Subs" stroke="#7C3AED" fill="url(#fingymSubs)" strokeWidth={2} dot={false} />
               <Area type="monotone" dataKey="marketplace" name="Marketplace" stroke="#10B981" fill="url(#finmarketplace)" strokeWidth={2} dot={false} />
@@ -235,7 +241,7 @@ const FinancePage = () => {
                   <div style={{ width:28, height:28, borderRadius:8, background:`${cat.color}14`, display:'flex', alignItems:'center', justifyContent:'center' }}><Icon size={14} color={cat.color} /></div>
                   <span style={{ fontSize:11, fontWeight:600, color:'var(--text-secondary)' }}>{cat.label}</span>
                 </div>
-                <p style={{ fontSize:18, fontWeight:800, fontFamily:"'Outfit','Inter',sans-serif", color:'var(--text-primary)' }}>{(cat.total/1000).toFixed(0)}K</p>
+                <p style={{ fontSize:18, fontWeight:800, fontFamily:"'Outfit','Inter',sans-serif", color:'var(--text-primary)' }}>{formatK(cat.total)}</p>
                 <div style={{ height:4, borderRadius:2, background:'var(--border-color)', marginTop:8, overflow:'hidden' }}>
                   <div style={{ height:'100%', borderRadius:2, background:cat.color, width: allTimeOutcomes > 0 ? `${Math.min((cat.total/allTimeOutcomes)*100,100)}%` : '0%', transition:'width 0.8s ease' }} />
                 </div>

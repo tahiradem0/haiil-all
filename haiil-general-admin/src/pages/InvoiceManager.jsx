@@ -2,6 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { Receipt, DollarSign, AlertCircle, RefreshCw, Filter, Download, ArrowUpRight, Search } from 'lucide-react';
 import { useGlobalState } from '../context/GlobalState';
 
+const formatK = (val) => {
+  if (!val) return '0';
+  if (val < 1000 && val > -1000) return val.toString();
+  return (val/1000).toFixed(1).replace(/\.0$/, '') + 'K';
+};
+
 const InvoiceManager = () => {
   const { executeAction } = useGlobalState();
   const [data, setData] = useState({ invoices: [], metrics: {} });
@@ -45,7 +51,7 @@ const InvoiceManager = () => {
       <div className="ops-kpi-grid">
         <div className="ops-kpi">
           <div className="ops-kpi-icon" style={{ background: '#10B98112', color: '#10B981' }}><DollarSign size={18} /></div>
-          <div><p className="ops-kpi-label">Processed Today</p><span className="ops-kpi-value">{loading ? '...' : ((data.metrics.processedToday || 0) / 1000).toFixed(1)}K ETB</span></div>
+          <div><p className="ops-kpi-label">Processed Today</p><span className="ops-kpi-value">{loading ? '...' : formatK(data.metrics.processedToday || 0)} ETB</span></div>
         </div>
         <div className="ops-kpi">
           <div className="ops-kpi-icon" style={{ background: '#F59E0B12', color: '#F59E0B' }}><RefreshCw size={18} /></div>
