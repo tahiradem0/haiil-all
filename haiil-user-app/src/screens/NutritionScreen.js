@@ -780,28 +780,7 @@ export const NutritionScreen = ({ navigation }) => {
         ? `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(contact)}`
         : `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`;
         
-      try {
-        let res = await fetch(url);
-        let data = await res.json();
-
-        // If no plan exists for today, auto-generate one
-        if (data.success && !data.plan) {
-          console.log('[Nutrition] No plan found, triggering generation...');
-          try {
-            const genBody = contact ? { phone: contact } : {};
-            await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/generate`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(genBody)
-            });
-            // Re-fetch the plan after generation
-            res = await fetch(url);
-            data = await res.json();
-          } catch (genErr) {
-            console.warn('[Nutrition] Auto-generation failed:', genErr);
-          }
-        }
-
+      const processPlan = (data) => {
         if (data.success && data.plan && data.plan.items) {
            const rawItems = data.plan.items;
            
@@ -813,7 +792,7 @@ export const NutritionScreen = ({ navigation }) => {
               if (type === 'snack') return 'Snacks';
               return type.charAt(0).toUpperCase() + type.slice(1);
            };
-           const emojis = { breakfast: '🌅', lunch: '☀️', dinner: '🌙', snack: '⚡', snack_1: '🍏', snack_2: '🥜', other: '🍽️' };
+           const emojis = { breakfast: '🍳', lunch: '🥗', dinner: '🥩', snack: '🥜', snack_1: '🍎', snack_2: '🥛', other: '🍽️' };
            const getEmoji = (type) => emojis[type] || '🍽️';
 
            const transformedMeals = uniqueMealTypes.map((type, i) => {

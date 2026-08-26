@@ -710,6 +710,13 @@ export const WorkoutScreen = () => {
     try {
       if (!userContact) return;
       setLoading(true);
+
+      const cached = await AsyncStorage.getItem('@haiil_workout_today');
+      if (cached) {
+        setWorkout(JSON.parse(cached));
+        setLoading(false);
+      }
+
       const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/workout-ai/today?contact=${userContact}`, {
         headers: {
           'Cache-Control': 'no-cache',
@@ -721,11 +728,12 @@ export const WorkoutScreen = () => {
       if (res.ok) {
         const data = await res.json();
         setWorkout(data);
+        await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(data));
       } else if (res.status === 404) {
         // Automatically generate if no workout exists for today
         await generateAIWorkout();
       } else {
-        setWorkout(null);
+        if (!cached) setWorkout(null);
       }
     } catch (err) {
       console.warn('Failed to load workout', err);
@@ -750,6 +758,7 @@ export const WorkoutScreen = () => {
            return;
         }
         setWorkout(data);
+        await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(data));
         showNotification('Coach AI', 'Workout generated successfully!', 'success');
       }
     } catch (err) {
