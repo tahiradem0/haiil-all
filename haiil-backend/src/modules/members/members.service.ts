@@ -1179,6 +1179,16 @@ export class MembersService {
       });
       const todayHydrationMl = hydrationLogsToday.reduce((sum, log) => sum + log.amount_ml, 0);
 
+      // Check if they have a workout plan today to estimate calories
+      const todayWorkout = await this.prisma.workoutPlan.findFirst({
+        where: {
+          user_id: appUser.user_id,
+          date: { gte: todayStart }
+        }
+      });
+      const todayCaloriesBurned = todayWorkout ? todayWorkout.calories : 0;
+      const todayWorkoutDone = todayWorkout ? 1 : 0;
+
       return {
         id: appUser.user_id,
         name: member?.name || appUser.name,
@@ -1196,6 +1206,8 @@ export class MembersService {
           goal: profile.goal,
           hydrationFactors: (profile as any).hydration_factors || [],
           todayHydrationMl: todayHydrationMl,
+          todayCaloriesBurned: todayCaloriesBurned,
+          todayWorkoutDone: todayWorkoutDone,
         },
         schedule: {
           customSplit: (profile as any).custom_split,
