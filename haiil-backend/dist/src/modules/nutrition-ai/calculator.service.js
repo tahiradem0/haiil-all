@@ -51,7 +51,7 @@ class CalculatorService {
         const fatGrams = fatCalories / 9;
         const remainingCalories = calories - proteinCalories - fatCalories;
         const carbGrams = Math.max(0, remainingCalories / 4);
-        return {
+        return { calories,
             protein: Math.round(proteinGrams),
             carbs: Math.round(carbGrams),
             fat: Math.round(fatGrams)

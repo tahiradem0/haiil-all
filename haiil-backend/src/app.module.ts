@@ -24,6 +24,7 @@ import { ServeStaticModule } from '@nestjs/serve-static';
 import { join } from 'path';
 
 import { HardwareModule } from './modules/hardware/hardware.module';
+import { FinanceModule } from './modules/finance/finance.module';
 
 @Module({
   imports: [
@@ -42,7 +43,7 @@ import { HardwareModule } from './modules/hardware/hardware.module';
       }
     ),
     EventEmitterModule.forRoot(),
-    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule, SeoModule, HardwareModule
+    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule, SeoModule, HardwareModule, FinanceModule
   ],
   controllers: [AppController],
   providers: [

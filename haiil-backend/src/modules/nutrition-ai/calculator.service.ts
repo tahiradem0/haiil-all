@@ -51,7 +51,7 @@ export class CalculatorService {
   /**
    * Calculates daily macros (Protein, Carbs, Fats) in grams.
    */
-  static calculateDailyMacros(calories: number, weightKg: number, goal: string): { protein: number, carbs: number, fat: number } {
+  static calculateDailyMacros(calories: number, weightKg: number, goal: string): { calories: number, protein: number, carbs: number, fat: number } {
     let proteinMultiplier = 1.8; // Default maintenance/general
     let fatPercentage = 0.25; // 25% of calories from fat
 
@@ -71,7 +71,7 @@ export class CalculatorService {
     const remainingCalories = calories - proteinCalories - fatCalories;
     const carbGrams = Math.max(0, remainingCalories / 4);
 
-    return {
+    return { calories,
       protein: Math.round(proteinGrams),
       carbs: Math.round(carbGrams),
       fat: Math.round(fatGrams)

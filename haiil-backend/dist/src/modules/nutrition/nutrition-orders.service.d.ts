@@ -6,9 +6,9 @@ export declare class NutritionOrdersService {
         order: {
             items: {
                 id: string;
+                calories: number;
                 foodName: string;
                 quantity: number;
-                calories: number;
                 protein: number | null;
                 carbs: number | null;
                 fat: number | null;
@@ -39,9 +39,9 @@ export declare class NutritionOrdersService {
         order: {
             items: {
                 id: string;
+                calories: number;
                 foodName: string;
                 quantity: number;
-                calories: number;
                 protein: number | null;
                 carbs: number | null;
                 fat: number | null;
@@ -73,9 +73,9 @@ export declare class NutritionOrdersService {
         order: {
             items: {
                 id: string;
+                calories: number;
                 foodName: string;
                 quantity: number;
-                calories: number;
                 protein: number | null;
                 carbs: number | null;
                 fat: number | null;
@@ -114,9 +114,9 @@ export declare class NutritionOrdersService {
     getAllOrders(): Promise<({
         items: {
             id: string;
+            calories: number;
             foodName: string;
             quantity: number;
-            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;
@@ -144,9 +144,9 @@ export declare class NutritionOrdersService {
     getOrdersByContact(contact: string): Promise<({
         items: {
             id: string;
+            calories: number;
             foodName: string;
             quantity: number;
-            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;
@@ -174,9 +174,9 @@ export declare class NutritionOrdersService {
     getActiveDelivery(contact: string): Promise<({
         items: {
             id: string;
+            calories: number;
             foodName: string;
             quantity: number;
-            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;
@@ -204,9 +204,9 @@ export declare class NutritionOrdersService {
     updateOrderStatus(id: string, status: string): Promise<{
         items: {
             id: string;
+            calories: number;
             foodName: string;
             quantity: number;
-            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;

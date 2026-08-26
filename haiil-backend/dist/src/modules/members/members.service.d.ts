@@ -134,15 +134,15 @@ export declare class MembersService {
         longitude: number | null;
     }>;
     getPlansByGym(gymId: string): Promise<{
-        name: string;
         id: string;
         gymId: string;
-        duration: string;
+        currency: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         active: boolean;
-        currency: string;
         price: number;
+        duration: string;
         features: string[];
     }[]>;
     addPlan(gymId: string, data: {
@@ -152,15 +152,15 @@ export declare class MembersService {
         duration?: string;
         features?: string[];
     }): Promise<{
-        name: string;
         id: string;
         gymId: string;
-        duration: string;
+        currency: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         active: boolean;
-        currency: string;
         price: number;
+        duration: string;
         features: string[];
     }>;
     updatePlan(planId: string, data: {
@@ -171,15 +171,15 @@ export declare class MembersService {
         features?: string[];
         active?: boolean;
     }): Promise<{
-        name: string;
         id: string;
         gymId: string;
-        duration: string;
+        currency: string;
         createdAt: Date;
+        name: string;
         updatedAt: Date;
         active: boolean;
-        currency: string;
         price: number;
+        duration: string;
         features: string[];
     }>;
     deletePlan(planId: string): Promise<{
@@ -235,6 +235,10 @@ export declare class MembersService {
             nutrition_profiled: boolean | null;
             streak: number | null;
             missed_days_this_month: number | null;
+            daily_budget: string | null;
+            meals_today_override: number | null;
+            current_sickness: string[];
+            weekly_feedback: import("@prisma/client/runtime/client").JsonValue | null;
             last_miss_month: string | null;
             total_workouts: number | null;
             updated_at: Date | null;
