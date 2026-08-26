@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, Truck, CheckCircle, Clock } from 'lucide-react';
+import { Package, Truck, CheckCircle, Clock, MapPin } from 'lucide-react';
 import { useGlobalState } from '../context/GlobalState';
 
 const NutritionOrders = () => {
@@ -59,6 +59,7 @@ const NutritionOrders = () => {
                 <th>Order ID</th>
                 <th>Customer Contact</th>
                 <th>Items</th>
+                <th>Delivery Location</th>
                 <th>Total (ETB)</th>
                 <th>Payment Method</th>
                 <th>Status</th>
@@ -71,6 +72,16 @@ const NutritionOrders = () => {
                   <td style={{ fontWeight: 700, color: 'var(--primary-color)' }}>{order.id.slice(0, 8).toUpperCase()}</td>
                   <td>{order.contact}</td>
                   <td>{order.items?.map(i => `${i.quantity || 1}x ${i.foodName}`).join(', ')}</td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                      <MapPin size={14} color="var(--text-secondary)" style={{ marginTop: 2, flexShrink: 0 }} />
+                      <div style={{ fontSize: 13, color: 'var(--text-primary)', maxWidth: 220, whiteSpace: 'normal', lineHeight: 1.4 }}>
+                        {order.deliveryType === 'gym' 
+                          ? <strong>Gym Pickup: {order.gymName || 'Iron Wolf Fitness'}</strong> 
+                          : <span>{order.deliveryAddress || <i style={{color: 'var(--text-muted)'}}>Address not provided</i>}</span>}
+                      </div>
+                    </div>
+                  </td>
                   <td style={{ fontWeight: 700 }}>{order.totalAmount}</td>
                   <td>
                     <span className="badge" style={{ backgroundColor: order.paymentMethod === 'chapa' ? '#10B98122' : '#F59E0B22', color: order.paymentMethod === 'chapa' ? '#10B981' : '#F59E0B', padding: '4px 8px', borderRadius: '4px', fontSize: 12, fontWeight: 600 }}>
