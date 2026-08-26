@@ -699,7 +699,17 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                   <View style={st.summaryRow}><Text style={st.summaryKeyBold}>Total</Text><Text style={st.summaryKeyBold}>{total} ETB</Text></View>
                 </View>
 
-                <HaiilButton title="Proceed to Payment →" onPress={() => setStep('payment')} style={{ marginTop: Spacing.xl, marginBottom: 40 }} />
+                <HaiilButton 
+                  title="Proceed to Payment →" 
+                  onPress={() => {
+                    if (locType === 'custom' && !address.trim()) {
+                      alert('Please enter your custom delivery address to proceed.');
+                      return;
+                    }
+                    setStep('payment');
+                  }} 
+                  style={{ marginTop: Spacing.xl, marginBottom: 40 }} 
+                />
               </ScrollView>
             )}
 
