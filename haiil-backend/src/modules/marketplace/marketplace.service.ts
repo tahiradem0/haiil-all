@@ -242,13 +242,6 @@ export class MarketplaceService {
           amount: updatedOrder.totalAmount
         });
       }
-      
-      this.eventEmitter.emit('order.completed', {
-        orderId: updatedOrder.id,
-        referralCode: updatedOrder.referralCode,
-        amount: updatedOrder.totalAmount
-      });
-      
       return { success: true, orderId };
     }
     

@@ -52,6 +52,19 @@ let AdminService = AdminService_1 = class AdminService {
             this.logger.error('Failed to seed SystemEquipment:', e);
         }
     }
+    async getSystemSetting(key) {
+        const setting = await this.prisma.systemSetting.findUnique({
+            where: { key }
+        });
+        return setting ? setting.value : null;
+    }
+    async updateSystemSetting(key, value) {
+        return this.prisma.systemSetting.upsert({
+            where: { key },
+            update: { value },
+            create: { key, value }
+        });
+    }
     async getAllGyms() {
         return this.prisma.gymAdmin.findMany({
             select: {

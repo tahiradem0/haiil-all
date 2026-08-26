@@ -34,6 +34,12 @@ let AdminController = class AdminController {
     getGymOsStats() {
         return this.adminService.getGymOsStats();
     }
+    getSystemSetting(key) {
+        return this.adminService.getSystemSetting(key);
+    }
+    updateSystemSetting(key, value) {
+        return this.adminService.updateSystemSetting(key, value);
+    }
     getAllGyms() {
         return this.adminService.getAllGyms();
     }
@@ -97,6 +103,21 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "getGymOsStats", null);
+__decorate([
+    (0, common_1.Get)('settings/:key'),
+    __param(0, (0, common_1.Param)('key')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getSystemSetting", null);
+__decorate([
+    (0, common_1.Put)('settings/:key'),
+    __param(0, (0, common_1.Param)('key')),
+    __param(1, (0, common_1.Body)('value')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "updateSystemSetting", null);
 __decorate([
     (0, common_1.Get)('gyms'),
     __metadata("design:type", Function),

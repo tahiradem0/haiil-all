@@ -63,7 +63,10 @@ let NutritionOrdersService = class NutritionOrdersService {
             throw new common_1.NotFoundException('Order not found');
         const txRef = `no-${order.id.split('-')[0]}-${Date.now()}`;
         const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
-        const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+        const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+        const isLive = modeSetting?.value === 'live';
+        const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+        const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
         if (!CHAPA_KEY)
             throw new common_1.InternalServerErrorException('Chapa key not configured');
         const appReturnUrl = returnUrl || "haiiluserapp://";
@@ -103,7 +106,10 @@ let NutritionOrdersService = class NutritionOrdersService {
     }
     async verifyChapaPayment(txRef) {
         const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
-        const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+        const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+        const isLive = modeSetting?.value === 'live';
+        const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+        const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
         if (!CHAPA_KEY)
             throw new common_1.InternalServerErrorException('Chapa key not configured');
         const response = await fetch(CHAPA_URL, {

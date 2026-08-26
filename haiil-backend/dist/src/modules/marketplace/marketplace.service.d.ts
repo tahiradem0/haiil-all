@@ -9,27 +9,31 @@ export declare class MarketplaceService {
         isB2BOnly?: boolean;
     }): Promise<{
         id: string;
+        title: string;
+        description: string | null;
+        price: number;
+        stock: number;
+        rating: number;
+        soldCount: number;
+        category: string;
+        imageUrls: string[];
+        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
-        description: string | null;
-        category: string;
-        price: number;
-        title: string;
-        isB2BOnly: boolean;
-        stock: number;
-        imageUrls: string[];
     }[]>;
     getProductById(id: string): Promise<{
         id: string;
+        title: string;
+        description: string | null;
+        price: number;
+        stock: number;
+        rating: number;
+        soldCount: number;
+        category: string;
+        imageUrls: string[];
+        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
-        description: string | null;
-        category: string;
-        price: number;
-        title: string;
-        isB2BOnly: boolean;
-        stock: number;
-        imageUrls: string[];
     }>;
     createProduct(data: {
         title: string;
@@ -39,41 +43,49 @@ export declare class MarketplaceService {
         category?: string;
         imageUrls?: string[];
         isB2BOnly?: boolean;
+        rating?: number;
+        soldCount?: number;
     }): Promise<{
         id: string;
+        title: string;
+        description: string | null;
+        price: number;
+        stock: number;
+        rating: number;
+        soldCount: number;
+        category: string;
+        imageUrls: string[];
+        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
-        description: string | null;
-        category: string;
-        price: number;
-        title: string;
-        isB2BOnly: boolean;
-        stock: number;
-        imageUrls: string[];
     }>;
     updateProduct(id: string, data: any): Promise<{
         id: string;
+        title: string;
+        description: string | null;
+        price: number;
+        stock: number;
+        rating: number;
+        soldCount: number;
+        category: string;
+        imageUrls: string[];
+        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
-        description: string | null;
-        category: string;
-        price: number;
-        title: string;
-        isB2BOnly: boolean;
-        stock: number;
-        imageUrls: string[];
     }>;
     deleteProduct(id: string): Promise<{
         id: string;
+        title: string;
+        description: string | null;
+        price: number;
+        stock: number;
+        rating: number;
+        soldCount: number;
+        category: string;
+        imageUrls: string[];
+        isB2BOnly: boolean;
         createdAt: Date;
         updatedAt: Date;
-        description: string | null;
-        category: string;
-        price: number;
-        title: string;
-        isB2BOnly: boolean;
-        stock: number;
-        imageUrls: string[];
     }>;
     createOrder(data: {
         buyerType: string;
@@ -90,74 +102,44 @@ export declare class MarketplaceService {
             items: ({
                 product: {
                     id: string;
+                    title: string;
+                    description: string | null;
+                    price: number;
+                    stock: number;
+                    rating: number;
+                    soldCount: number;
+                    category: string;
+                    imageUrls: string[];
+                    isB2BOnly: boolean;
                     createdAt: Date;
                     updatedAt: Date;
-                    description: string | null;
-                    category: string;
-                    price: number;
-                    title: string;
-                    isB2BOnly: boolean;
-                    stock: number;
-                    imageUrls: string[];
                 };
             } & {
                 id: string;
                 quantity: number;
-                orderId: string;
                 priceAtPurchase: number;
                 productId: string;
+                orderId: string;
             })[];
         } & {
             id: string;
-            status: string;
             createdAt: Date;
             updatedAt: Date;
-            referralCode: string | null;
-            totalAmount: number;
-            contactPhone: string | null;
             buyerType: string;
             buyerId: string;
+            totalAmount: number;
+            status: string;
             shippingAddress: string | null;
+            contactPhone: string | null;
+            referralCode: string | null;
         };
         checkout_url: any;
         tx_ref: string;
         error?: undefined;
     } | {
-        order: {
-            items: ({
-                product: {
-                    id: string;
-                    createdAt: Date;
-                    updatedAt: Date;
-                    description: string | null;
-                    category: string;
-                    price: number;
-                    title: string;
-                    isB2BOnly: boolean;
-                    stock: number;
-                    imageUrls: string[];
-                };
-            } & {
-                id: string;
-                quantity: number;
-                orderId: string;
-                priceAtPurchase: number;
-                productId: string;
-            })[];
-        } & {
-            id: string;
-            status: string;
-            createdAt: Date;
-            updatedAt: Date;
-            referralCode: string | null;
-            totalAmount: number;
-            contactPhone: string | null;
-            buyerType: string;
-            buyerId: string;
-            shippingAddress: string | null;
-        };
+        order: null;
         checkout_url: null;
-        tx_ref: string;
+        tx_ref: null;
         error: string;
     }>;
     verifyChapaPayment(txRef: string): Promise<{
@@ -175,46 +157,48 @@ export declare class MarketplaceService {
         items: ({
             product: {
                 id: string;
+                title: string;
+                description: string | null;
+                price: number;
+                stock: number;
+                rating: number;
+                soldCount: number;
+                category: string;
+                imageUrls: string[];
+                isB2BOnly: boolean;
                 createdAt: Date;
                 updatedAt: Date;
-                description: string | null;
-                category: string;
-                price: number;
-                title: string;
-                isB2BOnly: boolean;
-                stock: number;
-                imageUrls: string[];
             };
         } & {
             id: string;
             quantity: number;
-            orderId: string;
             priceAtPurchase: number;
             productId: string;
+            orderId: string;
         })[];
     } & {
         id: string;
-        status: string;
         createdAt: Date;
         updatedAt: Date;
-        referralCode: string | null;
-        totalAmount: number;
-        contactPhone: string | null;
         buyerType: string;
         buyerId: string;
+        totalAmount: number;
+        status: string;
         shippingAddress: string | null;
+        contactPhone: string | null;
+        referralCode: string | null;
     })[]>;
     updateOrderStatus(id: string, status: string): Promise<{
         id: string;
-        status: string;
         createdAt: Date;
         updatedAt: Date;
-        referralCode: string | null;
-        totalAmount: number;
-        contactPhone: string | null;
         buyerType: string;
         buyerId: string;
+        totalAmount: number;
+        status: string;
         shippingAddress: string | null;
+        contactPhone: string | null;
+        referralCode: string | null;
     }>;
     getAnalytics(): Promise<{
         gmvTrend: {

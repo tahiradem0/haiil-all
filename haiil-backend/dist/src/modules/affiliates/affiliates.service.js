@@ -113,7 +113,9 @@ let AffiliatesService = class AffiliatesService {
         if (withdrawal.status !== 'Pending')
             throw new Error('Withdrawal already processed');
         if (status === 'Paid' || status === 'Approved') {
-            const CHAPA_SECRET_KEY = process.env.CHAPA_SECRET_KEY;
+            const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+            const isLive = modeSetting?.value === 'live';
+            const CHAPA_SECRET_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
             if (!CHAPA_SECRET_KEY) {
                 throw new Error('Chapa secret key is not configured in backend.');
             }

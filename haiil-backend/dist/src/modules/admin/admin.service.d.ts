@@ -6,6 +6,12 @@ export declare class AdminService implements OnModuleInit {
     constructor(prisma: PrismaService);
     onModuleInit(): Promise<void>;
     seedSystemEquipment(): Promise<void>;
+    getSystemSetting(key: string): Promise<string | null>;
+    updateSystemSetting(key: string, value: string): Promise<{
+        updatedAt: Date;
+        key: string;
+        value: string;
+    }>;
     getAllGyms(): Promise<{
         id: string;
         _count: {

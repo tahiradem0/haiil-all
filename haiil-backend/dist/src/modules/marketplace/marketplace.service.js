@@ -44,6 +44,8 @@ let MarketplaceService = class MarketplaceService {
                 category: data.category || 'General',
                 imageUrls: data.imageUrls || [],
                 isB2BOnly: data.isB2BOnly || false,
+                rating: data.rating || 4.8,
+                soldCount: data.soldCount || 120,
             }
         });
     }
@@ -73,10 +75,11 @@ let MarketplaceService = class MarketplaceService {
                 quantity: item.quantity,
                 priceAtPurchase: product.price,
             });
-            await this.prisma.marketProduct.update({
-                where: { id: product.id },
-                data: { stock: { decrement: item.quantity } }
-            });
+        }
+        const modeSettingDelivery = await this.prisma.systemSetting.findUnique({ where: { key: 'MARKETPLACE_DELIVERY_FEE' } });
+        const deliveryFee = modeSettingDelivery?.value ? Number(modeSettingDelivery.value) : 500;
+        if (totalAmount > 0 && totalAmount <= 50000) {
+            totalAmount += deliveryFee;
         }
         const order = await this.prisma.marketOrder.create({
             data: {
@@ -101,13 +104,27 @@ let MarketplaceService = class MarketplaceService {
         });
         const txRef = `m-${order.id}-${Math.floor(Math.random() * 10000)}`;
         const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
-        const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+        const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+        const isLive = modeSetting?.value === 'live';
+        const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+        const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
+        let firstName = "Customer";
+        let lastName = "Haiil";
+        if (data.buyerId && data.buyerId.includes(" ")) {
+            const parts = data.buyerId.split(" ");
+            firstName = parts[0];
+            lastName = parts.slice(1).join(" ");
+        }
+        else if (data.buyerId) {
+            firstName = data.buyerId;
+        }
         const payload = {
             amount: totalAmount.toString(),
             currency: "ETB",
             email: "buyer@haiil.com",
-            first_name: "Customer",
-            last_name: "Haiil",
+            first_name: firstName,
+            last_name: lastName,
+            phone_number: data.contactPhone,
             tx_ref: txRef,
             callback_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/market/checkout/chapa-webhook`,
             return_url: `${(process.env.FRONTEND_URL_MARKETPLACE || '').includes('vercel.app') ? 'https://haiil.pro.et' : (process.env.FRONTEND_URL_MARKETPLACE || 'http://localhost:3004')}/marketplace/verify?tx_ref=${txRef}`,
@@ -135,12 +152,23 @@ let MarketplaceService = class MarketplaceService {
         }
         catch (error) {
             console.error('Failed to initialize Chapa for Marketplace:', error);
-            return { order, checkout_url: null, tx_ref: txRef, error: 'Payment gateway unavailable' };
+            if (order && order.id) {
+                try {
+                    await this.prisma.marketOrder.delete({ where: { id: order.id } });
+                }
+                catch (rollbackErr) {
+                    console.error('Failed to rollback order:', rollbackErr);
+                }
+            }
+            return { order: null, checkout_url: null, tx_ref: null, error: 'Payment gateway unavailable. Please check API keys.' };
         }
     }
     async verifyChapaPayment(txRef) {
         const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
-        const CHAPA_KEY = (process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '');
+        const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+        const isLive = modeSetting?.value === 'live';
+        const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+        const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
         const response = await fetch(CHAPA_URL, {
             method: "GET",
             headers: {
@@ -151,15 +179,27 @@ let MarketplaceService = class MarketplaceService {
         if (data.status === 'success') {
             const parts = txRef.split('-');
             const orderId = parts.slice(1, 6).join('-');
-            const updatedOrder = await this.prisma.marketOrder.update({
+            const order = await this.prisma.marketOrder.findUnique({
                 where: { id: orderId },
-                data: { status: 'Paid' }
+                include: { items: true }
             });
-            this.eventEmitter.emit('order.completed', {
-                orderId: updatedOrder.id,
-                referralCode: updatedOrder.referralCode,
-                amount: updatedOrder.totalAmount
-            });
+            if (order && order.status !== 'Paid') {
+                for (const item of order.items) {
+                    await this.prisma.marketProduct.update({
+                        where: { id: item.productId },
+                        data: { stock: { decrement: item.quantity } }
+                    });
+                }
+                const updatedOrder = await this.prisma.marketOrder.update({
+                    where: { id: orderId },
+                    data: { status: 'Paid' }
+                });
+                this.eventEmitter.emit('order.completed', {
+                    orderId: updatedOrder.id,
+                    referralCode: updatedOrder.referralCode,
+                    amount: updatedOrder.totalAmount
+                });
+            }
             return { success: true, orderId };
         }
         return { success: false, message: 'Payment verification failed' };

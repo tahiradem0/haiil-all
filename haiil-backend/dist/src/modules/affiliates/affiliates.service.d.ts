@@ -41,8 +41,8 @@ export declare class AffiliatesService {
             createdAt: Date;
             updatedAt: Date;
             affiliateId: string;
-            conversionId: string;
             ruleApplied: string | null;
+            conversionId: string;
         }[];
         withdrawals: {
             id: string;

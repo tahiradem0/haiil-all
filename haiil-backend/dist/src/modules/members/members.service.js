@@ -1253,7 +1253,9 @@ let MembersService = MembersService_1 = class MembersService {
             throw new common_1.NotFoundException('Bill not found');
         const txRef = `tx-${bill.id.split('-')[0]}-${Date.now()}`;
         const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
-        const CHAPA_KEY = process.env.CHAPA_SECRET_KEY;
+        const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+        const isLive = modeSetting?.value === 'live';
+        const CHAPA_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
         if (!CHAPA_KEY)
             throw new common_1.InternalServerErrorException('Chapa key not configured');
         const payload = {
@@ -1288,7 +1290,9 @@ let MembersService = MembersService_1 = class MembersService {
     }
     async verifyChapaPayment(txRef, billId) {
         const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
-        const CHAPA_KEY = process.env.CHAPA_SECRET_KEY;
+        const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
+        const isLive = modeSetting?.value === 'live';
+        const CHAPA_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
         if (!CHAPA_KEY)
             throw new common_1.InternalServerErrorException('Chapa key not configured');
         const response = await fetch(CHAPA_URL, {

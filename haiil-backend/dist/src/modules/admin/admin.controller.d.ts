@@ -80,6 +80,12 @@ export declare class AdminController {
             }[];
         };
     }>;
+    getSystemSetting(key: string): Promise<string | null>;
+    updateSystemSetting(key: string, value: string): Promise<{
+        updatedAt: Date;
+        key: string;
+        value: string;
+    }>;
     getAllGyms(): Promise<{
         id: string;
         _count: {
