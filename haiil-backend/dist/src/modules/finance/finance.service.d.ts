@@ -17,11 +17,11 @@ export declare class FinanceService {
         }[];
         outcomes: {
             id: string;
-            category: string;
-            description: string;
             amount: number;
-            recurring: boolean;
             createdAt: Date;
+            description: string;
+            category: string;
+            recurring: boolean;
         }[];
         currentMonthLabel: string;
     }>;
@@ -41,18 +41,18 @@ export declare class FinanceService {
         recurring: boolean;
     }): Promise<{
         id: string;
-        category: string;
-        description: string;
         amount: number;
-        recurring: boolean;
         createdAt: Date;
+        description: string;
+        category: string;
+        recurring: boolean;
     }>;
     deleteExpense(id: string): Promise<{
         id: string;
-        category: string;
-        description: string;
         amount: number;
-        recurring: boolean;
         createdAt: Date;
+        description: string;
+        category: string;
+        recurring: boolean;
     }>;
 }

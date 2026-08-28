@@ -148,6 +148,13 @@ let MembersService = MembersService_1 = class MembersService {
                     method: 'QR Scan',
                 }
             });
+            if (member.appUserId) {
+                await this.updateUserStreak(member.appUserId, member.lastCheckIn, new Date());
+            }
+            await this.prisma.gymMember.update({
+                where: { id: member.id },
+                data: { isCheckedIn: true, lastCheckIn: new Date() }
+            });
             return { success: true, message: 'Checked in successfully', memberName: member.name };
         }
         catch (e) {
@@ -1423,62 +1430,12 @@ let MembersService = MembersService_1 = class MembersService {
             include: { user_profiles: true }
         });
         if (appUser) {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const existing = await this.prisma.attendance_logs.findFirst({
-                where: { user_id: appUser.user_id, attended_date: today }
-            });
-            if (!existing) {
-                await this.prisma.attendance_logs.create({
-                    data: {
-                        user_id: appUser.user_id,
-                        attended_date: today,
-                        status: 'attended'
-                    }
-                });
-                let currentStreak = appUser.user_profiles?.streak || 0;
-                let missedCount = appUser.user_profiles?.missed_days_this_month || 0;
-                const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
-                let lastMissMonth = appUser.user_profiles?.last_miss_month;
-                if (lastMissMonth !== currentMonthStr) {
-                    missedCount = 0;
-                    lastMissMonth = currentMonthStr;
-                }
-                const lastAttendance = await this.prisma.attendance_logs.findFirst({
-                    where: { user_id: appUser.user_id, attended_date: { lt: today } },
-                    orderBy: { attended_date: 'desc' }
-                });
-                if (lastAttendance) {
-                    const msInDay = 24 * 60 * 60 * 1000;
-                    const diffDays = Math.round((today.getTime() - lastAttendance.attended_date.getTime()) / msInDay);
-                    const daysMissed = diffDays - 1;
-                    if (daysMissed > 0) {
-                        missedCount += daysMissed;
-                        if (missedCount > 2) {
-                            currentStreak = 0;
-                            missedCount = 0;
-                        }
-                    }
-                }
-                const currentTotal = appUser.user_profiles?.total_workouts || 0;
-                await this.prisma.user_profiles.upsert({
-                    where: { user_id: appUser.user_id },
-                    update: {
-                        streak: currentStreak + 1,
-                        total_workouts: currentTotal + 1,
-                        missed_days_this_month: missedCount,
-                        last_miss_month: lastMissMonth
-                    },
-                    create: {
-                        user_id: appUser.user_id,
-                        streak: currentStreak + 1,
-                        total_workouts: currentTotal + 1,
-                        missed_days_this_month: missedCount,
-                        last_miss_month: lastMissMonth
-                    }
-                });
-            }
+            await this.updateUserStreak(appUser.user_id, member.lastCheckIn, new Date());
         }
+        await this.prisma.gymMember.update({
+            where: { id: member.id },
+            data: { isCheckedIn: true, lastCheckIn: new Date() }
+        });
         return { success: true, member };
     }
     async updateAvatarColor(contact, avatarColor) {
@@ -1816,6 +1773,85 @@ let MembersService = MembersService_1 = class MembersService {
                     : m.lastCheckIn.toLocaleDateString('en', { month: 'short', day: 'numeric' })
                 : '—'
         }));
+    }
+    async updateUserStreak(appUserId, lastCheckIn, checkInDate) {
+        if (!appUserId)
+            return;
+        const profile = await this.prisma.user_profiles.findUnique({
+            where: { user_id: appUserId }
+        });
+        const today = new Date(checkInDate);
+        today.setHours(0, 0, 0, 0);
+        const existing = await this.prisma.attendance_logs.findFirst({
+            where: { user_id: appUserId, attended_date: today }
+        });
+        if (existing) {
+            return;
+        }
+        await this.prisma.attendance_logs.create({
+            data: {
+                user_id: appUserId,
+                attended_date: today,
+                status: 'attended'
+            }
+        });
+        if (!profile)
+            return;
+        let newStreak = profile.streak || 0;
+        if (lastCheckIn) {
+            const lastDate = new Date(lastCheckIn);
+            lastDate.setHours(0, 0, 0, 0);
+            const diffTime = today.getTime() - lastDate.getTime();
+            const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+            if (diffDays === 1) {
+                newStreak += 1;
+            }
+            else if (diffDays > 1) {
+                const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+                let missedWorkoutDay = false;
+                for (let i = 1; i < diffDays; i++) {
+                    const missedDate = new Date(lastDate.getTime() + i * 24 * 60 * 60 * 1000);
+                    const dayName = dayNames[missedDate.getDay()];
+                    let isRestDay = false;
+                    if (profile.rest_days && profile.rest_days.length > 0) {
+                        isRestDay = profile.rest_days.includes(dayName);
+                    }
+                    else if (profile.custom_split) {
+                        const split = profile.custom_split;
+                        const todaysExercises = split[dayName];
+                        if (!todaysExercises || (Array.isArray(todaysExercises) && todaysExercises.includes('Rest'))) {
+                            isRestDay = true;
+                        }
+                    }
+                    else {
+                        isRestDay = false;
+                    }
+                    if (!isRestDay) {
+                        missedWorkoutDay = true;
+                        break;
+                    }
+                }
+                if (missedWorkoutDay) {
+                    newStreak = 1;
+                }
+                else {
+                    newStreak += 1;
+                }
+            }
+            else {
+                newStreak = 1;
+            }
+        }
+        else {
+            newStreak = 1;
+        }
+        await this.prisma.user_profiles.update({
+            where: { user_id: appUserId },
+            data: {
+                streak: newStreak,
+                total_workouts: { increment: 1 }
+            }
+        });
     }
 };
 exports.MembersService = MembersService;

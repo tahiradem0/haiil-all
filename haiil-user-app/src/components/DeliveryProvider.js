@@ -12,6 +12,7 @@ export const DeliveryProvider = ({ children }) => {
   const [activeDelivery, setActiveDelivery] = useState(null);
   const [progress, setProgress] = useState(0); // 0 to 100
   const [modalVisible, setModalVisible] = useState(false);
+  const [dismissedOrderId, setDismissedOrderId] = useState(null);
   
   // We use standard React Native Dimensions for fallback, but safe area isn't strictly required to be destructured here 
   // because this might mount outside the main navigator. We'll use absolute bottom positioning.
@@ -38,6 +39,12 @@ export const DeliveryProvider = ({ children }) => {
         return;
       }
       const order = await res.json();
+      
+      // If we have an order but it was dismissed by the user, ignore it.
+      if (order && dismissedOrderId === order.id) {
+          return;
+      }
+
       if (order) {
         setActiveDelivery(order);
         // Map status to progress
@@ -46,6 +53,7 @@ export const DeliveryProvider = ({ children }) => {
         else if (order.status === 'delivering') setProgress(80);
         else if (order.status === 'delivered') {
           setProgress(100);
+          setDismissedOrderId(order.id); // Set it here so it doesn't loop
           setTimeout(() => {
             setActiveDelivery(null);
             setModalVisible(false);
@@ -64,14 +72,20 @@ export const DeliveryProvider = ({ children }) => {
     fetchActiveDelivery();
     const interval = setInterval(fetchActiveDelivery, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [dismissedOrderId]); // Re-bind if dismissedOrderId changes
 
   const startDelivery = () => {
     setModalVisible(true);
     fetchActiveDelivery();
   };
 
-  const cancelDelivery = () => {
+  const cancelDelivery = (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    if (e && e.preventDefault) e.preventDefault();
+    if (activeDelivery) {
+      setDismissedOrderId(activeDelivery.id);
+    }
+    setActiveDelivery(null);
     setModalVisible(false);
   };
 

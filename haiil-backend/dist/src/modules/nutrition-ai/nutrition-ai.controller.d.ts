@@ -31,14 +31,14 @@ export declare class NutritionAIController {
                 mealPlanId: string;
             }[];
         } & {
+            id: string;
+            createdAt: Date;
             userId: string;
             date: Date;
-            id: string;
             totalCalories: number;
             totalProtein: number;
             totalCarbs: number;
             totalFat: number;
-            createdAt: Date;
             updatedAt: Date;
         };
         message?: undefined;

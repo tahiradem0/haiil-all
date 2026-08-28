@@ -6,9 +6,9 @@ export declare class NutritionOrdersController {
         order: {
             items: {
                 id: string;
-                calories: number;
                 foodName: string;
                 quantity: number;
+                calories: number;
                 protein: number | null;
                 carbs: number | null;
                 fat: number | null;
@@ -39,9 +39,9 @@ export declare class NutritionOrdersController {
         order: {
             items: {
                 id: string;
-                calories: number;
                 foodName: string;
                 quantity: number;
+                calories: number;
                 protein: number | null;
                 carbs: number | null;
                 fat: number | null;
@@ -73,9 +73,9 @@ export declare class NutritionOrdersController {
         order: {
             items: {
                 id: string;
-                calories: number;
                 foodName: string;
                 quantity: number;
+                calories: number;
                 protein: number | null;
                 carbs: number | null;
                 fat: number | null;
@@ -117,9 +117,9 @@ export declare class NutritionOrdersController {
     getMyOrders(contact: string): Promise<({
         items: {
             id: string;
-            calories: number;
             foodName: string;
             quantity: number;
+            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;
@@ -147,9 +147,9 @@ export declare class NutritionOrdersController {
     getActiveDelivery(contact: string): Promise<({
         items: {
             id: string;
-            calories: number;
             foodName: string;
             quantity: number;
+            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;
@@ -177,9 +177,9 @@ export declare class NutritionOrdersController {
     getAllOrders(): Promise<({
         items: {
             id: string;
-            calories: number;
             foodName: string;
             quantity: number;
+            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;
@@ -207,9 +207,9 @@ export declare class NutritionOrdersController {
     updateOrderStatus(id: string, status: string): Promise<{
         items: {
             id: string;
-            calories: number;
             foodName: string;
             quantity: number;
+            calories: number;
             protein: number | null;
             carbs: number | null;
             fat: number | null;

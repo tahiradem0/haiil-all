@@ -211,10 +211,14 @@ export class NutritionOrdersService {
   }
 
   async getActiveDelivery(contact: string) {
+    const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
     return this.prisma.nutritionOrder.findFirst({
       where: {
         contact,
-        status: { in: ['preparing', 'delivering'] }
+        OR: [
+          { status: { in: ['preparing', 'delivering'] } },
+          { status: 'delivered', updatedAt: { gte: fiveMinsAgo } }
+        ]
       },
       include: { items: true },
       orderBy: { createdAt: 'desc' }

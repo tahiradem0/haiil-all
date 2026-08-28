@@ -32,7 +32,7 @@ const QRModal = ({ visible, onClose, user }) => {
       try {
         setLoadingQr(true);
         setQrError(null);
-        
+
         const cached = await AsyncStorage.getItem('@haiil_qr_pass');
         if (cached) {
           const parsed = JSON.parse(cached);
@@ -42,30 +42,30 @@ const QRModal = ({ visible, onClose, user }) => {
             return;
           }
         }
-        
+
         const contact = await AsyncStorage.getItem('@haiil_user_contact');
         if (!contact) {
           setQrError("Please login to access your pass.");
           return;
         }
-        
+
         const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/qr-pass/${encodeURIComponent(contact)}`);
         if (!res.ok) {
-           const errData = await res.json().catch(() => null);
-           setQrError(errData?.message || "Membership not found.");
-           return;
+          const errData = await res.json().catch(() => null);
+          setQrError(errData?.message || "Membership not found.");
+          return;
         }
         const data = await res.json();
-        
+
         if (data.success && data.token) {
-           setQrToken(data.token);
-           setQrError(null);
-           await AsyncStorage.setItem('@haiil_qr_pass', JSON.stringify({
-             token: data.token,
-             expiresAt: data.expiresAt
-           }));
+          setQrToken(data.token);
+          setQrError(null);
+          await AsyncStorage.setItem('@haiil_qr_pass', JSON.stringify({
+            token: data.token,
+            expiresAt: data.expiresAt
+          }));
         } else {
-           setQrError("Could not generate pass.");
+          setQrError("Could not generate pass.");
         }
       } catch (err) {
         console.error("Failed to load QR pass", err);
@@ -94,9 +94,9 @@ const QRModal = ({ visible, onClose, user }) => {
             <Text style={st.qrGym}>{t('home.membershipId')}</Text>
             <View style={st.qrBox}>
               {qrToken ? (
-                <QRCode value={qrToken} size={180} color={colors.black} backgroundColor="transparent" />
+                <QRCode value={qrToken} size={250} color={colors.black} backgroundColor="transparent" />
               ) : (
-                <View style={{ width: 180, height: 180, justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: 250, height: 250, justifyContent: 'center', alignItems: 'center' }}>
                   <Text style={{ color: '#aaa', fontSize: 12 }}>{loadingQr ? "Generating Pass..." : "No Pass"}</Text>
                 </View>
               )}
@@ -104,7 +104,7 @@ const QRModal = ({ visible, onClose, user }) => {
                 <Text style={st.qrCenterText} numberOfLines={1}>{user.gym?.name || 'GYM'}</Text>
               </View>
             </View>
-            
+
             <View style={st.qrMemberRow}>
               <View style={st.qrMemberCol}>
                 <Text style={st.qrMemberLabel}>{t('home.member')}</Text>
@@ -115,12 +115,12 @@ const QRModal = ({ visible, onClose, user }) => {
                 <Text style={st.qrMemberName}>{user.gym?.membershipType}</Text>
               </View>
             </View>
-            
+
             <View style={st.qrStatusWrap}>
               <View style={st.qrStatusDot} />
               <Text style={st.qrStatusText}>{t('home.activeEntryPass')}</Text>
             </View>
-            
+
             <Text style={st.qrNote}>{t('home.holdNearScanner')}</Text>
           </Pressable>
         </Animated.View>
@@ -134,11 +134,11 @@ const GymRadar = ({ user }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
-  
+
   const cap = user.gym?.capacity || 0;
   const maxCap = user.gym?.maxCapacity || 100;
   const pct = maxCap > 0 ? Math.round((cap / maxCap) * 100) : 0;
-  
+
   const status = pct < 30
     ? { label: t('home.quiet'), color: colors.success }
     : pct < 65
@@ -191,7 +191,7 @@ const StreakCard = ({ user }) => {
       Animated.timing(flame, { toValue: 1.12, duration: 600, useNativeDriver: true }),
       Animated.timing(flame, { toValue: 0.9, duration: 600, useNativeDriver: true }),
     ])).start();
-    
+
     const fetchRewardData = async () => {
       // user.id comes from mobile-profile API (mapped from user_id)
       const userId = user?.id;
@@ -224,7 +224,7 @@ const StreakCard = ({ user }) => {
           <Text style={st.streakSub}>{t('home.keepItUp')}</Text>
         </View>
       </View>
-      
+
       <View style={{ backgroundColor: daysLeft === 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(255,255,255,0.06)', padding: Spacing.md, borderRadius: Radius.lg, borderWidth: daysLeft === 0 ? 1 : 0, borderColor: 'rgba(16, 185, 129, 0.3)' }}>
         {rewardData?.nextRule ? (
           daysLeft === 0 ? (
@@ -268,12 +268,12 @@ const ActivityRings = ({ user }) => {
   const st = getStyles(colors);
 
   // Extract stats from user or fallback to defaults
-  const caloriesBurned = user?.stats?.todayCaloriesBurned || 0; 
+  const caloriesBurned = user?.stats?.todayCaloriesBurned || 0;
   const caloriesMax = 2500;
-  
+
   const workoutDone = user?.stats?.todayWorkoutDone || 0;
   const workoutMax = 1;
-  
+
   const waterMl = user?.stats?.todayHydrationMl || 0;
   const waterCups = Math.floor(waterMl / 250);
   const waterMax = 8; // 8 cups = 2000ml
@@ -288,7 +288,7 @@ const ActivityRings = ({ user }) => {
     <View style={st.activityRow}>
       {stats.map((s, idx) => {
         const pct = Math.min(s.val / s.max, 1) * 100;
-        
+
         // Animated value for progress bar
         const animWidth = useRef(new Animated.Value(0)).current;
         useEffect(() => {
@@ -321,11 +321,11 @@ const ActivityRings = ({ user }) => {
 const TodayWorkout = ({ onStart, user }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
-  
+
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const todayName = dayNames[new Date().getDay()];
   const todaysExercises = user.schedule?.customSplit?.[todayName] || ['Rest'];
-  
+
   const { t } = useTranslation();
   return (
     <HaiilCard onPress={onStart} style={st.todayCard}>
@@ -347,7 +347,7 @@ const NextMealCard = ({ onPress, meal }) => {
       <Text style={[st.mealName, { color: colors.textMuted }]}>No nutrition plan available</Text>
     </HaiilCard>
   );
-  
+
   const food = meal.items[0];
   const macros = [
     { label: 'Calories', val: food.calories, unit: 'kcal', color: '#FF5E5E' },
@@ -393,8 +393,8 @@ const MarketplaceWidget = () => {
   }, []);
 
   const openMarketplace = (productId) => {
-    const url = productId 
-      ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop/product/${productId}` 
+    const url = productId
+      ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop/product/${productId}`
       : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
     Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
   };
@@ -411,11 +411,11 @@ const MarketplaceWidget = () => {
             <Text style={{ fontSize: Typography.xs, fontWeight: Typography.bold, color: colors.primary }}>{t('home.shopAll')}</Text>
           </Pressable>
         </View>
-        
+
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
           {products.length > 0 ? products.map(item => {
-              const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
-              return (
+            const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
+            return (
               <Pressable key={item.id} style={{ width: 170, backgroundColor: colors.white, borderRadius: Radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, ...Shadow.sm }} onPress={() => openMarketplace(item.id)}>
                 {/* Top Image Section */}
                 <View style={{ width: '100%', height: 160, backgroundColor: '#F8F9FA', alignItems: 'center', justifyContent: 'center' }}>
@@ -438,7 +438,7 @@ const MarketplaceWidget = () => {
                   <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black, marginBottom: 6, lineHeight: 18 }} numberOfLines={2}>
                     {item.name || item.title}
                   </Text>
-                  
+
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md }}>
                     <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ 4.8</Text>
                     <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · 120 sold</Text>
@@ -455,7 +455,8 @@ const MarketplaceWidget = () => {
                   </View>
                 </View>
               </Pressable>
-            )}) : (
+            )
+          }) : (
             <Text style={{ fontSize: Typography.sm, color: colors.textMuted }}>{t('home.loadingProducts')}</Text>
           )}
         </ScrollView>
@@ -473,7 +474,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
   const [user, setUser] = useState(EMPTY_USER);
   const [nextMeal, setNextMeal] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  
+
   const onStartWorkout = () => navigation.navigate('Workout');
   const onViewNutrition = () => navigation.navigate('Nutrition');
 
@@ -487,7 +488,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
       }
       if (!currentContact) return;
-      
+
       const resUser = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
       if (resUser.ok) setUser(await resUser.json());
 
@@ -529,7 +530,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
       Animated.timing(opacity, { toValue: 1, duration: 600, useNativeDriver: true }),
       Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }),
     ]).start();
-    
+
     fetchUserAndMeal();
   }, [userContact]);
 
@@ -538,40 +539,40 @@ export const HomeScreen = ({ navigation, onLogout }) => {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
-        <>
-          <QRModal visible={qrVisible} onClose={() => setQrVisible(false)} user={user} />
-          <Animated.ScrollView
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-            style={{ flex: 1, backgroundColor: colors.bgSecondary }}
-            contentContainerStyle={st.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
-        <Animated.View style={[st.header, { opacity, transform: [{ translateY: slideY }] }]}>
-          <View>
-            <Text style={st.greeting}>{greeting},</Text>
-            <Text style={st.userName}>{user.name}</Text>
-          </View>
-          <Pressable style={st.qrBtn} onPress={() => setQrVisible(true)}>
-            <Ionicons name="qr-code-outline" size={18} color={colors.white} />
-            <Text style={st.qrBtnLabel}>{t('home.pass')}</Text>
-          </Pressable>
-        </Animated.View>
+      <>
+        <QRModal visible={qrVisible} onClose={() => setQrVisible(false)} user={user} />
+        <Animated.ScrollView
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+          style={{ flex: 1, backgroundColor: colors.bgSecondary }}
+          contentContainerStyle={st.scroll}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header */}
+          <Animated.View style={[st.header, { opacity, transform: [{ translateY: slideY }] }]}>
+            <View>
+              <Text style={st.greeting}>{greeting},</Text>
+              <Text style={st.userName}>{user.name}</Text>
+            </View>
+            <Pressable style={st.qrBtn} onPress={() => setQrVisible(true)}>
+              <Ionicons name="qr-code-outline" size={18} color={colors.white} />
+              <Text style={st.qrBtnLabel}>{t('home.pass')}</Text>
+            </Pressable>
+          </Animated.View>
 
-        <StreakCard user={user} />
-        <SectionHeader title={t('home.todaysPlan')} action={t('common.seeAll')} onAction={onStartWorkout} />
-        <TodayWorkout onStart={onStartWorkout} user={user} />
-        <SectionHeader title={t('home.activity')} subtitle={t('home.today')} />
-        <ActivityRings user={user} />
-        <SectionHeader title={t('home.gymRadar')} subtitle={t('home.live')} />
-        <GymRadar user={user} />
-        <SectionHeader title={t('home.nextMeal')} action={t('home.allMeals')} onAction={onViewNutrition} />
-        <NextMealCard onPress={onViewNutrition} meal={nextMeal} />
-        <SectionHeader title={t('home.marketplace')} subtitle={t('home.featured')} />
-        <MarketplaceWidget />
+          <StreakCard user={user} />
+          <SectionHeader title={t('home.todaysPlan')} action={t('common.seeAll')} onAction={onStartWorkout} />
+          <TodayWorkout onStart={onStartWorkout} user={user} />
+          <SectionHeader title={t('home.activity')} subtitle={t('home.today')} />
+          <ActivityRings user={user} />
+          <SectionHeader title={t('home.gymRadar')} subtitle={t('home.live')} />
+          <GymRadar user={user} />
+          <SectionHeader title={t('home.nextMeal')} action={t('home.allMeals')} onAction={onViewNutrition} />
+          <NextMealCard onPress={onViewNutrition} meal={nextMeal} />
+          <SectionHeader title={t('home.marketplace')} subtitle={t('home.featured')} />
+          <MarketplaceWidget />
           <View style={{ height: Spacing.xl * 2 }} />
         </Animated.ScrollView>
-        </>
+      </>
     </SafeAreaView>
   );
 };
@@ -590,7 +591,7 @@ const getStyles = (colors) => StyleSheet.create({
   handle: { width: 48, height: 5, backgroundColor: '#333', borderRadius: Radius.full, marginBottom: Spacing.xl },
   qrTitle: { fontSize: 26, fontWeight: Typography.black_w, color: colors.white, letterSpacing: 1, marginBottom: 2 },
   qrGym: { fontSize: Typography.sm, color: '#888', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 32 },
-  
+
   qrBox: { padding: 24, borderRadius: 24, backgroundColor: colors.white, marginBottom: 40, ...Shadow.lg, alignItems: 'center', justifyContent: 'center' },
   qrCenterLogo: { position: 'absolute', backgroundColor: colors.white, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full, borderWidth: 3, borderColor: colors.black, maxWidth: 140 },
   qrCenterText: { fontSize: 10, fontWeight: '900', color: colors.black, letterSpacing: 1, textTransform: 'uppercase' },
@@ -599,11 +600,11 @@ const getStyles = (colors) => StyleSheet.create({
   qrMemberCol: { alignItems: 'flex-start' },
   qrMemberLabel: { fontSize: 10, color: '#666', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 6 },
   qrMemberName: { fontSize: 18, fontWeight: Typography.bold, color: colors.white },
-  
+
   qrStatusWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 20, paddingVertical: 10, borderRadius: Radius.full, marginBottom: 24 },
   qrStatusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.success, marginRight: 10 },
   qrStatusText: { fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.white },
-  
+
   qrNote: { fontSize: Typography.xs, color: '#555', textAlign: 'center', textTransform: 'uppercase', letterSpacing: 1 },
 
   // Radar

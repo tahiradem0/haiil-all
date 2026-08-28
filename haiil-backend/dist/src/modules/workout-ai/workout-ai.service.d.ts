@@ -14,14 +14,15 @@ export declare class WorkoutAiService {
             alternatives: {
                 id: string;
                 name: string;
-                equipment: string;
                 gifUrl: string;
+                equipment: string;
                 workoutExerciseId: string;
             }[];
         } & {
             id: string;
             name: string;
             description: string;
+            gifUrl: string;
             workoutPlanId: string;
             sets: number;
             reps: string;
@@ -30,14 +31,13 @@ export declare class WorkoutAiService {
             muscleGroup: string;
             equipment: string;
             emoji: string;
-            gifUrl: string;
         })[];
     } & {
         id: string;
         name: string;
         user_id: string;
-        calories: number;
         date: Date;
+        calories: number;
         duration: number;
         exerciseCount: number;
         difficulty: string;
@@ -48,14 +48,15 @@ export declare class WorkoutAiService {
             alternatives: {
                 id: string;
                 name: string;
-                equipment: string;
                 gifUrl: string;
+                equipment: string;
                 workoutExerciseId: string;
             }[];
         } & {
             id: string;
             name: string;
             description: string;
+            gifUrl: string;
             workoutPlanId: string;
             sets: number;
             reps: string;
@@ -64,14 +65,13 @@ export declare class WorkoutAiService {
             muscleGroup: string;
             equipment: string;
             emoji: string;
-            gifUrl: string;
         })[];
     } & {
         id: string;
         name: string;
         user_id: string;
-        calories: number;
         date: Date;
+        calories: number;
         duration: number;
         exerciseCount: number;
         difficulty: string;
