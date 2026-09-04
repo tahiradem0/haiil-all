@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Haiil Smart Door - Engineering Notebook</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #38bdf8;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        header {
+            background-color: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 2rem;
+            text-align: center;
+            border-bottom: 1px solid #334155;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        h1 {
+            margin: 0;
+            color: var(--primary);
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid #334155;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            border-bottom: 2px solid #334155;
+            padding-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .tag.issue { background-color: rgba(239, 68, 68, 0.2); color: var(--danger); }
+        .tag.solved { background-color: rgba(16, 185, 129, 0.2); color: var(--accent); }
+        .tag.todo { background-color: rgba(245, 158, 11, 0.2); color: var(--warning); }
+
+        ul {
+            padding-left: 1.5rem;
+            color: var(--text-muted);
+        }
+
+        li { margin-bottom: 0.5rem; }
+        
+        strong { color: var(--text-main); }
+
+        code {
+            background-color: #0f172a;
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-family: monospace;
+            color: var(--primary);
+        }
+
+        .progress-bar {
+            width: 100%;
+            background-color: #334155;
+            border-radius: 999px;
+            height: 8px;
+            margin-top: 1rem;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: var(--primary);
+            width: 40%; /* Adjust based on overall progress */
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Haiil Smart Door Prototype</h1>
+        <p>Engineering & Design Notes - Progress Tracker</p>
+    </header>
+
+    <div class="container">
+        
+        <!-- Hardware Issues Card -->
+        <div class="card">
+            <h2>🔥 Thermal Management</h2>
+            <span class="tag solved">Status: Mitigated</span>
+            <p><strong>The Problem:</strong> The ESP32-CAM (AI-Thinker) board overheats rapidly when running live video streams due to poor voltage regulation design (driving 3.3V into a 3.0V logic rail on the camera sensor), causing thermal noise, blurry images, and potential hardware damage.</p>
+            <p><strong>Current Solutions:</strong></p>
+            <ul>
+                <li>Lowered camera clock speed: <code>config.xclk_freq_hz = 10000000;</code> (10MHz).</li>
+                <li>Reduced streaming resolution to <strong>VGA (640x480)</strong> or <strong>SVGA</strong>.</li>
+            </ul>
+            <p><strong>Required for 24/7 Operation:</strong></p>
+            <ul>
+                <li>Must apply physical copper/aluminum <strong>heatsinks</strong> to the ESP32 chip and AMS1117 voltage regulator.</li>
+            </ul>
+        </div>
+
+        <!-- 24/7 Architecture Card -->
+        <div class="card">
+            <h2>🏗️ 24/7 Architecture Design</h2>
+            <span class="tag todo">Status: Needs Implementation</span>
+            <p>To survive continuous operation as a permanent door lock, the system cannot broadcast live MJPEG video constantly. We must implement a power-saving architecture.</p>
+            <ul>
+                <li><strong>Phase 1 (Deep Sleep):</strong> ESP32 stays in a low-power coma.</li>
+                <li><strong>Phase 2 (Wake):</strong> A PIR Motion Sensor (or physical doorbell button) detects a person and wakes the ESP32.</li>
+                <li><strong>Phase 3 (Scan):</strong> Camera powers up for ~5 seconds to run the QR decoder internally.</li>
+                <li><strong>Phase 4 (Action):</strong> If QR is valid, trigger the lock relay. Go back to sleep.</li>
+            </ul>
+        </div>
+
+        <!-- Software Progress Card -->
+        <div class="card">
+            <h2>💻 Software & Codebase</h2>
+            <span class="tag solved">Status: Core Logic Working</span>
+            <p>Successfully established a working QR scanning baseline.</p>
+            <ul>
+                <li><strong>Internal Scanner:</strong> <code>ESP32QRCodeReader</code> library successfully decodes QR codes locally on the board.</li>
+                <li><strong>Live View Dashboard:</strong> Created <code>esp32_qr_scanner.html</code> web dashboard that connects to the CameraWebServer stream and utilizes <code>jsQR</code> for client-side decoding with live preview.</li>
+                <li><strong>Compilation Fixes:</strong> Re-structured library files (moved <code>include/</code> headers to <code>src/</code>) to resolve Arduino IDE compilation errors.</li>
+            </ul>
+        </div>
+
+        <!-- To-Do List Card -->
+        <div class="card">
+            <h2>📋 Roadmap / Next Steps</h2>
+            <span class="tag todo">Status: In Progress</span>
+            <ul>
+                <li>Order and install heatsinks for the ESP32-CAM.</li>
+                <li>Procure a PIR Motion Sensor (HC-SR501) for wake-up triggers.</li>
+                <li>Procure a 5V Relay Module to physically control the electronic door strike/lock.</li>
+                <li>Write the "Deep Sleep" Arduino sketch to combine PIR wake-up, QR scanning, and Relay triggering.</li>
+                <li>Design and 3D print a custom housing/case to mount the hardware on the door.</li>
+            </ul>
+            
+            <p style="margin-top: 1.5rem; font-weight: 600; color: var(--text-main);">Overall Project Progress</p>
+            <div class="progress-bar">
+                <div class="progress-fill"></div>
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>

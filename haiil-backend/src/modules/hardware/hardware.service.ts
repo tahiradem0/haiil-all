@@ -28,31 +28,36 @@ export class HardwareService {
 
   async logCheckIn(gymId: string, userId: string) {
     this.logger.log(`Hardware check-in for user ${userId} at gym ${gymId}`);
-    // Find member
+    // Find member by gymId + appUserId
     const member = await this.prisma.gymMember.findFirst({
       where: { gymId, appUserId: userId }
     });
 
-    if (member) {
-      // Create log
-      await this.prisma.gymAttendanceLog.create({
-        data: {
-          memberId: member.id,
-          gymId,
-          status: 'Success',
-          method: 'Smart Door Scan'
-        }
-      });
-      
-      // Update member lastCheckIn
-      await this.prisma.gymMember.update({
-        where: { id: member.id },
-        data: { isCheckedIn: true, lastCheckIn: new Date() }
-      });
-      return { success: true };
+    if (!member) {
+      return { success: false, message: 'Member not found in this gym' };
     }
+
+    if (member.status !== 'active') {
+      return { success: false, message: `Membership is ${member.status}. Please renew.` };
+    }
+
+    // Create attendance log
+    await this.prisma.gymAttendanceLog.create({
+      data: {
+        memberId: member.id,
+        gymId,
+        status: 'Success',
+        method: 'Smart Door Scan'
+      }
+    });
     
-    return { success: false, message: 'Member not found' };
+    // Update member lastCheckIn
+    await this.prisma.gymMember.update({
+      where: { id: member.id },
+      data: { isCheckedIn: true, lastCheckIn: new Date() }
+    });
+
+    return { success: true, memberName: member.name };
   }
 
   getDoorStatus(gymId: string) {
