@@ -147,7 +147,7 @@
             <h2>🚪 Smart Door Scanner</h2>
             <p style="text-align: center; color: #aaa;">Connect to the ESP32 to start scanning.</p>
             
-            <input type="text" id="gym-id" placeholder="Enter your Gym ID (UUID)" value="">
+            <input type="text" id="gym-id" placeholder="Gym ID (optional - auto-detects from user)" value="">
             <input type="text" id="ip-address" placeholder="ESP32 IP (e.g. 192.168.137.211)">
             
             <div class="controls">
@@ -279,10 +279,6 @@
                         
                         if (payload.userId) {
                             const gymId = document.getElementById('gym-id').value.trim();
-                            if (!gymId) {
-                                resultBox.innerText = '⚠️ Enter your Gym ID first!';
-                                return;
-                            }
                             
                             isProcessingAPI = true;
                             resultBox.innerText = `⏳ Verifying User...`;
@@ -293,7 +289,7 @@
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({
-                                        gymId: gymId,
+                                        gymId: gymId || '',
                                         userId: payload.userId
                                     })
                                 });
@@ -301,10 +297,10 @@
                                 const data = await response.json();
                                 
                                 if (response.ok && data.success) {
-                                    resultBox.innerText = `✅ Attendance Logged! ${data.memberName || 'Member'} checked in.`;
+                                    resultBox.innerText = `✅ ${data.memberName} checked in at ${data.gymName || 'Gym'}!`;
                                     resultBox.classList.add('success');
                                 } else {
-                                    resultBox.innerText = `❌ Access Denied: ${data.message || 'Not a member of this gym'}`;
+                                    resultBox.innerText = `❌ ${data.message || 'Not a member'}`;
                                     resultBox.classList.remove('success');
                                 }
                             } catch (networkErr) {
