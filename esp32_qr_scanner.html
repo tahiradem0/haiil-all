@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -19,10 +20,12 @@
             flex-direction: column;
             align-items: center;
         }
+
         h1 {
             color: #00ffcc;
             margin-bottom: 30px;
         }
+
         .dashboard {
             display: flex;
             flex-wrap: wrap;
@@ -31,6 +34,7 @@
             width: 100%;
             max-width: 1200px;
         }
+
         .panel {
             background-color: #1e1e1e;
             border-radius: 12px;
@@ -38,11 +42,12 @@
             flex: 1;
             min-width: 300px;
             max-width: 500px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
             display: flex;
             flex-direction: column;
             align-items: center;
         }
+
         h2 {
             margin-top: 0;
             color: #ccc;
@@ -51,6 +56,7 @@
             width: 100%;
             text-align: center;
         }
+
         input[type="text"] {
             width: 80%;
             padding: 10px;
@@ -61,6 +67,7 @@
             color: white;
             font-size: 16px;
         }
+
         button {
             background-color: #00ffcc;
             color: #000;
@@ -73,9 +80,11 @@
             margin-bottom: 15px;
             transition: 0.2s;
         }
+
         button:hover {
             background-color: #00ccaa;
         }
+
         /* Generator Panel */
         #qrcode-display {
             background: white;
@@ -84,6 +93,7 @@
             margin-top: 20px;
             display: none;
         }
+
         /* Scanner Panel */
         #video-container {
             position: relative;
@@ -97,11 +107,14 @@
             align-items: center;
             justify-content: center;
         }
+
         #stream-img {
             width: 100%;
             display: none;
-            transition: transform 0.3s ease; /* Smooth rotation */
+            transition: transform 0.3s ease;
+            /* Smooth rotation */
         }
+
         #result-box {
             margin-top: 20px;
             padding: 15px;
@@ -114,10 +127,12 @@
             text-align: center;
             word-wrap: break-word;
         }
+
         .success {
             background-color: #00ffcc !important;
             color: black !important;
         }
+
         .controls {
             display: flex;
             gap: 10px;
@@ -125,20 +140,29 @@
         }
     </style>
 </head>
+
 <body>
 
     <h1>Smart Door Prototype Dashboard</h1>
 
     <div class="dashboard">
-        
+
         <!-- LEFT PANEL: QR Code Generator (Simulates User App) -->
         <div class="panel">
             <h2>🔑 Generate Access Key</h2>
-            <p style="text-align: center; color: #aaa;">Enter the member's <strong>App User ID</strong> (UUID from database) to generate their QR key.</p>
-            
-            <input type="text" id="qr-input" placeholder="Paste user UUID here..." value="">
+            <p style="text-align: center; color: #aaa;">Enter the member's <strong>App User ID</strong> (UUID from
+                database) to generate their QR key.</p>
+
+            <div class="test-section">
+                <h3>Manual Check-in Test</h3>
+                <input type="text" id="manual-user-id" placeholder="Enter User ID"
+                    value="a8815dfb-e55c-47b9-ade6-8e2c30b165ea">
+                <button onclick="testManualCheckIn()">Simulate QR Scan</button>
+            </div>
+            <input type="text" id="qr-input" placeholder="Paste user UUID here..."
+                value="a8815dfb-e55c-47b9-ade6-8e2c30b165ea">
             <button onclick="generateQR()">Show QR Code</button>
-            
+
             <div id="qrcode-display"></div>
         </div>
 
@@ -146,17 +170,18 @@
         <div class="panel">
             <h2>🚪 Smart Door Scanner</h2>
             <p style="text-align: center; color: #aaa;">Connect to the ESP32 to start scanning.</p>
-            
+
             <input type="text" id="gym-id" placeholder="Gym ID (optional - auto-detects from user)" value="">
-            <input type="text" id="ip-address" placeholder="ESP32 IP (e.g. 192.168.137.211)">
-            
+            <input type="text" id="ip-address" placeholder="ESP32 IP (e.g. 192.168.137.211)"
+                value="http://192.168.137.122">
+
             <div class="controls">
                 <button onclick="startStream()">Connect Camera</button>
                 <button onclick="rotateCamera()" style="background-color: #444; color: white;">Rotate 90°</button>
             </div>
 
             <div id="video-container">
-                <img id="stream-img" crossorigin="anonymous">
+                <img id="stream-img">
                 <span id="cam-status" style="color:#666;">Camera Offline</span>
             </div>
 
@@ -168,10 +193,31 @@
     </div>
 
     <script>
-        // --- BACKEND API CONFIG ---
-        const API_BASE_URL = 'https://haiil-backend.onrender.com';
+        const backendUrl = "https://haiil-backend.onrender.com/hardware";
+        const gymId = "83a775a7-8070-49cf-8561-265d57633904";
+        let activeUsersCache = [];
+        
+        // --- BACKGROUND CACHE SYNC ---
+        async function fetchCache() {
+            try {
+                console.log("Fetching cache from Render...");
+                const response = await fetch(`${backendUrl}/active-users?gymId=${gymId}`);
+                if (response.ok) {
+                    const data = await response.json();
+                    // The API returns a raw JSON array: ["uuid1", "uuid2"]
+                    activeUsersCache = data;
+                    console.log("Cache updated:", activeUsersCache);
+                }
+            } catch (err) {
+                console.error("Failed to sync cache:", err);
+            }
+        }
+        
+        // Fetch immediately and then every 1 minute
+        fetchCache();
+        setInterval(fetchCache, 60000);
 
-        // --- QR GENERATOR LOGIC (Simulating User App) ---
+        // --- QR GENERATOR LOGIC ---
         let qrcode = null;
 
         function generateQR() {
@@ -180,40 +226,34 @@
 
             const display = document.getElementById('qrcode-display');
             display.style.display = 'block';
-            display.innerHTML = ''; // Clear previous
-
-            // The User App will generate a QR code containing their App User ID
-            const payload = JSON.stringify({ userId: userId });
+            display.innerHTML = ''; 
 
             qrcode = new QRCode(display, {
-                text: payload,
+                text: userId, 
                 width: 200,
                 height: 200,
-                colorDark : "#000000",
-                colorLight : "#ffffff",
-                correctLevel : QRCode.CorrectLevel.H
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
             });
         }
+        generateQR();
 
-        // --- CAMERA SCANNER LOGIC (Smart Door) ---
-        let scanningInterval;
-        let currentRotation = 0;
-        let isProcessingAPI = false; // Prevent spamming the API while scanning
+        // --- CAMERA SCANNER LOGIC ---
+        let currentRotation = 270;
+        let isScanning = false;
+        let lastScannedKey = "";
+        let scanCooldown = false;
         
         const img = document.getElementById('stream-img');
         const resultBox = document.getElementById('result-box');
         const camStatus = document.getElementById('cam-status');
         
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d', { willReadFrequently: true });
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
-        // Generate an initial QR code on load
-        generateQR();
-
-        function rotateCamera() {
-            currentRotation = (currentRotation + 90) % 360;
+        function applyRotation() {
             img.style.transform = `rotate(${currentRotation}deg)`;
-            
             if (currentRotation === 90 || currentRotation === 270) {
                 img.style.width = 'auto';
                 img.style.height = '100%';
@@ -223,110 +263,109 @@
             }
         }
 
+        function rotateCamera() {
+            currentRotation = (currentRotation + 90) % 360;
+            applyRotation();
+        }
+
         function startStream() {
             let ip = document.getElementById('ip-address').value.trim();
             if (!ip) {
-                alert("Please enter the IP address from your Arduino Serial Monitor!");
+                alert("Please enter the ESP32 IP address!");
                 return;
             }
+            ip = ip.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 
-            ip = ip.replace(/^https?:\/\//i, '');
-            ip = ip.replace(/\/+$/, '');
-
-            const streamUrl = `http://${ip}:81/stream`;
+            img.src = `http://${ip}/stream`;
+            img.crossOrigin = "anonymous";
             
-            img.src = streamUrl;
-            img.style.display = 'block';
-            camStatus.style.display = 'none';
-            resultBox.innerText = "Connecting to camera...";
-            resultBox.classList.remove('success');
-
-            if (scanningInterval) clearInterval(scanningInterval);
-            scanningInterval = setInterval(scanQRCode, 200);
-
+            img.onload = () => {
+                img.style.display = 'block';
+                camStatus.style.display = 'none';
+                resultBox.innerText = "Scanner active! Show a QR code.";
+                resultBox.className = "";
+                applyRotation();
+                
+                if (!isScanning) {
+                    isScanning = true;
+                    requestAnimationFrame(scanLoop);
+                }
+            };
+            
             img.onerror = () => {
-                resultBox.innerText = "Error connecting! Is the IP correct?";
+                resultBox.innerText = "Error connecting to stream.";
                 img.style.display = 'none';
                 camStatus.style.display = 'block';
-                if (scanningInterval) clearInterval(scanningInterval);
+                isScanning = false;
             };
         }
 
-        async function scanQRCode() {
-            if (img.naturalWidth === 0 || img.naturalHeight === 0 || isProcessingAPI) return;
-
-            if (resultBox.innerText === "Connecting to camera...") {
-                resultBox.innerText = "Scanning live video...";
-            }
-
-            canvas.width = img.naturalWidth;
-            canvas.height = img.naturalHeight;
-
-            try {
-                context.drawImage(img, 0, 0, canvas.width, canvas.height);
-                const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+        function scanLoop() {
+            if (!isScanning) return;
+            
+            if (img.naturalWidth > 0 && !scanCooldown) {
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
                 
-                const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                let code = jsQR(imageData.data, imageData.width, imageData.height, {
                     inversionAttempts: "dontInvert",
                 });
-
-                if (code) {
-                    console.log("Scanned QR Raw Data:", code.data);
-                    
-                    try {
-                        // Attempt to parse the JSON payload from the QR code
-                        const payload = JSON.parse(code.data);
-                        
-                        if (payload.userId) {
-                            const gymId = document.getElementById('gym-id').value.trim();
-                            
-                            isProcessingAPI = true;
-                            resultBox.innerText = `⏳ Verifying User...`;
-                            
-                            // Make API Call to Haiil Backend on Render
-                            try {
-                                const response = await fetch(`${API_BASE_URL}/hardware/check-in`, {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({
-                                        gymId: gymId || '',
-                                        userId: payload.userId
-                                    })
-                                });
-                                
-                                const data = await response.json();
-                                
-                                if (response.ok && data.success) {
-                                    resultBox.innerText = `✅ ${data.memberName} checked in at ${data.gymName || 'Gym'}!`;
-                                    resultBox.classList.add('success');
-                                } else {
-                                    resultBox.innerText = `❌ ${data.message || 'Not a member'}`;
-                                    resultBox.classList.remove('success');
-                                }
-                            } catch (networkErr) {
-                                resultBox.innerText = '❌ Network Error: Cannot reach backend.';
-                                console.error('API Error:', networkErr);
-                            }
-                            
-                            // Wait 4 seconds before allowing another scan
-                            setTimeout(() => {
-                                resultBox.innerText = "Scanning live video...";
-                                resultBox.classList.remove('success');
-                                isProcessingAPI = false;
-                            }, 4000);
-                            
-                        }
-                    } catch (err) {
-                        // Not a valid JSON payload from our app
-                        console.log("Invalid QR format", err);
-                    }
+                
+                if (code && code.data !== lastScannedKey) {
+                    processQRCode(code.data);
                 }
-            } catch (e) {
-                console.error("Scanning Error:", e);
-                clearInterval(scanningInterval);
-                resultBox.innerText = "Security Error: Check console.";
             }
+            setTimeout(() => requestAnimationFrame(scanLoop), 100);
+        }
+
+        async function processQRCode(key) {
+            scanCooldown = true;
+            lastScannedKey = key;
+            resultBox.innerText = `Processing: ${key}`;
+            resultBox.className = "";
+            
+            let ip = document.getElementById('ip-address').value.trim();
+            ip = ip.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+            
+            // 1. INSTANT ZERO-LAG JS CACHE CHECK
+            if (activeUsersCache.includes(key)) {
+                resultBox.innerText = "✅ ACCESS GRANTED!";
+                resultBox.className = "success";
+                
+                // 2. Pop the door lock instantly
+                fetch(`http://${ip}/unlock`).catch(e => console.error(e));
+                
+                // 3. Silently log the attendance to Render in the background
+                fetch(`${backendUrl}/door/qr-check-in`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ gymId: gymId, appUserId: key })
+                }).catch(e => console.error(e));
+                
+            } else {
+                resultBox.innerText = "❌ ACCESS DENIED (Not in Cache)";
+                resultBox.className = "error";
+                
+                // Flash the red light
+                fetch(`http://${ip}/error`).catch(e => console.error(e));
+            }
+            
+            // Cooldown before scanning another code
+            setTimeout(() => {
+                scanCooldown = false;
+                resultBox.innerText = "Scanner active! Show a QR code.";
+                resultBox.className = "";
+                lastScannedKey = "";
+            }, 5000);
+        }
+        
+        function testManualCheckIn() {
+            let key = document.getElementById('manual-user-id').value.trim();
+            if(key) processQRCode(key);
         }
     </script>
 </body>
+
 </html>

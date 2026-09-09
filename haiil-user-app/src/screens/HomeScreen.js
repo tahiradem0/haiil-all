@@ -261,27 +261,60 @@ const StreakCard = ({ user }) => {
   );
 };
 
-// ── Activity Stats ───────────────────────────────────────────────────────
 const ActivityRings = ({ user }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
 
+  const [calories, setCalories] = useState(user?.stats?.todayCaloriesBurned || 0);
+  const [waterTarget, setWaterTarget] = useState(8);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+        const contact = await AsyncStorage.getItem('@haiil_user_contact');
+        if (!contact) return;
+
+        // Fetch Nutrition Plan for Calories to match Nutrition page
+        const url = `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(contact)}`;
+        const resPlan = await fetch(url);
+        const dataPlan = await resPlan.json();
+        if (dataPlan.success && dataPlan.plan && dataPlan.plan.items) {
+          const totalCal = dataPlan.plan.items.reduce((sum, item) => sum + (item.calories || 0), 0);
+          setCalories(Math.round(totalCal));
+        }
+
+        // Calculate Target Hydration matching Nutrition page
+        const weight = user?.stats?.weight || 70;
+        const hFactors = user?.stats?.hydrationFactors || [];
+        let baseMl = weight * 35;
+        if (hFactors.includes('creatine')) baseMl += 750;
+        if (hFactors.includes('salt')) baseMl += 500;
+        if (hFactors.includes('hot')) baseMl += 500;
+        if (hFactors.includes('active')) baseMl += 500;
+        setWaterTarget(Math.ceil(baseMl / 250));
+
+      } catch(e) { 
+        console.warn('Failed to sync activity rings with nutrition data', e);
+      }
+    };
+    fetchData();
+  }, [user]);
+
   // Extract stats from user or fallback to defaults
-  const caloriesBurned = user?.stats?.todayCaloriesBurned || 0;
-  const caloriesMax = 2500;
+  const caloriesMax = 3800;
 
   const workoutDone = user?.stats?.todayWorkoutDone || 0;
   const workoutMax = 1;
 
   const waterMl = user?.stats?.todayHydrationMl || 0;
   const waterCups = Math.floor(waterMl / 250);
-  const waterMax = 8; // 8 cups = 2000ml
 
   const stats = [
-    { label: t('home.calories') || 'CALORIES', val: caloriesBurned, max: caloriesMax, color: '#FF5E5E', icon: 'flame' },
+    { label: t('home.calories') || 'CALORIES', val: calories, max: caloriesMax, color: '#FF5E5E', icon: 'flame' },
     { label: t('home.workout') || 'WORKOUT', val: workoutDone, max: workoutMax, color: '#10B981', icon: 'checkmark-circle' },
-    { label: t('home.water') || 'WATER', val: waterCups, max: waterMax, color: '#3B82F6', icon: 'water' },
+    { label: t('home.water') || 'WATER', val: waterCups, max: waterTarget, color: '#3B82F6', icon: 'water' },
   ];
 
   return (

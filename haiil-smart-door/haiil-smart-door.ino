@@ -1,163 +1,244 @@
+#include <Arduino.h>
 #include <WiFi.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
+#include "driver/gpio.h"
+#include <ESP32QRCodeReader.h>
 
-// --- Configuration ---
-const char* ssid = "YOUR_WIFI_NAME";
-const char* password = "YOUR_WIFI_PASSWORD";
-const char* gymId = "demo_gym_123"; // Replace with actual Gym ID
-const String backendUrl = "https://haiil-backend.onrender.com/api/hardware";
+// --- DOOR PINS (V1 Wiring) ---
+#define GREEN_LED 14  // V1 Green LED
+#define RED_LED 12    // V1 Red LED
+#define RELAY_PIN 13  // V1 Relay
+#define FLASH_LED 4
 
-// --- Hardware Pins ---
-const int RELAY_PIN = 4; // GPIO pin connected to the relay
+// --- CONFIG ---
+const char* ssid = "TAHIR";
+const char* password = "12345678";
+const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
+const String backendUrl = "https://haiil-backend.onrender.com/hardware";
 
-// --- Cache ---
-String activeUsers[100]; // Simple array to hold up to 100 active user IDs for the prototype
+// --- QR SCANNER ---
+// Using VGA (640x480) instead of default QVGA (320x240) for much higher QR reading accuracy
+ESP32QRCodeReader reader(CAMERA_MODEL_AI_THINKER, FRAMESIZE_VGA);
+struct QRCodeData qrCodeData;
+
+// --- CACHE ---
+String activeUsers[50];
 int activeUsersCount = 0;
-
-// --- Timers ---
 unsigned long lastCacheUpdate = 0;
-const unsigned long CACHE_UPDATE_INTERVAL = 3600000; // 1 hour in milliseconds
-unsigned long lastStatusPoll = 0;
-const unsigned long STATUS_POLL_INTERVAL = 1000; // 1 second
+const unsigned long CACHE_UPDATE_INTERVAL = 60000;
 
-void setup() {
-  Serial.begin(115200);
-  pinMode(RELAY_PIN, OUTPUT);
-  digitalWrite(RELAY_PIN, LOW); // Ensure locked initially
+// --- DOOR STATE ---
+bool doorUnlocking = false;
 
-  Serial.println("Starting Haiil Smart Door...");
-  
-  // Connect to Wi-Fi
-  WiFi.begin(ssid, password);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(1000);
-    Serial.println("Connecting to WiFi...");
+// ============================================================
+// CACHE - Fetch active users from backend
+// ============================================================
+void updateCache() {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.setTimeout(30000);
+
+  String url = backendUrl + "/active-users?gymId=" + gymId;
+  Serial.println("Syncing cache...");
+
+  int httpCode = -1;
+  int retries = 0;
+  while (httpCode <= 0 && retries < 3) {
+    http.begin(client, url);
+    httpCode = http.GET();
+    if (httpCode <= 0) {
+      Serial.print("Attempt ");
+      Serial.print(retries + 1);
+      Serial.print(" failed: ");
+      Serial.println(http.errorToString(httpCode).c_str());
+      delay(3000);
+    }
+    retries++;
   }
-  Serial.println("Connected to WiFi!");
 
-  // Initial Cache fetch
-  updateCache();
+  if (httpCode == 200) {
+    String payload = http.getString();
+    StaticJsonDocument<2048> doc;
+    DeserializationError error = deserializeJson(doc, payload);
+    if (!error) {
+      activeUsersCount = 0;
+      JsonArray users = doc.as<JsonArray>();
+      for (JsonVariant v : users) {
+        if (activeUsersCount < 50) {
+          activeUsers[activeUsersCount++] = v.as<String>();
+        }
+      }
+      Serial.print("Cache OK! Users: ");
+      Serial.println(activeUsersCount);
+      for (int i = 0; i < activeUsersCount; i++) {
+        Serial.print("  - ");
+        Serial.println(activeUsers[i]);
+      }
+    } else {
+      Serial.print("JSON error: ");
+      Serial.println(error.c_str());
+    }
+  } else {
+    Serial.print("Cache failed. Code: ");
+    Serial.println(httpCode);
+  }
+  http.end();
 }
 
+// ============================================================
+// DOOR CONTROL
+// ============================================================
+void triggerUnlock(String userId) {
+  doorUnlocking = true;
+  Serial.println("ACCESS GRANTED! Opening door...");
+
+  // 1. Red OFF
+  digitalWrite(RED_LED, LOW);
+
+  // 2. Green ON
+  digitalWrite(GREEN_LED, HIGH);
+
+  // 3. Power Shortage Fix (from V1)
+  delay(500);
+
+  // 4. Fire Relay
+  digitalWrite(RELAY_PIN, HIGH);
+
+  // 5. Hold 3 seconds
+  delay(3000);
+
+  // 6. Lock up
+  digitalWrite(RELAY_PIN, LOW);
+  digitalWrite(GREEN_LED, LOW);
+  digitalWrite(RED_LED, HIGH);
+
+  doorUnlocking = false;
+
+  // 7. Log attendance (best-effort)
+  if (WiFi.status() == WL_CONNECTED) {
+    WiFiClientSecure client;
+    client.setInsecure();
+    HTTPClient http;
+    http.setTimeout(15000);
+    http.begin(client, backendUrl + "/door/qr-check-in");
+    http.addHeader("Content-Type", "application/json");
+    String json = "{\"gymId\":\"" + String(gymId) + "\",\"appUserId\":\"" + userId + "\"}";
+    http.POST(json);
+    http.end();
+  }
+}
+
+void triggerError() {
+  digitalWrite(RED_LED, LOW);
+  delay(200);
+  digitalWrite(RED_LED, HIGH);
+  delay(200);
+  digitalWrite(RED_LED, LOW);
+  delay(200);
+  digitalWrite(RED_LED, HIGH);
+}
+
+// ============================================================
+// SETUP
+// ============================================================
+void setup() {
+  Serial.begin(115200);
+  Serial.println("\n=== HAIIL Smart Door ===");
+
+  // --- 1. Set up GPIO FIRST (same order as V1) ---
+  pinMode(GREEN_LED, OUTPUT);
+  pinMode(RED_LED, OUTPUT);
+  pinMode(RELAY_PIN, OUTPUT);
+  pinMode(FLASH_LED, OUTPUT);
+
+  gpio_set_drive_capability((gpio_num_t)GREEN_LED, GPIO_DRIVE_CAP_3);
+  gpio_set_drive_capability((gpio_num_t)RED_LED, GPIO_DRIVE_CAP_3);
+  gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
+
+  // Initial state (V1 style)
+  digitalWrite(GREEN_LED, LOW);
+  digitalWrite(RELAY_PIN, LOW);
+  digitalWrite(RED_LED, HIGH);
+  digitalWrite(FLASH_LED, LOW);
+
+  // --- 2. WiFi ---
+  WiFi.begin(ssid, password);
+  WiFi.setSleep(false);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nWiFi OK! IP: " + WiFi.localIP().toString());
+  delay(3000);
+
+  // --- 3. Fetch cache (before camera uses RAM) ---
+  updateCache();
+  lastCacheUpdate = millis();
+
+  // --- 4. Init QR Scanner ---
+  Serial.println("Starting scanner...");
+  
+  // Enable library debug logs so we can see what the camera is doing
+  reader.setDebug(true); 
+  
+  // Check for setup errors (like missing PSRAM or broken camera)
+  int setupStatus = reader.setup();
+  Serial.print("Scanner Setup Status (0 is OK): ");
+  Serial.println(setupStatus);
+  
+  if (setupStatus != 0) {
+    Serial.println("CRITICAL ERROR: Scanner failed to initialize! Check PSRAM settings in Arduino IDE or Camera connection.");
+  } else {
+    // Boost image quality for the QR reader!
+    sensor_t *s = esp_camera_sensor_get();
+    if (s) {
+      s->set_vflip(s, 1);       // Match V1 orientation
+      s->set_brightness(s, 1);  // Slightly brighter
+      s->set_contrast(s, 2);    // High contrast helps QR reading immensely
+    }
+
+    reader.beginOnCore(1);
+    Serial.println("Scanner ready! Waiting for QR codes...");
+  }
+}
+
+// ============================================================
+// MAIN LOOP
+// ============================================================
 void loop() {
-  // 1. Update Cache every hour
+  // Cache refresh
   if (millis() - lastCacheUpdate > CACHE_UPDATE_INTERVAL) {
     updateCache();
     lastCacheUpdate = millis();
   }
 
-  // 2. Poll for Manual Unlock every second
-  if (millis() - lastStatusPoll > STATUS_POLL_INTERVAL) {
-    pollManualUnlock();
-    lastStatusPoll = millis();
-  }
+  // QR Scan check
+  if (reader.receiveQrCode(&qrCodeData, 100)) {
+    if (qrCodeData.valid) {
+      String payload = (const char *)qrCodeData.payload;
+      payload.trim();
+      Serial.print("SCAN: ");
+      Serial.println(payload);
 
-  // 3. Check for Local QR Scan (Simulated via Serial Input)
-  if (Serial.available() > 0) {
-    String scannedId = Serial.readStringUntil('\n');
-    scannedId.trim();
-    if (scannedId.length() > 0) {
-      Serial.println("Scanned QR: " + scannedId);
-      processLocalScan(scannedId);
-    }
-  }
-}
-
-void processLocalScan(String userId) {
-  // Check local RAM cache instantly
-  bool isAuthorized = false;
-  for (int i = 0; i < activeUsersCount; i++) {
-    if (activeUsers[i] == userId) {
-      isAuthorized = true;
-      break;
-    }
-  }
-
-  if (isAuthorized) {
-    Serial.println("User Authorized (Local Cache). Unlocking...");
-    unlockDoor();
-    logCheckIn(userId);
-  } else {
-    Serial.println("Access Denied.");
-  }
-}
-
-void unlockDoor() {
-  digitalWrite(RELAY_PIN, HIGH); // Trigger Relay
-  delay(3000); // Keep open for 3 seconds
-  digitalWrite(RELAY_PIN, LOW); // Lock again
-  Serial.println("Door Locked.");
-}
-
-void logCheckIn(String userId) {
-  if (WiFi.status() == WL_CONNECTED) {
-    HTTPClient http;
-    http.begin(backendUrl + "/check-in");
-    http.addHeader("Content-Type", "application/json");
-
-    String jsonPayload = "{\"gymId\":\"" + String(gymId) + "\",\"userId\":\"" + userId + "\"}";
-    int httpResponseCode = http.POST(jsonPayload);
-    
-    if (httpResponseCode > 0) {
-      Serial.println("Check-in synced to cloud.");
-    } else {
-      Serial.println("Error syncing check-in: " + String(httpResponseCode));
-    }
-    http.end();
-  }
-}
-
-void pollManualUnlock() {
-  if (WiFi.status() == WL_CONNECTED) {
-    HTTPClient http;
-    http.begin(backendUrl + "/door-status?gymId=" + String(gymId));
-    int httpResponseCode = http.GET();
-    
-    if (httpResponseCode == 200) {
-      String response = http.getString();
-      // Expecting response to be {"status": "UNLOCK"} or {"status": "LOCKED"}
-      DynamicJsonDocument doc(1024);
-      deserializeJson(doc, response);
-      String status = doc["status"];
-      
-      if (status == "UNLOCK") {
-        Serial.println("Manual Override Received. Unlocking...");
-        unlockDoor();
-      }
-    }
-    http.end();
-  }
-}
-
-void updateCache() {
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("Updating local active users cache...");
-    HTTPClient http;
-    http.begin(backendUrl + "/active-users?gymId=" + String(gymId));
-    int httpResponseCode = http.GET();
-    
-    if (httpResponseCode == 200) {
-      String response = http.getString();
-      
-      // Parse JSON array of user IDs
-      DynamicJsonDocument doc(4096);
-      DeserializationError error = deserializeJson(doc, response);
-      
-      if (!error) {
-        JsonArray array = doc.as<JsonArray>();
-        activeUsersCount = 0;
-        for (JsonVariant v : array) {
-          if (activeUsersCount < 100) {
-            activeUsers[activeUsersCount] = v.as<String>();
-            activeUsersCount++;
-          }
+      bool authorized = false;
+      for (int i = 0; i < activeUsersCount; i++) {
+        if (activeUsers[i] == payload) {
+          authorized = true;
+          break;
         }
-        Serial.println("Cache updated. Active users: " + String(activeUsersCount));
       }
-    } else {
-      Serial.println("Failed to fetch cache. HTTP Code: " + String(httpResponseCode));
+
+      if (authorized) {
+        triggerUnlock(payload);
+      } else {
+        Serial.println("ACCESS DENIED - not in cache");
+        triggerError();
+      }
     }
-    http.end();
   }
 }
