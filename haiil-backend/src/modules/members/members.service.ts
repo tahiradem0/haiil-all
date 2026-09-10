@@ -62,18 +62,16 @@ export class MembersService {
     const crypto = require('crypto');
     
     // Set expiration to EXACTLY 23:59:59.999 tonight
-    // This guarantees the token is identical for the entire day, allowing the ESP32 to cache it!
     const today = new Date();
     today.setHours(23, 59, 59, 999);
     const expiresAt = today.getTime();
-    const payload = {
-      userId: appUser.user_id,
-      gymId: member.gymId,
-      expiresAt,
-    };
-    const data = Buffer.from(JSON.stringify(payload)).toString('base64');
-    const signature = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026').update(data).digest('hex');
-    const token = `${data}.${signature}`;
+    
+    // Create a 10-character short token for easy QR scanning
+    const rawData = `${appUser.user_id}:${today.toISOString().split('T')[0]}`;
+    const token = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+                        .update(rawData)
+                        .digest('hex')
+                        .substring(0, 10);
 
     return {
       success: true,

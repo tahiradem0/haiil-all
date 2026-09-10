@@ -26,40 +26,51 @@ export class HardwareService {
     // Generate identical expiration to match the Mobile App QR code
     const today = new Date();
     today.setHours(23, 59, 59, 999);
-    const expiresAt = today.getTime();
+    const dateStr = today.toISOString().split('T')[0];
 
-    // Return array of daily tokens instead of raw User IDs
+    // Return array of 10-character daily tokens instead of long JWTs
     return members
       .filter(m => m.appUserId != null)
       .map(m => {
-        const payload = {
-          userId: m.appUserId,
-          gymId: gymId,
-          expiresAt,
-        };
-        const data = Buffer.from(JSON.stringify(payload)).toString('base64');
-        const signature = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026').update(data).digest('hex');
-        return `${data}.${signature}`;
+        const rawData = `${m.appUserId}:${dateStr}`;
+        return crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+                     .update(rawData)
+                     .digest('hex')
+                     .substring(0, 10);
       });
   }
 
   async logCheckIn(gymId: string, userId: string) {
     this.logger.log(`Hardware check-in for token/user ${userId} at gym ${gymId || 'auto-detect'}`);
     
+    const crypto = require('crypto');
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    const dateStr = today.toISOString().split('T')[0];
+    
     let actualUserId = userId;
     
-    // The ESP32 is now sending the full daily token instead of the static ID.
-    // We must extract the actual appUserId from the token payload to log attendance.
-    if (userId && userId.includes('.')) {
-      try {
-        const parts = userId.split('.');
-        const payloadStr = Buffer.from(parts[0], 'base64').toString('utf8');
-        const payload = JSON.parse(payloadStr);
-        if (payload && payload.userId) {
-          actualUserId = payload.userId;
+    // Since the ESP32 sends a 10-char hash, we must find which member's hash matches it
+    if (userId && userId.length === 10) {
+      const activeMembers = await this.prisma.gymMember.findMany({
+        where: {
+          status: 'active',
+          ...(gymId ? { gymId } : {}),
+        },
+        select: { appUserId: true }
+      });
+      
+      for (const m of activeMembers) {
+        if (!m.appUserId) continue;
+        const rawData = `${m.appUserId}:${dateStr}`;
+        const hash = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+                           .update(rawData)
+                           .digest('hex')
+                           .substring(0, 10);
+        if (hash === userId) {
+          actualUserId = m.appUserId;
+          break;
         }
-      } catch (e) {
-        this.logger.error(`Failed to decode token during check-in: ${e.message}`);
       }
     }
 
