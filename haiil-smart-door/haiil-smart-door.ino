@@ -19,8 +19,8 @@ const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
 const String backendUrl = "https://haiil-backend.onrender.com/hardware";
 
 // --- QR SCANNER ---
-// Using VGA (640x480) instead of default QVGA (320x240) for much higher QR reading accuracy
-ESP32QRCodeReader reader(CAMERA_MODEL_AI_THINKER, FRAMESIZE_VGA);
+// Reverting back to QVGA (320x240) because it successfully scanned your Master Key earlier!
+ESP32QRCodeReader reader(CAMERA_MODEL_AI_THINKER, FRAMESIZE_QVGA);
 struct QRCodeData qrCodeData;
 
 // --- CACHE ---
@@ -31,6 +31,7 @@ const unsigned long CACHE_UPDATE_INTERVAL = 60000;
 
 // --- DOOR STATE ---
 bool doorUnlocking = false;
+unsigned long lastUnlockTime = 0; // Cooldown timer to prevent infinite scanning loop
 
 // ============================================================
 // CACHE - Fetch active users from backend
@@ -39,12 +40,13 @@ void updateCache() {
   if (WiFi.status() != WL_CONNECTED) return;
 
   WiFiClientSecure client;
-  client.setInsecure();
+  client.setInsecure(); // Prevent HTTPS memory crashes
   HTTPClient http;
   http.setTimeout(30000);
 
   String url = backendUrl + "/active-users?gymId=" + gymId;
   Serial.println("Syncing cache...");
+  Serial.flush(); // Force print before any potential HTTPS crashes
 
   int httpCode = -1;
   int retries = 0;
@@ -70,15 +72,13 @@ void updateCache() {
       JsonArray users = doc.as<JsonArray>();
       for (JsonVariant v : users) {
         if (activeUsersCount < 50) {
-          activeUsers[activeUsersCount++] = v.as<String>();
+          String userStr = v.as<String>();
+          userStr.trim(); // Remove any invisible spaces/newlines
+          activeUsers[activeUsersCount++] = userStr;
         }
       }
       Serial.print("Cache OK! Users: ");
       Serial.println(activeUsersCount);
-      for (int i = 0; i < activeUsersCount; i++) {
-        Serial.print("  - ");
-        Serial.println(activeUsers[i]);
-      }
     } else {
       Serial.print("JSON error: ");
       Serial.println(error.c_str());
@@ -107,6 +107,10 @@ void triggerUnlock(String userId) {
   delay(500);
 
   // 4. Fire Relay
+  // BRUTE FORCE: The camera scanner library is likely reducing the power of GPIO 13.
+  // We force it back to OUTPUT and Maximum Power (40mA) right before clicking!
+  pinMode(RELAY_PIN, OUTPUT);
+  gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
   digitalWrite(RELAY_PIN, HIGH);
 
   // 5. Hold 3 seconds
@@ -118,11 +122,12 @@ void triggerUnlock(String userId) {
   digitalWrite(RED_LED, HIGH);
 
   doorUnlocking = false;
+  lastUnlockTime = millis(); // Start the cooldown timer so it doesn't instantly rescan!
 
   // 7. Log attendance (best-effort)
   if (WiFi.status() == WL_CONNECTED) {
     WiFiClientSecure client;
-    client.setInsecure();
+    client.setInsecure(); // Prevent HTTPS memory crashes
     HTTPClient http;
     http.setTimeout(15000);
     http.begin(client, backendUrl + "/door/qr-check-in");
@@ -156,6 +161,7 @@ void setup() {
   pinMode(RELAY_PIN, OUTPUT);
   pinMode(FLASH_LED, OUTPUT);
 
+  // Boost pins to Maximum Power (40mA) so the Relay triggers properly!
   gpio_set_drive_capability((gpio_num_t)GREEN_LED, GPIO_DRIVE_CAP_3);
   gpio_set_drive_capability((gpio_num_t)RED_LED, GPIO_DRIVE_CAP_3);
   gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
@@ -167,6 +173,8 @@ void setup() {
   digitalWrite(FLASH_LED, LOW);
 
   // --- 2. WiFi ---
+  // LOWER TX POWER: This stops the ESP32 from drawing 500mA and crashing your weak power supply!
+  WiFi.setTxPower(WIFI_POWER_8_5dBm); 
   WiFi.begin(ssid, password);
   WiFi.setSleep(false);
   while (WiFi.status() != WL_CONNECTED) {
@@ -176,15 +184,13 @@ void setup() {
   Serial.println("\nWiFi OK! IP: " + WiFi.localIP().toString());
   delay(3000);
 
-  // --- 3. Fetch cache (before camera uses RAM) ---
-  updateCache();
-  lastCacheUpdate = millis();
+  // (Moved cache sync to after camera init so PSRAM is available for HTTPS)
 
   // --- 4. Init QR Scanner ---
   Serial.println("Starting scanner...");
   
-  // Enable library debug logs so we can see what the camera is doing
-  reader.setDebug(true); 
+  // Turn off deep debug logs so the serial monitor stays clean!
+  reader.setDebug(false);
   
   // Check for setup errors (like missing PSRAM or broken camera)
   int setupStatus = reader.setup();
@@ -194,25 +200,30 @@ void setup() {
   if (setupStatus != 0) {
     Serial.println("CRITICAL ERROR: Scanner failed to initialize! Check PSRAM settings in Arduino IDE or Camera connection.");
   } else {
-    // Boost image quality for the QR reader!
+    // Match the exact natural colors that you just saw in the focus tool!
     sensor_t *s = esp_camera_sensor_get();
     if (s) {
       s->set_vflip(s, 1);       // Match V1 orientation
-      s->set_brightness(s, 1);  // Slightly brighter
-      s->set_contrast(s, 2);    // High contrast helps QR reading immensely
     }
 
-    reader.beginOnCore(1);
+    // Run the heavy math on Core 0 so Core 1 is free for Wi-Fi and the main loop!
+    reader.beginOnCore(0);
     Serial.println("Scanner ready! Waiting for QR codes...");
+    Serial.flush();
   }
+
+  // --- 5. Fetch cache (AFTER camera enables PSRAM) ---
+  // The moment of truth! Re-enabling the internet cache sync.
+  updateCache();
+  lastCacheUpdate = millis();
 }
 
 // ============================================================
 // MAIN LOOP
 // ============================================================
 void loop() {
-  // Cache refresh
-  if (millis() - lastCacheUpdate > CACHE_UPDATE_INTERVAL) {
+  // 1. Periodic cache update
+  if (millis() - lastCacheUpdate >= CACHE_UPDATE_INTERVAL) {
     updateCache();
     lastCacheUpdate = millis();
   }
@@ -220,23 +231,42 @@ void loop() {
   // QR Scan check
   if (reader.receiveQrCode(&qrCodeData, 100)) {
     if (qrCodeData.valid) {
+      
+      // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!
+      // This prevents the "infinite queue" of scans from keeping the door open forever.
+      if (millis() - lastUnlockTime < 5000) {
+        Serial.println("Scan ignored (Cooldown Active)");
+        return;
+      }
+
       String payload = (const char *)qrCodeData.payload;
       payload.trim();
-      Serial.print("SCAN: ");
-      Serial.println(payload);
+      Serial.print("\n=== SCANNED QR: '");
+      Serial.print(payload);
+      Serial.println("' ===");
 
       bool authorized = false;
-      for (int i = 0; i < activeUsersCount; i++) {
-        if (activeUsers[i] == payload) {
-          authorized = true;
-          break;
+      
+      // 1. MASTER KEY TEST
+      if (payload == "MASTER-KEY-123") {
+        Serial.println("MASTER KEY DETECTED! Bypassing cache...");
+        authorized = true;
+      } 
+      // 2. CACHE CHECK
+      else {
+        for (int i = 0; i < activeUsersCount; i++) {
+          if (activeUsers[i] == payload) {
+            Serial.println("MATCH FOUND IN CACHE!");
+            authorized = true;
+            break;
+          }
         }
       }
 
       if (authorized) {
         triggerUnlock(payload);
       } else {
-        Serial.println("ACCESS DENIED - not in cache");
+        Serial.println("ACCESS DENIED - Not found in cache.");
         triggerError();
       }
     }

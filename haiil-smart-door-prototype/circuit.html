@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haiil Smart Door — Circuit Diagram</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --card-bg: rgba(255, 255, 255, 0.03);
+    --border: rgba(255, 255, 255, 0.1);
+    --text: #e2e8f0;
+    --primary: #4ade80;
+    --danger: #ef4444;
+    --accent: #3b82f6;
+    --warning: #f59e0b;
+  }
+  
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    margin: 0;
+    padding: 2rem;
+    line-height: 1.6;
+    background-image: 
+      radial-gradient(circle at 15% 50%, rgba(74, 222, 128, 0.05), transparent 25%),
+      radial-gradient(circle at 85% 30%, rgba(59, 130, 246, 0.05), transparent 25%);
+  }
+
+  .container {
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  h1 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 3rem;
+    text-align: center;
+    background: linear-gradient(to right, #fff, #94a3b8);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 2rem;
+  }
+
+  .alert {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid var(--danger);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+  }
+
+  .alert-icon {
+    font-size: 2rem;
+  }
+
+  .alert-content h3 {
+    margin: 0 0 0.5rem 0;
+    color: var(--danger);
+  }
+
+  .alert-content p {
+    margin: 0;
+    opacity: 0.9;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    backdrop-filter: blur(10px);
+  }
+
+  .card h2 {
+    font-family: 'Outfit', sans-serif;
+    margin-top: 0;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+    color: #fff;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+  }
+
+  th, td {
+    padding: 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    font-weight: 600;
+    color: #94a3b8;
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .pin-badge {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-family: monospace;
+    font-weight: bold;
+    color: var(--primary);
+  }
+
+  .diagram-container {
+    background: #ffffff; /* White bg for mermaid readability */
+    border-radius: 12px;
+    padding: 2rem;
+    overflow-x: auto;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* Custom Mermaid Styling Overrides */
+  .mermaid {
+    font-family: 'Inter', sans-serif;
+  }
+
+  .nav-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 500;
+    margin-bottom: 2rem;
+    transition: opacity 0.2s;
+  }
+
+  .nav-back:hover {
+    opacity: 0.8;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <a href="index.html" class="nav-back">← Back to Prototype</a>
+  
+  <h1>Hardware Circuit Diagram</h1>
+
+  <div class="alert">
+    <div class="alert-icon">⚠️</div>
+    <div class="alert-content">
+      <h3>CRITICAL ISOLATION RULE</h3>
+      <p>The ESP32-CAM runs on 5V and 3.3V. Your Solenoid Lock likely runs on 12V. <strong>Never</strong> connect the 12V power supply directly to the ESP32, or it will instantly burn the board. The Relay acts as an isolated switch between the two.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Visual Connection Map</h2>
+    <div class="diagram-container">
+      <div class="mermaid">
+        graph TD
+            classDef esp fill:#333,stroke:#333,stroke-width:2px,color:#fff
+            classDef ledG fill:#22c55e,stroke:#16a34a,stroke-width:2px,color:#fff
+            classDef ledR fill:#ef4444,stroke:#dc2626,stroke-width:2px,color:#fff
+            classDef relay fill:#3b82f6,stroke:#2563eb,stroke-width:2px,color:#fff
+            classDef lock fill:#f59e0b,stroke:#d97706,stroke-width:2px,color:#fff
+
+            subgraph ESP32 ["ESP32-CAM Board (5V/3.3V Logic)"]
+                G14["GPIO 14 (Green)"]:::esp
+                G12["GPIO 12 (Red)"]:::esp
+                G13["GPIO 13 (Relay)"]:::esp
+                GND["GND Pins"]:::esp
+                VCC["5V Pin"]:::esp
+            end
+
+            subgraph LEDs ["Indicator Lights"]
+                GreenLED["Green LED"]:::ledG
+                RedLED["Red LED"]:::ledR
+            end
+
+            subgraph Relay ["Relay Module (Isolation)"]
+                R_IN["Signal IN"]:::relay
+                R_VCC["VCC (+5V)"]:::relay
+                R_GND["GND (-)"]:::relay
+                R_COM["COM (Common)"]:::relay
+                R_NO["NO (Normally Open)"]:::relay
+            end
+
+            subgraph HighVoltage ["High Power Side"]
+                PSU_12V["12V Power Adapter"]:::lock
+                Solenoid["Door Lock Solenoid"]:::lock
+            end
+
+            %% Connections
+            G14 -- "+ 330Ω Resistor" --> GreenLED
+            G12 -- "+ 330Ω Resistor" --> RedLED
+            G13 -- "Signal Wire" --> R_IN
+
+            VCC -- "5V Power" --> R_VCC
+            GND -- "Ground Wire" --> GreenLED
+            GND -- "Ground Wire" --> RedLED
+            GND -- "Ground Wire" --> R_GND
+
+            PSU_12V -- "12V Positive (+)" --> R_COM
+            R_NO -- "Switched 12V (+)" --> Solenoid
+            Solenoid -- "Ground Return (-)" --> PSU_12V
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Exact Wiring Table</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Component Pin</th>
+          <th></th>
+          <th>ESP32-CAM Pin</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Green LED</strong></td>
+          <td>Long Leg (+)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">GPIO 14</span></td>
+          <td>Add a 220Ω-330Ω resistor in series!</td>
+        </tr>
+        <tr>
+          <td><strong>Green LED</strong></td>
+          <td>Short Leg (-)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">GND</span></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><strong>Red LED</strong></td>
+          <td>Long Leg (+)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">GPIO 12</span></td>
+          <td>Add a 220Ω-330Ω resistor in series!</td>
+        </tr>
+        <tr>
+          <td><strong>Red LED</strong></td>
+          <td>Short Leg (-)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">GND</span></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><strong>Relay Module</strong></td>
+          <td>Signal (S or IN)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">GPIO 13</span></td>
+          <td>Triggers the unlock sequence</td>
+        </tr>
+        <tr>
+          <td><strong>Relay Module</strong></td>
+          <td>VCC (+)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">5V</span></td>
+          <td>Powers the relay coil</td>
+        </tr>
+        <tr>
+          <td><strong>Relay Module</strong></td>
+          <td>GND (-)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">GND</span></td>
+          <td></td>
+        </tr>
+        <tr>
+          <td><strong>Solenoid Lock</strong></td>
+          <td>12V External Power (+)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">Relay COM</span></td>
+          <td>Middle screw terminal on the Relay module</td>
+        </tr>
+        <tr>
+          <td><strong>Solenoid Lock</strong></td>
+          <td>Solenoid Red Wire (+)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">Relay NO</span></td>
+          <td>"Normally Open" terminal on the Relay module</td>
+        </tr>
+        <tr>
+          <td><strong>Solenoid Lock</strong></td>
+          <td>Solenoid Black Wire (-)</td>
+          <td>➡️</td>
+          <td><span class="pin-badge">12V Power GND (-)</span></td>
+          <td>Connects directly back to the 12V adapter's negative</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Load Mermaid.js for the diagram -->
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'default' });
+</script>
+
+</body>
+</html>

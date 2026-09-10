@@ -83,12 +83,18 @@ void setup() {
   config.pin_reset = RESET_GPIO_NUM;
   config.xclk_freq_hz = 10000000;
   
-  // Resolution for focusing (QVGA is plenty big and much more stable over Wi-Fi)
-  config.pixel_format = PIXFORMAT_JPEG;
-  config.frame_size = FRAMESIZE_QVGA;
+  config.pixel_format = PIXFORMAT_JPEG; 
+  config.frame_size = FRAMESIZE_VGA; // High resolution for focusing
+  config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+  config.fb_location = CAMERA_FB_IN_PSRAM;
   config.jpeg_quality = 12;
   config.fb_count = 1;
-  config.fb_location = CAMERA_FB_IN_PSRAM;
+  
+  if(psramFound()){
+    config.jpeg_quality = 10;
+    config.fb_count = 2;
+    config.grab_mode = CAMERA_GRAB_LATEST; // This removes stream lag/blur!
+  }
 
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
@@ -96,12 +102,10 @@ void setup() {
     return;
   }
 
-  // Boost contrast to match scanner settings
   sensor_t * s = esp_camera_sensor_get();
   if (s) {
     s->set_vflip(s, 1);
-    s->set_brightness(s, 1);
-    s->set_contrast(s, 2);
+    // REMOVED brightness and contrast boosts so it doesn't glare anymore!
   }
 
   // Connect WiFi

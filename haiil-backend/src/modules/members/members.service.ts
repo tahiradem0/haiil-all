@@ -60,7 +60,12 @@ export class MembersService {
     }
 
     const crypto = require('crypto');
-    const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+    
+    // Set expiration to EXACTLY 23:59:59.999 tonight
+    // This guarantees the token is identical for the entire day, allowing the ESP32 to cache it!
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    const expiresAt = today.getTime();
     const payload = {
       userId: appUser.user_id,
       gymId: member.gymId,
