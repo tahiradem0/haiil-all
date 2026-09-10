@@ -4,13 +4,17 @@ export declare class HardwareService {
     private readonly logger;
     private manualUnlockState;
     constructor(prisma: PrismaService);
-    getActiveUsers(gymId: string): Promise<string[]>;
+    getActiveUsers(gymId: string): Promise<any[]>;
     logCheckIn(gymId: string, userId: string): Promise<{
         success: boolean;
-        message?: undefined;
+        message: string;
+        memberName?: undefined;
+        gymName?: undefined;
     } | {
         success: boolean;
-        message: string;
+        memberName: string;
+        gymName: string;
+        message?: undefined;
     }>;
     getDoorStatus(gymId: string): {
         status: string;

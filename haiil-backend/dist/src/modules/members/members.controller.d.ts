@@ -7,7 +7,7 @@ export declare class MembersController {
     }>;
     generateQrPass(contact: string): Promise<{
         success: boolean;
-        token: string;
+        token: any;
         expiresAt: number;
         gymName: string;
     }>;

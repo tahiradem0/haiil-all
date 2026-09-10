@@ -37,7 +37,21 @@ unsigned long lastUnlockTime = 0; // Cooldown timer to prevent infinite scanning
 // CACHE - Fetch active users from backend
 // ============================================================
 void updateCache() {
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("WiFi dropped! Attempting to reconnect...");
+    WiFi.reconnect();
+    int retries = 0;
+    while (WiFi.status() != WL_CONNECTED && retries < 10) {
+      delay(500);
+      Serial.print(".");
+      retries++;
+    }
+    if (WiFi.status() != WL_CONNECTED) {
+      Serial.println("\nWiFi reconnect failed! Skipping cache sync.");
+      return;
+    }
+    Serial.println("\nWiFi Reconnected!");
+  }
 
   WiFiClientSecure client;
   client.setInsecure(); // Prevent HTTPS memory crashes
@@ -239,8 +253,13 @@ void loop() {
         return;
       }
 
-      String payload = (const char *)qrCodeData.payload;
+      // Create a clean String using the exact payload length so we don't read garbage memory!
+      String payload = "";
+      for (int i = 0; i < qrCodeData.payloadLen; i++) {
+        payload += (char)qrCodeData.payload[i];
+      }
       payload.trim();
+      
       Serial.print("\n=== SCANNED QR: '");
       Serial.print(payload);
       Serial.println("' ===");

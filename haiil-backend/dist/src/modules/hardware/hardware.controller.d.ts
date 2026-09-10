@@ -2,16 +2,20 @@ import { HardwareService } from './hardware.service';
 export declare class HardwareController {
     private readonly hardwareService;
     constructor(hardwareService: HardwareService);
-    getActiveUsers(gymId: string): Promise<string[]>;
+    getActiveUsers(gymId: string): Promise<any[]>;
     logCheckIn(body: {
         gymId: string;
         userId: string;
     }): Promise<{
         success: boolean;
-        message?: undefined;
+        message: string;
+        memberName?: undefined;
+        gymName?: undefined;
     } | {
         success: boolean;
-        message: string;
+        memberName: string;
+        gymName: string;
+        message?: undefined;
     }>;
     getDoorStatus(gymId: string): {
         status: string;

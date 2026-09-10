@@ -94,15 +94,12 @@ const QRModal = ({ visible, onClose, user }) => {
             <Text style={st.qrGym}>{t('home.membershipId')}</Text>
             <View style={st.qrBox}>
               {qrToken ? (
-                <QRCode value={qrToken} size={250} color={colors.black} backgroundColor="transparent" />
+                <QRCode value={qrToken} size={200} color={colors.black} backgroundColor="#FFFFFF" />
               ) : (
-                <View style={{ width: 250, height: 250, justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: 200, height: 200, justifyContent: 'center', alignItems: 'center' }}>
                   <Text style={{ color: '#aaa', fontSize: 12 }}>{loadingQr ? "Generating Pass..." : "No Pass"}</Text>
                 </View>
               )}
-              <View style={st.qrCenterLogo}>
-                <Text style={st.qrCenterText} numberOfLines={1}>{user.gym?.name || 'GYM'}</Text>
-              </View>
             </View>
 
             <View style={st.qrMemberRow}>
@@ -625,7 +622,7 @@ const getStyles = (colors) => StyleSheet.create({
   qrTitle: { fontSize: 26, fontWeight: Typography.black_w, color: colors.white, letterSpacing: 1, marginBottom: 2 },
   qrGym: { fontSize: Typography.sm, color: '#888', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 32 },
 
-  qrBox: { padding: 24, borderRadius: 24, backgroundColor: colors.white, marginBottom: 40, ...Shadow.lg, alignItems: 'center', justifyContent: 'center' },
+  qrBox: { padding: 40, borderRadius: 24, backgroundColor: colors.white, marginBottom: 40, ...Shadow.lg, alignItems: 'center', justifyContent: 'center' },
   qrCenterLogo: { position: 'absolute', backgroundColor: colors.white, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full, borderWidth: 3, borderColor: colors.black, maxWidth: 140 },
   qrCenterText: { fontSize: 10, fontWeight: '900', color: colors.black, letterSpacing: 1, textTransform: 'uppercase' },
 

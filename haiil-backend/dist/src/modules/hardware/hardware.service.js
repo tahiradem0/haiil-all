@@ -31,29 +31,81 @@ let HardwareService = HardwareService_1 = class HardwareService {
                 appUserId: true
             }
         });
-        return members.map(m => m.appUserId).filter(id => id != null);
+        const crypto = require('crypto');
+        const today = new Date();
+        today.setHours(23, 59, 59, 999);
+        const dateStr = today.toISOString().split('T')[0];
+        return members
+            .filter(m => m.appUserId != null)
+            .map(m => {
+            const rawData = `${m.appUserId}:${dateStr}`;
+            return crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+                .update(rawData)
+                .digest('hex')
+                .substring(0, 10);
+        });
     }
     async logCheckIn(gymId, userId) {
-        this.logger.log(`Hardware check-in for user ${userId} at gym ${gymId}`);
-        const member = await this.prisma.gymMember.findFirst({
-            where: { gymId, appUserId: userId }
-        });
-        if (member) {
-            await this.prisma.gymAttendanceLog.create({
-                data: {
-                    memberId: member.id,
-                    gymId,
-                    status: 'Success',
-                    method: 'Smart Door Scan'
+        this.logger.log(`Hardware check-in for token/user ${userId} at gym ${gymId || 'auto-detect'}`);
+        const crypto = require('crypto');
+        const today = new Date();
+        today.setHours(23, 59, 59, 999);
+        const dateStr = today.toISOString().split('T')[0];
+        let actualUserId = userId;
+        if (userId && userId.length === 10) {
+            const activeMembers = await this.prisma.gymMember.findMany({
+                where: {
+                    status: 'active',
+                    ...(gymId ? { gymId } : {}),
+                },
+                select: { appUserId: true }
+            });
+            for (const m of activeMembers) {
+                if (!m.appUserId)
+                    continue;
+                const rawData = `${m.appUserId}:${dateStr}`;
+                const hash = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+                    .update(rawData)
+                    .digest('hex')
+                    .substring(0, 10);
+                if (hash === userId) {
+                    actualUserId = m.appUserId;
+                    break;
                 }
-            });
-            await this.prisma.gymMember.update({
-                where: { id: member.id },
-                data: { isCheckedIn: true, lastCheckIn: new Date() }
-            });
-            return { success: true };
+            }
         }
-        return { success: false, message: 'Member not found' };
+        const member = await this.prisma.gymMember.findFirst({
+            where: {
+                appUserId: actualUserId,
+                ...(gymId ? { gymId } : {}),
+            },
+            include: {
+                gym: { select: { gymName: true } }
+            }
+        });
+        if (!member) {
+            return { success: false, message: 'No gym membership found for this user' };
+        }
+        if (member.status !== 'active') {
+            return { success: false, message: `Membership is ${member.status}. Please renew.` };
+        }
+        await this.prisma.gymAttendanceLog.create({
+            data: {
+                memberId: member.id,
+                gymId: member.gymId,
+                status: 'Success',
+                method: 'Smart Door Scan'
+            }
+        });
+        await this.prisma.gymMember.update({
+            where: { id: member.id },
+            data: { isCheckedIn: true, lastCheckIn: new Date() }
+        });
+        return {
+            success: true,
+            memberName: member.name,
+            gymName: member.gym.gymName
+        };
     }
     getDoorStatus(gymId) {
         if (this.manualUnlockState[gymId]) {

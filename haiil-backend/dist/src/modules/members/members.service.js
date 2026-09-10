@@ -99,15 +99,14 @@ let MembersService = MembersService_1 = class MembersService {
             throw new common_1.NotFoundException('Active gym membership not found');
         }
         const crypto = require('crypto');
-        const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
-        const payload = {
-            userId: appUser.user_id,
-            gymId: member.gymId,
-            expiresAt,
-        };
-        const data = Buffer.from(JSON.stringify(payload)).toString('base64');
-        const signature = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026').update(data).digest('hex');
-        const token = `${data}.${signature}`;
+        const today = new Date();
+        today.setHours(23, 59, 59, 999);
+        const expiresAt = today.getTime();
+        const rawData = `${appUser.user_id}:${today.toISOString().split('T')[0]}`;
+        const token = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+            .update(rawData)
+            .digest('hex')
+            .substring(0, 10);
         return {
             success: true,
             token,
