@@ -946,6 +946,41 @@ export class MembersService {
       targetGymId = firstGym.id;
     }
 
+    // Auto-generate pending bills for expired members
+    const expiredMembers = await this.prisma.gymMember.findMany({
+      where: {
+        gymId: targetGymId,
+        dueDate: { lt: new Date() }
+      }
+    });
+
+    for (const member of expiredMembers) {
+      const existingPending = await this.prisma.memberBill.findFirst({
+        where: { 
+          memberId: member.id, 
+          status: { in: ['pending', 'Pending'] }
+        }
+      });
+      if (!existingPending) {
+        const plan = await this.prisma.gymPlan.findFirst({
+          where: { gymId: targetGymId, name: member.plan }
+        });
+        const amount = plan ? plan.price * (member.planDuration || 1) : 0;
+        await this.prisma.memberBill.create({
+          data: {
+            memberId: member.id,
+            gymId: targetGymId,
+            appUserId: member.appUserId,
+            amount: amount,
+            plan: member.plan || 'Basic',
+            duration: member.planDuration || 1,
+            gymName: gym?.gymName || '',
+            dueDate: member.dueDate || new Date()
+          }
+        });
+      }
+    }
+
     const allBills = await this.prisma.memberBill.findMany({
       where: { 
         gymId: targetGymId,
