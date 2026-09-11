@@ -29,10 +29,8 @@ export class HardwareService {
     });
 
     const validMembers = members.filter(m => {
-      // 1. Check if plan duration has expired
-      const expiryDate = new Date(m.joinDate);
-      expiryDate.setMonth(expiryDate.getMonth() + m.planDuration);
-      if (expiryDate < today) return false;
+      // 1. Check if plan duration has expired based on dueDate
+      if (m.dueDate && new Date(m.dueDate) < today) return false;
 
       // 2. Check if latest bill is unpaid and overdue
       const latestBill = m.bills[0];
@@ -123,10 +121,8 @@ export class HardwareService {
     const todayDate = new Date();
     todayDate.setHours(0,0,0,0);
     
-    // 1. Check if plan duration has expired
-    const expiryDate = new Date(member.joinDate);
-    expiryDate.setMonth(expiryDate.getMonth() + member.planDuration);
-    if (expiryDate < todayDate) {
+    // 1. Check if plan duration has expired based on dueDate
+    if (member.dueDate && new Date(member.dueDate) < todayDate) {
       await this.prisma.gymAttendanceLog.create({
         data: { memberId: member.id, gymId: member.gymId, status: 'Failed: Expired', method: 'Smart Door' }
       });

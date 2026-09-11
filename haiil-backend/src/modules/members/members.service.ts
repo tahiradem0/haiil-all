@@ -473,7 +473,9 @@ export class MembersService {
         planDuration: m.planDuration ? `${m.planDuration} Month(s)` : '—',
         planExpiry: expiryDate.toISOString().split('T')[0],
         appLinked: m.appUserId !== null,
-        status: m.status === 'active' ? 'Active' : (m.status === 'frozen' ? 'Frozen' : 'Pending'),
+        status: (m.status === 'active' && m.dueDate && new Date(m.dueDate) < today) 
+          ? 'Expired' 
+          : m.status === 'active' ? 'Active' : (m.status === 'frozen' ? 'Frozen' : 'Pending'),
         joinDate: m.joinDate.toISOString().split('T')[0],
         visits: 0,
         paymentStatus,
@@ -1235,7 +1237,7 @@ export class MembersService {
           membershipType: member?.plan || 'N/A',
           memberSince: member?.joinDate ? member.joinDate.toISOString().split('T')[0] : 'N/A',
           monthlyFee: 0,
-          nextPaymentDate: 'N/A',
+          nextPaymentDate: member?.dueDate ? member.dueDate.toISOString().split('T')[0] : 'N/A',
           capacity,
           maxCapacity
         }
@@ -2065,7 +2067,9 @@ export class MembersService {
       name: m.name,
       phone: m.phone,
       plan: m.plan,
-      status: m.status === 'active' ? 'Active' : m.status === 'frozen' ? 'Frozen' : 'Pending',
+      status: (m.status === 'active' && m.dueDate && new Date(m.dueDate) < new Date()) 
+        ? 'Expired' 
+        : m.status === 'active' ? 'Active' : m.status === 'frozen' ? 'Frozen' : 'Pending',
       isCheckedIn: m.isCheckedIn,
       lastCheckIn: m.lastCheckIn
         ? m.lastCheckIn.toLocaleDateString('en', { month: 'short', day: 'numeric' }) === new Date().toLocaleDateString('en', { month: 'short', day: 'numeric' })
