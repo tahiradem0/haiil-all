@@ -318,8 +318,17 @@ export class MembersController {
     return this.membersService.getGymAttendanceLogs(gymId);
   }
 
-  @Get('gym/:gymId/members-checkin')
-  async getGymMembersWithCheckIn(@Param('gymId') gymId: string) {
-    return this.membersService.getGymMembersWithCheckIn(gymId);
+  @Get('debug-members')
+  async debugMembers() {
+    const appUsers = await this.membersService['prisma'].app_users.findMany();
+    for (const appUser of appUsers) {
+      if (appUser.phone) {
+        await this.membersService['prisma'].gymMember.updateMany({
+          where: { phone: appUser.phone, appUserId: null },
+          data: { appUserId: appUser.user_id }
+        });
+      }
+    }
+    return this.membersService['prisma'].gymMember.findMany();
   }
 }

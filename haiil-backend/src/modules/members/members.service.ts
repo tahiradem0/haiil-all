@@ -51,9 +51,27 @@ export class MembersService {
       throw new NotFoundException('User not found');
     }
 
-    const member = await this.prisma.gymMember.findFirst({
+    let member = await this.prisma.gymMember.findFirst({
       where: { appUserId: appUser.user_id }
     });
+
+    // If not found by appUserId, try finding by phone/email and link it automatically!
+    if (!member) {
+      member = await this.prisma.gymMember.findFirst({
+        where: {
+          OR: [
+            { phone: contact },
+            { email: contact }
+          ]
+        }
+      });
+      if (member) {
+        await this.prisma.gymMember.update({
+          where: { id: member.id },
+          data: { appUserId: appUser.user_id }
+        });
+      }
+    }
 
     if (!member) {
       throw new NotFoundException('Active gym membership not found');
