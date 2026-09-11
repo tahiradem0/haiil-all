@@ -11,7 +11,7 @@ export class HardwareController {
     return this.hardwareService.getActiveUsers(gymId);
   }
 
-  @Post('check-in')
+  @Post('door/qr-check-in')
   async logCheckIn(@Body() body: { gymId: string; userId: string }) {
     return this.hardwareService.logCheckIn(body.gymId, body.userId);
   }
