@@ -271,7 +271,7 @@ const Layout = () => {
               {showOmniMenu && (
                 <div className="omni-menu animate-fade-in">
                   <button className="omni-item" onClick={() => { setShowAddMember(true); setShowOmniMenu(false); }}><Users size={16}/> Add Member</button>
-                  <button className="omni-item" onClick={() => { navigate('/billing'); setShowOmniMenu(false); }}><CreditCard size={16}/> Add Manual Payment</button>
+                  <button className="omni-item" onClick={() => { navigate('/billing?action=manual_payment'); setShowOmniMenu(false); }}><CreditCard size={16}/> Add Manual Payment</button>
                   <button className="omni-item" onClick={() => { navigate('/marketing'); setShowOmniMenu(false); }}><Megaphone size={16}/> Send Campaign</button>
                 </div>
               )}

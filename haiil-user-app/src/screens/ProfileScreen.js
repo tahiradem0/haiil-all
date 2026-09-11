@@ -607,7 +607,7 @@ export const ProfileScreen = ({ onLogout }) => {
     id: b.id,
     month: new Date(b.createdAt).toLocaleDateString('default', { month: 'long', year: 'numeric' }),
     amount: b.amount,
-    status: b.status === 'paid' ? 'Paid' : 'Pending',
+    status: (b.status === 'paid' || b.status === 'Success') ? 'Paid' : 'Pending',
     paidDate: b.paidAt ? new Date(b.paidAt).toLocaleDateString('default', { month: 'short', day: 'numeric' }) : null,
     dueDate: new Date(b.dueDate).toISOString().split('T')[0],
     gymName: b.gymName,

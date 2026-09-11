@@ -1175,11 +1175,21 @@ export class MembersService {
 
       let capacity = 0;
       let maxCapacity = 0;
+      let monthlyFee = 0;
       if (member?.gymId) {
         capacity = await this.prisma.gymMember.count({
           where: { gymId: member.gymId, isCheckedIn: true }
         });
         maxCapacity = member.gym?.maxCapacity || 100;
+        
+        if (member.plan) {
+          const gymPlan = await this.prisma.gymPlan.findFirst({
+            where: { gymId: member.gymId, name: member.plan }
+          });
+          if (gymPlan) {
+            monthlyFee = gymPlan.price;
+          }
+        }
       }
 
       // Calculate today's hydration
@@ -1236,7 +1246,7 @@ export class MembersService {
           name: member?.gym?.gymName || (profile as any).gym_name || 'Not Enrolled',
           membershipType: member?.plan || 'N/A',
           memberSince: member?.joinDate ? member.joinDate.toISOString().split('T')[0] : 'N/A',
-          monthlyFee: 0,
+          monthlyFee: monthlyFee,
           nextPaymentDate: member?.dueDate ? member.dueDate.toISOString().split('T')[0] : 'N/A',
           capacity,
           maxCapacity

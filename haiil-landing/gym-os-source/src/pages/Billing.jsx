@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { Download, Plus, Edit3, Trash2, X, ToggleLeft, ToggleRight, Banknote, CheckSquare, Square } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useGym } from '../context/GymContext';
 
 const Billing = () => {
+  const { search } = useLocation();
+  const navigate = useNavigate();
   const { transactions, fetchRealTransactions, subscriptionPlans, addPlan, updatePlan, deletePlan, addTransaction, processManualPayment, members } = useGym();
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
@@ -11,7 +14,15 @@ const Billing = () => {
 
   // Record Payment state
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [payForm, setPayForm] = useState({ memberName: '', phone: '', planId: '', months: '1', amount: '', cashReceived: false });
+  const [payForm, setPayForm] = useState({ isNew: false, memberId: '', memberName: '', phone: '', planId: '', planName: '', months: '1', amount: '', cashReceived: false });
+
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    if (params.get('action') === 'manual_payment') {
+      openNewPaymentModal();
+      navigate('/billing', { replace: true });
+    }
+  }, [search, navigate]);
 
   // Auto-refresh transactions every 10 seconds to catch mobile app payments
   useEffect(() => {
@@ -53,11 +64,27 @@ const Billing = () => {
     setShowPlanModal(false);
   };
 
+  const openNewPaymentModal = () => {
+    setPayForm({
+      isNew: true,
+      memberId: '',
+      memberName: '',
+      phone: '',
+      planId: '',
+      planName: '',
+      months: '1',
+      amount: '',
+      cashReceived: false
+    });
+    setShowPaymentModal(true);
+  };
+
   // Record cash payment
   const openPaymentModal = (trx) => {
     if (trx.status === 'Success') return; // Only allow payment for pending bills
     setPayForm({ 
       id: trx.id,
+      isNew: false,
       memberName: trx.member, 
       phone: trx.phone || '', 
       planId: trx.planId || '', 
@@ -71,8 +98,19 @@ const Billing = () => {
 
   const handleRecordPayment = async () => {
     if (!payForm.cashReceived) { toast.error('Please confirm cash received.'); return; }
+    if (payForm.isNew && (!payForm.memberName || !payForm.planId)) { toast.error('Please select a member and a plan.'); return; }
     
-    if (payForm.id) {
+    if (payForm.isNew) {
+      const trxData = {
+        member: payForm.memberName,
+        phone: payForm.phone,
+        planId: payForm.planId,
+        months: payForm.months,
+        amount: payForm.amount
+      };
+      await addTransaction(trxData);
+      toast.success(`Manual payment of ${parseInt(payForm.amount, 10).toLocaleString()} ETB recorded for ${payForm.memberName}!`);
+    } else if (payForm.id) {
       const success = await processManualPayment(payForm.id);
       if (success) {
         toast.success(`Payment of ${parseInt(payForm.amount, 10).toLocaleString()} ETB recorded for ${payForm.memberName}!`);
@@ -81,7 +119,7 @@ const Billing = () => {
       }
     }
     
-    setPayForm({ memberName: '', phone: '', planId: '', months: '1', amount: '', cashReceived: false });
+    setPayForm({ isNew: false, memberId: '', memberName: '', phone: '', planId: '', planName: '', months: '1', amount: '', cashReceived: false });
     setShowPaymentModal(false);
   };
 
@@ -221,23 +259,61 @@ const Billing = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div className="form-group">
                 <label>Member Name</label>
-                <input type="text" className="input-field" value={payForm.memberName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
+                {payForm.isNew ? (
+                  <select 
+                    className="input-field" 
+                    value={payForm.memberId} 
+                    onChange={(e) => {
+                      const m = members.find(x => x.id === e.target.value);
+                      setPayForm({ ...payForm, memberId: m?.id || '', memberName: m?.name || '', phone: m?.phone || '' });
+                    }}
+                  >
+                    <option value="">Select Member</option>
+                    {members.map(m => (
+                      <option key={m.id} value={m.id}>{m.name} ({m.phone})</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input type="text" className="input-field" value={payForm.memberName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
+                )}
               </div>
               <div className="form-group">
                 <label>Phone Number</label>
-                <input type="tel" className="input-field" value={payForm.phone} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
+                <input type="tel" className="input-field" value={payForm.phone} disabled={!payForm.isNew} onChange={(e) => setPayForm({...payForm, phone: e.target.value})} style={payForm.isNew ? {} : { backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
               </div>
               <div className="form-group">
                 <label>Subscription Plan</label>
-                <input type="text" className="input-field" value={payForm.planName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
+                {payForm.isNew ? (
+                  <select 
+                    className="input-field"
+                    value={payForm.planId}
+                    onChange={(e) => handlePlanSelect(e.target.value)}
+                  >
+                    <option value="">Select Plan</option>
+                    {subscriptionPlans.map(p => (
+                      <option key={p.id} value={p.id}>{p.name} - {p.price} ETB</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input type="text" className="input-field" value={payForm.planName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
+                )}
               </div>
               <div className="form-group">
                 <label>Subscription Length</label>
-                <input type="text" className="input-field" value={`${payForm.months} Month${parseInt(payForm.months, 10) > 1 ? 's' : ''}`} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
+                {payForm.isNew ? (
+                  <select className="input-field" value={payForm.months} onChange={(e) => handleMonthsChange(e.target.value)}>
+                    <option value="1">1 Month</option>
+                    <option value="3">3 Months</option>
+                    <option value="6">6 Months</option>
+                    <option value="12">12 Months</option>
+                  </select>
+                ) : (
+                  <input type="text" className="input-field" value={`${payForm.months} Month${parseInt(payForm.months, 10) > 1 ? 's' : ''}`} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
+                )}
               </div>
               <div className="form-group">
                 <label>Amount Paid (ETB)</label>
-                <input type="number" className="input-field" value={payForm.amount} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)', fontSize: '18px', fontWeight: 700 }} />
+                <input type="number" className="input-field" value={payForm.amount} disabled={!payForm.isNew} onChange={(e) => setPayForm({...payForm, amount: e.target.value})} style={{ ...(payForm.isNew ? {} : { backgroundColor: 'var(--bg-tertiary)' }), color: payForm.isNew ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: '18px', fontWeight: 700 }} />
               </div>
 
               {/* Cash Received Checkbox */}
