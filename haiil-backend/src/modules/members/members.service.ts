@@ -641,11 +641,15 @@ export class MembersService {
       }
     });
 
+    // Calculate new due date based on bill duration
+    const newDueDate = this.calculateNewDueDate(bill.member?.dueDate, bill.duration || 1);
+
     // Mark member as active
     await this.prisma.gymMember.update({
       where: { id: bill.memberId },
       data: { 
         status: 'active',
+        dueDate: newDueDate,
         appUserId: appUserId || null
       }
     });
