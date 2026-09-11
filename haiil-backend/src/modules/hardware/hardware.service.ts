@@ -12,32 +12,52 @@ export class HardwareService {
 
   async getActiveUsers(gymId: string) {
     this.logger.log(`Fetching active users for gym ${gymId}`);
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
     const members = await this.prisma.gymMember.findMany({
       where: {
         gymId,
         status: 'active'
       },
-      select: {
-        appUserId: true
+      include: {
+        bills: {
+          orderBy: { createdAt: 'desc' },
+          take: 1
+        }
       }
     });
+
+    const validMembers = members.filter(m => {
+      // 1. Check if plan duration has expired
+      const expiryDate = new Date(m.joinDate);
+      expiryDate.setMonth(expiryDate.getMonth() + m.planDuration);
+      if (expiryDate < today) return false;
+
+      // 2. Check if latest bill is unpaid and overdue
+      const latestBill = m.bills[0];
+      if (latestBill && latestBill.status !== 'paid' && new Date(latestBill.dueDate) < today) {
+        return false;
+      }
+
+      return m.appUserId != null;
+    });
+
     const crypto = require('crypto');
     
     // Generate identical expiration to match the Mobile App QR code
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    const dateStr = today.toISOString().split('T')[0];
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const dateStr = todayEnd.toISOString().split('T')[0];
 
     // Return array of 10-character daily tokens instead of long JWTs
-    return members
-      .filter(m => m.appUserId != null)
-      .map(m => {
-        const rawData = `${m.appUserId}:${dateStr}`;
-        return crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
-                     .update(rawData)
-                     .digest('hex')
-                     .substring(0, 10);
-      });
+    return validMembers.map(m => {
+      const rawData = `${m.appUserId}:${dateStr}`;
+      return crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+                   .update(rawData)
+                   .digest('hex')
+                   .substring(0, 10);
+    });
   }
 
   async logCheckIn(gymId: string, userId: string) {
@@ -81,7 +101,11 @@ export class HardwareService {
         ...(gymId ? { gymId } : {}),
       },
       include: {
-        gym: { select: { gymName: true } }
+        gym: { select: { gymName: true } },
+        bills: {
+          orderBy: { createdAt: 'desc' },
+          take: 1
+        }
       }
     });
 
@@ -90,7 +114,32 @@ export class HardwareService {
     }
 
     if (member.status !== 'active') {
+      await this.prisma.gymAttendanceLog.create({
+        data: { memberId: member.id, gymId: member.gymId, status: 'Failed: ' + member.status, method: 'Smart Door' }
+      });
       return { success: false, message: `Membership is ${member.status}. Please renew.` };
+    }
+
+    const todayDate = new Date();
+    todayDate.setHours(0,0,0,0);
+    
+    // 1. Check if plan duration has expired
+    const expiryDate = new Date(member.joinDate);
+    expiryDate.setMonth(expiryDate.getMonth() + member.planDuration);
+    if (expiryDate < todayDate) {
+      await this.prisma.gymAttendanceLog.create({
+        data: { memberId: member.id, gymId: member.gymId, status: 'Failed: Expired', method: 'Smart Door' }
+      });
+      return { success: false, message: 'Subscription expired.' };
+    }
+
+    // 2. Check if latest bill is unpaid and overdue
+    const latestBill = member.bills[0];
+    if (latestBill && latestBill.status !== 'paid' && new Date(latestBill.dueDate) < todayDate) {
+      await this.prisma.gymAttendanceLog.create({
+        data: { memberId: member.id, gymId: member.gymId, status: 'Failed: Unpaid', method: 'Smart Door' }
+      });
+      return { success: false, message: 'Overdue payment required.' };
     }
 
     // Create attendance log
@@ -99,7 +148,7 @@ export class HardwareService {
         memberId: member.id,
         gymId: member.gymId,
         status: 'Success',
-        method: 'Smart Door Scan'
+        method: 'Smart Door'
       }
     });
     

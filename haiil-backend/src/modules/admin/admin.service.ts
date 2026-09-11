@@ -241,6 +241,24 @@ export class AdminService implements OnModuleInit {
       status: e.status
     })));
 
+    // ── ATTENDANCE LOGS (For Access Control Tab) ──
+    const attendanceLogs = await this.prisma.gymAttendanceLog.findMany({
+      include: {
+        member: { select: { name: true, appUserId: true } },
+        gym: { select: { gymName: true } }
+      },
+      orderBy: { time: 'desc' },
+      take: 50
+    }).then(logs => logs.map(l => ({
+      id: l.id.substring(0, 8),
+      memberName: l.member.name,
+      gymName: l.gym.gymName,
+      status: l.status,
+      method: l.method,
+      time: l.time.toLocaleString(),
+      isAppUser: !!l.member.appUserId
+    })));
+
     return {
       tenants: {
         active: activeTenants,
@@ -272,7 +290,8 @@ export class AdminService implements OnModuleInit {
         gymTenants: gymTenantsList,
         gymAdmins: gymAdminsList,
         equipment: equipmentList,
-        payments: paymentsList
+        payments: paymentsList,
+        attendance: attendanceLogs
       }
     };
   }

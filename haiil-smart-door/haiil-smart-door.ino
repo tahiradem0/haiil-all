@@ -7,10 +7,11 @@
 #include <ESP32QRCodeReader.h>
 
 // --- DOOR PINS (V1 Wiring) ---
-#define GREEN_LED 14  // V1 Green LED
-#define RED_LED 12    // V1 Red LED
+#define GREEN_LED 2   // Mapped to IO2
+#define RED_LED 12    // Moved to IO12 (Safe pull-down at boot)
 #define RELAY_PIN 13  // V1 Relay
 #define FLASH_LED 4
+#define BUILTIN_LED 33 // The tiny red LED on the back of the board
 
 // --- CONFIG ---
 const char* ssid = "TAHIR";
@@ -111,7 +112,7 @@ void triggerUnlock(String userId) {
   doorUnlocking = true;
   Serial.println("ACCESS GRANTED! Opening door...");
 
-  // 1. Red OFF
+  // 1. Red stays OFF
   digitalWrite(RED_LED, LOW);
 
   // 2. Green ON
@@ -130,10 +131,10 @@ void triggerUnlock(String userId) {
   // 5. Hold 3 seconds
   delay(3000);
 
-  // 6. Lock up
+  // 6. Lock up: Red OFF, Green OFF, Relay OFF
   digitalWrite(RELAY_PIN, LOW);
+  digitalWrite(RED_LED, LOW);
   digitalWrite(GREEN_LED, LOW);
-  digitalWrite(RED_LED, HIGH);
 
   doorUnlocking = false;
   lastUnlockTime = millis(); // Start the cooldown timer so it doesn't instantly rescan!
@@ -153,13 +154,13 @@ void triggerUnlock(String userId) {
 }
 
 void triggerError() {
-  digitalWrite(RED_LED, LOW);
+  digitalWrite(RED_LED, HIGH); // Turn ON
   delay(200);
-  digitalWrite(RED_LED, HIGH);
+  digitalWrite(RED_LED, LOW);  // Turn OFF
   delay(200);
-  digitalWrite(RED_LED, LOW);
+  digitalWrite(RED_LED, HIGH); // Turn ON
   delay(200);
-  digitalWrite(RED_LED, HIGH);
+  digitalWrite(RED_LED, LOW);  // Turn OFF
 }
 
 // ============================================================
@@ -180,10 +181,10 @@ void setup() {
   gpio_set_drive_capability((gpio_num_t)RED_LED, GPIO_DRIVE_CAP_3);
   gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
 
-  // Initial state (V1 style)
+  // Initial state (Locked): Red OFF, Green OFF, Relay OFF
+  digitalWrite(RED_LED, LOW);
   digitalWrite(GREEN_LED, LOW);
   digitalWrite(RELAY_PIN, LOW);
-  digitalWrite(RED_LED, HIGH);
   digitalWrite(FLASH_LED, LOW);
 
   // --- 2. WiFi ---
@@ -230,6 +231,11 @@ void setup() {
   // The moment of truth! Re-enabling the internet cache sync.
   updateCache();
   lastCacheUpdate = millis();
+
+  // Force all board lights OFF one last time (in case the camera driver turned them on)
+  pinMode(BUILTIN_LED, OUTPUT);
+  digitalWrite(BUILTIN_LED, HIGH); // Built-in Red LED is active-low (HIGH = OFF)
+  digitalWrite(FLASH_LED, LOW);    // Front Flash LED is active-high (LOW = OFF)
 }
 
 // ============================================================

@@ -475,16 +475,48 @@ const MarketingTab = ({ gymTenants }) => {
 };
 
 // ── Tab: Access Control ──
-const AccessTab = ({ gymAdmins }) => {
+const AccessTab = ({ gymAdmins, attendanceLogs }) => {
   const { executeAction } = useGlobalState();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="ops-kpi-grid">
         <KPI icon={Shield} label="Total Admins" value="12" color="#6D28D9" />
         <KPI icon={Lock} label="Locked Accounts" value="1" color="#EF4444" />
-        <KPI icon={UserCheck} label="Active Sessions" value="8" color="#10B981" />
+        <KPI icon={UserCheck} label="Door Scans" value={attendanceLogs?.length || 0} color="#10B981" />
         <KPI icon={Calendar} label="Avg Session" value="42 min" color="#F59E0B" />
       </div>
+
+      <div className="card" style={{ padding: '18px 20px' }}>
+        <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>Real-Time Door Attendance Log</h4>
+        <table className="admin-table" style={{ marginTop: 0 }}>
+          <thead><tr><th>ID</th><th>Member</th><th>Gym</th><th>Method</th><th>Status</th><th>Time</th></tr></thead>
+          <tbody>
+            {(attendanceLogs || []).map((log) => (
+              <tr key={log.id}>
+                <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{log.id}</td>
+                <td style={{ fontWeight: 600, fontSize: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <StatusDot status={log.status.includes('Success') ? 'online' : 'away'} />
+                    {log.memberName}
+                  </div>
+                </td>
+                <td style={{ fontSize: 12 }}>{log.gymName}</td>
+                <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{log.method}</td>
+                <td>
+                  <span className={`status-badge status-${log.status.includes('Success') ? 'active' : 'offline'}`}>
+                    {log.status}
+                  </span>
+                </td>
+                <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{log.time}</td>
+              </tr>
+            ))}
+            {!attendanceLogs?.length && (
+              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px', color: 'var(--text-secondary)', fontSize: 12 }}>No attendance logs found.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
       <div className="card" style={{ padding: '18px 20px' }}>
         <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>Admin Access Management</h4>
         <table className="admin-table" style={{ marginTop: 0 }}>
@@ -550,7 +582,7 @@ const GymOS = () => {
       {activeTab === 'payments' && <PaymentsTab paymentsData={stats.lists.payments} stats={stats.payments} gymTenants={stats.lists.gymTenants} />}
       {activeTab === 'equipment' && <EquipmentTab equipmentData={stats.lists.equipment} gymTenants={stats.lists.gymTenants} />}
       {activeTab === 'marketing' && <MarketingTab gymTenants={stats.lists.gymTenants} />}
-      {activeTab === 'access' && <AccessTab gymAdmins={stats.lists.gymAdmins} />}
+      {activeTab === 'access' && <AccessTab gymAdmins={stats.lists.gymAdmins} attendanceLogs={stats.lists.attendance} />}
     </div>
   );
 };
