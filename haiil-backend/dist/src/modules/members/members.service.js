@@ -92,9 +92,25 @@ let MembersService = MembersService_1 = class MembersService {
         if (!appUser) {
             throw new common_1.NotFoundException('User not found');
         }
-        const member = await this.prisma.gymMember.findFirst({
+        let member = await this.prisma.gymMember.findFirst({
             where: { appUserId: appUser.user_id }
         });
+        if (!member) {
+            member = await this.prisma.gymMember.findFirst({
+                where: {
+                    OR: [
+                        { phone: contact },
+                        { email: contact }
+                    ]
+                }
+            });
+            if (member) {
+                await this.prisma.gymMember.update({
+                    where: { id: member.id },
+                    data: { appUserId: appUser.user_id }
+                });
+            }
+        }
         if (!member) {
             throw new common_1.NotFoundException('Active gym membership not found');
         }
@@ -429,7 +445,9 @@ let MembersService = MembersService_1 = class MembersService {
                 planDuration: m.planDuration ? `${m.planDuration} Month(s)` : '—',
                 planExpiry: expiryDate.toISOString().split('T')[0],
                 appLinked: m.appUserId !== null,
-                status: m.status === 'active' ? 'Active' : (m.status === 'frozen' ? 'Frozen' : 'Pending'),
+                status: (m.status === 'active' && m.dueDate && new Date(m.dueDate) < today)
+                    ? 'Expired'
+                    : m.status === 'active' ? 'Active' : (m.status === 'frozen' ? 'Frozen' : 'Pending'),
                 joinDate: m.joinDate.toISOString().split('T')[0],
                 visits: 0,
                 paymentStatus,
@@ -574,10 +592,12 @@ let MembersService = MembersService_1 = class MembersService {
                 appUserId: appUserId || null
             }
         });
+        const newDueDate = this.calculateNewDueDate(bill.member?.dueDate, bill.duration || 1);
         await this.prisma.gymMember.update({
             where: { id: bill.memberId },
             data: {
                 status: 'active',
+                dueDate: newDueDate,
                 appUserId: appUserId || null
             }
         });
@@ -834,6 +854,38 @@ let MembersService = MembersService_1 = class MembersService {
                 throw new common_1.NotFoundException('No gyms found');
             targetGymId = firstGym.id;
         }
+        const expiredMembers = await this.prisma.gymMember.findMany({
+            where: {
+                gymId: targetGymId,
+                dueDate: { lt: new Date() }
+            }
+        });
+        for (const member of expiredMembers) {
+            const existingPending = await this.prisma.memberBill.findFirst({
+                where: {
+                    memberId: member.id,
+                    status: { in: ['pending', 'Pending'] }
+                }
+            });
+            if (!existingPending) {
+                const plan = await this.prisma.gymPlan.findFirst({
+                    where: { gymId: targetGymId, name: member.plan }
+                });
+                const amount = plan ? plan.price * (member.planDuration || 1) : 0;
+                await this.prisma.memberBill.create({
+                    data: {
+                        memberId: member.id,
+                        gymId: targetGymId,
+                        appUserId: member.appUserId,
+                        amount: amount,
+                        plan: member.plan || 'Basic',
+                        duration: member.planDuration || 1,
+                        gymName: gym?.gymName || '',
+                        dueDate: member.dueDate || new Date()
+                    }
+                });
+            }
+        }
         const allBills = await this.prisma.memberBill.findMany({
             where: {
                 gymId: targetGymId,
@@ -1035,11 +1087,20 @@ let MembersService = MembersService_1 = class MembersService {
             const attendancePercentage = Math.round((logs / 30) * 100);
             let capacity = 0;
             let maxCapacity = 0;
+            let monthlyFee = 0;
             if (member?.gymId) {
                 capacity = await this.prisma.gymMember.count({
                     where: { gymId: member.gymId, isCheckedIn: true }
                 });
                 maxCapacity = member.gym?.maxCapacity || 100;
+                if (member.plan) {
+                    const gymPlan = await this.prisma.gymPlan.findFirst({
+                        where: { gymId: member.gymId, name: member.plan }
+                    });
+                    if (gymPlan) {
+                        monthlyFee = gymPlan.price;
+                    }
+                }
             }
             const todayStart = new Date();
             todayStart.setHours(0, 0, 0, 0);
@@ -1091,8 +1152,8 @@ let MembersService = MembersService_1 = class MembersService {
                     name: member?.gym?.gymName || profile.gym_name || 'Not Enrolled',
                     membershipType: member?.plan || 'N/A',
                     memberSince: member?.joinDate ? member.joinDate.toISOString().split('T')[0] : 'N/A',
-                    monthlyFee: 0,
-                    nextPaymentDate: 'N/A',
+                    monthlyFee: monthlyFee,
+                    nextPaymentDate: member?.dueDate ? member.dueDate.toISOString().split('T')[0] : 'N/A',
                     capacity,
                     maxCapacity
                 }
@@ -1764,7 +1825,9 @@ let MembersService = MembersService_1 = class MembersService {
             name: m.name,
             phone: m.phone,
             plan: m.plan,
-            status: m.status === 'active' ? 'Active' : m.status === 'frozen' ? 'Frozen' : 'Pending',
+            status: (m.status === 'active' && m.dueDate && new Date(m.dueDate) < new Date())
+                ? 'Expired'
+                : m.status === 'active' ? 'Active' : m.status === 'frozen' ? 'Frozen' : 'Pending',
             isCheckedIn: m.isCheckedIn,
             lastCheckIn: m.lastCheckIn
                 ? m.lastCheckIn.toLocaleDateString('en', { month: 'short', day: 'numeric' }) === new Date().toLocaleDateString('en', { month: 'short', day: 'numeric' })

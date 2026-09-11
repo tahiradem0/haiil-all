@@ -22,22 +22,34 @@ let HardwareService = HardwareService_1 = class HardwareService {
     }
     async getActiveUsers(gymId) {
         this.logger.log(`Fetching active users for gym ${gymId}`);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
         const members = await this.prisma.gymMember.findMany({
             where: {
                 gymId,
                 status: 'active'
             },
-            select: {
-                appUserId: true
+            include: {
+                bills: {
+                    orderBy: { createdAt: 'desc' },
+                    take: 1
+                }
             }
         });
+        const validMembers = members.filter(m => {
+            if (m.dueDate && new Date(m.dueDate) < today)
+                return false;
+            const latestBill = m.bills[0];
+            if (latestBill && latestBill.status !== 'paid' && new Date(latestBill.dueDate) < today) {
+                return false;
+            }
+            return m.appUserId != null;
+        });
         const crypto = require('crypto');
-        const today = new Date();
-        today.setHours(23, 59, 59, 999);
-        const dateStr = today.toISOString().split('T')[0];
-        return members
-            .filter(m => m.appUserId != null)
-            .map(m => {
+        const todayEnd = new Date();
+        todayEnd.setHours(23, 59, 59, 999);
+        const dateStr = todayEnd.toISOString().split('T')[0];
+        return validMembers.map(m => {
             const rawData = `${m.appUserId}:${dateStr}`;
             return crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
                 .update(rawData)
@@ -80,21 +92,43 @@ let HardwareService = HardwareService_1 = class HardwareService {
                 ...(gymId ? { gymId } : {}),
             },
             include: {
-                gym: { select: { gymName: true } }
+                gym: { select: { gymName: true } },
+                bills: {
+                    orderBy: { createdAt: 'desc' },
+                    take: 1
+                }
             }
         });
         if (!member) {
             return { success: false, message: 'No gym membership found for this user' };
         }
         if (member.status !== 'active') {
+            await this.prisma.gymAttendanceLog.create({
+                data: { memberId: member.id, gymId: member.gymId, status: 'Failed: ' + member.status, method: 'Smart Door' }
+            });
             return { success: false, message: `Membership is ${member.status}. Please renew.` };
+        }
+        const todayDate = new Date();
+        todayDate.setHours(0, 0, 0, 0);
+        if (member.dueDate && new Date(member.dueDate) < todayDate) {
+            await this.prisma.gymAttendanceLog.create({
+                data: { memberId: member.id, gymId: member.gymId, status: 'Failed: Expired', method: 'Smart Door' }
+            });
+            return { success: false, message: 'Subscription expired.' };
+        }
+        const latestBill = member.bills[0];
+        if (latestBill && latestBill.status !== 'paid' && new Date(latestBill.dueDate) < todayDate) {
+            await this.prisma.gymAttendanceLog.create({
+                data: { memberId: member.id, gymId: member.gymId, status: 'Failed: Unpaid', method: 'Smart Door' }
+            });
+            return { success: false, message: 'Overdue payment required.' };
         }
         await this.prisma.gymAttendanceLog.create({
             data: {
                 memberId: member.id,
                 gymId: member.gymId,
                 status: 'Success',
-                method: 'Smart Door Scan'
+                method: 'Smart Door'
             }
         });
         await this.prisma.gymMember.update({

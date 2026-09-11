@@ -39,9 +39,9 @@ export declare class AdminService implements OnModuleInit {
             createdAt: Date;
             name: string;
             updatedAt: Date;
+            duration: string;
             active: boolean;
             price: number;
-            duration: string;
             features: string[];
         }[];
     }[]>;
@@ -116,6 +116,15 @@ export declare class AdminService implements OnModuleInit {
                 amount: string;
                 status: string;
                 date: string;
+            }[];
+            attendance: {
+                id: string;
+                memberName: string;
+                gymName: string;
+                status: string;
+                method: string;
+                time: string;
+                isAppUser: boolean;
             }[];
         };
     }>;

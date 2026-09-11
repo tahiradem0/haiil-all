@@ -78,6 +78,15 @@ export declare class AdminController {
                 status: string;
                 date: string;
             }[];
+            attendance: {
+                id: string;
+                memberName: string;
+                gymName: string;
+                status: string;
+                method: string;
+                time: string;
+                isAppUser: boolean;
+            }[];
         };
     }>;
     getSystemSetting(key: string): Promise<string | null>;
@@ -113,9 +122,9 @@ export declare class AdminController {
             createdAt: Date;
             name: string;
             updatedAt: Date;
+            duration: string;
             active: boolean;
             price: number;
-            duration: string;
             features: string[];
         }[];
     }[]>;

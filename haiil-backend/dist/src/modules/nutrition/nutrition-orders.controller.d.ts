@@ -23,6 +23,7 @@ export declare class NutritionOrdersController {
             updatedAt: Date;
             appUserId: string | null;
             gymName: string | null;
+            paidAt: Date | null;
             contact: string;
             totalAmount: number;
             deliveryType: string;
@@ -31,7 +32,6 @@ export declare class NutritionOrdersController {
             contactPhone: string | null;
             deliveryFee: number;
             txRef: string | null;
-            paidAt: Date | null;
         };
         checkout_url: any;
         tx_ref: string;
@@ -56,6 +56,7 @@ export declare class NutritionOrdersController {
             updatedAt: Date;
             appUserId: string | null;
             gymName: string | null;
+            paidAt: Date | null;
             contact: string;
             totalAmount: number;
             deliveryType: string;
@@ -64,7 +65,6 @@ export declare class NutritionOrdersController {
             contactPhone: string | null;
             deliveryFee: number;
             txRef: string | null;
-            paidAt: Date | null;
         };
         checkout_url: null;
         tx_ref: null;
@@ -90,6 +90,7 @@ export declare class NutritionOrdersController {
             updatedAt: Date;
             appUserId: string | null;
             gymName: string | null;
+            paidAt: Date | null;
             contact: string;
             totalAmount: number;
             deliveryType: string;
@@ -98,7 +99,6 @@ export declare class NutritionOrdersController {
             contactPhone: string | null;
             deliveryFee: number;
             txRef: string | null;
-            paidAt: Date | null;
         };
         checkout_url: any;
         tx_ref: string;
@@ -134,6 +134,7 @@ export declare class NutritionOrdersController {
         updatedAt: Date;
         appUserId: string | null;
         gymName: string | null;
+        paidAt: Date | null;
         contact: string;
         totalAmount: number;
         deliveryType: string;
@@ -142,7 +143,6 @@ export declare class NutritionOrdersController {
         contactPhone: string | null;
         deliveryFee: number;
         txRef: string | null;
-        paidAt: Date | null;
     })[]>;
     getActiveDelivery(contact: string): Promise<({
         items: {
@@ -164,6 +164,7 @@ export declare class NutritionOrdersController {
         updatedAt: Date;
         appUserId: string | null;
         gymName: string | null;
+        paidAt: Date | null;
         contact: string;
         totalAmount: number;
         deliveryType: string;
@@ -172,7 +173,6 @@ export declare class NutritionOrdersController {
         contactPhone: string | null;
         deliveryFee: number;
         txRef: string | null;
-        paidAt: Date | null;
     }) | null>;
     getAllOrders(): Promise<({
         items: {
@@ -194,6 +194,7 @@ export declare class NutritionOrdersController {
         updatedAt: Date;
         appUserId: string | null;
         gymName: string | null;
+        paidAt: Date | null;
         contact: string;
         totalAmount: number;
         deliveryType: string;
@@ -202,7 +203,6 @@ export declare class NutritionOrdersController {
         contactPhone: string | null;
         deliveryFee: number;
         txRef: string | null;
-        paidAt: Date | null;
     })[]>;
     updateOrderStatus(id: string, status: string): Promise<{
         items: {
@@ -224,6 +224,7 @@ export declare class NutritionOrdersController {
         updatedAt: Date;
         appUserId: string | null;
         gymName: string | null;
+        paidAt: Date | null;
         contact: string;
         totalAmount: number;
         deliveryType: string;
@@ -232,6 +233,5 @@ export declare class NutritionOrdersController {
         contactPhone: string | null;
         deliveryFee: number;
         txRef: string | null;
-        paidAt: Date | null;
     }>;
 }

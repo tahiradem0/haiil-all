@@ -46,7 +46,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], HardwareController.prototype, "getActiveUsers", null);
 __decorate([
-    (0, common_1.Post)('check-in'),
+    (0, common_1.Post)('door/qr-check-in'),
     __param(0, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),

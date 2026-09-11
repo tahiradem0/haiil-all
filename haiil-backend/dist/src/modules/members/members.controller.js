@@ -133,8 +133,17 @@ let MembersController = class MembersController {
     async getGymAttendanceLogs(gymId) {
         return this.membersService.getGymAttendanceLogs(gymId);
     }
-    async getGymMembersWithCheckIn(gymId) {
-        return this.membersService.getGymMembersWithCheckIn(gymId);
+    async debugMembers() {
+        const appUsers = await this.membersService['prisma'].app_users.findMany();
+        for (const appUser of appUsers) {
+            if (appUser.phone) {
+                await this.membersService['prisma'].gymMember.updateMany({
+                    where: { phone: appUser.phone, appUserId: null },
+                    data: { appUserId: appUser.user_id }
+                });
+            }
+        }
+        return this.membersService['prisma'].gymMember.findMany();
     }
 };
 exports.MembersController = MembersController;
@@ -455,12 +464,11 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], MembersController.prototype, "getGymAttendanceLogs", null);
 __decorate([
-    (0, common_1.Get)('gym/:gymId/members-checkin'),
-    __param(0, (0, common_1.Param)('gymId')),
+    (0, common_1.Get)('debug-members'),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String]),
+    __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
-], MembersController.prototype, "getGymMembersWithCheckIn", null);
+], MembersController.prototype, "debugMembers", null);
 exports.MembersController = MembersController = __decorate([
     (0, common_1.Controller)('members'),
     __metadata("design:paramtypes", [members_service_1.MembersService])

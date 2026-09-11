@@ -1,0 +1,16 @@
+- the solenoid +ve connected to the NO of the relay module 
+- the solenoid -ve connected to -ve of the 12v adapter
+- +ve of 12v adapter is connected to COM of the realy module 
+- -ve of the realy module connected to GND of the MB board of esp32 
+- +ve of the realy module connected to breadboard of +ve to connect it to 5v of esp32 (connected to 5v esp32 borad
+- s of relay module is connected to io13 of esp32 borad
+- 5v of esp32 borad connected to breadboard of +ve to connect it to MB board (connected to 5v of the MB board)
+- one of GND of esp32 connected to GND of the MB board 
+- U0R of esp32 connected to U0R of the MB board 
+- U0T of esp32 connected to U0T of the MB board 
+- one of GND of esp32 borad connected to -ve of the breadboard 
+- on the -ve of the bread board there is 2 resistor one legs for each 
+- one leg of the negative connected to -ve of the breadboard and the other leg connected to +ve of the red led 
+- one leg of the negative connected to -ve of the breadboard and the other leg connected to +ve of the green led 
+- io12 is connected to -ve of the green led
+- io2 is connected to -ve of the green led
