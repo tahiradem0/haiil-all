@@ -251,13 +251,12 @@ void loop() {
   // QR Scan check
   if (reader.receiveQrCode(&qrCodeData, 100)) {
     if (qrCodeData.valid) {
-      
-      // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!
-      // This prevents the "infinite queue" of scans from keeping the door open forever.
-      if (millis() - lastUnlockTime < 5000) {
-        Serial.println("Scan ignored (Cooldown Active)");
-        return;
-      }
+            // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!
+        // This prevents the "infinite queue" of scans from keeping the door open forever.
+        if (lastUnlockTime > 0 && millis() - lastUnlockTime < 5000) {
+          Serial.println("Scan ignored (Cooldown Active)");
+          return;
+        }
 
       // Create a clean String using the exact payload length so we don't read garbage memory!
       String payload = "";
