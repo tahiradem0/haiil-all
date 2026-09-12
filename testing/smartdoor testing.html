@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Door Testing Suite</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --text: #1d1d1f;
+      --muted: #86868b;
+      --border: #d2d2d7;
+      --primary: #0071e3;
+      --green: #34c759;
+      --red: #ff3b30;
+      --orange: #ff9500;
+      --shadow: 0 2px 12px rgba(0,0,0,0.06);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      padding: 40px 20px 80px;
+    }
+
+    .container { max-width: 1060px; margin: 0 auto; }
+
+    header { text-align: center; margin-bottom: 48px; }
+    h1 { font-size: 44px; font-weight: 600; letter-spacing: -0.02em; }
+    .subtitle { font-size: 19px; color: var(--muted); margin-top: 6px; }
+
+    .toolbar {
+      display: flex; justify-content: center; gap: 14px; margin-top: 24px;
+    }
+
+    button {
+      font-family: inherit; font-size: 15px; font-weight: 500;
+      padding: 11px 22px; border-radius: 980px; border: none;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.1); transform: scale(1.02); }
+    .btn-outline { background: transparent; color: var(--red); border: 1px solid var(--red); }
+    .btn-outline:hover { background: rgba(255,59,48,0.08); }
+
+    .card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 28px 32px; box-shadow: var(--shadow); margin-bottom: 24px;
+    }
+
+    .card-title {
+      font-size: 22px; font-weight: 600; margin-bottom: 20px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      letter-spacing: -0.01em;
+    }
+
+    .grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
+    @media (min-width: 768px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+    /* Data Table */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; font-size: 14px; }
+    th {
+      color: var(--muted); font-weight: 500; font-size: 12px;
+      text-transform: uppercase; letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+    }
+    td { border-bottom: 1px solid #f0f0f2; }
+    tr:last-child td { border-bottom: none; }
+
+    .param-label { font-weight: 500; white-space: nowrap; }
+
+    input[type="text"], input[type="number"] {
+      font-family: inherit; font-size: 15px; padding: 8px 12px;
+      border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text);
+      width: 100%; transition: all 0.15s;
+    }
+    input:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(0,113,227,0.12); background: #fff;
+    }
+
+    select {
+      font-family: inherit; font-size: 15px; padding: 8px 12px;
+      border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); cursor: pointer;
+      -webkit-appearance: none; appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2386868b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center;
+      padding-right: 30px;
+    }
+    select:focus { outline: none; border-color: var(--primary); }
+
+    .result-pass { color: var(--green); font-weight: 600; }
+    .result-fail { color: var(--red); font-weight: 600; }
+    .result-partial { color: var(--orange); font-weight: 600; }
+
+    /* Log Section */
+    .log-box {
+      width: 100%; min-height: 260px; max-height: 500px;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 13px; line-height: 1.6; padding: 16px;
+      border-radius: 12px; border: 1px solid var(--border);
+      background: #1d1d1f; color: #34c759; resize: vertical;
+    }
+    .log-box::placeholder { color: #555; }
+
+    .notes-box {
+      width: 100%; min-height: 80px; font-family: inherit;
+      font-size: 15px; padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); resize: vertical;
+    }
+    .notes-box:focus { outline: none; border-color: var(--primary); }
+
+    .section-note {
+      font-size: 13px; color: var(--muted); margin-bottom: 16px;
+      font-style: italic;
+    }
+
+    /* Stopwatch Widget */
+    .stopwatch {
+      position: fixed; bottom: 24px; right: 24px; z-index: 999;
+      background: var(--card); border-radius: 20px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
+      padding: 20px 24px; min-width: 220px;
+      text-align: center; user-select: none;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+    .stopwatch-label {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px;
+    }
+    .stopwatch-time {
+      font-size: 42px; font-weight: 700; letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text); margin-bottom: 14px; line-height: 1;
+    }
+    .stopwatch-ms {
+      font-size: 22px; color: var(--muted); font-weight: 500;
+    }
+    .sw-buttons {
+      display: flex; gap: 8px; justify-content: center; margin-bottom: 10px;
+    }
+    .sw-btn {
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      padding: 8px 18px; border-radius: 980px; border: none;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .sw-start {
+      background: var(--green); color: #fff;
+    }
+    .sw-start:hover { filter: brightness(1.1); }
+    .sw-start.running {
+      background: var(--red);
+    }
+    .sw-lap {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    }
+    .sw-lap:hover { background: #e8e8ed; }
+    .sw-reset {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+    }
+    .sw-reset:hover { background: #e8e8ed; }
+    .sw-laps {
+      max-height: 120px; overflow-y: auto;
+      font-size: 13px; text-align: left;
+      border-top: 1px solid var(--border);
+      margin-top: 10px; padding-top: 8px;
+    }
+    .sw-lap-item {
+      display: flex; justify-content: space-between;
+      padding: 4px 0; color: var(--text);
+    }
+    .sw-lap-item span:first-child { color: var(--muted); font-weight: 500; }
+    .sw-lap-item span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* Print */
+    @media print {
+      body { background: #fff; padding: 20px; }
+      .no-print { display: none !important; }
+      .stopwatch { display: none !important; }
+      .card { box-shadow: none; border: 1px solid #eee; break-inside: avoid; }
+      .log-box { background: #f9f9f9; color: #1d1d1f; border: 1px solid #ddd; max-height: none; }
+      select { -webkit-appearance: none; border: none; background: transparent; padding: 0; }
+      input { border: none; background: transparent; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>Smart Door Testing</h1>
+    <p class="subtitle">ESP32-CAM QR Access System · Hardware Evaluation</p>
+    <div class="toolbar no-print">
+      <button class="btn-outline" onclick="clearAll()">Clear All Data</button>
+      <button class="btn-primary" onclick="window.print()">📄 Generate Report</button>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- 1. Distance Test -->
+    <div class="card">
+      <h2 class="card-title">📏 Distance Test</h2>
+      <p class="section-note">Hold phone at each distance and record scan time + result.</p>
+      <table>
+        <tr><th>Distance</th><th>Time (sec)</th><th>Result</th></tr>
+        <tr><td class="param-label">5 cm</td><td><input type="text" data-key="dist_5_time" placeholder="—"></td><td><select data-key="dist_5_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">10 cm</td><td><input type="text" data-key="dist_10_time" placeholder="—"></td><td><select data-key="dist_10_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">15 cm</td><td><input type="text" data-key="dist_15_time" placeholder="—"></td><td><select data-key="dist_15_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">20 cm</td><td><input type="text" data-key="dist_20_time" placeholder="—"></td><td><select data-key="dist_20_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">25 cm</td><td><input type="text" data-key="dist_25_time" placeholder="—"></td><td><select data-key="dist_25_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">30 cm</td><td><input type="text" data-key="dist_30_time" placeholder="—"></td><td><select data-key="dist_30_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">40 cm</td><td><input type="text" data-key="dist_40_time" placeholder="—"></td><td><select data-key="dist_40_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">50 cm</td><td><input type="text" data-key="dist_50_time" placeholder="—"></td><td><select data-key="dist_50_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+      </table>
+    </div>
+
+    <!-- 2. Angle Test -->
+    <div class="card">
+      <h2 class="card-title">📐 Angle Test</h2>
+      <p class="section-note">At optimal distance, tilt the phone at each angle.</p>
+      <table>
+        <tr><th>Angle</th><th>Time (sec)</th><th>Result</th></tr>
+        <tr><td class="param-label">0° (straight)</td><td><input type="text" data-key="angle_0_time" placeholder="—"></td><td><select data-key="angle_0_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">15°</td><td><input type="text" data-key="angle_15_time" placeholder="—"></td><td><select data-key="angle_15_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">30°</td><td><input type="text" data-key="angle_30_time" placeholder="—"></td><td><select data-key="angle_30_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">45°</td><td><input type="text" data-key="angle_45_time" placeholder="—"></td><td><select data-key="angle_45_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">60°</td><td><input type="text" data-key="angle_60_time" placeholder="—"></td><td><select data-key="angle_60_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">90° (edge)</td><td><input type="text" data-key="angle_90_time" placeholder="—"></td><td><select data-key="angle_90_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+      </table>
+    </div>
+
+    <!-- 3. Brightness Test -->
+    <div class="card">
+      <h2 class="card-title">🔆 Phone Brightness Test</h2>
+      <p class="section-note">Set phone screen brightness level and record scan time.</p>
+      <table>
+        <tr><th>Brightness</th><th>Time (sec)</th><th>Result</th></tr>
+        <tr><td class="param-label">10%</td><td><input type="text" data-key="bright_10_time" placeholder="—"></td><td><select data-key="bright_10_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">25%</td><td><input type="text" data-key="bright_25_time" placeholder="—"></td><td><select data-key="bright_25_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">50%</td><td><input type="text" data-key="bright_50_time" placeholder="—"></td><td><select data-key="bright_50_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">75%</td><td><input type="text" data-key="bright_75_time" placeholder="—"></td><td><select data-key="bright_75_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">100%</td><td><input type="text" data-key="bright_100_time" placeholder="—"></td><td><select data-key="bright_100_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+      </table>
+    </div>
+
+    <!-- 4. Ambient Lighting Test -->
+    <div class="card">
+      <h2 class="card-title">💡 Ambient Lighting Test</h2>
+      <p class="section-note">Test in different room lighting conditions.</p>
+      <table>
+        <tr><th>Condition</th><th>Time (sec)</th><th>Result</th></tr>
+        <tr><td class="param-label">Complete Dark</td><td><input type="text" data-key="amb_dark_time" placeholder="—"></td><td><select data-key="amb_dark_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">Dim Room</td><td><input type="text" data-key="amb_dim_time" placeholder="—"></td><td><select data-key="amb_dim_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">Normal Indoor</td><td><input type="text" data-key="amb_normal_time" placeholder="—"></td><td><select data-key="amb_normal_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">Bright Room</td><td><input type="text" data-key="amb_bright_time" placeholder="—"></td><td><select data-key="amb_bright_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+        <tr><td class="param-label">Direct Sunlight</td><td><input type="text" data-key="amb_sun_time" placeholder="—"></td><td><select data-key="amb_sun_res"><option value="">—</option><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option></select></td></tr>
+      </table>
+    </div>
+
+    <!-- 5. Temperature Test -->
+    <div class="card">
+      <h2 class="card-title">🌡️ Chip Temperature</h2>
+      <p class="section-note">Touch the ESP32 chip at each interval and rate the heat.</p>
+      <table>
+        <tr><th>Time Running</th><th>Heat Level</th><th>Notes</th></tr>
+        <tr><td class="param-label">0 min (cold start)</td><td><select data-key="temp_0"><option value="">—</option><option value="cold">🧊 Cold</option><option value="warm">🟡 Warm</option><option value="hot">🔴 Hot</option></select></td><td><input type="text" data-key="temp_0_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">5 min</td><td><select data-key="temp_5"><option value="">—</option><option value="cold">🧊 Cold</option><option value="warm">🟡 Warm</option><option value="hot">🔴 Hot</option></select></td><td><input type="text" data-key="temp_5_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">15 min</td><td><select data-key="temp_15"><option value="">—</option><option value="cold">🧊 Cold</option><option value="warm">🟡 Warm</option><option value="hot">🔴 Hot</option></select></td><td><input type="text" data-key="temp_15_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">30 min</td><td><select data-key="temp_30"><option value="">—</option><option value="cold">🧊 Cold</option><option value="warm">🟡 Warm</option><option value="hot">🔴 Hot</option></select></td><td><input type="text" data-key="temp_30_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">60 min</td><td><select data-key="temp_60"><option value="">—</option><option value="cold">🧊 Cold</option><option value="warm">🟡 Warm</option><option value="hot">🔴 Hot</option></select></td><td><input type="text" data-key="temp_60_note" placeholder="—"></td></tr>
+      </table>
+    </div>
+
+    <!-- 6. Sync & Cache Test -->
+    <div class="card">
+      <h2 class="card-title">🔄 Sync & Cache</h2>
+      <p class="section-note">Measure how fast the cache syncs and how many users it holds.</p>
+      <table>
+        <tr><th>Metric</th><th>Value</th><th>Notes</th></tr>
+        <tr><td class="param-label">Cache Sync Time</td><td><input type="text" data-key="sync_time" placeholder="e.g., 2.3s"></td><td><input type="text" data-key="sync_time_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Users Cached</td><td><input type="text" data-key="sync_users" placeholder="e.g., 1"></td><td><input type="text" data-key="sync_users_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Max Cache Capacity</td><td><input type="text" data-key="sync_max" placeholder="e.g., 50"></td><td><input type="text" data-key="sync_max_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">WiFi Reconnect Time</td><td><input type="text" data-key="sync_reconnect" placeholder="e.g., 5s"></td><td><input type="text" data-key="sync_reconnect_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Offline Scan (No WiFi)</td><td><select data-key="sync_offline"><option value="">—</option><option value="pass">✅ Works</option><option value="fail">❌ Fails</option></select></td><td><input type="text" data-key="sync_offline_note" placeholder="—"></td></tr>
+      </table>
+    </div>
+
+    <!-- 7. Power & Relay Test -->
+    <div class="card">
+      <h2 class="card-title">⚡ Power & Relay Stability</h2>
+      <p class="section-note">Trigger rapid unlocks and check for brownouts/reboots.</p>
+      <table>
+        <tr><th>Scenario</th><th>Result</th><th>Notes</th></tr>
+        <tr><td class="param-label">Single Unlock</td><td><select data-key="pwr_single"><option value="">—</option><option value="pass">✅ Stable</option><option value="fail">❌ Reboot</option></select></td><td><input type="text" data-key="pwr_single_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">3 Rapid Unlocks</td><td><select data-key="pwr_rapid3"><option value="">—</option><option value="pass">✅ Stable</option><option value="fail">❌ Reboot</option></select></td><td><input type="text" data-key="pwr_rapid3_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Solenoid Hold 10s</td><td><select data-key="pwr_hold10"><option value="">—</option><option value="pass">✅ Stable</option><option value="fail">❌ Reboot</option></select></td><td><input type="text" data-key="pwr_hold10_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">LED Red ON</td><td><select data-key="pwr_led_red"><option value="">—</option><option value="pass">✅ Works</option><option value="fail">❌ Fails</option></select></td><td><input type="text" data-key="pwr_led_red_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">LED Green ON</td><td><select data-key="pwr_led_green"><option value="">—</option><option value="pass">✅ Works</option><option value="fail">❌ Fails</option></select></td><td><input type="text" data-key="pwr_led_green_note" placeholder="—"></td></tr>
+      </table>
+    </div>
+
+    <!-- 8. Edge Cases -->
+    <div class="card">
+      <h2 class="card-title">🛡️ Edge Cases</h2>
+      <p class="section-note">Test invalid, expired, and obstructed scenarios.</p>
+      <table>
+        <tr><th>Scenario</th><th>Result</th><th>Notes</th></tr>
+        <tr><td class="param-label">Random QR Code</td><td><select data-key="edge_random"><option value="">—</option><option value="pass">✅ Rejected</option><option value="fail">❌ Crash</option></select></td><td><input type="text" data-key="edge_random_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Expired Token</td><td><select data-key="edge_expired"><option value="">—</option><option value="pass">✅ Rejected</option><option value="fail">❌ Granted</option></select></td><td><input type="text" data-key="edge_expired_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Other Gym's QR</td><td><select data-key="edge_othergym"><option value="">—</option><option value="pass">✅ Rejected</option><option value="fail">❌ Granted</option></select></td><td><input type="text" data-key="edge_othergym_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">50% Covered QR</td><td><select data-key="edge_half"><option value="">—</option><option value="pass">✅ Scanned</option><option value="fail">❌ Failed</option></select></td><td><input type="text" data-key="edge_half_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Screen Glare</td><td><select data-key="edge_glare"><option value="">—</option><option value="pass">✅ Scanned</option><option value="fail">❌ Failed</option></select></td><td><input type="text" data-key="edge_glare_note" placeholder="—"></td></tr>
+        <tr><td class="param-label">Master Key Override</td><td><select data-key="edge_master"><option value="">—</option><option value="pass">✅ Works</option><option value="fail">❌ Fails</option></select></td><td><input type="text" data-key="edge_master_note" placeholder="—"></td></tr>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- Smart Door Serial Log -->
+  <div class="card" style="margin-top: 8px;">
+    <h2 class="card-title">🖥️ Smart Door Serial Log</h2>
+    <p class="section-note">Paste the full Serial Monitor output from Arduino IDE here.</p>
+    <textarea class="log-box" data-key="serial_log" placeholder="=== SCANNED QR: 'c2162abea8' ===
+MATCH FOUND IN CACHE!
+ACCESS GRANTED! Opening door...
+Syncing cache...
+Cache OK! Users: 1
+..."></textarea>
+  </div>
+
+  <!-- General Notes -->
+  <div class="card" style="margin-top: 8px;">
+    <h2 class="card-title">📝 General Notes & Observations</h2>
+    <textarea class="notes-box" data-key="general_notes" placeholder="Write any additional observations, issues, or recommendations here..." style="min-height: 120px;"></textarea>
+  </div>
+
+</div>
+
+<script>
+  const STORAGE_KEY = 'smartDoorTests_v2';
+  let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+
+  // Load saved data into all fields
+  document.querySelectorAll('[data-key]').forEach(el => {
+    const key = el.getAttribute('data-key');
+    if (data[key] !== undefined) el.value = data[key];
+  });
+
+  // Auto-save on any input change
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    const key = el.getAttribute('data-key');
+    if (key) {
+      data[key] = el.value;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    const key = el.getAttribute('data-key');
+    if (key) {
+      data[key] = el.value;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+  });
+
+  function clearAll() {
+    if (confirm('Clear ALL test data? This cannot be undone.')) {
+      localStorage.removeItem(STORAGE_KEY);
+      document.querySelectorAll('[data-key]').forEach(el => el.value = '');
+      data = {};
+    }
+  }
+  // ==================== STOPWATCH ====================
+  let swRunning = false;
+  let swStart = 0;
+  let swElapsed = 0;
+  let swInterval = null;
+  let swLaps = [];
+
+  const swWidget = document.createElement('div');
+  swWidget.className = 'stopwatch no-print';
+  swWidget.innerHTML = `
+    <div class="stopwatch-label">⏱ Stopwatch</div>
+    <div class="stopwatch-time" id="sw-display">0:00<span class="stopwatch-ms">.00</span></div>
+    <div class="sw-buttons">
+      <button class="sw-btn sw-start" id="sw-toggle" onclick="swToggle()">Start</button>
+      <button class="sw-btn sw-lap" id="sw-lap-btn" onclick="swLap()">Lap</button>
+      <button class="sw-btn sw-reset" onclick="swReset()">Reset</button>
+    </div>
+    <div class="sw-laps" id="sw-laps"></div>
+  `;
+  document.body.appendChild(swWidget);
+
+  function swToggle() {
+    const btn = document.getElementById('sw-toggle');
+    if (swRunning) {
+      clearInterval(swInterval);
+      swElapsed += Date.now() - swStart;
+      swRunning = false;
+      btn.textContent = 'Start';
+      btn.classList.remove('running');
+    } else {
+      swStart = Date.now();
+      swRunning = true;
+      btn.textContent = 'Stop';
+      btn.classList.add('running');
+      swInterval = setInterval(swUpdate, 30);
+    }
+  }
+
+  function swUpdate() {
+    const total = swElapsed + (Date.now() - swStart);
+    document.getElementById('sw-display').innerHTML = formatTime(total);
+  }
+
+  function formatTime(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    const centis = Math.floor((ms % 1000) / 10);
+    return `${min}:${sec.toString().padStart(2,'0')}<span class="stopwatch-ms">.${centis.toString().padStart(2,'0')}</span>`;
+  }
+
+  function formatTimePlain(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    const centis = Math.floor((ms % 1000) / 10);
+    return `${min}:${sec.toString().padStart(2,'0')}.${centis.toString().padStart(2,'0')}`;
+  }
+
+  function swLap() {
+    if (!swRunning && swElapsed === 0) return;
+    const total = swRunning ? swElapsed + (Date.now() - swStart) : swElapsed;
+    swLaps.push(total);
+    const container = document.getElementById('sw-laps');
+    const item = document.createElement('div');
+    item.className = 'sw-lap-item';
+    item.innerHTML = `<span>Lap ${swLaps.length}</span><span>${formatTimePlain(total)}</span>`;
+    container.prepend(item);
+  }
+
+  function swReset() {
+    clearInterval(swInterval);
+    swRunning = false;
+    swElapsed = 0;
+    swLaps = [];
+    document.getElementById('sw-display').innerHTML = '0:00<span class="stopwatch-ms">.00</span>';
+    document.getElementById('sw-toggle').textContent = 'Start';
+    document.getElementById('sw-toggle').classList.remove('running');
+    document.getElementById('sw-laps').innerHTML = '';
+  }
+</script>
+
+</body>
+</html>

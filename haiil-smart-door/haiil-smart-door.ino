@@ -5,6 +5,9 @@
 #include <ArduinoJson.h>
 #include "driver/gpio.h"
 #include <ESP32QRCodeReader.h>
+#include <Preferences.h>
+
+Preferences preferences;
 
 // --- DOOR PINS (V1 Wiring) ---
 #define GREEN_LED 2   // Mapped to IO2
@@ -20,7 +23,7 @@ const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
 const String backendUrl = "https://haiil-backend.onrender.com/hardware";
 
 // --- QR SCANNER ---
-// Reverting back to QVGA (320x240) because it successfully scanned your Master Key earlier!
+// Reverting back to QVGA (320x240) because VGA causes DMA frame buffer corruption (FB-SIZE errors)
 ESP32QRCodeReader reader(CAMERA_MODEL_AI_THINKER, FRAMESIZE_QVGA);
 struct QRCodeData qrCodeData;
 
@@ -33,81 +36,216 @@ const unsigned long CACHE_UPDATE_INTERVAL = 60000;
 // --- DOOR STATE ---
 bool doorUnlocking = false;
 unsigned long lastUnlockTime = 0; // Cooldown timer to prevent infinite scanning loop
+SemaphoreHandle_t networkMutex;
+
+// --- OFFLINE QUEUE ---
+String offlineQueue[50];
+int offlineQueueCount = 0;
+SemaphoreHandle_t queueMutex;
+
+void pushToOfflineQueue(String userId) {
+  if (xSemaphoreTake(queueMutex, portMAX_DELAY) == pdTRUE) {
+    if (offlineQueueCount < 50) {
+      offlineQueue[offlineQueueCount] = userId;
+      offlineQueueCount++;
+      
+      preferences.begin("offline-queue", false);
+      preferences.putInt("count", offlineQueueCount);
+      preferences.putString(String("q" + String(offlineQueueCount-1)).c_str(), userId);
+      preferences.end();
+      Serial.println("Added to offline queue. Total pending: " + String(offlineQueueCount));
+    } else {
+      Serial.println("Offline queue full! Dropping log.");
+    }
+    xSemaphoreGive(queueMutex);
+  }
+}
 
 // ============================================================
-// CACHE - Fetch active users from backend
+// CACHE - Fetch active users from backend (NON-BLOCKING)
 // ============================================================
-void updateCache() {
+bool isSyncing = false;
+
+void syncTaskCode(void * parameter) {
+  isSyncing = true;
+  
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("WiFi dropped! Attempting to reconnect...");
     WiFi.reconnect();
-    int retries = 0;
-    while (WiFi.status() != WL_CONNECTED && retries < 10) {
-      delay(500);
-      Serial.print(".");
-      retries++;
-    }
-    if (WiFi.status() != WL_CONNECTED) {
-      Serial.println("\nWiFi reconnect failed! Skipping cache sync.");
-      return;
-    }
-    Serial.println("\nWiFi Reconnected!");
+    // Exit immediately so we don't block. Next cycle will check again.
+    isSyncing = false;
+    vTaskDelete(NULL);
+    return;
   }
 
-  WiFiClientSecure client;
-  client.setInsecure(); // Prevent HTTPS memory crashes
-  HTTPClient http;
-  http.setTimeout(30000);
-
-  String url = backendUrl + "/active-users?gymId=" + gymId;
-  Serial.println("Syncing cache...");
-  Serial.flush(); // Force print before any potential HTTPS crashes
-
-  int httpCode = -1;
-  int retries = 0;
-  while (httpCode <= 0 && retries < 3) {
-    http.begin(client, url);
-    httpCode = http.GET();
-    if (httpCode <= 0) {
-      Serial.print("Attempt ");
-      Serial.print(retries + 1);
-      Serial.print(" failed: ");
-      Serial.println(http.errorToString(httpCode).c_str());
-      delay(3000);
-    }
-    retries++;
-  }
-
-  if (httpCode == 200) {
-    String payload = http.getString();
-    StaticJsonDocument<2048> doc;
-    DeserializationError error = deserializeJson(doc, payload);
-    if (!error) {
-      activeUsersCount = 0;
-      JsonArray users = doc.as<JsonArray>();
-      for (JsonVariant v : users) {
-        if (activeUsersCount < 50) {
-          String userStr = v.as<String>();
-          userStr.trim(); // Remove any invisible spaces/newlines
-          activeUsers[activeUsersCount++] = userStr;
+  if (xSemaphoreTake(networkMutex, pdMS_TO_TICKS(15000)) == pdTRUE) {
+    
+    // --- 1. PROCESS OFFLINE QUEUE FIRST ---
+    if (xSemaphoreTake(queueMutex, portMAX_DELAY) == pdTRUE) {
+      if (offlineQueueCount > 0) {
+        Serial.println("Processing offline queue: " + String(offlineQueueCount) + " logs");
+        int successfulLogs = 0;
+        
+        for (int i = 0; i < offlineQueueCount; i++) {
+          String uId = offlineQueue[i];
+          
+          WiFiClientSecure client;
+          client.setInsecure();
+          HTTPClient http;
+          http.setTimeout(5000);
+          http.begin(client, backendUrl + "/door/qr-check-in");
+          http.addHeader("Content-Type", "application/json");
+          String json = "{\"gymId\":\"" + String(gymId) + "\",\"appUserId\":\"" + uId + "\"}";
+          int httpCode = http.POST(json);
+          http.end();
+          
+          if (httpCode > 0) {
+            successfulLogs++;
+          } else {
+            break; // Internet still down, stop trying
+          }
+        }
+        
+        // Shift array and update flash if we had successes
+        if (successfulLogs > 0) {
+          int remaining = offlineQueueCount - successfulLogs;
+          for (int i = 0; i < remaining; i++) {
+            offlineQueue[i] = offlineQueue[i + successfulLogs];
+          }
+          offlineQueueCount = remaining;
+          
+          preferences.begin("offline-queue", false);
+          preferences.putInt("count", offlineQueueCount);
+          for(int i=0; i<offlineQueueCount; i++) {
+            preferences.putString(String("q" + String(i)).c_str(), offlineQueue[i]);
+          }
+          preferences.end();
+          Serial.println("Sent offline logs. Remaining: " + String(offlineQueueCount));
         }
       }
-      Serial.print("Cache OK! Users: ");
-      Serial.println(activeUsersCount);
-    } else {
-      Serial.print("JSON error: ");
-      Serial.println(error.c_str());
+      xSemaphoreGive(queueMutex);
     }
+
+    // --- 2. SYNC CACHE ---
+    WiFiClientSecure client;
+    client.setInsecure(); // Prevent HTTPS memory crashes
+    HTTPClient http;
+    http.setTimeout(5000); // 5 seconds max (reduced from 30s)
+
+    String url = backendUrl + "/active-users?gymId=" + gymId;
+    Serial.println("Syncing cache (background task)...");
+
+    http.begin(client, url);
+    int httpCode = http.GET(); // Now running in background, doesn't block scanner!
+
+    if (httpCode == 200) {
+      String payload = http.getString();
+      StaticJsonDocument<2048> doc;
+      DeserializationError error = deserializeJson(doc, payload);
+      
+      if (!error) {
+        // Store in temp array first to prevent race conditions with the scanner
+        String tempUsers[50];
+        int tempCount = 0;
+        JsonArray users = doc.as<JsonArray>();
+        for (JsonVariant v : users) {
+          if (tempCount < 50) {
+            String userStr = v.as<String>();
+            userStr.trim(); 
+            tempUsers[tempCount++] = userStr;
+          }
+        }
+        
+        // Fast atomic-like copy to the main array
+        preferences.begin("door-cache", false);
+        preferences.putInt("count", tempCount);
+        
+        for(int i=0; i<tempCount; i++) {
+          activeUsers[i] = tempUsers[i];
+          preferences.putString(String("user" + String(i)).c_str(), tempUsers[i]);
+        }
+        
+        activeUsersCount = tempCount;
+        preferences.end();
+        
+        Serial.print("Cache OK & Saved to Flash! Users: ");
+        Serial.println(activeUsersCount);
+      } else {
+        Serial.print("JSON error: ");
+        Serial.println(error.c_str());
+      }
+    } else {
+      Serial.print("Cache failed. Code: ");
+      Serial.println(httpCode);
+    }
+    
+    http.end();
+    xSemaphoreGive(networkMutex);
   } else {
-    Serial.print("Cache failed. Code: ");
-    Serial.println(httpCode);
+    Serial.println("Cache sync skipped: Network busy.");
   }
-  http.end();
+  
+  isSyncing = false;
+  vTaskDelete(NULL);
+}
+
+void updateCache() {
+  if (isSyncing) return; // Prevent overlapping syncs
+  
+  // Launch the HTTPS request in a dedicated FreeRTOS task with 8KB stack
+  xTaskCreatePinnedToCore(
+    syncTaskCode,   // Task function
+    "SyncTask",     // Name
+    8192,           // Stack size (HTTPS requires a lot)
+    NULL,           // Parameter
+    1,              // Priority
+    NULL,           // Handle
+    1               // Core 1 (same as loop, leaving Core 0 for QR scanning)
+  );
 }
 
 // ============================================================
 // DOOR CONTROL
 // ============================================================
+void logAttendanceTask(void * parameter) {
+  char* userIdStr = (char*)parameter;
+  String userId = String(userIdStr);
+  free(userIdStr);
+
+  bool success = false;
+
+  if (WiFi.status() == WL_CONNECTED) {
+    if (xSemaphoreTake(networkMutex, pdMS_TO_TICKS(5000)) == pdTRUE) {
+      WiFiClientSecure client;
+      client.setInsecure();
+      HTTPClient http;
+      http.setTimeout(10000);
+      http.begin(client, backendUrl + "/door/qr-check-in");
+      http.addHeader("Content-Type", "application/json");
+      String json = "{\"gymId\":\"" + String(gymId) + "\",\"appUserId\":\"" + userId + "\"}";
+      int httpCode = http.POST(json);
+      Serial.print("Attendance log HTTP Code: ");
+      Serial.println(httpCode);
+      http.end();
+      xSemaphoreGive(networkMutex);
+      
+      if (httpCode > 0) {
+        success = true;
+      }
+    } else {
+      Serial.println("Network busy, will queue attendance log.");
+    }
+  } else {
+    Serial.println("WiFi disconnected, will queue attendance log.");
+  }
+
+  if (!success) {
+    pushToOfflineQueue(userId);
+  }
+  
+  vTaskDelete(NULL);
+}
+
 void triggerUnlock(String userId) {
   doorUnlocking = true;
   Serial.println("ACCESS GRANTED! Opening door...");
@@ -139,17 +277,18 @@ void triggerUnlock(String userId) {
   doorUnlocking = false;
   lastUnlockTime = millis(); // Start the cooldown timer so it doesn't instantly rescan!
 
-  // 7. Log attendance (best-effort)
-  if (WiFi.status() == WL_CONNECTED) {
-    WiFiClientSecure client;
-    client.setInsecure(); // Prevent HTTPS memory crashes
-    HTTPClient http;
-    http.setTimeout(15000);
-    http.begin(client, backendUrl + "/door/qr-check-in");
-    http.addHeader("Content-Type", "application/json");
-    String json = "{\"gymId\":\"" + String(gymId) + "\",\"appUserId\":\"" + userId + "\"}";
-    http.POST(json);
-    http.end();
+  // 7. Log attendance (best-effort, in background to prevent scanner deadlock)
+  char* userIdStr = strdup(userId.c_str());
+  if (userIdStr != NULL) {
+    xTaskCreatePinnedToCore(
+      logAttendanceTask,
+      "LogTask",
+      8192,
+      (void*)userIdStr,
+      1,
+      NULL,
+      1
+    );
   }
 }
 
@@ -169,6 +308,9 @@ void triggerError() {
 void setup() {
   Serial.begin(115200);
   Serial.println("\n=== HAIIL Smart Door ===");
+  
+  networkMutex = xSemaphoreCreateMutex();
+  queueMutex = xSemaphoreCreateMutex();
 
   // --- 1. Set up GPIO FIRST (same order as V1) ---
   pinMode(GREEN_LED, OUTPUT);
@@ -192,12 +334,41 @@ void setup() {
   WiFi.setTxPower(WIFI_POWER_8_5dBm); 
   WiFi.begin(ssid, password);
   WiFi.setSleep(false);
-  while (WiFi.status() != WL_CONNECTED) {
+  
+  Serial.print("Connecting to WiFi ");
+  int wifiRetries = 0;
+  while (WiFi.status() != WL_CONNECTED && wifiRetries < 20) { // Wait max 10 seconds
     delay(500);
     Serial.print(".");
+    wifiRetries++;
   }
-  Serial.println("\nWiFi OK! IP: " + WiFi.localIP().toString());
+  
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\nWiFi OK! IP: " + WiFi.localIP().toString());
+  } else {
+    Serial.println("\nWiFi not found! Booting in OFFLINE mode. Will keep trying in background.");
+  }
   delay(3000);
+
+  // --- 3. Load Offline Cache & Queue ---
+  preferences.begin("door-cache", true); // true = Read-only mode
+  activeUsersCount = preferences.getInt("count", 0);
+  Serial.print("Loaded Offline Cache! Users remembered: ");
+  Serial.println(activeUsersCount);
+  
+  for (int i = 0; i < activeUsersCount; i++) {
+    activeUsers[i] = preferences.getString(String("user" + String(i)).c_str(), "");
+  }
+  preferences.end();
+
+  preferences.begin("offline-queue", true);
+  offlineQueueCount = preferences.getInt("count", 0);
+  Serial.print("Loaded Offline Logs Queue! Pending: ");
+  Serial.println(offlineQueueCount);
+  for (int i = 0; i < offlineQueueCount; i++) {
+    offlineQueue[i] = preferences.getString(String("q" + String(i)).c_str(), "");
+  }
+  preferences.end();
 
   // (Moved cache sync to after camera init so PSRAM is available for HTTPS)
 
