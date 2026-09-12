@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useGym } from '../context/GymContext';
 
 const Billing = () => {
-  const { search } = useLocation();
+  const location = useLocation();
   const navigate = useNavigate();
   const { transactions, fetchRealTransactions, subscriptionPlans, addPlan, updatePlan, deletePlan, addTransaction, processManualPayment, members } = useGym();
   const [showPlanModal, setShowPlanModal] = useState(false);
@@ -17,12 +17,14 @@ const Billing = () => {
   const [payForm, setPayForm] = useState({ isNew: false, memberId: '', memberName: '', phone: '', planId: '', planName: '', months: '1', amount: '', cashReceived: false });
 
   useEffect(() => {
-    const params = new URLSearchParams(search);
-    if (params.get('action') === 'manual_payment') {
-      openNewPaymentModal();
-      navigate('/billing', { replace: true });
+    if (location.state?.openManualPayment) {
+      setTimeout(() => {
+        openNewPaymentModal();
+      }, 50);
+      // Clear the state so it doesn't re-open on refresh
+      navigate('/billing', { replace: true, state: {} });
     }
-  }, [search, navigate]);
+  }, [location.state, navigate]);
 
   // Auto-refresh transactions every 10 seconds to catch mobile app payments
   useEffect(() => {
