@@ -2,7 +2,8 @@ import { useState } from 'react';
 
 export default function ShopPage({ navigate, products, favorites, toggleFav, addToCart, Icons }) {
   const [activeCategory, setActiveCategory] = useState('All');
-  const categories = ['All', 'Access Control', 'Cardio', 'Body Metrics', 'Free Weights', 'Wearables', 'Machines'];
+  const uniqueCategories = Array.from(new Set(products.map(p => p.category)));
+  const categories = ['All', ...uniqueCategories];
 
   const filtered = activeCategory === 'All' ? products : products.filter(p => p.category === activeCategory);
 
