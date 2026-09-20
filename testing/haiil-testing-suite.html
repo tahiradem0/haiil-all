@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HAIIL Ecosystem — Full QA Testing Suite</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-secondary: #f5f5f7;
+      --bg-card: #ffffff;
+      --bg-hover: #f9f9fb;
+      --bg-input: #f5f5f7;
+      --text: #1d1d1f;
+      --text-sec: #6e6e73;
+      --text-muted: #aeaeb2;
+      --border: #d2d2d7;
+      --border-light: #e8e8ed;
+      --primary: #0071e3;
+      --primary-hover: #0077ED;
+      --green: #34c759;
+      --green-bg: rgba(52,199,89,0.08);
+      --green-border: rgba(52,199,89,0.3);
+      --red: #ff3b30;
+      --red-bg: rgba(255,59,48,0.06);
+      --red-border: rgba(255,59,48,0.3);
+      --orange: #ff9500;
+      --orange-bg: rgba(255,149,0,0.06);
+      --orange-border: rgba(255,149,0,0.3);
+      --blue: #007aff;
+      --blue-bg: rgba(0,122,255,0.06);
+      --purple: #af52de;
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+      --shadow: 0 2px 12px rgba(0,0,0,0.06);
+      --shadow-lg: 0 8px 40px rgba(0,0,0,0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+      background: var(--bg-secondary);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      min-height: 100vh;
+    }
+
+    /* ====== LAYOUT ====== */
+    .app-shell { display: flex; min-height: 100vh; }
+
+    .sidebar {
+      width: 250px;
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--border-light);
+      padding: 20px 12px;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      overflow-y: auto;
+      z-index: 100;
+    }
+
+    .sidebar-logo {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 24px; padding: 8px 12px;
+    }
+    .sidebar-logo .logo-icon {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: linear-gradient(135deg, #6D28D9, #A78BFA);
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-weight: 900; font-size: 14px;
+    }
+    .sidebar-logo h2 { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+    .sidebar-logo .ver {
+      font-size: 9px; background: var(--bg-secondary); color: var(--text-sec);
+      padding: 2px 7px; border-radius: 6px; font-weight: 600;
+      border: 1px solid var(--border-light);
+    }
+
+    .nav-section { margin-bottom: 16px; }
+    .nav-section-title {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--text-muted);
+      padding: 6px 14px; margin-bottom: 2px;
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 8px;
+      cursor: pointer; font-size: 13px; font-weight: 500;
+      color: var(--text-sec); transition: all 0.15s;
+    }
+    .nav-item:hover { background: var(--bg-hover); color: var(--text); }
+    .nav-item.active { background: var(--primary); color: #fff; }
+    .nav-item .badge {
+      margin-left: auto; font-size: 11px; font-weight: 600;
+      padding: 1px 7px; border-radius: 8px;
+      background: var(--bg-secondary); color: var(--text-muted);
+    }
+    .nav-item.active .badge { background: rgba(255,255,255,0.25); color: #fff; }
+
+    .sidebar-footer {
+      margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid var(--border-light);
+    }
+
+    .main-content {
+      margin-left: 250px; flex: 1;
+      padding: 28px 36px 60px;
+      max-width: 1100px;
+    }
+
+    /* ====== HEADER ====== */
+    .page-header { margin-bottom: 24px; }
+    .page-header h1 {
+      font-size: 32px; font-weight: 800; letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #1d1d1f, #6D28D9);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .page-header p { font-size: 15px; color: var(--text-sec); margin-top: 4px; font-weight: 400; }
+
+    /* ====== SESSION BAR ====== */
+    .session-bar {
+      display: flex; align-items: flex-end; gap: 16px;
+      background: var(--bg-card); border: 1px solid var(--border-light);
+      border-radius: var(--radius); padding: 16px 20px;
+      margin-bottom: 20px; box-shadow: var(--shadow-sm);
+      flex-wrap: wrap;
+    }
+    .session-bar .field { display: flex; flex-direction: column; gap: 4px; }
+    .session-bar label {
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .session-bar input, .session-bar select {
+      background: var(--bg-input); border: 1px solid var(--border-light);
+      border-radius: 8px; padding: 8px 12px; font-size: 13px;
+      color: var(--text); font-family: inherit; outline: none;
+      transition: border-color 0.2s;
+    }
+    .session-bar input:focus, .session-bar select:focus { border-color: var(--primary); }
+
+    /* ====== STATS ====== */
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--bg-card); border: 1px solid var(--border-light);
+      border-radius: var(--radius); padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .stat-card .label {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.4px; color: var(--text-muted);
+    }
+    .stat-card .value { font-size: 30px; font-weight: 800; margin-top: 2px; letter-spacing: -0.03em; }
+    .stat-card .value.green { color: var(--green); }
+    .stat-card .value.red { color: var(--red); }
+    .stat-card .value.orange { color: var(--orange); }
+    .stat-card .value.blue { color: var(--blue); }
+    .stat-card .bar {
+      height: 4px; border-radius: 4px; background: var(--border-light);
+      margin-top: 10px; overflow: hidden;
+    }
+    .stat-card .bar-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--primary), var(--purple));
+      transition: width 0.5s ease;
+    }
+
+    /* ====== TOOLBAR ====== */
+    .toolbar {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .toolbar .spacer { flex: 1; }
+
+    .btn {
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      padding: 8px 16px; border-radius: 980px; border: none;
+      cursor: pointer; transition: all 0.2s; display: inline-flex;
+      align-items: center; gap: 5px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-outline {
+      background: transparent; color: var(--text-sec);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { background: var(--bg-hover); color: var(--text); }
+    .btn-sm { padding: 6px 12px; font-size: 11px; }
+
+    .filter-chip {
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 14px; border-radius: 980px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-card); color: var(--text-sec);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .filter-chip:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-chip.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+    /* ====== TEST GROUPS ====== */
+    .test-group {
+      background: var(--bg-card); border: 1px solid var(--border-light);
+      border-radius: var(--radius); margin-bottom: 12px;
+      overflow: hidden; box-shadow: var(--shadow-sm);
+      transition: box-shadow 0.2s;
+    }
+    .test-group:hover { box-shadow: var(--shadow); }
+
+    .test-group-header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 18px; cursor: pointer;
+      border-bottom: 1px solid transparent;
+      transition: all 0.15s; user-select: none;
+    }
+    .test-group-header:hover { background: var(--bg-hover); }
+    .test-group.open .test-group-header { border-bottom-color: var(--border-light); }
+
+    .test-group-header .icon {
+      font-size: 16px; width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 8px; background: var(--bg-secondary);
+    }
+    .test-group-header .title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+    .test-group-header .count { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+
+    .progress-mini { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .progress-mini .mini-bar {
+      width: 100px; height: 5px; border-radius: 5px;
+      background: var(--border-light); overflow: hidden;
+    }
+    .progress-mini .mini-bar-fill {
+      height: 100%; border-radius: 5px;
+      background: var(--green); transition: width 0.3s;
+    }
+    .progress-mini .pct { font-size: 12px; font-weight: 700; color: var(--text-sec); min-width: 34px; text-align: right; }
+
+    .test-group-header .chevron {
+      margin-left: 6px; transition: transform 0.2s; color: var(--text-muted);
+      font-size: 12px;
+    }
+    .test-group.open .test-group-header .chevron { transform: rotate(180deg); }
+
+    .test-group-body { display: none; }
+    .test-group.open .test-group-body { display: block; }
+
+    /* ====== TEST ROWS ====== */
+    .test-row {
+      display: grid; grid-template-columns: 44px 1fr 180px 90px;
+      align-items: center; gap: 10px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 13px; transition: background 0.1s;
+    }
+    .test-row:last-child { border-bottom: none; }
+    .test-row:hover { background: var(--bg-hover); }
+    .test-row.status-pass { background: var(--green-bg); }
+    .test-row.status-fail { background: var(--red-bg); }
+    .test-row.status-skip { background: var(--orange-bg); }
+
+    .test-row .num {
+      color: var(--text-muted); font-weight: 600; font-size: 10px;
+      text-align: center; font-family: 'SF Mono', 'Menlo', monospace;
+    }
+    .test-row .desc { font-weight: 500; line-height: 1.4; }
+    .test-row .desc .hint {
+      font-size: 11px; color: var(--text-muted); margin-top: 2px;
+      font-weight: 400;
+    }
+
+    .test-row .notes-input {
+      width: 100%; background: var(--bg-input); border: 1px solid var(--border-light);
+      border-radius: 8px; padding: 6px 10px; font-size: 11px;
+      color: var(--text); font-family: inherit; resize: none; outline: none;
+      transition: border-color 0.2s;
+    }
+    .test-row .notes-input:focus { border-color: var(--primary); }
+
+    .status-btns { display: flex; gap: 4px; }
+    .status-btn {
+      width: 26px; height: 26px; border-radius: 7px;
+      border: 1.5px solid var(--border-light); background: var(--bg-card);
+      cursor: pointer; font-size: 12px; display: flex;
+      align-items: center; justify-content: center;
+      transition: all 0.15s; padding: 0;
+    }
+    .status-btn:hover { transform: scale(1.15); }
+    .status-btn.pass { border-color: var(--green-border); background: var(--green-bg); }
+    .status-btn.fail { border-color: var(--red-border); background: var(--red-bg); }
+    .status-btn.skip { border-color: var(--orange-border); background: var(--orange-bg); }
+
+    /* ====== MODAL ====== */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.3);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: none; align-items: center; justify-content: center; z-index: 999;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      background: var(--bg-card); border: 1px solid var(--border-light);
+      border-radius: 16px; padding: 28px; width: 600px;
+      max-height: 80vh; overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-box h2 { font-size: 18px; font-weight: 800; margin-bottom: 14px; }
+    .modal-box pre {
+      background: var(--bg-secondary); border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm); padding: 16px;
+      font-size: 11px; color: var(--text-sec); overflow-x: auto;
+      max-height: 400px; overflow-y: auto;
+      white-space: pre-wrap; word-break: break-all;
+      font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+    }
+
+    /* ====== SCROLLBAR ====== */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+
+    /* ====== RESPONSIVE ====== */
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .main-content { margin-left: 0; padding: 16px; }
+      .stats-bar { grid-template-columns: repeat(3, 1fr); }
+      .test-row { grid-template-columns: 36px 1fr; gap: 6px; }
+      .test-row .notes-input, .test-row .status-btns { grid-column: 2; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">H</div>
+      <div>
+        <h2>HAIIL QA</h2>
+      </div>
+      <span class="ver">v2.0</span>
+    </div>
+    <div class="nav-section">
+      <div class="nav-section-title">Modules</div>
+      <div id="sidebar-nav"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="nav-section-title">Actions</div>
+      <div class="nav-item" onclick="exportJSON()">📤 Export JSON</div>
+      <div class="nav-item" onclick="exportCSV()">📊 Export CSV</div>
+      <div class="nav-item" onclick="printReport()">🖨️ Print Report</div>
+      <div class="nav-item" onclick="resetAll()" style="color:var(--red);">🗑️ Reset All</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main-content">
+    <div class="page-header">
+      <h1>HAIIL Full Ecosystem QA</h1>
+      <p>Deep testing across every product, API, AI algorithm, and infrastructure layer.</p>
+    </div>
+
+    <div class="session-bar">
+      <div class="field">
+        <label>Tester</label>
+        <input type="text" id="testerName" placeholder="Name" style="width:140px" oninput="saveSession()">
+      </div>
+      <div class="field">
+        <label>Device / Browser</label>
+        <input type="text" id="testerDevice" placeholder="e.g. Chrome 120 / Pixel 7" style="width:200px" oninput="saveSession()">
+      </div>
+      <div class="field">
+        <label>Environment</label>
+        <select id="testerEnv" onchange="saveSession()">
+          <option>Production (haiil.pro.et)</option>
+          <option>Staging</option>
+          <option>Localhost</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="testerDate" oninput="saveSession()">
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-card"><div class="label">Total</div><div class="value blue" id="stat-total">0</div></div>
+      <div class="stat-card"><div class="label">Passed</div><div class="value green" id="stat-pass">0</div></div>
+      <div class="stat-card"><div class="label">Failed</div><div class="value red" id="stat-fail">0</div></div>
+      <div class="stat-card"><div class="label">Skipped</div><div class="value orange" id="stat-skip">0</div></div>
+      <div class="stat-card"><div class="label">Progress</div><div class="value" id="stat-pct">0%</div><div class="bar"><div class="bar-fill" id="stat-bar" style="width:0%"></div></div></div>
+    </div>
+
+    <div class="toolbar">
+      <button class="filter-chip active" onclick="setFilter('all',this)">All</button>
+      <button class="filter-chip" onclick="setFilter('untested',this)">Untested</button>
+      <button class="filter-chip" onclick="setFilter('pass',this)">✓ Passed</button>
+      <button class="filter-chip" onclick="setFilter('fail',this)">✗ Failed</button>
+      <button class="filter-chip" onclick="setFilter('skip',this)">— Skipped</button>
+      <div class="spacer"></div>
+      <button class="btn btn-green btn-sm" onclick="markAllVisible('pass')">✓ Pass All Visible</button>
+      <button class="btn btn-outline btn-sm" onclick="collapseAll()">Collapse</button>
+      <button class="btn btn-outline btn-sm" onclick="expandAll()">Expand</button>
+    </div>
+
+    <div id="test-container"></div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 id="exportTitle">Export</h2>
+      <button class="btn btn-outline btn-sm" onclick="closeModal()">✕ Close</button>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="copyExport()" style="margin-bottom:10px;">Copy to Clipboard</button>
+    <pre id="exportContent"></pre>
+  </div>
+</div>
+
+<script>
+const TEST_DATA = [
+  {
+    id: 'landing', title: 'Landing Page (haiil.pro.et)', icon: '🌐',
+    tests: [
+      { id:'L01', desc:'Hero section loads with headline, subtext and CTA buttons', hint:'Check "Get Started" and "Explore" buttons render' },
+      { id:'L02', desc:'Hero gradient/animation renders without flicker', hint:'Look for smooth CSS gradient, no jank' },
+      { id:'L03', desc:'Navbar is sticky and blurs on scroll (glassmorphism)', hint:'Scroll down, check navbar stays fixed' },
+      { id:'L04', desc:'All navbar links scroll to correct sections', hint:'Click About, Features, Pricing, Blog anchors' },
+      { id:'L05', desc:'Mobile responsive: Hamburger menu at <768px', hint:'Resize to mobile width' },
+      { id:'L06', desc:'Mobile: All sections stack vertically and are readable', hint:'Check fonts, padding, images on phone' },
+      { id:'L07', desc:'Feature cards (Gym OS, Nutrition AI, Smart Door, Marketplace) render', hint:'Each card should have icon + description' },
+      { id:'L08', desc:'Pricing section displays correct ETB prices', hint:'Match with backend subscription plans' },
+      { id:'L09', desc:'Pricing cards have correct features listed per plan', hint:'Compare with Gym OS Settings page plans' },
+      { id:'L10', desc:'Testimonial/social proof section displays', hint:'Check customer quotes or partner logos' },
+      { id:'L11', desc:'Contact section: Phone number is valid +251 format', hint:'Verify the phone is dialable' },
+      { id:'L12', desc:'Contact section: Email address is correct', hint:'Try sending a test email to it' },
+      { id:'L13', desc:'Contact section: Telegram link opens correct channel', hint:'Click the Telegram link' },
+      { id:'L14', desc:'Contact section: Physical address/location is accurate', hint:'Cross-check with Google Maps' },
+      { id:'L15', desc:'Footer: All social media links work (Instagram, TikTok, etc.)', hint:'Click each social icon' },
+      { id:'L16', desc:'Footer: Privacy Policy link exists', hint:'Should open a readable page' },
+      { id:'L17', desc:'Footer: Terms of Service link exists', hint:'Should open a readable page' },
+      { id:'L18', desc:'CTA "Get Started" navigates to /gym-os/signup', hint:'Click and verify URL changes' },
+      { id:'L19', desc:'Page load speed < 3s on 3G throttle', hint:'DevTools → Network → Slow 3G' },
+      { id:'L20', desc:'No console errors or warnings on load', hint:'Open DevTools Console' },
+      { id:'L21', desc:'Favicon loads (purple H logo in browser tab)', hint:'Check the tab icon' },
+      { id:'L22', desc:'All images load (no broken image icons)', hint:'Scroll entire page slowly' },
+      { id:'L23', desc:'Scroll animations/reveal effects are smooth', hint:'Watch elements animate in on scroll' },
+      { id:'L24', desc:'Text is professional, no typos or grammar errors', hint:'Read every paragraph carefully' },
+      { id:'L25', desc:'Brand colors are consistent (purple/violet theme)', hint:'Check buttons, gradients, accents' },
+    ]
+  },
+  {
+    id: 'seo', title: 'SEO, Meta Tags & Blog', icon: '🔍',
+    tests: [
+      { id:'S01', desc:'<title> tag contains "Haiil" and is descriptive', hint:'View page source' },
+      { id:'S02', desc:'<meta name="description"> exists, 120-160 chars', hint:'Check length in DevTools' },
+      { id:'S03', desc:'<meta name="keywords"> includes target keywords', hint:'gym, Ethiopia, fitness, etc.' },
+      { id:'S04', desc:'Open Graph: og:title, og:description, og:image set', hint:'Search "og:" in page source' },
+      { id:'S05', desc:'Twitter Card meta tags present', hint:'Search "twitter:" in source' },
+      { id:'S06', desc:'robots.txt accessible at /robots.txt', hint:'Navigate directly' },
+      { id:'S07', desc:'robots.txt allows search engine crawling', hint:'Check for "Allow: /"' },
+      { id:'S08', desc:'sitemap.xml lists all blog URLs (30+)', hint:'Navigate to /sitemap.xml' },
+      { id:'S09', desc:'sitemap.xml has correct lastmod dates', hint:'Dates should be recent' },
+      { id:'S10', desc:'Blog index page loads with article cards', hint:'Navigate to /blog/' },
+      { id:'S11', desc:'Each blog post has unique <title>', hint:'Open 3 random posts, compare titles' },
+      { id:'S12', desc:'Each blog post has unique meta description', hint:'Check source of 3 different posts' },
+      { id:'S13', desc:'Blog posts use single <h1> tag only', hint:'Inspect DOM heading structure' },
+      { id:'S14', desc:'Blog headings follow hierarchy (H1→H2→H3)', hint:'No skipping from H1 to H4' },
+      { id:'S15', desc:'Blog images have descriptive alt text', hint:'Inspect <img> tags' },
+      { id:'S16', desc:'Internal links between blog posts work', hint:'Click "Related Articles" links' },
+      { id:'S17', desc:'Structured data (JSON-LD) on blog posts', hint:'Search for "application/ld+json" in source' },
+      { id:'S18', desc:'Canonical URLs set correctly', hint:'Check <link rel="canonical">' },
+      { id:'S19', desc:'No duplicate content across pages', hint:'Check 3 page titles are unique' },
+      { id:'S20', desc:'Google Lighthouse SEO score > 90', hint:'DevTools → Lighthouse → SEO' },
+      { id:'S21', desc:'Google Lighthouse Performance score > 70', hint:'DevTools → Lighthouse → Performance' },
+      { id:'S22', desc:'Google Lighthouse Accessibility score > 80', hint:'DevTools → Lighthouse → Accessibility' },
+      { id:'S23', desc:'Daily cron blog (/api/cron-daily-post) returns 200', hint:'Check Vercel cron logs' },
+      { id:'S24', desc:'Auto-generated blog post content is coherent English', hint:'Read the latest auto-generated post' },
+      { id:'S25', desc:'Blog post URLs are SEO-friendly slugs', hint:'e.g. /blog/smart-gym-technology-in-ethiopia' },
+    ]
+  },
+  {
+    id: 'gymos', title: 'Gym OS (Owner Dashboard)', icon: '🏋️',
+    tests: [
+      { id:'G01', desc:'Login page renders at /gym-os/login', hint:'Check form fields + branding' },
+      { id:'G02', desc:'Login with valid credentials succeeds', hint:'Use test gym account' },
+      { id:'G03', desc:'Login with wrong password shows error toast', hint:'Enter invalid password' },
+      { id:'G04', desc:'Login: Empty form shows validation error', hint:'Click login with blank fields' },
+      { id:'G05', desc:'Signup: Create new gym account at /gym-os/signup', hint:'Fill all fields' },
+      { id:'G06', desc:'Signup: Duplicate phone/email shows error', hint:'Use existing account email' },
+      { id:'G07', desc:'Dashboard: Revenue stat card shows correct total', hint:'Cross-check with billing page' },
+      { id:'G08', desc:'Dashboard: Total Members count matches Members page', hint:'Compare numbers' },
+      { id:'G09', desc:'Dashboard: Active Members count (non-expired)', hint:'Verify against member statuses' },
+      { id:'G10', desc:'Dashboard: Today\'s attendance count', hint:'Compare with Attendance page today filter' },
+      { id:'G11', desc:'Dashboard: Revenue chart renders with real data', hint:'Check graph for current month' },
+      { id:'G12', desc:'Dashboard: Live activity feed updates', hint:'Make a scan, check feed' },
+      { id:'G13', desc:'Dashboard: Subscription status banner (days left)', hint:'Check header subscription chip' },
+      { id:'G14', desc:'Members: Full member list loads', hint:'Check names, phones, status badges' },
+      { id:'G15', desc:'Members: Search by name works', hint:'Type member name in search' },
+      { id:'G16', desc:'Members: Search by phone number works', hint:'Type phone number in search' },
+      { id:'G17', desc:'Members: Click row opens member detail', hint:'Click any member row' },
+      { id:'G18', desc:'Members: Member detail shows attendance history', hint:'Check attendance log in detail view' },
+      { id:'G19', desc:'Members: Freeze member works', hint:'Toggle freeze, check status changes' },
+      { id:'G20', desc:'Members: Unfreeze member works', hint:'Toggle back, check active status' },
+      { id:'G21', desc:'Members: Delete member with confirmation', hint:'Click delete, check confirmation dialog' },
+      { id:'G22', desc:'Members: Export member list', hint:'Check export/download option' },
+      { id:'G23', desc:'"Add Member" from Omni Menu opens modal', hint:'+ New Action → Add Member' },
+      { id:'G24', desc:'Add Member: All fields validate (name, phone required)', hint:'Submit empty form' },
+      { id:'G25', desc:'Add Member: Billing summary shows correct price', hint:'Select plan, check calculated total' },
+      { id:'G26', desc:'Add Member: Submit creates member in backend', hint:'Submit, check member appears in list' },
+      { id:'G27', desc:'"Add Manual Payment" from Omni Menu opens modal', hint:'+ New Action → Add Manual Payment' },
+      { id:'G28', desc:'Manual Payment: Member dropdown lists all members', hint:'Open Select Member dropdown' },
+      { id:'G29', desc:'Manual Payment: Plan selection auto-fills amount', hint:'Select a plan, check amount field' },
+      { id:'G30', desc:'Manual Payment: Cash Received checkbox required', hint:'Try submit without checkbox' },
+      { id:'G31', desc:'Manual Payment: Submit records transaction', hint:'Submit, check Billing table' },
+      { id:'G32', desc:'Attendance: Table shows check-in history', hint:'Verify dates, names, methods' },
+      { id:'G33', desc:'Attendance: Filter by date range works', hint:'Select custom date range' },
+      { id:'G34', desc:'Billing: Payment history table loads', hint:'Check Success/Pending statuses' },
+      { id:'G35', desc:'Billing: Click pending bill → Record Payment modal', hint:'Click a Pending row' },
+      { id:'G36', desc:'Billing: Transactions auto-refresh every 10s', hint:'Make payment in app, check billing updates' },
+      { id:'G37', desc:'Billing: Create subscription plan', hint:'Add Plan button' },
+      { id:'G38', desc:'Billing: Edit subscription plan', hint:'Click edit icon on a plan' },
+      { id:'G39', desc:'Billing: Delete subscription plan with confirmation', hint:'Click delete, confirm' },
+      { id:'G40', desc:'Billing: Toggle plan active/inactive', hint:'Use toggle switch' },
+      { id:'G41', desc:'Equipment: Equipment list loads', hint:'Check names, categories' },
+      { id:'G42', desc:'Equipment: Add new equipment', hint:'Fill form, submit' },
+      { id:'G43', desc:'Equipment: Edit equipment details', hint:'Click edit, modify, save' },
+      { id:'G44', desc:'Equipment: Delete equipment', hint:'Click delete, confirm' },
+      { id:'G45', desc:'Equipment: Maintenance status tracking', hint:'Check maintenance dates/status' },
+      { id:'G46', desc:'Marketing: Campaign creation form works', hint:'Create test SMS campaign' },
+      { id:'G47', desc:'Marketing: Campaign sends to members', hint:'Verify member receives notification' },
+      { id:'G48', desc:'Haiil Hub: Marketplace products display', hint:'Check product cards' },
+      { id:'G49', desc:'Haiil Hub: Can order products for gym', hint:'Add item to order' },
+      { id:'G50', desc:'Settings: Gym name and info display correctly', hint:'Check all profile fields' },
+      { id:'G51', desc:'Settings: Edit gym name saves', hint:'Change name, save, refresh' },
+      { id:'G52', desc:'Settings: Edit operating hours saves', hint:'Change hours, save' },
+      { id:'G53', desc:'Settings: Upload gym logo', hint:'Upload image, verify it displays' },
+      { id:'G54', desc:'Settings: Subscription plan and expiry correct', hint:'Check plan name and date' },
+      { id:'G55', desc:'Open Door button: Temp unlock 5s works', hint:'Click Open Door in header' },
+      { id:'G56', desc:'Open Door: Countdown timer displays', hint:'Watch 5-second countdown' },
+      { id:'G57', desc:'Open Door dropdown: Keep Open works', hint:'Select Keep Door Open' },
+      { id:'G58', desc:'Open Door dropdown: Lock Now works', hint:'Click Lock Door Now' },
+      { id:'G59', desc:'Subscription expired → Redirect to expired page', hint:'Test with expired account' },
+      { id:'G60', desc:'Sidebar navigation: All links route correctly', hint:'Click each nav item' },
+      { id:'G61', desc:'Global search bar finds members', hint:'Type name in top search' },
+      { id:'G62', desc:'Global search bar finds equipment', hint:'Type equipment name in search' },
+      { id:'G63', desc:'Logout clears session and redirects to login', hint:'Log out from Settings' },
+      { id:'G64', desc:'Page refresh preserves login session', hint:'Refresh browser on Members page' },
+      { id:'G65', desc:'Chapa payment page (/gym-os/payment) loads', hint:'Navigate to payment page' },
+    ]
+  },
+  {
+    id: 'userapp', title: 'User App (Mobile React Native)', icon: '📱',
+    tests: [
+      { id:'U01', desc:'App launches without crash on Android', hint:'Physical device or emulator' },
+      { id:'U02', desc:'App launches without crash on iOS', hint:'iPhone or simulator' },
+      { id:'U03', desc:'Splash screen shows Haiil branding', hint:'Watch on cold start' },
+      { id:'U04', desc:'Login: Phone + OTP flow works', hint:'Enter valid phone, receive code' },
+      { id:'U05', desc:'Login: Invalid OTP shows error', hint:'Enter wrong code' },
+      { id:'U06', desc:'Login: OTP expires after timeout', hint:'Wait 2+ minutes' },
+      { id:'U07', desc:'Signup: New user registration completes', hint:'Full form with name, phone, gym' },
+      { id:'U08', desc:'Signup: Gym code validation works', hint:'Enter invalid gym code' },
+      { id:'U09', desc:'Home: User name displays in greeting', hint:'Check "Hello, [Name]"' },
+      { id:'U10', desc:'Home: Gym name/badge displays', hint:'Check affiliated gym info' },
+      { id:'U11', desc:'Home: Today\'s workout summary card', hint:'Shows current plan status' },
+      { id:'U12', desc:'Home: Streak/motivation card accurate', hint:'Verify streak count' },
+      { id:'U13', desc:'Home: Quick action buttons work', hint:'Workout, Nutrition, Scan shortcuts' },
+      { id:'U14', desc:'Home: Scroll performance is smooth (60fps)', hint:'Check for jank/stutter' },
+      { id:'U15', desc:'Workout: Exercise library loads (all body parts)', hint:'Browse Chest, Back, Legs, Arms, Core' },
+      { id:'U16', desc:'Workout: Exercise count per category > 5', hint:'Check each category has exercises' },
+      { id:'U17', desc:'Workout: Exercise detail shows GIF animation', hint:'Tap any exercise' },
+      { id:'U18', desc:'Workout: Exercise instructions text loads', hint:'Read the how-to section' },
+      { id:'U19', desc:'Workout: Target muscles listed correctly', hint:'e.g. "Bench Press → Chest, Triceps"' },
+      { id:'U20', desc:'Workout: AI-generated plan displays (My Plan)', hint:'Check AI plan section' },
+      { id:'U21', desc:'Workout: Log set saves (weight + reps)', hint:'Enter set data, verify save' },
+      { id:'U22', desc:'Workout: Edit/delete logged set works', hint:'Modify previous set' },
+      { id:'U23', desc:'Workout: Exercise search returns results', hint:'Search "bench press"' },
+      { id:'U24', desc:'Workout: Exercise search handles typos gracefully', hint:'Search "bech pres"' },
+      { id:'U25', desc:'Workout: Complete workout button works', hint:'Finish a session, check summary' },
+      { id:'U26', desc:'Nutrition: Daily calorie target correct (TDEE)', hint:'Verify against manual TDEE calc' },
+      { id:'U27', desc:'Nutrition: Macro split displayed (P/C/F)', hint:'Check protein/carb/fat grams' },
+      { id:'U28', desc:'Nutrition: Food search returns results', hint:'Search "chicken breast"' },
+      { id:'U29', desc:'Nutrition: Ethiopian foods searchable', hint:'Search "injera", "shiro", "doro wot"' },
+      { id:'U30', desc:'Nutrition: Ethiopian food calories are accurate', hint:'Compare with known nutritional data' },
+      { id:'U31', desc:'Nutrition: Log food item updates daily totals', hint:'Add meal, check macro progress' },
+      { id:'U32', desc:'Nutrition: Meal categories (Breakfast/Lunch/Dinner)', hint:'Check meal categorization' },
+      { id:'U33', desc:'Nutrition: AI meal recommendation displays', hint:'Check AI suggestion section' },
+      { id:'U34', desc:'Nutrition: Water intake tracker works', hint:'Log water, check daily total' },
+      { id:'U35', desc:'Nutrition: Daily summary calculates correctly', hint:'Add 3 foods, verify total math' },
+      { id:'U36', desc:'QR Scanner: Camera opens on tap', hint:'Navigate to Scanner tab' },
+      { id:'U37', desc:'QR Scanner: Camera permissions prompt works', hint:'First time use, check permission dialog' },
+      { id:'U38', desc:'QR Scanner: Scan valid QR → Green confirmation', hint:'Scan at gym door' },
+      { id:'U39', desc:'QR Scanner: Scan invalid QR → Error message', hint:'Scan random QR code' },
+      { id:'U40', desc:'Profile: User info displays correctly', hint:'Name, phone, email, photo' },
+      { id:'U41', desc:'Profile: Membership status (active/expired)', hint:'Check badge color and date' },
+      { id:'U42', desc:'Profile: Subscription end date accurate', hint:'Compare with Gym OS member detail' },
+      { id:'U43', desc:'Profile: Edit profile saves changes', hint:'Change display name, save, reopen' },
+      { id:'U44', desc:'Profile: Profile photo upload works', hint:'Take/select photo, verify it saves' },
+      { id:'U45', desc:'Profile: Workout statistics summary', hint:'Check total workouts, favorite exercises' },
+      { id:'U46', desc:'Analytics: Workout history chart renders', hint:'Check weekly/monthly graph' },
+      { id:'U47', desc:'Analytics: Body weight tracking chart', hint:'Log weight, check graph updates' },
+      { id:'U48', desc:'Analytics: Body fat % tracking', hint:'Log measurement, verify graph' },
+      { id:'U49', desc:'Analytics: Muscle group heatmap / breakdown', hint:'Check which muscles trained most' },
+      { id:'U50', desc:'Settings: Dark mode toggle works', hint:'Toggle and verify colors change' },
+      { id:'U51', desc:'Settings: Amharic (አማርኛ) translation works', hint:'Switch language, check all text' },
+      { id:'U52', desc:'Settings: English translation is correct', hint:'Switch back, check no leftover Amharic' },
+      { id:'U53', desc:'Settings: Notification preferences toggle', hint:'Enable/disable notifications' },
+      { id:'U54', desc:'Push notification: Received on device', hint:'Send from admin, check phone' },
+      { id:'U55', desc:'App offline: Cached data still displays', hint:'Turn off WiFi, reopen app' },
+      { id:'U56', desc:'App offline: Graceful error message for network calls', hint:'Try action with no internet' },
+      { id:'U57', desc:'Calorie tracker: Daily food log summary', hint:'Check CalorieTrackerScreen totals' },
+      { id:'U58', desc:'App update: Version check prompt works', hint:'Check for update banner' },
+      { id:'U59', desc:'Deep link: Gym invite link opens app', hint:'Click gym referral link' },
+      { id:'U60', desc:'Tab navigation: All tabs switch correctly', hint:'Tap Home, Workout, Nutrition, Profile' },
+    ]
+  },
+  {
+    id: 'marketplace', title: 'Marketplace', icon: '🛒',
+    tests: [
+      { id:'M01', desc:'Marketplace page loads at /marketplace/', hint:'Check product grid renders' },
+      { id:'M02', desc:'Product cards show image, name, price in ETB', hint:'Check each card element' },
+      { id:'M03', desc:'Category filter: All, Supplements, Equipment, Apparel', hint:'Click each tab' },
+      { id:'M04', desc:'Product search returns relevant results', hint:'Search "protein" or "dumbbell"' },
+      { id:'M05', desc:'Product search: Empty results show message', hint:'Search gibberish text' },
+      { id:'M06', desc:'Product detail page: Images render', hint:'Click any product card' },
+      { id:'M07', desc:'Product detail: Price, description, stock info display', hint:'Check all data fields' },
+      { id:'M08', desc:'Add to cart button adds item', hint:'Click Add, check cart badge count' },
+      { id:'M09', desc:'Cart: Items list with correct quantities', hint:'Open cart page' },
+      { id:'M10', desc:'Cart: Total price calculates correctly', hint:'Multiply price × qty, check total' },
+      { id:'M11', desc:'Cart: Remove item works', hint:'Click remove icon' },
+      { id:'M12', desc:'Cart: Quantity +/- buttons work', hint:'Increase then decrease quantity' },
+      { id:'M13', desc:'Cart: Empty cart shows message', hint:'Remove all items' },
+      { id:'M14', desc:'Checkout: Order summary page renders', hint:'Proceed to checkout' },
+      { id:'M15', desc:'Checkout: Delivery info form validates', hint:'Submit with empty required fields' },
+      { id:'M16', desc:'Checkout: Phone number validation (+251)', hint:'Enter invalid phone format' },
+      { id:'M17', desc:'Checkout: Chapa payment redirect works', hint:'Click Pay, verify redirect' },
+      { id:'M18', desc:'Checkout: Payment success returns to confirmation', hint:'Complete test payment' },
+      { id:'M19', desc:'Out-of-stock: Button disabled with badge', hint:'Find out-of-stock product' },
+      { id:'M20', desc:'Responsive: Mobile layout works on 375px', hint:'Resize browser' },
+      { id:'M21', desc:'Product images lazy load (performance)', hint:'Check network tab for delayed loads' },
+      { id:'M22', desc:'Currency: All prices show ETB not USD', hint:'Check every price label' },
+      { id:'M23', desc:'Product rating/reviews section displays', hint:'Check review stars or count' },
+      { id:'M24', desc:'Marketplace loads within 2s', hint:'Check DevTools Network timing' },
+      { id:'M25', desc:'Cart persists across page refreshes', hint:'Add item, refresh, check cart' },
+    ]
+  },
+  {
+    id: 'admin', title: 'General Admin Panel', icon: '⚙️',
+    tests: [
+      { id:'A01', desc:'Admin login page loads', hint:'Navigate to admin URL' },
+      { id:'A02', desc:'Admin login with valid credentials', hint:'Use superadmin account' },
+      { id:'A03', desc:'Admin login: Invalid password shows error', hint:'Enter wrong password' },
+      { id:'A04', desc:'Dashboard: Total gyms count', hint:'Check stat card' },
+      { id:'A05', desc:'Dashboard: Total users count', hint:'Check stat card' },
+      { id:'A06', desc:'Dashboard: Total revenue', hint:'Check revenue stat' },
+      { id:'A07', desc:'Gym OS page: List all registered gyms', hint:'Check table rows' },
+      { id:'A08', desc:'Gym OS page: Search/filter gyms', hint:'Use search bar' },
+      { id:'A09', desc:'Gym OS page: View gym detail (members, revenue)', hint:'Click a gym row' },
+      { id:'A10', desc:'Gym OS page: Activate/deactivate gym', hint:'Toggle gym status' },
+      { id:'A11', desc:'Users page: List all app users', hint:'Check names, gyms' },
+      { id:'A12', desc:'Users page: Search users by name/phone', hint:'Type in search' },
+      { id:'A13', desc:'Users page: View user detail', hint:'Click user row' },
+      { id:'A14', desc:'Marketplace: Product CRUD (Create/Read/Update/Delete)', hint:'Test all operations' },
+      { id:'A15', desc:'Marketplace: Upload product images', hint:'Upload and verify display' },
+      { id:'A16', desc:'Marketplace: Stock quantity management', hint:'Update stock, verify changes' },
+      { id:'A17', desc:'Orders page: View all marketplace orders', hint:'Check order list' },
+      { id:'A18', desc:'Orders page: Update order status', hint:'Mark as shipped/delivered' },
+      { id:'A19', desc:'Hardware: Smart door status monitoring', hint:'Check online/offline indicators' },
+      { id:'A20', desc:'Hardware: Door access logs', hint:'View recent scans' },
+      { id:'A21', desc:'Finance: Revenue reports by gym', hint:'Check per-gym breakdown' },
+      { id:'A22', desc:'Finance: Revenue reports by date range', hint:'Select custom range' },
+      { id:'A23', desc:'Finance: Invoice manager creates invoices', hint:'Create test invoice' },
+      { id:'A24', desc:'Finance: Download invoice as PDF', hint:'Click download button' },
+      { id:'A25', desc:'Affiliates: Affiliate list with commissions', hint:'Check affiliate data' },
+      { id:'A26', desc:'Affiliates: Approve/reject affiliate', hint:'Toggle affiliate status' },
+      { id:'A27', desc:'Messaging: Send push notification to all', hint:'Compose and send' },
+      { id:'A28', desc:'Messaging: Send notification to specific gym', hint:'Target a single gym' },
+      { id:'A29', desc:'Operations Hub: API health check status', hint:'Check green/red indicators' },
+      { id:'A30', desc:'Operations Hub: Database connection status', hint:'Verify connected state' },
+      { id:'A31', desc:'AI Vision Log: Recognition results display', hint:'Check image analysis entries' },
+      { id:'A32', desc:'Content Admin: Blog management', hint:'Edit or publish post' },
+      { id:'A33', desc:'Survey Results: Survey data loads', hint:'Check response count and data' },
+      { id:'A34', desc:'Gamification: Leaderboard displays', hint:'Check point totals and ranks' },
+      { id:'A35', desc:'Food Delivery: Order management', hint:'View and process orders' },
+      { id:'A36', desc:'Nutrition Orders: Meal plan orders', hint:'Check nutrition service orders' },
+      { id:'A37', desc:'System Equipment: Global equipment catalog', hint:'Manage equipment database' },
+      { id:'A38', desc:'Settings: Admin profile update', hint:'Change name, save' },
+      { id:'A39', desc:'Sidebar: All navigation links work', hint:'Click each sidebar item' },
+      { id:'A40', desc:'Logout works and clears session', hint:'Click logout' },
+    ]
+  },
+  {
+    id: 'smartdoor', title: 'Smart Door (ESP32-CAM)', icon: '🚪',
+    tests: [
+      { id:'D01', desc:'ESP32 boots: "=== HAIIL Smart Door ===" on Serial', hint:'Serial Monitor 115200 baud' },
+      { id:'D02', desc:'WiFi connects: IP address printed', hint:'"WiFi OK! IP: x.x.x.x"' },
+      { id:'D03', desc:'WiFi fail: Boots in OFFLINE mode gracefully', hint:'Boot with wrong SSID' },
+      { id:'D04', desc:'Scanner init: Status 0 (OK)', hint:'"Scanner Setup Status (0 is OK): 0"' },
+      { id:'D05', desc:'Cache syncs from backend on boot', hint:'"Cache OK! Users: X"' },
+      { id:'D06', desc:'Cache saves to flash (Preferences)', hint:'"Cache OK & Saved to Flash!"' },
+      { id:'D07', desc:'QR scan: Valid user → ACCESS GRANTED', hint:'Scan registered user QR' },
+      { id:'D08', desc:'QR scan: Door physically unlocks (solenoid click)', hint:'Listen for relay click' },
+      { id:'D09', desc:'QR scan: Invalid user → ACCESS DENIED', hint:'Scan unregistered QR' },
+      { id:'D10', desc:'MASTER KEY QR ("MASTER-KEY-123") bypasses cache', hint:'Scan master key QR' },
+      { id:'D11', desc:'Green LED (IO2) ON for 3s on GRANTED', hint:'Watch LED behavior' },
+      { id:'D12', desc:'Red LED (IO12) double-blinks on DENIED', hint:'Watch LED pattern' },
+      { id:'D13', desc:'Relay (IO13) activates and deactivates cleanly', hint:'Listen for click-on and click-off' },
+      { id:'D14', desc:'Door re-locks after exactly 3 seconds', hint:'Time with stopwatch' },
+      { id:'D15', desc:'Cooldown: Same QR ignored within 5s', hint:'Scan same QR twice quickly' },
+      { id:'D16', desc:'Attendance POST sent to backend (HTTP 200/201)', hint:'Check Serial output' },
+      { id:'D17', desc:'Attendance logs appear in Gym OS Attendance page', hint:'Scan QR, check web dashboard' },
+      { id:'D18', desc:'OFFLINE: Cache persists after power cycle', hint:'Unplug, replug, check flash cache loads' },
+      { id:'D19', desc:'OFFLINE: Scans work without WiFi', hint:'Disconnect WiFi, scan valid QR' },
+      { id:'D20', desc:'OFFLINE: Queue stores attendance logs', hint:'"Added to offline queue"' },
+      { id:'D21', desc:'OFFLINE: Queue flushes when WiFi reconnects', hint:'"Sent offline logs. Remaining: 0"' },
+      { id:'D22', desc:'OFFLINE: Queue persists across power cycles', hint:'Queue logs, power off, power on, reconnect' },
+      { id:'D23', desc:'Cache auto-refresh every 60 seconds', hint:'Watch Serial for periodic sync' },
+      { id:'D24', desc:'Manual bypass button opens door (hardware)', hint:'Press physical button' },
+      { id:'D25', desc:'No PSRAM/DMA crash errors after 5 min', hint:'Monitor Serial for errors' },
+      { id:'D26', desc:'Flash LED stays OFF during scanning', hint:'IO4 should not light up' },
+      { id:'D27', desc:'Built-in red LED stays OFF', hint:'IO33 active-low, should be HIGH' },
+      { id:'D28', desc:'WiFi TX power is reduced (8.5dBm)', hint:'Prevents power brownouts' },
+      { id:'D29', desc:'QR reads at 60mm phone distance', hint:'Hold phone at bracket distance' },
+      { id:'D30', desc:'Scan latency < 2 seconds from hold to unlock', hint:'Time the scan-to-click duration' },
+    ]
+  },
+  {
+    id: 'backend', title: 'Backend API (NestJS)', icon: '🔧',
+    tests: [
+      { id:'B01', desc:'Health: GET / returns 200', hint:'curl the base URL' },
+      { id:'B02', desc:'Auth: POST /auth/send-otp → 200 + SMS sent', hint:'Valid phone number' },
+      { id:'B03', desc:'Auth: POST /auth/verify-otp → returns JWT token', hint:'Correct OTP' },
+      { id:'B04', desc:'Auth: Invalid OTP → 401 Unauthorized', hint:'Wrong code' },
+      { id:'B05', desc:'Auth: Expired OTP → error', hint:'Wait past expiry' },
+      { id:'B06', desc:'Members: GET /members?gymId= returns array', hint:'Valid gymId' },
+      { id:'B07', desc:'Members: POST /members/add → 201 Created', hint:'Valid payload' },
+      { id:'B08', desc:'Members: POST /members/add missing name → 400', hint:'Send without name field' },
+      { id:'B09', desc:'Members: PATCH /:id/freeze toggles', hint:'Toggle and verify' },
+      { id:'B10', desc:'Gyms: GET /gyms/:id returns profile', hint:'Valid gymId' },
+      { id:'B11', desc:'Gyms: PATCH /gyms/:id updates gym', hint:'Change name field' },
+      { id:'B12', desc:'Gyms: POST /gyms/register creates gym', hint:'New gym signup' },
+      { id:'B13', desc:'Hardware: GET /hardware/active-users returns IDs', hint:'Smart door endpoint' },
+      { id:'B14', desc:'Hardware: POST /hardware/door/qr-check-in → 201', hint:'Valid gymId + userId' },
+      { id:'B15', desc:'Hardware: Invalid gymId → 400 or 404', hint:'Send fake gymId' },
+      { id:'B16', desc:'Finance: GET /finance/transactions returns list', hint:'With gymId query param' },
+      { id:'B17', desc:'Finance: POST /finance/manual-payment → 201', hint:'Valid payment data' },
+      { id:'B18', desc:'Finance: Chapa webhook processes correctly', hint:'Simulate Chapa callback' },
+      { id:'B19', desc:'Marketplace: GET /marketplace/products returns array', hint:'Check product list' },
+      { id:'B20', desc:'Marketplace: POST /marketplace/products (admin)', hint:'Create product' },
+      { id:'B21', desc:'Marketplace: POST /marketplace/orders → 201', hint:'Submit test order' },
+      { id:'B22', desc:'Marketplace: Stock decrements on order', hint:'Check stock before/after' },
+      { id:'B23', desc:'Workout AI: POST /workout-ai/generate returns plan', hint:'Send user profile' },
+      { id:'B24', desc:'Workout AI: Plan structure has days and exercises', hint:'Verify JSON structure' },
+      { id:'B25', desc:'Nutrition AI: POST /nutrition-ai/analyze works', hint:'Send food data' },
+      { id:'B26', desc:'Nutrition AI: Returns valid calorie/macro data', hint:'Check response fields' },
+      { id:'B27', desc:'SEO: GET /seo/blog-posts returns posts', hint:'Check array content' },
+      { id:'B28', desc:'Survey: POST /survey/submit → 201', hint:'Submit survey data' },
+      { id:'B29', desc:'Affiliates: GET /affiliates returns list', hint:'Check commission fields' },
+      { id:'B30', desc:'Users: GET /users/:id returns profile', hint:'Valid userId' },
+      { id:'B31', desc:'Workouts: GET /workouts/exercises returns DB', hint:'Check exercise count' },
+      { id:'B32', desc:'Nutrition: GET /nutrition/foods returns DB', hint:'Check food list' },
+      { id:'B33', desc:'Rate limiting: 429 on 100+ rapid requests', hint:'Use a script to spam' },
+      { id:'B34', desc:'CORS: Only allows haiil.pro.et origin', hint:'Check Access-Control headers' },
+      { id:'B35', desc:'Error handling: Invalid JSON body → 400', hint:'Send malformed JSON' },
+      { id:'B36', desc:'Error handling: Unknown route → 404', hint:'GET /nonexistent-route' },
+      { id:'B37', desc:'Response time < 500ms for list endpoints', hint:'Check response timing' },
+      { id:'B38', desc:'Cold start (Render free tier) < 30s', hint:'Hit after idle period' },
+      { id:'B39', desc:'Admin module: Admin-only endpoints protected', hint:'Call without admin token' },
+      { id:'B40', desc:'File upload: Image upload endpoint works', hint:'POST multipart form data' },
+    ]
+  },
+  {
+    id: 'ai', title: 'AI Algorithms & Intelligence', icon: '🤖',
+    tests: [
+      { id:'AI01', desc:'Workout AI: Generates beginner plan', hint:'experience=beginner' },
+      { id:'AI02', desc:'Workout AI: Generates intermediate plan', hint:'experience=intermediate' },
+      { id:'AI03', desc:'Workout AI: Generates advanced plan', hint:'experience=advanced' },
+      { id:'AI04', desc:'Workout AI: Plan has 3-6 exercises per day', hint:'Count exercises' },
+      { id:'AI05', desc:'Workout AI: Sets range 3-5 per exercise', hint:'Verify set counts' },
+      { id:'AI06', desc:'Workout AI: Reps range 6-20 (realistic)', hint:'No 100-rep sets' },
+      { id:'AI07', desc:'Workout AI: Adapts to home (no equipment)', hint:'Set equipment=none' },
+      { id:'AI08', desc:'Workout AI: Adapts to full gym equipment', hint:'Set equipment=full_gym' },
+      { id:'AI09', desc:'Workout AI: Targets correct muscle groups', hint:'Chest day has chest exercises' },
+      { id:'AI10', desc:'Workout AI: No duplicate exercises in same day', hint:'Check for repeats' },
+      { id:'AI11', desc:'Workout AI: Rest days included in weekly plan', hint:'Not 7 training days' },
+      { id:'AI12', desc:'Workout AI: All exercises exist in exercise DB', hint:'Cross-reference IDs' },
+      { id:'AI13', desc:'Nutrition AI: TDEE calculation accurate (±10%)', hint:'Compare with manual calc' },
+      { id:'AI14', desc:'Nutrition AI: Bulking macro split correct', hint:'~40% carb, 30% protein, 30% fat' },
+      { id:'AI15', desc:'Nutrition AI: Cutting macro split correct', hint:'~35% carb, 40% protein, 25% fat' },
+      { id:'AI16', desc:'Nutrition AI: Meal plan includes Ethiopian foods', hint:'Check for injera, shiro' },
+      { id:'AI17', desc:'Nutrition AI: Food image recognition responds', hint:'Upload food photo' },
+      { id:'AI18', desc:'Nutrition AI: Calorie estimate within ±20%', hint:'Compare with USDA values' },
+      { id:'AI19', desc:'Nutrition AI: Recognizes injera correctly', hint:'Upload injera photo' },
+      { id:'AI20', desc:'Blog AI: Auto-post is coherent English', hint:'Read generated content' },
+      { id:'AI21', desc:'Blog AI: Post has SEO-friendly title', hint:'Check keyword in title' },
+      { id:'AI22', desc:'Blog AI: Post has proper heading structure', hint:'H1, H2, H3 hierarchy' },
+      { id:'AI23', desc:'Blog AI: Content is fitness/gym related', hint:'Not off-topic' },
+      { id:'AI24', desc:'Gamification: Points awarded for workout completion', hint:'Complete workout, check points' },
+      { id:'AI25', desc:'Gamification: Streak calculation accurate', hint:'Log 3 consecutive days' },
+      { id:'AI26', desc:'Gamification: Level-up thresholds work', hint:'Accumulate enough points' },
+      { id:'AI27', desc:'Gamification: Timezone-aware streak logic', hint:'Test near midnight EAT' },
+      { id:'AI28', desc:'AI: No hallucinated exercise names', hint:'Verify all names are real' },
+      { id:'AI29', desc:'AI: Response time < 5 seconds', hint:'Time the AI endpoint' },
+      { id:'AI30', desc:'AI: Handles empty/missing user data gracefully', hint:'Send incomplete profile' },
+    ]
+  },
+  {
+    id: 'database', title: 'Database & Data Integrity', icon: '🗄️',
+    tests: [
+      { id:'DB01', desc:'Prisma schema migrates without errors', hint:'npx prisma migrate dev' },
+      { id:'DB02', desc:'All tables exist (User, Gym, Member, Transaction...)', hint:'Check DB with Prisma Studio' },
+      { id:'DB03', desc:'Foreign keys enforced (member→gym)', hint:'Insert with invalid gymId' },
+      { id:'DB04', desc:'Member creation appears in DB', hint:'Add via UI, query DB' },
+      { id:'DB05', desc:'Transaction records match billing UI', hint:'Cross-reference' },
+      { id:'DB06', desc:'Attendance logs match door scans', hint:'Scan QR, check DB' },
+      { id:'DB07', desc:'User profile persists after app restart', hint:'Edit, close, reopen' },
+      { id:'DB08', desc:'Subscription endDate accurate', hint:'Add 1-month, verify date' },
+      { id:'DB09', desc:'Product stock decrements on order', hint:'Order, check stock' },
+      { id:'DB10', desc:'No orphaned records (member without gym)', hint:'Query for null refs' },
+      { id:'DB11', desc:'Timestamps auto-set (createdAt/updatedAt)', hint:'Check timezone format' },
+      { id:'DB12', desc:'Soft delete preserves data', hint:'Delete, check isDeleted flag' },
+      { id:'DB13', desc:'Concurrent writes handled (no race conditions)', hint:'Two simultaneous updates' },
+      { id:'DB14', desc:'Large dataset performance (1000+ members)', hint:'Test with bulk data' },
+      { id:'DB15', desc:'Connection pooling works under load', hint:'Multiple API calls at once' },
+    ]
+  },
+  {
+    id: 'payments', title: 'Payments & Chapa', icon: '💳',
+    tests: [
+      { id:'P01', desc:'Chapa test mode: Init returns checkout URL', hint:'Test API key' },
+      { id:'P02', desc:'Chapa: Redirect to payment page works', hint:'Click pay button' },
+      { id:'P03', desc:'Chapa: Successful payment → callback updates DB', hint:'Complete test payment' },
+      { id:'P04', desc:'Chapa: Failed payment handled gracefully', hint:'Cancel during Chapa flow' },
+      { id:'P05', desc:'Gym OS subscription: Correct amount in ETB', hint:'Check payment amount' },
+      { id:'P06', desc:'Payment success page: Confirmation details', hint:'Check /gym-os/payment-success' },
+      { id:'P07', desc:'Cash payment: Transaction method = "Cash"', hint:'Record manual, check DB' },
+      { id:'P08', desc:'Marketplace: Chapa checkout works', hint:'Complete marketplace order' },
+      { id:'P09', desc:'Duplicate payment prevention', hint:'Pay same invoice twice' },
+      { id:'P10', desc:'All prices in ETB (not USD/EUR)', hint:'Check currency labels everywhere' },
+      { id:'P11', desc:'Refund flow works (if implemented)', hint:'Test refund from admin' },
+      { id:'P12', desc:'Payment receipt/confirmation sent', hint:'Check email or in-app notification' },
+    ]
+  },
+  {
+    id: 'ux', title: 'UX, Copy & Accessibility', icon: '✍️',
+    tests: [
+      { id:'UX01', desc:'All buttons have descriptive labels', hint:'No "Click Here" buttons' },
+      { id:'UX02', desc:'Error messages are human-readable', hint:'Trigger errors, read messages' },
+      { id:'UX03', desc:'Loading states: Spinners/skeletons show', hint:'Throttle network and test' },
+      { id:'UX04', desc:'Empty states: "No data" messages displayed', hint:'Empty gym, 0 members' },
+      { id:'UX05', desc:'Success toasts appear on actions', hint:'Add member, check toast' },
+      { id:'UX06', desc:'Error toasts appear on failures', hint:'Submit invalid form' },
+      { id:'UX07', desc:'Phone numbers: +251 format used', hint:'Check registration, member list' },
+      { id:'UX08', desc:'Currency: ETB displayed everywhere', hint:'Check marketplace, billing, plans' },
+      { id:'UX09', desc:'Date format consistent across app', hint:'DD/MM/YYYY or similar' },
+      { id:'UX10', desc:'Brand colors consistent (purple theme)', hint:'Compare across sub-apps' },
+      { id:'UX11', desc:'Company phone number is correct and dialable', hint:'Actually try calling' },
+      { id:'UX12', desc:'Company email is correct and deliverable', hint:'Send a test email' },
+      { id:'UX13', desc:'Telegram link works and points to Haiil', hint:'Click Telegram link' },
+      { id:'UX14', desc:'Instagram link works and shows Haiil page', hint:'Click Instagram link' },
+      { id:'UX15', desc:'Physical address is accurate', hint:'Verify on Google Maps' },
+      { id:'UX16', desc:'No placeholder text ("Lorem ipsum") anywhere', hint:'Search all visible text' },
+      { id:'UX17', desc:'No "TODO" or debug text visible to users', hint:'Search for TODO, console.log' },
+      { id:'UX18', desc:'Amharic renders correctly (no □ boxes)', hint:'Switch to Amharic in app' },
+      { id:'UX19', desc:'Modal close: Click outside dismisses', hint:'Test all modals' },
+      { id:'UX20', desc:'Keyboard tab order is logical', hint:'Tab through forms' },
+      { id:'UX21', desc:'Form inputs have proper autocomplete attributes', hint:'Check name, email, phone inputs' },
+      { id:'UX22', desc:'Images have alt text for screen readers', hint:'Inspect img tags' },
+      { id:'UX23', desc:'Color contrast meets WCAG AA standard', hint:'Use contrast checker tool' },
+      { id:'UX24', desc:'No horizontal scroll on any page', hint:'Check all pages at 375px' },
+      { id:'UX25', desc:'404 page exists and looks good', hint:'Navigate to /nonexistent' },
+    ]
+  },
+  {
+    id: 'infra', title: 'Infrastructure & Security', icon: '☁️',
+    tests: [
+      { id:'IN01', desc:'haiil.pro.et resolves (DNS working)', hint:'Ping the domain' },
+      { id:'IN02', desc:'HTTPS: Valid SSL certificate', hint:'Check lock icon' },
+      { id:'IN03', desc:'HTTPS: Certificate not expiring within 30 days', hint:'Check cert expiry date' },
+      { id:'IN04', desc:'Vercel: Landing page deploys correctly', hint:'Push to main, check deploy' },
+      { id:'IN05', desc:'Vercel: /gym-os/* SPA routing works', hint:'Direct URL to /gym-os/members' },
+      { id:'IN06', desc:'Vercel: /marketplace/* SPA routing works', hint:'Direct URL to /marketplace/cart' },
+      { id:'IN07', desc:'Vercel: /affiliate/* SPA routing works', hint:'Direct URL to /affiliate/' },
+      { id:'IN08', desc:'Render: Backend deployed and running', hint:'Check health endpoint' },
+      { id:'IN09', desc:'Render: Cold start < 30s', hint:'After 15min idle' },
+      { id:'IN10', desc:'Neon DB: Connection stable', hint:'Make DB query' },
+      { id:'IN11', desc:'Neon DB: No connection timeout under load', hint:'Multiple simultaneous queries' },
+      { id:'IN12', desc:'Env vars: VITE_API_URL set in production', hint:'Check API calls in Network tab' },
+      { id:'IN13', desc:'Env vars: DATABASE_URL set in Render', hint:'Check Render dashboard' },
+      { id:'IN14', desc:'.env NOT committed to git', hint:'Check .gitignore' },
+      { id:'IN15', desc:'No API keys in frontend JS bundle', hint:'View page source, search for keys' },
+      { id:'IN16', desc:'No secrets in git history', hint:'git log --all --oneline | search' },
+      { id:'IN17', desc:'Admin panel requires authentication', hint:'Access admin without login' },
+      { id:'IN18', desc:'API endpoints require auth where needed', hint:'Call protected route without token' },
+      { id:'IN19', desc:'XSS: Input fields sanitize HTML', hint:'Enter <script> in name field' },
+      { id:'IN20', desc:'SQL injection: Parameterized queries used', hint:'Enter SQL in search fields' },
+    ]
+  },
+  {
+    id: 'affiliate', title: 'Affiliate & Survey', icon: '🤝',
+    tests: [
+      { id:'AF01', desc:'Affiliate portal loads at /affiliate/', hint:'Navigate to URL' },
+      { id:'AF02', desc:'Affiliate signup works', hint:'Create test account' },
+      { id:'AF03', desc:'Affiliate login works', hint:'Login to portal' },
+      { id:'AF04', desc:'Affiliate dashboard: Earnings display', hint:'Check stats' },
+      { id:'AF05', desc:'Affiliate referral link generates', hint:'Copy link, verify format' },
+      { id:'AF06', desc:'Affiliate referral link tracks signups', hint:'Use link to signup, check credit' },
+      { id:'AF07', desc:'Affiliate commission calculated correctly', hint:'Verify percentage math' },
+      { id:'AF08', desc:'Survey page loads at /survey/', hint:'Navigate to URL' },
+      { id:'AF09', desc:'Survey form all questions render', hint:'Scroll through all questions' },
+      { id:'AF10', desc:'Survey submit → success confirmation', hint:'Fill and submit' },
+      { id:'AF11', desc:'Survey responses appear in admin panel', hint:'Check General Admin → Survey' },
+      { id:'AF12', desc:'Telegram notification on survey submission', hint:'Check Telegram bot chat' },
+      { id:'AF13', desc:'Telegram notification on new gym signup', hint:'Register gym, check Telegram' },
+      { id:'AF14', desc:'Telegram notification on marketplace order', hint:'Place order, check Telegram' },
+      { id:'AF15', desc:'Telegram bot formatting is readable', hint:'Check message layout' },
+    ]
+  },
+  {
+    id: 'perf', title: 'Performance & Cross-Browser', icon: '⚡',
+    tests: [
+      { id:'PF01', desc:'Landing page: LCP < 2.5s', hint:'Lighthouse or WebPageTest' },
+      { id:'PF02', desc:'Landing page: CLS < 0.1', hint:'Cumulative Layout Shift' },
+      { id:'PF03', desc:'Landing page: FID/INP < 200ms', hint:'First Input Delay' },
+      { id:'PF04', desc:'Gym OS: Dashboard loads < 3s', hint:'Network throttle to 4G' },
+      { id:'PF05', desc:'Marketplace: Product grid loads < 2s', hint:'Check timing' },
+      { id:'PF06', desc:'User App: Screen transitions < 300ms', hint:'Test navigation speed' },
+      { id:'PF07', desc:'API: List endpoints respond < 500ms', hint:'Check Network timing' },
+      { id:'PF08', desc:'Chrome: All pages work correctly', hint:'Test on Chrome latest' },
+      { id:'PF09', desc:'Firefox: All pages work correctly', hint:'Test on Firefox latest' },
+      { id:'PF10', desc:'Safari: All pages work correctly', hint:'Test on Safari (Mac/iOS)' },
+      { id:'PF11', desc:'Edge: All pages work correctly', hint:'Test on Edge latest' },
+      { id:'PF12', desc:'Mobile Chrome (Android): Pages work', hint:'Test on Android phone' },
+      { id:'PF13', desc:'Mobile Safari (iOS): Pages work', hint:'Test on iPhone' },
+      { id:'PF14', desc:'Tablet: Layout scales properly', hint:'Test at 768px width' },
+      { id:'PF15', desc:'4K display: No layout breakage', hint:'Test at 2560px width' },
+      { id:'PF16', desc:'Memory leak: No increase after 10 page navigations', hint:'DevTools Performance tab' },
+      { id:'PF17', desc:'Bundle size < 500KB gzipped', hint:'Check Network transfer size' },
+      { id:'PF18', desc:'Images optimized (WebP or compressed)', hint:'Check image file sizes' },
+      { id:'PF19', desc:'No render-blocking resources', hint:'Lighthouse suggestions' },
+      { id:'PF20', desc:'Service worker / caching strategy (if applicable)', hint:'Check Application tab' },
+    ]
+  },
+];
+
+// ================================================================
+// STATE
+// ================================================================
+const STORAGE_KEY = 'haiil-qa-v2';
+const SESSION_KEY = 'haiil-qa-session-v2';
+let results = {};
+let currentFilter = 'all';
+let activeSection = 'all';
+
+function loadResults() { try { results = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch(e) { results = {}; } }
+function saveResults() { localStorage.setItem(STORAGE_KEY, JSON.stringify(results)); updateStats(); }
+function loadSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+    document.getElementById('testerName').value = s.name || '';
+    document.getElementById('testerDevice').value = s.device || '';
+    document.getElementById('testerEnv').value = s.env || 'Production (haiil.pro.et)';
+    document.getElementById('testerDate').value = s.date || new Date().toISOString().split('T')[0];
+  } catch(e) { document.getElementById('testerDate').value = new Date().toISOString().split('T')[0]; }
+}
+function saveSession() {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({
+    name: document.getElementById('testerName').value,
+    device: document.getElementById('testerDevice').value,
+    env: document.getElementById('testerEnv').value,
+    date: document.getElementById('testerDate').value,
+  }));
+}
+
+// ================================================================
+// RENDER
+// ================================================================
+function render() { renderSidebar(); renderTests(); updateStats(); }
+
+function renderSidebar() {
+  const nav = document.getElementById('sidebar-nav');
+  const allTests = getAllTests();
+  const allDone = allTests.filter(t => results[t.id]?.status).length;
+  let html = `<div class="nav-item ${activeSection === 'all' ? 'active' : ''}" onclick="setSection('all')">📋 All Modules <span class="badge">${allDone}/${allTests.length}</span></div>`;
+  TEST_DATA.forEach(g => {
+    const done = g.tests.filter(t => results[t.id]?.status).length;
+    const short = g.title.split('(')[0].trim();
+    html += `<div class="nav-item ${activeSection === g.id ? 'active' : ''}" onclick="setSection('${g.id}')">${g.icon} ${short} <span class="badge">${done}/${g.tests.length}</span></div>`;
+  });
+  nav.innerHTML = html;
+}
+
+function renderTests() {
+  const container = document.getElementById('test-container');
+  const groups = activeSection === 'all' ? TEST_DATA : TEST_DATA.filter(g => g.id === activeSection);
+  let html = '';
+  groups.forEach(group => {
+    const filtered = group.tests.filter(t => {
+      if (currentFilter === 'all') return true;
+      if (currentFilter === 'untested') return !results[t.id]?.status;
+      return results[t.id]?.status === currentFilter;
+    });
+    if (!filtered.length && currentFilter !== 'all') return;
+    const done = group.tests.filter(t => results[t.id]?.status).length;
+    const passed = group.tests.filter(t => results[t.id]?.status === 'pass').length;
+    const pct = group.tests.length ? Math.round((done / group.tests.length) * 100) : 0;
+    html += `<div class="test-group open" id="group-${group.id}">
+      <div class="test-group-header" onclick="toggleGroup('${group.id}')">
+        <div class="icon">${group.icon}</div>
+        <div><div class="title">${group.title}</div><div class="count">${filtered.length} tests · ${passed} passed</div></div>
+        <div class="progress-mini"><div class="mini-bar"><div class="mini-bar-fill" style="width:${pct}%"></div></div><div class="pct">${pct}%</div></div>
+        <div class="chevron">▼</div>
+      </div><div class="test-group-body">`;
+    filtered.forEach(test => {
+      const r = results[test.id] || {};
+      const statusClass = r.status ? 'status-' + r.status : '';
+      html += `<div class="test-row ${statusClass}" id="row-${test.id}">
+        <div class="num">${test.id}</div>
+        <div class="desc">${test.desc}<div class="hint">💡 ${test.hint}</div></div>
+        <textarea class="notes-input" rows="1" placeholder="Notes..." oninput="setNote('${test.id}',this.value)">${r.notes || ''}</textarea>
+        <div class="status-btns">
+          <button class="status-btn ${r.status==='pass'?'pass':''}" onclick="setStatus('${test.id}','pass')" title="Pass">✓</button>
+          <button class="status-btn ${r.status==='fail'?'fail':''}" onclick="setStatus('${test.id}','fail')" title="Fail">✗</button>
+          <button class="status-btn ${r.status==='skip'?'skip':''}" onclick="setStatus('${test.id}','skip')" title="Skip">—</button>
+        </div></div>`;
+    });
+    html += '</div></div>';
+  });
+  container.innerHTML = html || '<div style="text-align:center;padding:60px;color:var(--text-muted)">No tests match this filter.</div>';
+}
+
+function getAllTests() { return TEST_DATA.flatMap(g => g.tests); }
+
+function updateStats() {
+  const all = getAllTests();
+  const t = all.length;
+  const p = all.filter(x => results[x.id]?.status === 'pass').length;
+  const f = all.filter(x => results[x.id]?.status === 'fail').length;
+  const s = all.filter(x => results[x.id]?.status === 'skip').length;
+  const pct = t ? Math.round(((p + f + s) / t) * 100) : 0;
+  document.getElementById('stat-total').textContent = t;
+  document.getElementById('stat-pass').textContent = p;
+  document.getElementById('stat-fail').textContent = f;
+  document.getElementById('stat-skip').textContent = s;
+  document.getElementById('stat-pct').textContent = pct + '%';
+  document.getElementById('stat-bar').style.width = pct + '%';
+  renderSidebar();
+}
+
+// ================================================================
+// ACTIONS
+// ================================================================
+function setStatus(id, status) {
+  if (!results[id]) results[id] = {};
+  results[id].status = results[id].status === status ? undefined : status;
+  results[id].timestamp = new Date().toISOString();
+  if (!results[id].status) delete results[id].status;
+  saveResults(); renderTests();
+}
+function setNote(id, note) { if (!results[id]) results[id] = {}; results[id].notes = note; saveResults(); }
+function setFilter(f, btn) { currentFilter = f; document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active')); btn?.classList.add('active'); renderTests(); }
+function setSection(id) { activeSection = id; render(); }
+function toggleGroup(id) { document.getElementById('group-' + id)?.classList.toggle('open'); }
+function collapseAll() { document.querySelectorAll('.test-group').forEach(g => g.classList.remove('open')); }
+function expandAll() { document.querySelectorAll('.test-group').forEach(g => g.classList.add('open')); }
+function markAllVisible(status) {
+  document.querySelectorAll('.test-row').forEach(row => {
+    const id = row.id.replace('row-', '');
+    if (!results[id]) results[id] = {};
+    results[id].status = status; results[id].timestamp = new Date().toISOString();
+  }); saveResults(); renderTests();
+}
+
+// EXPORT
+function getExportData() {
+  return {
+    session: { tester: document.getElementById('testerName').value, device: document.getElementById('testerDevice').value, env: document.getElementById('testerEnv').value, date: document.getElementById('testerDate').value, exported: new Date().toISOString() },
+    summary: { total: getAllTests().length, passed: getAllTests().filter(t => results[t.id]?.status === 'pass').length, failed: getAllTests().filter(t => results[t.id]?.status === 'fail').length, skipped: getAllTests().filter(t => results[t.id]?.status === 'skip').length },
+    modules: TEST_DATA.map(g => ({ module: g.title, tests: g.tests.map(t => ({ id: t.id, desc: t.desc, status: results[t.id]?.status || 'untested', notes: results[t.id]?.notes || '', at: results[t.id]?.timestamp || null })) }))
+  };
+}
+function exportJSON() { document.getElementById('exportTitle').textContent = 'JSON Export'; document.getElementById('exportContent').textContent = JSON.stringify(getExportData(), null, 2); document.getElementById('exportModal').classList.add('show'); }
+function exportCSV() {
+  const rows = [['ID','Module','Description','Status','Notes','Timestamp']];
+  TEST_DATA.forEach(g => g.tests.forEach(t => { const r = results[t.id] || {}; rows.push([t.id, g.title, '"'+t.desc.replace(/"/g,'""')+'"', r.status||'untested', '"'+(r.notes||'').replace(/"/g,'""')+'"', r.timestamp||'']); }));
+  document.getElementById('exportTitle').textContent = 'CSV Export'; document.getElementById('exportContent').textContent = rows.map(r => r.join(',')).join('\n'); document.getElementById('exportModal').classList.add('show');
+}
+function printReport() { window.print(); }
+function copyExport() { navigator.clipboard.writeText(document.getElementById('exportContent').textContent).then(() => alert('Copied!')); }
+function closeModal() { document.getElementById('exportModal').classList.remove('show'); }
+function resetAll() { if (confirm('Delete ALL test results?')) { results = {}; localStorage.removeItem(STORAGE_KEY); render(); } }
+
+// INIT
+loadResults(); loadSession(); render();
+</script>
+</body>
+</html>

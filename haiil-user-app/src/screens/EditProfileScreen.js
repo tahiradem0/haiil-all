@@ -1,3 +1,4 @@
+import { fetchWithFailover } from '../utils/apiFailover';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TextInput, Pressable, ScrollView,
@@ -123,7 +124,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
 
     try {
       const contact = userContact || phone;
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(contact)}`, {
+      const res = await fetchWithFailover('/members/mobile-profile/${encodeURIComponent(contact)}', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email }),

@@ -12,5 +12,10 @@
 - on the -ve of the bread board there is 2 resistor one legs for each 
 - one leg of the negative connected to -ve of the breadboard and the other leg connected to +ve of the red led 
 - one leg of the negative connected to -ve of the breadboard and the other leg connected to +ve of the green led 
-- io12 is connected to -ve of the green led
+- io12 is connected to -ve of the red led (assuming typo in original file where it said green)
 - io2 is connected to -ve of the green led
+- buzzer +ve connected to io14 of esp32 board
+- buzzer -ve connected to GND
+- RCWL-0516 VIN connected to 5V (or 3.3V) of esp32 board
+- RCWL-0516 GND connected to GND
+- RCWL-0516 OUT connected to io15 of esp32 board

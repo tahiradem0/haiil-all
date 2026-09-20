@@ -1,3 +1,4 @@
+import { fetchWithFailover } from '../utils/apiFailover';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TextInput, Pressable,
@@ -58,7 +59,7 @@ export const AuthScreen = ({ onOTPSent }) => {
     if (!contact.trim()) return;
     setLoading(true);
 
-    fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/request-otp`, {
+    fetchWithFailover('/members/request-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contact })
@@ -140,7 +141,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
       if (next.every(d => d)) {
         setLoading(true);
         const code = next.join('');
-        fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/verify`, {
+        fetchWithFailover('/members/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phone: contact, code })
@@ -173,7 +174,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
     if (next.every(d => d)) {
       setLoading(true);
       const code = next.join('');
-      fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/verify`, {
+      fetchWithFailover('/members/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: contact, code })
@@ -201,7 +202,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
 
   const handleResend = () => {
     setLoading(true);
-    fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/request-otp`, {
+    fetchWithFailover('/members/request-otp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contact })
@@ -325,7 +326,7 @@ export const PinLoginScreen = ({ contact, onLogin, onSwitchAccount }) => {
     if (next.length === 4) {
       setVerifying(true);
       try {
-        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/verify-pin`, {
+        const res = await fetchWithFailover('/members/verify-pin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contact, pin: next.join('') })

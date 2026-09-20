@@ -1,3 +1,4 @@
+import { fetchWithFailover } from '../utils/apiFailover';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
@@ -83,7 +84,7 @@ const DailyModal = ({ visible, onClose }) => {
                     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
                     const contact = await AsyncStorage.getItem('@haiil_user_contact');
                     if (!contact) return;
-                    await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${contact}`, {
+                    await fetchWithFailover('/members/mobile-profile/${contact}', {
                       method: 'PUT',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
@@ -173,7 +174,7 @@ const WeeklyModal = ({ visible, onClose }) => {
                     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
                     const contact = await AsyncStorage.getItem('@haiil_user_contact');
                     if (!contact) return;
-                    await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${contact}`, {
+                    await fetchWithFailover('/members/mobile-profile/${contact}', {
                       method: 'PUT',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
@@ -419,7 +420,7 @@ const HydrationTracker = () => {
   const fetchHydrationData = async () => {
     try {
       if (!userContact) return;
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${userContact}`);
+      const res = await fetchWithFailover('/members/mobile-profile/${userContact}');
       if (!res.ok) return;
       const data = await res.json();
       
@@ -464,7 +465,7 @@ const HydrationTracker = () => {
     setSaving(true);
     const selected = Object.keys(factors).filter(k => factors[k]);
     try {
-      await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/hydration-factors/${userContact}`, {
+      await fetchWithFailover('/members/hydration-factors/${userContact}', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hydration_factors: selected })
@@ -486,7 +487,7 @@ const HydrationTracker = () => {
     setGlasses(g => g + 1); // Optimistic UI update
 
     try {
-      await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/hydration/log/${userContact}`, {
+      await fetchWithFailover('/members/hydration/log/${userContact}', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount_ml: 250 })
@@ -782,7 +783,7 @@ export const NutritionScreen = ({ navigation }) => {
     }).start();
 
     // Fetch supplement products from marketplace API
-    fetch(`${process.env.EXPO_PUBLIC_API_URL}/market/products?category=Supplements&isB2BOnly=false`)
+    fetchWithFailover('/market/products?category=Supplements&isB2BOnly=false')
       .then(res => res.json())
       .then(data => {
         const supps = data.filter(p => p.category && p.category.toLowerCase().includes('supplement'));
@@ -863,7 +864,7 @@ export const NutritionScreen = ({ navigation }) => {
           console.log('[Nutrition] No plan found, triggering generation...');
           try {
             const genBody = contact ? { phone: contact } : {};
-            await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/generate`, {
+            await fetchWithFailover('/nutrition/generate', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(genBody)
@@ -897,7 +898,7 @@ export const NutritionScreen = ({ navigation }) => {
     
     try {
       const fetchId = food.foodId || food.id;
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/foods/${fetchId}`);
+      const res = await fetchWithFailover('/nutrition/foods/${fetchId}');
       const data = await res.json();
       if (data.success && data.food) {
         setDetailedFood(data.food);
@@ -915,7 +916,7 @@ export const NutritionScreen = ({ navigation }) => {
       const food = meal.items.find(f => f.id === id);
       try {
         const fetchId = food.foodId || food.id;
-        await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/feedback`, {
+        await fetchWithFailover('/nutrition/feedback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ foodId: fetchId, action: 'like' })
@@ -931,7 +932,7 @@ export const NutritionScreen = ({ navigation }) => {
       const food = meal.items.find(f => f.id === id);
       try {
         const fetchId = food.foodId || food.id;
-        await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/feedback`, {
+        await fetchWithFailover('/nutrition/feedback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ foodId: fetchId, action: 'dislike' })
@@ -988,7 +989,7 @@ export const NutritionScreen = ({ navigation }) => {
         gymName: 'Iron Wolf Fitness',
         paymentMethod: 'cash'
       };
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/orders`, {
+      const res = await fetchWithFailover('/nutrition/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -1050,7 +1051,7 @@ export const NutritionScreen = ({ navigation }) => {
               gymName: 'Iron Wolf Fitness',
               paymentMethod: 'chapa',
             };
-            const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/orders`, {
+            const res = await fetchWithFailover('/nutrition/orders', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload)

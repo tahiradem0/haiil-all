@@ -1,3 +1,4 @@
+import { fetchWithFailover } from '../utils/apiFailover';
 import { Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 const SERVER_URL = process.env.EXPO_PUBLIC_API_URL;

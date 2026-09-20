@@ -16,11 +16,34 @@ Preferences preferences;
 #define FLASH_LED 4
 #define BUILTIN_LED 33 // The tiny red LED on the back of the board
 
+// --- RADAR & BUZZER ---
+#define RADAR_PIN 15
+#define BUZZER_PIN 14
+
 // --- CONFIG ---
 const char* ssid = "TAHIR";
 const char* password = "12345678";
 const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
-const String backendUrl = "https://haiil-backend.onrender.com/hardware";
+// --- AUTOMATIC FAILOVER: Two Render accounts ---
+// ESP32 will try the primary server first. If it fails, it switches to backup.
+// When an account gets suspended, just unsuspend it later — no code changes needed!
+const String serverUrls[] = {
+  "https://haiil-backend-2.onrender.com/hardware",  // Account 2 (currently active)
+  "https://haiil-backend.onrender.com/hardware"      // Account 1 (backup)
+};
+const int NUM_SERVERS = 2;
+int activeServer = 0;  // Start with the first server in the list
+String backendUrl = serverUrls[activeServer];
+
+void handleNetworkFailover(int httpCode) {
+  // If network error (<0), Render suspended (404), or Render sleeping/starting (502/503), switch servers
+  if (httpCode <= 0 || httpCode == 404 || httpCode >= 500) {
+    activeServer = (activeServer + 1) % NUM_SERVERS;
+    backendUrl = serverUrls[activeServer];
+    Serial.print("⚠️ Failover triggered! Switching to backup server: ");
+    Serial.println(backendUrl);
+  }
+}
 
 // --- QR SCANNER ---
 // Reverting back to QVGA (320x240) because VGA causes DMA frame buffer corruption (FB-SIZE errors)
@@ -99,10 +122,11 @@ void syncTaskCode(void * parameter) {
           int httpCode = http.POST(json);
           http.end();
           
-          if (httpCode > 0) {
+          if (httpCode == 200 || httpCode == 201) {
             successfulLogs++;
           } else {
-            break; // Internet still down, stop trying
+            handleNetworkFailover(httpCode);
+            break; // Internet down or server error, stop trying
           }
         }
         
@@ -177,6 +201,7 @@ void syncTaskCode(void * parameter) {
     } else {
       Serial.print("Cache failed. Code: ");
       Serial.println(httpCode);
+      handleNetworkFailover(httpCode);
     }
     
     http.end();
@@ -229,8 +254,10 @@ void logAttendanceTask(void * parameter) {
       http.end();
       xSemaphoreGive(networkMutex);
       
-      if (httpCode > 0) {
+      if (httpCode == 200 || httpCode == 201) {
         success = true;
+      } else {
+        handleNetworkFailover(httpCode);
       }
     } else {
       Serial.println("Network busy, will queue attendance log.");
@@ -253,21 +280,18 @@ void triggerUnlock(String userId) {
   // 1. Red stays OFF
   digitalWrite(RED_LED, LOW);
 
-  // 2. Green ON
+  // 2. Green ON + Relay ON + Success Beep simultaneously!
   digitalWrite(GREEN_LED, HIGH);
-
-  // 3. Power Shortage Fix (from V1)
-  delay(500);
-
-  // 4. Fire Relay
-  // BRUTE FORCE: The camera scanner library is likely reducing the power of GPIO 13.
-  // We force it back to OUTPUT and Maximum Power (40mA) right before clicking!
   pinMode(RELAY_PIN, OUTPUT);
   gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
   digitalWrite(RELAY_PIN, HIGH);
+  
+  digitalWrite(BUZZER_PIN, HIGH);
+  delay(200); // Beep for 200ms
+  digitalWrite(BUZZER_PIN, LOW);
 
-  // 5. Hold 3 seconds
-  delay(3000);
+  // Hold door open for the remaining time (2.8 seconds)
+  delay(2800);
 
   // 6. Lock up: Red OFF, Green OFF, Relay OFF
   digitalWrite(RELAY_PIN, LOW);
@@ -293,13 +317,15 @@ void triggerUnlock(String userId) {
 }
 
 void triggerError() {
-  digitalWrite(RED_LED, HIGH); // Turn ON
-  delay(200);
-  digitalWrite(RED_LED, LOW);  // Turn OFF
-  delay(200);
-  digitalWrite(RED_LED, HIGH); // Turn ON
-  delay(200);
-  digitalWrite(RED_LED, LOW);  // Turn OFF
+  // 3 fast beeps for error
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(RED_LED, HIGH); // Turn ON
+    digitalWrite(BUZZER_PIN, HIGH);
+    delay(150);
+    digitalWrite(RED_LED, LOW);  // Turn OFF
+    digitalWrite(BUZZER_PIN, LOW);
+    delay(150);
+  }
 }
 
 // ============================================================
@@ -317,17 +343,21 @@ void setup() {
   pinMode(RED_LED, OUTPUT);
   pinMode(RELAY_PIN, OUTPUT);
   pinMode(FLASH_LED, OUTPUT);
+  
+  pinMode(RADAR_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
 
   // Boost pins to Maximum Power (40mA) so the Relay triggers properly!
   gpio_set_drive_capability((gpio_num_t)GREEN_LED, GPIO_DRIVE_CAP_3);
   gpio_set_drive_capability((gpio_num_t)RED_LED, GPIO_DRIVE_CAP_3);
   gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
 
-  // Initial state (Locked): Red OFF, Green OFF, Relay OFF
+  // Initial state (Locked): Red OFF, Green OFF, Relay OFF, Buzzer OFF
   digitalWrite(RED_LED, LOW);
   digitalWrite(GREEN_LED, LOW);
   digitalWrite(RELAY_PIN, LOW);
   digitalWrite(FLASH_LED, LOW);
+  digitalWrite(BUZZER_PIN, LOW);
 
   // --- 2. WiFi ---
   // LOWER TX POWER: This stops the ESP32 from drawing 500mA and crashing your weak power supply!
@@ -419,7 +449,7 @@ void loop() {
     lastCacheUpdate = millis();
   }
 
-  // QR Scan check
+  // 2. QR Scan check (Continuous scanning since radar is not wired)
   if (reader.receiveQrCode(&qrCodeData, 100)) {
     if (qrCodeData.valid) {
             // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!

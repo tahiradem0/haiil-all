@@ -1,3 +1,4 @@
+import { fetchWithFailover } from '../utils/apiFailover';
 import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, Animated, Pressable, Modal, Dimensions } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
@@ -33,7 +34,7 @@ export const DeliveryProvider = ({ children }) => {
       const contact = await storage.default.getItem('@haiil_user_contact');
       if (!contact) return;
 
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/orders/active/${encodeURIComponent(contact)}`);
+      const res = await fetchWithFailover('/nutrition/orders/active/${encodeURIComponent(contact)}');
       if (!res.ok) {
         // Endpoint might not exist yet or no orders — silently ignore
         return;

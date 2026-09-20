@@ -1,3 +1,4 @@
+import { fetchWithFailover } from '../utils/apiFailover';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
@@ -49,7 +50,7 @@ const QRModal = ({ visible, onClose, user }) => {
           return;
         }
 
-        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/qr-pass/${encodeURIComponent(contact)}`);
+        const res = await fetchWithFailover('/members/qr-pass/${encodeURIComponent(contact)}');
         if (!res.ok) {
           const errData = await res.json().catch(() => null);
           setQrError(errData?.message || "Membership not found.");
@@ -194,7 +195,7 @@ const StreakCard = ({ user }) => {
       const userId = user?.id;
       if (!userId || userId === 'u_001') return; // skip mock user
       try {
-        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/admin/gamification/next-reward/${userId}`);
+        const res = await fetchWithFailover('/admin/gamification/next-reward/${userId}');
         if (res.ok) {
           const data = await res.json();
           setRewardData(data);
@@ -416,7 +417,7 @@ const MarketplaceWidget = () => {
   const [products, setProducts] = useState([]);
 
   useEffect(() => {
-    fetch(`${process.env.EXPO_PUBLIC_API_URL}/market/products?isB2BOnly=false`)
+    fetchWithFailover('/market/products?isB2BOnly=false')
       .then(res => res.json())
       .then(data => setProducts(data.slice(0, 3)))
       .catch(err => console.log('Marketplace error:', err));
@@ -519,10 +520,10 @@ export const HomeScreen = ({ navigation, onLogout }) => {
       }
       if (!currentContact) return;
 
-      const resUser = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
+      const resUser = await fetchWithFailover('/members/mobile-profile/${encodeURIComponent(currentContact)}');
       if (resUser.ok) setUser(await resUser.json());
 
-      const resMeal = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(currentContact)}`);
+      const resMeal = await fetchWithFailover('/nutrition/plan?phone=${encodeURIComponent(currentContact)}');
       if (resMeal.ok) {
         const mealData = await resMeal.json();
         if (mealData && mealData.success && mealData.plan && mealData.plan.items && mealData.plan.items.length > 0) {

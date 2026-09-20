@@ -1,3 +1,4 @@
+import { fetchWithFailover } from '../utils/apiFailover';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
@@ -59,7 +60,7 @@ const HeatMap = () => {
           currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
         }
         if (!currentContact) return;
-        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/attendance/${encodeURIComponent(currentContact)}`);
+        const res = await fetchWithFailover('/members/attendance/${encodeURIComponent(currentContact)}');
         if (res.ok) {
           const data = await res.json();
           setAttendanceRecords(data.map(d => d.date)); // e.g., ["2026-05-31", ...]
@@ -415,7 +416,7 @@ export const ProfileScreen = ({ onLogout }) => {
         currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
       }
       if (!currentContact) return;
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/mobile-profile/${encodeURIComponent(currentContact)}`);
+      const res = await fetchWithFailover('/members/mobile-profile/${encodeURIComponent(currentContact)}');
       if (res.ok) {
         const data = await res.json();
         setUser(data);
@@ -430,7 +431,7 @@ export const ProfileScreen = ({ onLogout }) => {
           const generatedColor = getAvatarColor(data.name);
           setUser(prev => ({ ...prev, personal: { ...prev.personal, avatarColor: generatedColor } }));
           // Save to backend quietly
-          fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/avatar-color/${encodeURIComponent(currentContact)}`, {
+          fetchWithFailover('/members/avatar-color/${encodeURIComponent(currentContact)}', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ avatarColor: generatedColor }),
@@ -469,7 +470,7 @@ export const ProfileScreen = ({ onLogout }) => {
       }
       if (!currentContact) return;
 
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/birthday/${encodeURIComponent(currentContact)}`, {
+      const res = await fetchWithFailover('/members/birthday/${encodeURIComponent(currentContact)}', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ dateOfBirth: dobString }),
@@ -494,7 +495,7 @@ export const ProfileScreen = ({ onLogout }) => {
         currentContact = await import('@react-native-async-storage/async-storage').then(m => m.default.getItem('@haiil_user_contact'));
       }
       if (!currentContact) return;
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/bills/${encodeURIComponent(currentContact)}`);
+      const res = await fetchWithFailover('/members/bills/${encodeURIComponent(currentContact)}');
       if (res.ok) {
         const data = await res.json();
         setRealBills(data);
@@ -521,7 +522,7 @@ export const ProfileScreen = ({ onLogout }) => {
         goal: form.goal,
       };
 
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/biometrics/${encodeURIComponent(currentContact)}`, {
+      const res = await fetchWithFailover('/members/biometrics/${encodeURIComponent(currentContact)}', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -545,7 +546,7 @@ export const ProfileScreen = ({ onLogout }) => {
       }
       if (!currentContact) return;
 
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/schedule/${encodeURIComponent(currentContact)}`, {
+      const res = await fetchWithFailover('/members/schedule/${encodeURIComponent(currentContact)}', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
@@ -564,7 +565,7 @@ export const ProfileScreen = ({ onLogout }) => {
   const fetchRewardData = async (userId) => {
     if (!userId || userId === 'u_001') return;
     try {
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/admin/gamification/next-reward/${userId}`);
+      const res = await fetchWithFailover('/admin/gamification/next-reward/${userId}');
       if (res.ok) {
         const data = await res.json();
         setRewardData(data);
