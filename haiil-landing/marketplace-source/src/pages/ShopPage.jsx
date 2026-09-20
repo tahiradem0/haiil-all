@@ -2,16 +2,31 @@ import { useState } from 'react';
 
 export default function ShopPage({ navigate, products, favorites, toggleFav, addToCart, Icons }) {
   const [activeCategory, setActiveCategory] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const uniqueCategories = Array.from(new Set(products.map(p => p.category)));
   const categories = ['All', ...uniqueCategories];
 
-  const filtered = activeCategory === 'All' ? products : products.filter(p => p.category === activeCategory);
+  const filtered = products.filter(p => {
+    const matchCategory = activeCategory === 'All' || p.category === activeCategory;
+    const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchCategory && matchSearch;
+  });
 
   return (
     <>
       <div className="page-hero" style={{ paddingBottom: 24 }}>
         <h1 className="page-hero-title">Haiil Store</h1>
         <p className="page-hero-sub">Smart hardware, gym equipment, and premium fitness gear.</p>
+        <div style={{ marginTop: 24, position: 'relative', maxWidth: 500, margin: '24px auto 0' }}>
+          <Icons.Search style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', color: 'var(--gray-400)' }} width={20} height={20} />
+          <input 
+            type="text" 
+            placeholder="Search products..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ width: '100%', padding: '14px 16px 14px 44px', borderRadius: 100, border: '1px solid var(--gray-200)', fontSize: 15, outline: 'none', background: 'var(--white)' }}
+          />
+        </div>
       </div>
 
       <div className="cat-scroll">
