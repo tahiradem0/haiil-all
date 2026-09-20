@@ -103,7 +103,7 @@ function MainContent() {
 
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/market/products`)
+    fetchWithFailover('/market/products')
       .then(res => res.json())
       .then(data => {
         const mappedProducts = data.map(p => ({
@@ -121,7 +121,7 @@ function MainContent() {
       })
       .catch(err => console.error('Error fetching market products:', err));
 
-    fetch(`${import.meta.env.VITE_API_URL}/admin/gyms`)
+    fetchWithFailover('/admin/gyms')
       .then(res => res.json())
       .then(data => {
         const mappedGyms = data.map(g => ({
@@ -347,4 +347,21 @@ export default function App() {
       <MainContent />
     </BrowserRouter>
   );
+}
+
+
+async function fetchWithFailover(endpoint, options = {}) {
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
+  for (let i = 0; i < servers.length; i++) {
+    const idx = (activeIndex + i) % servers.length;
+    try {
+      const res = await fetch(servers[idx] + endpoint, options);
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
+        localStorage.setItem('activeServerIndex', idx.toString());
+        return res;
+      }
+    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
+  }
+  throw new Error('All servers failed');
 }

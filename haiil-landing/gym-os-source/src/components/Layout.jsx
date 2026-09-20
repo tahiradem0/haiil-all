@@ -334,7 +334,7 @@ const AddMemberModal = ({ adminId, subscriptionPlans, onClose, onAddSuccess }) =
       const selectedPlan = activePlans.find(p => p.id === formData.plan);
       const planName = selectedPlan ? selectedPlan.name : 'Basic';
 
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/members/add`, {
+      const response = await fetchWithFailover('/members/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -472,3 +472,20 @@ const AddMemberModal = ({ adminId, subscriptionPlans, onClose, onAddSuccess }) =
 };
 
 export default Layout;
+
+
+async function fetchWithFailover(endpoint, options = {}) {
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
+  for (let i = 0; i < servers.length; i++) {
+    const idx = (activeIndex + i) % servers.length;
+    try {
+      const res = await fetch(servers[idx] + endpoint, options);
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
+        localStorage.setItem('activeServerIndex', idx.toString());
+        return res;
+      }
+    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
+  }
+  throw new Error('All servers failed');
+}

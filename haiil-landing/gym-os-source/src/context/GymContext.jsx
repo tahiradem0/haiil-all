@@ -81,7 +81,7 @@ export function GymProvider({ children }) {
   const fetchRealMembers = useCallback(async () => {
     try {
       const gid = adminId || 'mock-gym-id'; // Fallback if no adminId
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/gym/${gid}`);
+      const res = await fetchWithFailover('/members/gym/${gid}');
       if (res.ok) {
         const data = await res.json();
         setMembers(data);
@@ -94,7 +94,7 @@ export function GymProvider({ children }) {
   const fetchGymCapacity = useCallback(async () => {
     try {
       const gid = adminId || 'mock-gym-id';
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/gym-profile/${gid}`);
+      const res = await fetchWithFailover('/members/gym-profile/${gid}');
       if (res.ok) {
         const data = await res.json();
         setGymProfile(prev => {
@@ -125,7 +125,7 @@ export function GymProvider({ children }) {
   const fetchRealPlans = useCallback(async () => {
     try {
       const gid = adminId || 'mock-gym-id';
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/plans/${gid}`);
+      const res = await fetchWithFailover('/members/plans/${gid}');
       if (res.ok) {
         const data = await res.json();
         setSubscriptionPlans(data);
@@ -138,7 +138,7 @@ export function GymProvider({ children }) {
   const fetchRealTransactions = useCallback(async () => {
     try {
       const gid = adminId || 'mock-gym-id';
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/transactions/${gid}`);
+      const res = await fetchWithFailover('/members/transactions/${gid}');
       if (res.ok) {
         const data = await res.json();
         setTransactions(data);
@@ -221,7 +221,7 @@ export function GymProvider({ children }) {
 
       // Call backend toggle
       try {
-        await fetch(`${import.meta.env.VITE_API_URL}/members/${id}/checkin`, {
+        await fetchWithFailover('/members/${id}/checkin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' }
         });
@@ -235,7 +235,7 @@ export function GymProvider({ children }) {
   const fetchAttendanceLogs = useCallback(async () => {
     if (!adminId) return;
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/gym/${adminId}/attendance-logs`);
+      const res = await fetchWithFailover('/members/gym/${adminId}/attendance-logs');
       if (res.ok) {
         const data = await res.json();
         setLiveLogs(data);
@@ -248,7 +248,7 @@ export function GymProvider({ children }) {
   const fetchMembersCheckIn = useCallback(async () => {
     if (!adminId) return;
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/gym/${adminId}/members-checkin`);
+      const res = await fetchWithFailover('/members/gym/${adminId}/members-checkin');
       if (res.ok) {
         const data = await res.json();
         updateMembers((prev) => {
@@ -270,7 +270,7 @@ export function GymProvider({ children }) {
   const fetchRealEquipment = useCallback(async () => {
     if (!adminId) return;
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${adminId}/equipment`);
+      const res = await fetchWithFailover('/admin/gym/${adminId}/equipment');
       if (res.ok) {
         const data = await res.json();
         setEquipment(data);
@@ -282,7 +282,7 @@ export function GymProvider({ children }) {
 
   const fetchSystemEquipment = useCallback(async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/system-equipment`);
+      const res = await fetchWithFailover('/admin/system-equipment');
       if (res.ok) {
         const data = await res.json();
         setSystemEquipment(data);
@@ -295,7 +295,7 @@ export function GymProvider({ children }) {
   const fetchEquipmentRequests = useCallback(async () => {
     if (!adminId) return;
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${adminId}/equipment-requests`);
+      const res = await fetchWithFailover('/admin/gym/${adminId}/equipment-requests');
       if (res.ok) {
         const data = await res.json();
         setEquipmentRequests(data);
@@ -327,7 +327,7 @@ export function GymProvider({ children }) {
       updateEquipment((prev) => [eq, ...prev]);
       if (adminId) {
         try {
-          await fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${adminId}/equipment`, {
+          await fetchWithFailover('/admin/gym/${adminId}/equipment', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: eq.name, category: eq.category, quantity: eq.quantity, status: eq.status, price: eq.price, img: eq.img })
@@ -346,7 +346,7 @@ export function GymProvider({ children }) {
       updateEquipment((prev) => prev.filter((eq) => eq.id !== id));
       if (adminId) {
         try {
-          await fetch(`${import.meta.env.VITE_API_URL}/admin/equipment/${id}`, { method: 'DELETE' });
+          await fetchWithFailover('/admin/equipment/${id}', { method: 'DELETE' });
           fetchRealEquipment();
         } catch (err) {
           console.error('Failed to delete equipment from backend:', err);
@@ -367,7 +367,7 @@ export function GymProvider({ children }) {
       );
       if (adminId) {
         try {
-          await fetch(`${import.meta.env.VITE_API_URL}/admin/equipment/${eqId}/status`, {
+          await fetchWithFailover('/admin/equipment/${eqId}/status', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: 'Maintenance' })
@@ -408,7 +408,7 @@ export function GymProvider({ children }) {
       );
       if (adminId) {
         try {
-          await fetch(`${import.meta.env.VITE_API_URL}/admin/equipment/${eqId}/status`, {
+          await fetchWithFailover('/admin/equipment/${eqId}/status', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: newStatus })
@@ -438,7 +438,7 @@ export function GymProvider({ children }) {
   const addTransaction = useCallback(
     async (trxData) => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/transactions/record`, {
+        const res = await fetchWithFailover('/members/transactions/record', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -465,7 +465,7 @@ export function GymProvider({ children }) {
   const processManualPayment = useCallback(
     async (billId) => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/bills/${billId}/pay`, {
+        const res = await fetchWithFailover('/members/bills/${billId}/pay', {
           method: 'POST',
         });
         if (res.ok) {
@@ -487,7 +487,7 @@ export function GymProvider({ children }) {
     async (plan) => {
       try {
         const gid = adminId || 'mock-gym-id';
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/plans/add`, {
+        const res = await fetchWithFailover('/members/plans/add', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ gymId: gid, ...plan })
@@ -507,7 +507,7 @@ export function GymProvider({ children }) {
   const updatePlan = useCallback(
     async (id, updates) => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/plans/${id}`, {
+        const res = await fetchWithFailover('/members/plans/${id}', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updates)
@@ -527,7 +527,7 @@ export function GymProvider({ children }) {
   const deletePlan = useCallback(
     async (id) => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/plans/${id}`, {
+        const res = await fetchWithFailover('/members/plans/${id}', {
           method: 'DELETE'
         });
         if (res.ok) {
@@ -554,7 +554,7 @@ export function GymProvider({ children }) {
 
       try {
         const gid = adminId || 'mock-gym-id';
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/gym-profile/${gid}`, {
+        const res = await fetchWithFailover('/members/gym-profile/${gid}', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -607,7 +607,7 @@ export function GymProvider({ children }) {
     async (req) => {
       if (!adminId) return;
       try {
-        await fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${adminId}/equipment-requests`, {
+        await fetchWithFailover('/admin/gym/${adminId}/equipment-requests', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(req)
@@ -632,7 +632,7 @@ export function GymProvider({ children }) {
   // --- Auth & Payment Methods ---
   const login = useCallback(async (email, password) => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/auth/login`, {
+      const res = await fetchWithFailover('/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
@@ -664,7 +664,7 @@ export function GymProvider({ children }) {
 
   const signup = useCallback(async (details) => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/auth/signup`, {
+      const res = await fetchWithFailover('/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(details)
@@ -708,7 +708,7 @@ export function GymProvider({ children }) {
         if (stored) selectedPlan = JSON.parse(stored);
       } catch (e) { /* ignore parse errors */ }
       
-      const endpoint = txRef ? `${import.meta.env.VITE_API_URL}/auth/verify-payment` : `${import.meta.env.VITE_API_URL}/auth/mark-paid`;
+      const endpoint = txRef ? `/auth/verify-payment` : `/auth/mark-paid`;
       const body = txRef ? { adminId, txRef } : { adminId };
       
       // Attach tier and price if we have them
@@ -717,7 +717,7 @@ export function GymProvider({ children }) {
         body.price = selectedPlan.price;
       }
 
-      const res = await fetch(endpoint, {
+      const res = await fetchWithFailover(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
@@ -811,4 +811,21 @@ export function useGym() {
   const ctx = useContext(GymContext);
   if (!ctx) throw new Error('useGym must be used within GymProvider');
   return ctx;
+}
+
+
+async function fetchWithFailover(endpoint, options = {}) {
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
+  for (let i = 0; i < servers.length; i++) {
+    const idx = (activeIndex + i) % servers.length;
+    try {
+      const res = await fetch(servers[idx] + endpoint, options);
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
+        localStorage.setItem('activeServerIndex', idx.toString());
+        return res;
+      }
+    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
+  }
+  throw new Error('All servers failed');
 }

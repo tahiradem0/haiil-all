@@ -1055,7 +1055,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.lucide) lucide.createIcons();
         
         try {
-          const res = await fetch('https://haiil-backend.onrender.com/api/schedule-social', {
+          const res = await fetchWithFailover('/api/schedule-social', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ topic, platform, postDate, phone })
@@ -1084,7 +1084,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (window.lucide) lucide.createIcons();
       
       try {
-        const response = await fetch('https://haiil-backend.onrender.com/api/generate-social', {
+        const response = await fetchWithFailover('/api/generate-social', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ topic, platform })
@@ -1289,7 +1289,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadScheduledPosts() {
     try {
-      const res = await fetch('https://haiil-backend.onrender.com/api/schedule-social');
+      const res = await fetchWithFailover('/api/schedule-social');
       const data = await res.json();
       
       if (data.success) {
@@ -1311,7 +1311,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.deleteScheduledPost = async function(id) {
     if(!confirm('Are you sure you want to delete this post?')) return;
     try {
-      await fetch('https://haiil-backend.onrender.com/api/schedule-social/' + id, { method: 'DELETE' });
+      await fetchWithFailover('/api/schedule-social/' + id, { method: 'DELETE' });
       loadScheduledPosts();
     } catch (err) {
       console.error(err);
@@ -1530,3 +1530,20 @@ document.addEventListener('DOMContentLoaded', () => {
   loadScheduledPosts();
   
 });
+
+
+async function fetchWithFailover(endpoint, options = {}) {
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
+  for (let i = 0; i < servers.length; i++) {
+    const idx = (activeIndex + i) % servers.length;
+    try {
+      const res = await fetch(servers[idx] + endpoint, options);
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
+        localStorage.setItem('activeServerIndex', idx.toString());
+        return res;
+      }
+    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
+  }
+  throw new Error('All servers failed');
+}

@@ -62,7 +62,7 @@ const Members = () => {
         duration: parseInt(regDuration, 10)
       };
 
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/add`, {
+      const res = await fetchWithFailover('/members/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -107,11 +107,11 @@ const Members = () => {
     
     try {
       if (type === 'delete') {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/${member.id}`, { method: 'DELETE' });
+        const res = await fetchWithFailover('/members/${member.id}', { method: 'DELETE' });
         if (!res.ok) throw new Error('Failed to delete member');
         toast.success(`${member.name}'s account has been permanently deleted.`);
       } else if (type === 'freeze') {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/members/${member.id}/freeze`, { method: 'PUT' });
+        const res = await fetchWithFailover('/members/${member.id}/freeze', { method: 'PUT' });
         if (!res.ok) throw new Error('Failed to freeze/unfreeze member');
         toast.success(`${member.name}'s account has been ${member.status === 'Frozen' ? 'unfrozen' : 'frozen'}.`);
       }
@@ -134,7 +134,7 @@ const Members = () => {
     const months = parseInt(newPlanMonths, 10) || 1;
     
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/members/${planChangeModal.id}/plan`, {
+      const res = await fetchWithFailover('/members/${planChangeModal.id}/plan', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan: plan.name, duration: months })
@@ -632,3 +632,20 @@ const Members = () => {
 };
 
 export default Members;
+
+
+async function fetchWithFailover(endpoint, options = {}) {
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
+  for (let i = 0; i < servers.length; i++) {
+    const idx = (activeIndex + i) % servers.length;
+    try {
+      const res = await fetch(servers[idx] + endpoint, options);
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
+        localStorage.setItem('activeServerIndex', idx.toString());
+        return res;
+      }
+    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
+  }
+  throw new Error('All servers failed');
+}

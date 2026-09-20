@@ -18,9 +18,20 @@ const Billing = () => {
 
   useEffect(() => {
     if (location.state?.openManualPayment) {
-      setTimeout(() => {
-        openNewPaymentModal();
-      }, 50);
+      // Inline the modal open logic directly — calling openNewPaymentModal()
+      // doesn't work here because the function reference is stale in the effect closure.
+      setPayForm({
+        isNew: true,
+        memberId: '',
+        memberName: '',
+        phone: '',
+        planId: '',
+        planName: '',
+        months: '1',
+        amount: '',
+        cashReceived: false
+      });
+      setShowPaymentModal(true);
       // Clear the state so it doesn't re-open on refresh
       navigate('/billing', { replace: true, state: {} });
     }
@@ -250,7 +261,7 @@ const Billing = () => {
       {/* Record Cash Payment Modal */}
       {showPaymentModal && (
         <div className="modal-overlay" onClick={() => setShowPaymentModal(false)}>
-          <div className="modal-content" style={{ width: '480px' }} onClick={e => e.stopPropagation()}>
+          <div className="modal-content" style={{ width: '640px' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '24px' }}>
               <h2 style={{ fontSize: '20px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Banknote size={20} color="var(--success)" /> Record Cash Payment
@@ -259,7 +270,9 @@ const Billing = () => {
             </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div className="form-group">
+              {/* Row 1: Member Name & Phone */}
+              <div style={{ display: 'flex', gap: '16px' }}>
+              <div className="form-group" style={{ flex: 1 }}>
                 <label>Member Name</label>
                 {payForm.isNew ? (
                   <select 
@@ -279,11 +292,14 @@ const Billing = () => {
                   <input type="text" className="input-field" value={payForm.memberName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
                 )}
               </div>
-              <div className="form-group">
+              <div className="form-group" style={{ flex: 1 }}>
                 <label>Phone Number</label>
                 <input type="tel" className="input-field" value={payForm.phone} disabled={!payForm.isNew} onChange={(e) => setPayForm({...payForm, phone: e.target.value})} style={payForm.isNew ? {} : { backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
               </div>
-              <div className="form-group">
+              </div>
+              {/* Row 2: Plan & Length */}
+              <div style={{ display: 'flex', gap: '16px' }}>
+              <div className="form-group" style={{ flex: 1 }}>
                 <label>Subscription Plan</label>
                 {payForm.isNew ? (
                   <select 
@@ -300,7 +316,7 @@ const Billing = () => {
                   <input type="text" className="input-field" value={payForm.planName} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
                 )}
               </div>
-              <div className="form-group">
+              <div className="form-group" style={{ flex: 1 }}>
                 <label>Subscription Length</label>
                 {payForm.isNew ? (
                   <select className="input-field" value={payForm.months} onChange={(e) => handleMonthsChange(e.target.value)}>
@@ -313,6 +329,8 @@ const Billing = () => {
                   <input type="text" className="input-field" value={`${payForm.months} Month${parseInt(payForm.months, 10) > 1 ? 's' : ''}`} disabled style={{ backgroundColor: 'var(--bg-tertiary)', color: 'var(--text-secondary)' }} />
                 )}
               </div>
+              </div>
+              {/* Amount */}
               <div className="form-group">
                 <label>Amount Paid (ETB)</label>
                 <input type="number" className="input-field" value={payForm.amount} disabled={!payForm.isNew} onChange={(e) => setPayForm({...payForm, amount: e.target.value})} style={{ ...(payForm.isNew ? {} : { backgroundColor: 'var(--bg-tertiary)' }), color: payForm.isNew ? 'var(--text-primary)' : 'var(--text-secondary)', fontSize: '18px', fontWeight: 700 }} />

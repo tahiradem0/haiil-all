@@ -25,6 +25,28 @@ import './index.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 
+// Automatic Failover Interceptor
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const originalRequest = error.config;
+    // Network error (no response) or 5xx/404
+    if (!originalRequest._retry && (!error.response || error.response.status >= 500 || error.response.status === 404)) {
+      originalRequest._retry = true;
+      const primary = 'https://haiil-backend-2.onrender.com';
+      const backup = 'https://haiil-backend.onrender.com';
+      
+      const targetBase = originalRequest.url.includes(primary) ? backup : primary;
+      const currentBase = originalRequest.url.includes(primary) ? primary : (originalRequest.url.includes(backup) ? backup : API_URL);
+      
+      originalRequest.url = originalRequest.url.replace(currentBase, targetBase);
+      console.warn('Failover triggered! Retrying with:', targetBase);
+      return axios(originalRequest);
+    }
+    return Promise.reject(error);
+  }
+);
+
 function Login({ setToken, setUser }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
