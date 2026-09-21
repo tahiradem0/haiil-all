@@ -17,8 +17,8 @@ Preferences preferences;
 #define BUILTIN_LED 33 // The tiny red LED on the back of the board
 
 // --- RADAR & BUZZER ---
-#define RADAR_PIN 15
-#define BUZZER_PIN 14
+#define RADAR_PIN 14
+#define BUZZER_PIN 15
 
 // --- CONFIG ---
 const char* ssid = "TAHIR";
@@ -230,8 +230,24 @@ void updateCache() {
 }
 
 // ============================================================
-// DOOR CONTROL
+// DOOR CONTROL & BUZZER
 // ============================================================
+
+void buzzerBeep(int durationMs) {
+  // Manual PWM loop to force passive buzzer to beep without ESP32 timer bugs!
+  pinMode(BUZZER_PIN, OUTPUT);
+  unsigned long start = millis();
+  while (millis() - start < (unsigned long)durationMs) {
+    digitalWrite(BUZZER_PIN, LOW);
+    delayMicroseconds(250);
+    digitalWrite(BUZZER_PIN, HIGH);
+    delayMicroseconds(250);
+  }
+  
+  // Disconnect the pin internally to prevent ANY humming and ensure it STOPS!
+  pinMode(BUZZER_PIN, INPUT); // High-Impedance = completely silent
+}
+
 void logAttendanceTask(void * parameter) {
   char* userIdStr = (char*)parameter;
   String userId = String(userIdStr);
@@ -277,26 +293,22 @@ void triggerUnlock(String userId) {
   doorUnlocking = true;
   Serial.println("ACCESS GRANTED! Opening door...");
 
-  // 1. Red stays OFF
-  digitalWrite(RED_LED, LOW);
-
-  // 2. Green ON + Relay ON + Success Beep simultaneously!
-  digitalWrite(GREEN_LED, HIGH);
+  // 1. Red OFF, Green ON, Relay ON
+  digitalWrite(RED_LED, HIGH);
+  digitalWrite(FLASH_LED, LOW);
+  
+  digitalWrite(GREEN_LED, LOW);
   pinMode(RELAY_PIN, OUTPUT);
   gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
   digitalWrite(RELAY_PIN, HIGH);
-  
-  digitalWrite(BUZZER_PIN, HIGH);
-  delay(200); // Beep for 200ms
-  digitalWrite(BUZZER_PIN, LOW);
 
-  // Hold door open for the remaining time (2.8 seconds)
-  delay(2800);
+  // 2. Beep for 3 seconds while door is open (this replaces the old delay!)
+  buzzerBeep(3000);
 
-  // 6. Lock up: Red OFF, Green OFF, Relay OFF
+  // 3. Lock up: Red ON (LOW), Green OFF (HIGH), Relay OFF
   digitalWrite(RELAY_PIN, LOW);
-  digitalWrite(RED_LED, LOW);
-  digitalWrite(GREEN_LED, LOW);
+  digitalWrite(RED_LED, LOW); // Active Low ON
+  digitalWrite(GREEN_LED, HIGH);
 
   doorUnlocking = false;
   lastUnlockTime = millis(); // Start the cooldown timer so it doesn't instantly rescan!
@@ -319,13 +331,14 @@ void triggerUnlock(String userId) {
 void triggerError() {
   // 3 fast beeps for error
   for (int i = 0; i < 3; i++) {
-    digitalWrite(RED_LED, HIGH); // Turn ON
-    digitalWrite(BUZZER_PIN, HIGH);
-    delay(150);
-    digitalWrite(RED_LED, LOW);  // Turn OFF
-    digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(RED_LED, LOW); // Active Low ON
+    buzzerBeep(150);
+    digitalWrite(RED_LED, HIGH);  // Active Low OFF
     delay(150);
   }
+  
+  // Return Red to default ON state after error flashing
+  digitalWrite(RED_LED, LOW);
 }
 
 // ============================================================
@@ -347,17 +360,17 @@ void setup() {
   pinMode(RADAR_PIN, INPUT);
   pinMode(BUZZER_PIN, OUTPUT);
 
-  // Boost pins to Maximum Power (40mA) so the Relay triggers properly!
+  // Boost pins to Maximum Power (40mA) so the Relay and Buzzer trigger properly!
   gpio_set_drive_capability((gpio_num_t)GREEN_LED, GPIO_DRIVE_CAP_3);
   gpio_set_drive_capability((gpio_num_t)RED_LED, GPIO_DRIVE_CAP_3);
   gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
 
-  // Initial state (Locked): Red OFF, Green OFF, Relay OFF, Buzzer OFF
-  digitalWrite(RED_LED, LOW);
-  digitalWrite(GREEN_LED, LOW);
+  // Initial state (Locked): Red ON, Green OFF, Relay OFF, Buzzer completely disconnected
+  digitalWrite(RED_LED, LOW); // Active Low ON
+  digitalWrite(GREEN_LED, HIGH); // Active Low OFF
   digitalWrite(RELAY_PIN, LOW);
   digitalWrite(FLASH_LED, LOW);
-  digitalWrite(BUZZER_PIN, LOW);
+  pinMode(BUZZER_PIN, INPUT); // High-Z state = dead silent!
 
   // --- 2. WiFi ---
   // LOWER TX POWER: This stops the ESP32 from drawing 500mA and crashing your weak power supply!
@@ -449,10 +462,13 @@ void loop() {
     lastCacheUpdate = millis();
   }
 
-  // 2. QR Scan check (Continuous scanning since radar is not wired)
-  if (reader.receiveQrCode(&qrCodeData, 100)) {
-    if (qrCodeData.valid) {
-            // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!
+  // 2. Read Radar (Only scan for QR codes if motion is detected!)
+  bool motionDetected = digitalRead(RADAR_PIN);
+  
+  if (motionDetected) {
+    if (reader.receiveQrCode(&qrCodeData, 100)) {
+      if (qrCodeData.valid) {
+        // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!
         // This prevents the "infinite queue" of scans from keeping the door open forever.
         if (lastUnlockTime > 0 && millis() - lastUnlockTime < 5000) {
           Serial.println("Scan ignored (Cooldown Active)");
@@ -494,6 +510,11 @@ void loop() {
         Serial.println("ACCESS DENIED - Not found in cache.");
         triggerError();
       }
-    }
+    } // Close if (qrCodeData.valid)
+  } // Close if (reader.receiveQrCode...)
+  } // Close if (motionDetected)
+  else {
+    // No motion detected. Save power and prevent false reads by just sleeping.
+    delay(100);
   }
-}
+} // Close void loop()
