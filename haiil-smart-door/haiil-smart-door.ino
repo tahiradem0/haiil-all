@@ -16,8 +16,8 @@ Preferences preferences;
 #define FLASH_LED 4
 #define BUILTIN_LED 33 // The tiny red LED on the back of the board
 
-// --- RADAR & BUZZER ---
-#define RADAR_PIN 14
+// --- SWITCH & BUZZER ---
+#define SWITCH_PIN 14
 #define BUZZER_PIN 15
 
 // --- CONFIG ---
@@ -60,6 +60,12 @@ const unsigned long CACHE_UPDATE_INTERVAL = 60000;
 bool doorUnlocking = false;
 unsigned long lastUnlockTime = 0; // Cooldown timer to prevent infinite scanning loop
 SemaphoreHandle_t networkMutex;
+
+// --- SWITCH & CAMERA STATE TRACKING ---
+bool lastPhoneState = false; 
+bool cameraSleeping = false; // Tracks if the camera driver is fully deinitialized
+const int CAMERA_PWDN_PIN = 32; // AI-Thinker Power Down Pin
+unsigned long lastSwitchPrintTime = 0;
 
 // --- OFFLINE QUEUE ---
 String offlineQueue[50];
@@ -357,7 +363,7 @@ void setup() {
   pinMode(RELAY_PIN, OUTPUT);
   pinMode(FLASH_LED, OUTPUT);
   
-  pinMode(RADAR_PIN, INPUT);
+  pinMode(SWITCH_PIN, INPUT_PULLUP); // Use internal resistor to prevent floating signals
   pinMode(BUZZER_PIN, OUTPUT);
 
   // Boost pins to Maximum Power (40mA) so the Relay and Buzzer trigger properly!
@@ -435,11 +441,18 @@ void setup() {
       s->set_vflip(s, 1);       // Match V1 orientation
     }
 
-    // Run the heavy math on Core 0 so Core 1 is free for Wi-Fi and the main loop!
-    reader.beginOnCore(0);
-    Serial.println("Scanner ready! Waiting for QR codes...");
+    Serial.println("Scanner setup complete. Putting camera into Deep Sleep until phone is inserted...");
+    
+    // Completely tear down the camera driver (stops the 20MHz clock)
+    esp_camera_deinit();
     Serial.flush();
   }
+
+  // FORCE POWER DOWN: Physically cut power to the camera sensor (kills all heat).
+  // We do this REGARDLESS of setupStatus so the camera never overheats on failure.
+  pinMode(CAMERA_PWDN_PIN, OUTPUT);
+  digitalWrite(CAMERA_PWDN_PIN, HIGH); // HIGH = Power Down
+  cameraSleeping = true;
 
   // --- 5. Fetch cache (AFTER camera enables PSRAM) ---
   // The moment of truth! Re-enabling the internet cache sync.
@@ -462,10 +475,48 @@ void loop() {
     lastCacheUpdate = millis();
   }
 
-  // 2. Read Radar (Only scan for QR codes if motion is detected!)
-  bool motionDetected = digitalRead(RADAR_PIN);
+  // 2. Read Switch 
+  // IO14 is wired to the White wire, GND is wired to the Black wire.
+  bool phoneInserted = (digitalRead(SWITCH_PIN) == LOW); 
   
-  if (motionDetected) {
+  // Handle Camera Power Up / Power Down exactly once when state changes
+  if (phoneInserted != lastPhoneState) {
+    lastSwitchPrintTime = millis();
+    if (phoneInserted) {
+      Serial.println("\n✅ [PHONE INSERTED] Waking up Camera Hardware...");
+      
+      // 1. Physically power up the camera sensor
+      digitalWrite(CAMERA_PWDN_PIN, LOW); // LOW = Power On
+      delay(300); // Wait 300ms for camera chip to boot up!
+      
+      // 2. Re-initialize the entire camera driver
+      reader.setup();
+      
+      // 3. Start the QR reader task on Core 0
+      reader.beginOnCore(0);
+      cameraSleeping = false;
+      Serial.println("Camera is ON and Scanning!");
+      
+    } else {
+      Serial.println("\n❌ [PHONE REMOVED] Stopping Scanner and powering down Camera...");
+      
+      // 1. Kill the heavy QR reader task
+      reader.end();
+      
+      // 2. Completely destroy the camera driver to STOP ALL CLOCKS
+      esp_camera_deinit();
+      
+      // 3. Physically cut power to the camera sensor to STOP ALL HEAT
+      digitalWrite(CAMERA_PWDN_PIN, HIGH); // HIGH = Power Down
+      
+      cameraSleeping = true;
+      Serial.println("Camera is completely OFF (0 Heat). Wi-Fi remains active.");
+    }
+    lastPhoneState = phoneInserted;
+  }
+  
+  // 3. Process QR Codes ONLY if camera is awake
+  if (phoneInserted && !cameraSleeping) {
     if (reader.receiveQrCode(&qrCodeData, 100)) {
       if (qrCodeData.valid) {
         // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!
@@ -512,9 +563,9 @@ void loop() {
       }
     } // Close if (qrCodeData.valid)
   } // Close if (reader.receiveQrCode...)
-  } // Close if (motionDetected)
+  } // Close if (phoneInserted)
   else {
-    // No motion detected. Save power and prevent false reads by just sleeping.
+    // Switch not pressed. Save power and prevent false reads by just sleeping.
     delay(100);
   }
 } // Close void loop()

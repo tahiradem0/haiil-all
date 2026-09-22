@@ -17,7 +17,7 @@ export default function PaymentVerify({ navigate }) {
 
     const verifyPayment = async () => {
       try {
-        const res = await fetchWithFailover('/market/checkout/verify/${txRef}');
+        const res = await fetchWithFailover(`/market/checkout/verify/${txRef}`);
         const data = await res.json();
         
         if (data.success) {
