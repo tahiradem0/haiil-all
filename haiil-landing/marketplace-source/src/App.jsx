@@ -70,7 +70,14 @@ function MainContent() {
   });
   const [menuOpen, setMenuOpen] = useState(false);
   const [favorites, setFavorites] = useState([]);
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState(() => {
+    const saved = localStorage.getItem('haiil_marketplace_cart');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('haiil_marketplace_cart', JSON.stringify(cart));
+  }, [cart]);
   const [marketProducts, setMarketProducts] = useState([]);
   const [dynamicGyms, setDynamicGyms] = useState([]);
   const [locationGranted, setLocationGranted] = useState(() => {
@@ -351,7 +358,7 @@ export default function App() {
 
 
 async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
   let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
   for (let i = 0; i < servers.length; i++) {
     const idx = (activeIndex + i) % servers.length;

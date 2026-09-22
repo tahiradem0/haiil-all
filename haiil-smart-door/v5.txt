@@ -20,7 +20,7 @@ Preferences preferences;
 const char* ssid = "TAHIR";
 const char* password = "12345678";
 const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
-const String backendUrl = "https://haiil-backend.onrender.com/hardware";
+const String backendUrl = "https://haiil-backend-2.onrender.com/hardware";
 
 // --- QR SCANNER ---
 // Reverting back to QVGA (320x240) because VGA causes DMA frame buffer corruption (FB-SIZE errors)

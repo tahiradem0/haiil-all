@@ -29,7 +29,7 @@ const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
 // When an account gets suspended, just unsuspend it later — no code changes needed!
 const String serverUrls[] = {
   "https://haiil-backend-2.onrender.com/hardware",  // Account 2 (currently active)
-  "https://haiil-backend.onrender.com/hardware"      // Account 1 (backup)
+  "https://haiil-backend-2.onrender.com/hardware"      // Account 1 (backup)
 };
 const int NUM_SERVERS = 2;
 int activeServer = 0;  // Start with the first server in the list

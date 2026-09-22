@@ -34,7 +34,7 @@ axios.interceptors.response.use(
     if (!originalRequest._retry && (!error.response || error.response.status >= 500 || error.response.status === 404)) {
       originalRequest._retry = true;
       const primary = 'https://haiil-backend-2.onrender.com';
-      const backup = 'https://haiil-backend.onrender.com';
+      const backup = 'https://haiil-backend-2.onrender.com';
       
       const targetBase = originalRequest.url.includes(primary) ? backup : primary;
       const currentBase = originalRequest.url.includes(primary) ? primary : (originalRequest.url.includes(backup) ? backup : API_URL);

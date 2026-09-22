@@ -350,7 +350,7 @@ export default HaiilHub;
 
 
 async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
   let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
   for (let i = 0; i < servers.length; i++) {
     const idx = (activeIndex + i) % servers.length;

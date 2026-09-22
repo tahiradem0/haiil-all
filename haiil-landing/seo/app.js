@@ -1374,7 +1374,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (window.lucide) window.lucide.createIcons();
         
         try {
-          const url = editingPostId ? `https://haiil-backend.onrender.com/api/schedule-social/${editingPostId}` : 'https://haiil-backend.onrender.com/api/schedule-social';
+          const url = editingPostId ? `https://haiil-backend-2.onrender.com/api/schedule-social/${editingPostId}` : 'https://haiil-backend-2.onrender.com/api/schedule-social';
           const method = editingPostId ? 'PUT' : 'POST';
           
           const res = await fetch(url, {
@@ -1533,7 +1533,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend.onrender.com'];
+  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
   let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
   for (let i = 0; i < servers.length; i++) {
     const idx = (activeIndex + i) % servers.length;

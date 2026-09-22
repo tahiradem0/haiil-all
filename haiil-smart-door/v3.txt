@@ -17,7 +17,7 @@
 const char* ssid = "TAHIR";
 const char* password = "12345678";
 const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
-const String backendUrl = "https://haiil-backend.onrender.com/hardware";
+const String backendUrl = "https://haiil-backend-2.onrender.com/hardware";
 
 // --- QR SCANNER ---
 // Upgraded to VGA (640x480) to double the readable distance (from 5cm to ~15cm)

@@ -9,7 +9,7 @@ export default function SurveyResults() {
     setLoading(true);
     try {
       // In production, this would use import.meta.env.VITE_API_URL
-      const res = await fetch('https://haiil-backend.onrender.com/survey');
+      const res = await fetch('https://haiil-backend-2.onrender.com/survey');
       if (res.ok) {
         const data = await res.json();
         setSurveys(data);

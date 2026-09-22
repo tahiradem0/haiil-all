@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SERVERS = [
   'https://haiil-backend-2.onrender.com', // Primary
-  'https://haiil-backend.onrender.com'    // Backup
+  'https://haiil-backend-2.onrender.com'    // Backup
 ];
 
 export const fetchWithFailover = async (endpoint, options = {}) => {
