@@ -247,26 +247,8 @@ export function GymProvider({ children }) {
   }, [adminId]);
 
   const fetchMembersCheckIn = useCallback(async () => {
-    if (!adminId) return;
-    try {
-      const res = await fetchWithFailover(`/members/gym/${adminId}/members-checkin`);
-      if (res.ok) {
-        const data = await res.json();
-        updateMembers((prev) => {
-          // Merge check-in state from backend into existing member list
-          return prev.map(m => {
-            const backend = data.find(b => b.id === m.id);
-            if (backend) {
-              return { ...m, checkedIn: backend.isCheckedIn, lastCheckIn: backend.lastCheckIn };
-            }
-            return m;
-          });
-        });
-      }
-    } catch (err) {
-      console.error('Failed to fetch members check-in:', err);
-    }
-  }, [adminId, updateMembers]);
+    if (fetchRealMembers) await fetchRealMembers();
+  }, [fetchRealMembers]);
 
   const fetchRealEquipment = useCallback(async () => {
     if (!adminId) return;
