@@ -435,9 +435,14 @@ export class MembersService {
           orderBy: { createdAt: 'desc' },
           take: 1,
         },
+        attendanceLogs: true,
         appUser: {
           include: {
             user_profiles: true,
+            workout_logs: {
+              orderBy: { logged_at: 'desc' },
+              take: 1
+            },
             attendance_logs: {
               where: { attended_date: { gte: today } }
             }
@@ -491,12 +496,14 @@ export class MembersService {
         planDuration: m.planDuration ? `${m.planDuration} Month(s)` : '—',
         planExpiry: expiryDate.toISOString().split('T')[0],
         appLinked: m.appUserId !== null,
+        haiilUserId: m.appUserId,
         status: (m.status === 'active' && m.dueDate && new Date(m.dueDate) < today) 
           ? 'Expired' 
           : m.status === 'active' ? 'Active' : (m.status === 'frozen' ? 'Frozen' : 'Pending'),
         joinDate: m.joinDate.toISOString().split('T')[0],
-        visits: 0,
+        visits: m.attendanceLogs ? m.attendanceLogs.filter(l => l.status === 'Success').length : 0,
         paymentStatus,
+        lastPayment: latestBill?.paidAt ? latestBill.paidAt.toISOString().split('T')[0] : null,
         billAmount: latestBill?.amount || 0,
         billPlan: latestBill?.plan || m.plan,
         paidAt: latestBill?.paidAt ? latestBill.paidAt.toISOString().split('T')[0] : null,
@@ -506,8 +513,11 @@ export class MembersService {
           : '—',
         workoutStats: m.appUser?.user_profiles ? {
           currentStreak: m.appUser.user_profiles.streak,
-          totalSessions: m.appUser.user_profiles.total_workouts
-        } : { currentStreak: 0, totalSessions: 0 }
+          totalSessions: m.appUser.user_profiles.total_workouts,
+          lastWorkout: m.appUser.workout_logs?.[0]?.logged_at 
+            ? m.appUser.workout_logs[0].logged_at.toISOString().split('T')[0] 
+            : '—'
+        } : { currentStreak: 0, totalSessions: 0, lastWorkout: '—' }
       };
     });
   }
