@@ -732,6 +732,19 @@ export function GymProvider({ children }) {
 
       setHasPaid(true);
       persist(snapshot({ hasPaid: true }));
+      setGymProfile(prev => {
+        const nextDate = new Date();
+        nextDate.setMonth(nextDate.getMonth() + 1);
+        const updatedProfile = {
+          ...prev,
+          haiilPlan: {
+            ...prev.haiilPlan,
+            nextPayment: nextDate.toISOString().split('T')[0]
+          }
+        };
+        persist(snapshot({ hasPaid: true, gymProfile: updatedProfile }));
+        return updatedProfile;
+      });
       
       // Clean up localStorage
       localStorage.removeItem('haiil_selected_plan');
@@ -829,3 +842,4 @@ async function fetchWithFailover(endpoint, options = {}) {
   }
   throw new Error('All servers failed');
 }
+
