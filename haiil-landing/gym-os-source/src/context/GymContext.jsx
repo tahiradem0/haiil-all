@@ -114,6 +114,7 @@ export function GymProvider({ children }) {
             haiilPlan: data.haiilPlan || prev.haiilPlan,
             invoices: data.invoices || []
           };
+          persist(snapshot({ gymProfile: updated }));
           return updated;
         });
       }
@@ -842,4 +843,5 @@ async function fetchWithFailover(endpoint, options = {}) {
   }
   throw new Error('All servers failed');
 }
+
 
