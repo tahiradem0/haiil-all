@@ -325,7 +325,7 @@ function MainContent() {
         <Route path="/contact" element={<ContactPage Icons={Icons} />} />
         <Route path="/pricing" element={<PricingPage plans={pricingPlans} Icons={Icons} />} />
         <Route path="/cart" element={<CartPage cart={cart} setCart={setCart} navigate={handleNavigate} Icons={Icons} />} />
-        <Route path="/verify" element={<PaymentVerify navigate={handleNavigate} />} />
+        <Route path="/verify" element={<PaymentVerify navigate={handleNavigate} setCart={setCart} />} />
         <Route path="/ref/:code" element={<ReferralRedirect />} />
       </Routes>
 

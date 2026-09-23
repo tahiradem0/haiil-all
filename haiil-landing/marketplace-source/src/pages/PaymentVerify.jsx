@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as Icons from 'lucide-react';
 
-export default function PaymentVerify({ navigate }) {
+export default function PaymentVerify({ navigate, setCart }) {
   const [status, setStatus] = useState('verifying'); // verifying, success, error
   const [orderId, setOrderId] = useState(null);
 
@@ -23,6 +23,7 @@ export default function PaymentVerify({ navigate }) {
         if (data.success) {
           setOrderId(data.orderId);
           setStatus('success');
+          if (setCart) setCart([]);
         } else {
           setStatus('error');
         }
@@ -33,7 +34,7 @@ export default function PaymentVerify({ navigate }) {
     };
 
     verifyPayment();
-  }, []);
+  }, [setCart]);
 
   return (
     <div style={{ padding: '60px 20px', textAlign: 'center', minHeight: '60vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
