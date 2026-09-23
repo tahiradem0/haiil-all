@@ -603,4 +603,160 @@ export class AdminService implements OnModuleInit {
       where: { id: gymId }
     });
   }
+
+  async getUserEcosystemProfile(userId: string) {
+    const user = await this.prisma.app_users.findUnique({
+      where: { user_id: userId }
+    });
+    if (!user) throw new Error('User not found');
+
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    const workouts = await this.prisma.workout_logs.findMany({
+      where: {
+        user_id: userId,
+        logged_at: { gte: sevenDaysAgo }
+      },
+      select: { logged_at: true, duration_sec: true }
+    });
+
+    const daysMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const workoutChartMap = new Map<string, number>();
+    
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      workoutChartMap.set(daysMap[d.getDay()], 0);
+    }
+
+    workouts.forEach(w => {
+      if (w.logged_at && w.duration_sec) {
+        const dayStr = daysMap[w.logged_at.getDay()];
+        const currentMins = workoutChartMap.get(dayStr) || 0;
+        workoutChartMap.set(dayStr, currentMins + Math.round(w.duration_sec / 60));
+      }
+    });
+
+    const workoutChart = Array.from(workoutChartMap.entries()).map(([d, v]) => ({ d, v }));
+
+    const orders = await this.prisma.marketOrder.findMany({
+      where: { 
+        buyerType: 'User', 
+        buyerId: userId,
+        status: { in: ['Paid', 'Delivered'] }
+      },
+      select: { totalAmount: true }
+    });
+    const marketplaceSpend = orders.reduce((sum, order) => sum + order.totalAmount, 0);
+
+    const recentOrders = await this.prisma.marketOrder.findMany({
+      where: { buyerType: 'User', buyerId: userId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      include: {
+        items: {
+          include: { product: true }
+        }
+      }
+    });
+
+    const gymMembers = await this.prisma.gymMember.findMany({
+      where: { appUserId: userId },
+      select: { id: true, gym: { select: { gymName: true } } }
+    });
+    const memberIds = gymMembers.map(m => m.id);
+    
+    let recentAttendance: any[] = [];
+    if (memberIds.length > 0) {
+      recentAttendance = await this.prisma.gymAttendanceLog.findMany({
+        where: { memberId: { in: memberIds }, status: 'Success' },
+        orderBy: { time: 'desc' },
+        take: 10,
+        include: { gym: { select: { gymName: true } } }
+      });
+    }
+
+    const recentWorkouts = await this.prisma.workout_logs.findMany({
+      where: { user_id: userId },
+      orderBy: { logged_at: 'desc' },
+      take: 10
+    });
+
+    const recentNutrition = await this.prisma.daily_nutrition_logs.findMany({
+      where: { user_id: userId },
+      orderBy: { logged_at: 'desc' },
+      take: 10
+    });
+
+    const timeline: any[] = [];
+
+    recentOrders.forEach(o => {
+      const productName = o.items?.[0]?.product?.title || 'Item';
+      timeline.push({
+        type: 'purchase',
+        title: `Purchased ${productName}`,
+        time: o.createdAt
+      });
+    });
+
+    recentAttendance.forEach(a => {
+      timeline.push({
+        type: 'checkin',
+        title: `Scanned into ${a.gym?.gymName || 'Gym'}`,
+        time: a.time
+      });
+    });
+
+    recentWorkouts.forEach(w => {
+      timeline.push({
+        type: 'workout',
+        title: `Completed ${w.exercise_name || 'Workout'}`,
+        time: w.logged_at
+      });
+    });
+
+    recentNutrition.forEach(n => {
+      timeline.push({
+        type: 'nutrition',
+        title: `Logged Nutrition: ${n.calories}kcal ${n.food_name}`,
+        time: n.logged_at
+      });
+    });
+
+    timeline.sort((a, b) => {
+        const timeA = a.time ? a.time.getTime() : 0;
+        const timeB = b.time ? b.time.getTime() : 0;
+        return timeB - timeA;
+    });
+
+    const formatTime = (date: Date) => {
+      if (!date) return '';
+      const today = new Date();
+      const isToday = date.getDate() === today.getDate() && date.getMonth() === today.getMonth() && date.getFullYear() === today.getFullYear();
+      
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const isYesterday = date.getDate() === yesterday.getDate() && date.getMonth() === yesterday.getMonth() && date.getFullYear() === yesterday.getFullYear();
+
+      const timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+      
+      if (isToday) return `Today, ${timeStr}`;
+      if (isYesterday) return `Yesterday, ${timeStr}`;
+      return `${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${timeStr}`;
+    };
+
+    const recentActivity = timeline.slice(0, 4).map(item => ({
+      type: item.type,
+      title: item.title,
+      time: formatTime(item.time)
+    }));
+
+    return {
+      workoutChart,
+      marketplaceSpend,
+      recentActivity
+    };
+  }
 }

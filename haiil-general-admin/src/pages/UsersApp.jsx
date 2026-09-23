@@ -40,6 +40,7 @@ const UsersApp = () => {
   const [toast, setToast] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [stats, setStats] = useState(null);
+  const [profileData, setProfileData] = useState(null);
 
   React.useEffect(() => {
     fetch(`${import.meta.env.VITE_API_URL}/admin/users-app-stats`)
@@ -50,6 +51,16 @@ const UsersApp = () => {
       })
       .catch(console.error);
   }, [setUsers]);
+
+    React.useEffect(() => {
+    if (selectedUser) {
+      setProfileData(null);
+      fetch(`${import.meta.env.VITE_API_URL}/admin/users/${selectedUser.id}/ecosystem-profile`)
+        .then(res => res.json())
+        .then(data => setProfileData(data))
+        .catch(console.error);
+    }
+  }, [selectedUser]);
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
@@ -176,7 +187,7 @@ const UsersApp = () => {
                     </div>
                   </div>
                   <ResponsiveContainer width="100%" height={140}>
-                    <BarChart data={[{d:'Mon',v:45},{d:'Tue',v:60},{d:'Wed',v:0},{d:'Thu',v:90},{d:'Fri',v:45},{d:'Sat',v:120},{d:'Sun',v:60}]} margin={{top:0, right:0, left:-25, bottom:0}}>
+                    <BarChart data={profileData?.workoutChart || []} margin={{top:0, right:0, left:-25, bottom:0}}>
                       <XAxis dataKey="d" tick={{fontSize:10, fill:'var(--text-secondary)'}} axisLine={false} tickLine={false} />
                       <YAxis tick={{fontSize:10, fill:'var(--text-secondary)'}} axisLine={false} tickLine={false} />
                       <Tooltip cursor={{fill: 'var(--bg-hover)'}} contentStyle={{background:'var(--bg-card)', border:'1px solid var(--border-color)', borderRadius:8}} />
@@ -191,7 +202,7 @@ const UsersApp = () => {
                     <div className="chart-header-text"><h4>Marketplace Spend</h4><p>Lifetime Value</p></div>
                   </div>
                   <h2 style={{ fontSize: 24, fontWeight: 700, color: 'var(--text-primary)', margin: 0, fontFamily: "'Outfit','Inter',sans-serif" }}>
-                    12,450 <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>ETB</span>
+                    {(profileData && profileData.marketplaceSpend !== undefined) ? profileData.marketplaceSpend.toLocaleString() : '...'} <span style={{ fontSize: 14, color: 'var(--text-secondary)' }}>ETB</span>
                   </h2>
                   <div style={{ padding: '8px 12px', background: '#10B98115', borderRadius: 8, display: 'inline-flex', alignItems: 'center', gap: 6, width: 'fit-content', marginTop: 16 }}>
                     <ArrowUpRight size={14} color="#10B981"/> <span style={{ fontSize: 12, fontWeight: 700, color: '#10B981' }}>Top 15% of users</span>
@@ -205,12 +216,16 @@ const UsersApp = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 0, position: 'relative' }}>
                   <div style={{ position: 'absolute', left: 15, top: 10, bottom: 20, width: 2, background: 'var(--border-color)', zIndex: 0 }} />
                   
-                  {[
-                    { title: 'Purchased Premium Whey Protein (2kg)', time: 'Today, 14:32', icon: ShoppingBag, color: '#F59E0B' },
-                    { title: 'Scanned into Iron Wolf Fitness', time: 'Yesterday, 07:15', icon: CheckCircle2, color: '#10B981' },
-                    { title: 'Completed "Leg Day Mastery" Workout', time: 'Yesterday, 08:45', icon: Activity, color: '#7C3AED' },
-                    { title: 'Logged Nutrition: 450kcal Lunch', time: 'Yesterday, 12:30', icon: Utensils, color: '#0EA5E9' },
-                  ].map((act, i) => {
+                  {(profileData?.recentActivity || []).map((item) => {
+                    const iconMap = { purchase: ShoppingBag, checkin: CheckCircle2, workout: Activity, nutrition: Utensils };
+                    const colorMap = { purchase: '#F59E0B', checkin: '#10B981', workout: '#7C3AED', nutrition: '#0EA5E9' };
+                    return {
+                      title: item.title,
+                      time: item.time,
+                      icon: iconMap[item.type] || Activity,
+                      color: colorMap[item.type] || '#7C3AED'
+                    };
+                  }).map((act, i) => {
                     const Icon = act.icon;
                     return (
                       <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 16, position: 'relative', zIndex: 1, paddingBottom: i === 3 ? 0 : 24 }}>

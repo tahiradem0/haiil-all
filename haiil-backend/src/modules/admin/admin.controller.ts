@@ -55,6 +55,11 @@ export class AdminController {
     return this.adminService.getUsersAppStats();
   }
 
+  @Get('users/:userId/ecosystem-profile')
+  getUserEcosystemProfile(@Param('userId') userId: string) {
+    return this.adminService.getUserEcosystemProfile(userId);
+  }
+
   // Equipment endpoints for Tenant Gym OS App
   @Get('gym/:gymId/equipment')
   getGymEquipment(@Param('gymId') gymId: string) {
