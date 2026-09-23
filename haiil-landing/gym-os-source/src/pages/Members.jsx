@@ -342,7 +342,7 @@ const Members = () => {
                 <div style={{ padding: '16px', background: 'var(--bg-hover)', borderRadius: 'var(--radius-md)' }}>
                   <p style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700, marginBottom: '4px' }}>Haiil User ID</p>
                   <p style={{ fontWeight: 600, fontFamily: 'monospace' }}>{selectedMember.haiilUserId || '—'}</p>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Last Paid: {selectedMember.lastPayment}</p>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Last Paid: {selectedMember.lastPayment || '—'}</p>
                 </div>
               </div>
 
