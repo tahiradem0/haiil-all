@@ -719,7 +719,7 @@ export const WorkoutScreen = () => {
         setLoading(false);
       }
 
-      const res = await fetchWithFailover('/workout-ai/today?contact=${userContact}', {
+      const res = await fetchWithFailover(`/workout-ai/today?contact=${userContact}`, {
         headers: {
           'Cache-Control': 'no-cache',
           'Pragma': 'no-cache',
@@ -752,7 +752,7 @@ export const WorkoutScreen = () => {
   const generateAIWorkout = async () => {
     try {
       setLoading(true);
-      const res = await fetchWithFailover('/workout-ai/generate?contact=${userContact}', { method: 'POST' });
+      const res = await fetchWithFailover(`/workout-ai/generate?contact=${userContact}`, { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
         if (data.statusCode >= 400 || data.error) {

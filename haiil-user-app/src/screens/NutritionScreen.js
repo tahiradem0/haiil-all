@@ -84,7 +84,7 @@ const DailyModal = ({ visible, onClose }) => {
                     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
                     const contact = await AsyncStorage.getItem('@haiil_user_contact');
                     if (!contact) return;
-                    await fetchWithFailover('/members/mobile-profile/${contact}', {
+                    await fetchWithFailover(`/members/mobile-profile/${contact}`, {
                       method: 'PUT',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
@@ -174,7 +174,7 @@ const WeeklyModal = ({ visible, onClose }) => {
                     const AsyncStorage = require('@react-native-async-storage/async-storage').default;
                     const contact = await AsyncStorage.getItem('@haiil_user_contact');
                     if (!contact) return;
-                    await fetchWithFailover('/members/mobile-profile/${contact}', {
+                    await fetchWithFailover(`/members/mobile-profile/${contact}`, {
                       method: 'PUT',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
@@ -420,7 +420,7 @@ const HydrationTracker = () => {
   const fetchHydrationData = async () => {
     try {
       if (!userContact) return;
-      const res = await fetchWithFailover('/members/mobile-profile/${userContact}');
+      const res = await fetchWithFailover(`/members/mobile-profile/${userContact}`);
       if (!res.ok) return;
       const data = await res.json();
       
@@ -465,7 +465,7 @@ const HydrationTracker = () => {
     setSaving(true);
     const selected = Object.keys(factors).filter(k => factors[k]);
     try {
-      await fetchWithFailover('/members/hydration-factors/${userContact}', {
+      await fetchWithFailover(`/members/hydration-factors/${userContact}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hydration_factors: selected })
@@ -487,7 +487,7 @@ const HydrationTracker = () => {
     setGlasses(g => g + 1); // Optimistic UI update
 
     try {
-      await fetchWithFailover('/members/hydration/log/${userContact}', {
+      await fetchWithFailover(`/members/hydration/log/${userContact}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount_ml: 250 })
@@ -898,7 +898,7 @@ export const NutritionScreen = ({ navigation }) => {
     
     try {
       const fetchId = food.foodId || food.id;
-      const res = await fetchWithFailover('/nutrition/foods/${fetchId}');
+      const res = await fetchWithFailover(`/nutrition/foods/${fetchId}`);
       const data = await res.json();
       if (data.success && data.food) {
         setDetailedFood(data.food);

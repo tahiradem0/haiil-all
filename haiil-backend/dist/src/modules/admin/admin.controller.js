@@ -52,6 +52,9 @@ let AdminController = class AdminController {
     getUsersAppStats() {
         return this.adminService.getUsersAppStats();
     }
+    getUserEcosystemProfile(userId) {
+        return this.adminService.getUserEcosystemProfile(userId);
+    }
     getGymEquipment(gymId) {
         return this.adminService.getGymEquipment(gymId);
     }
@@ -144,6 +147,13 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", void 0)
 ], AdminController.prototype, "getUsersAppStats", null);
+__decorate([
+    (0, common_1.Get)('users/:userId/ecosystem-profile'),
+    __param(0, (0, common_1.Param)('userId')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", void 0)
+], AdminController.prototype, "getUserEcosystemProfile", null);
 __decorate([
     (0, common_1.Get)('gym/:gymId/equipment'),
     __param(0, (0, common_1.Param)('gymId')),

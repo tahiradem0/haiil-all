@@ -48,10 +48,12 @@ export declare class MembersService {
         planDuration: string;
         planExpiry: string;
         appLinked: boolean;
+        haiilUserId: string | null;
         status: string;
         joinDate: string;
         visits: number;
         paymentStatus: string;
+        lastPayment: string | null;
         billAmount: number;
         billPlan: string;
         paidAt: string | null;
@@ -60,6 +62,7 @@ export declare class MembersService {
         workoutStats: {
             currentStreak: number | null;
             totalSessions: number | null;
+            lastWorkout: string;
         };
     }[]>;
     handleMidnightCheckInReset(): Promise<void>;
@@ -134,14 +137,14 @@ export declare class MembersService {
         longitude: number | null;
     }>;
     getPlansByGym(gymId: string): Promise<{
-        name: string;
         id: string;
         gymId: string;
-        duration: string;
-        createdAt: Date;
-        updatedAt: Date;
-        active: boolean;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        duration: string;
+        active: boolean;
         price: number;
         features: string[];
     }[]>;
@@ -152,14 +155,14 @@ export declare class MembersService {
         duration?: string;
         features?: string[];
     }): Promise<{
-        name: string;
         id: string;
         gymId: string;
-        duration: string;
-        createdAt: Date;
-        updatedAt: Date;
-        active: boolean;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        duration: string;
+        active: boolean;
         price: number;
         features: string[];
     }>;
@@ -171,14 +174,14 @@ export declare class MembersService {
         features?: string[];
         active?: boolean;
     }): Promise<{
-        name: string;
         id: string;
         gymId: string;
-        duration: string;
-        createdAt: Date;
-        updatedAt: Date;
-        active: boolean;
         currency: string;
+        createdAt: Date;
+        name: string;
+        updatedAt: Date;
+        duration: string;
+        active: boolean;
         price: number;
         features: string[];
     }>;
@@ -205,6 +208,11 @@ export declare class MembersService {
     saveOnboardingProfile(contact: string, profile: any): Promise<{
         message: string;
         profile: {
+            allergies: string[];
+            disliked_foods: string[];
+            restrictions: string[];
+            goal: string | null;
+            food_culture: string | null;
             user_id: string;
             age: number | null;
             date_of_birth: Date | null;
@@ -217,16 +225,11 @@ export declare class MembersService {
             body_fat_percentage: number | null;
             neck_cm: number | null;
             hip_cm: number | null;
-            goal: string | null;
             fitness_level: number | null;
             training_days: string | null;
             meals_per_day: string | null;
-            food_culture: string | null;
-            allergies: string[];
-            restrictions: string[];
             conditions: string[];
             injuries: string[];
-            disliked_foods: string[];
             gym_name: string | null;
             avatar_color: string | null;
             equipment_access: string[];

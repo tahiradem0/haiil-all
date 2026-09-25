@@ -14,12 +14,12 @@ export declare class MarketplaceService {
         description: string | null;
         category: string;
         price: number;
-        rating: number;
         title: string;
-        isB2BOnly: boolean;
         stock: number;
+        rating: number;
         soldCount: number;
         imageUrls: string[];
+        isB2BOnly: boolean;
     }[]>;
     getProductById(id: string): Promise<{
         id: string;
@@ -28,12 +28,12 @@ export declare class MarketplaceService {
         description: string | null;
         category: string;
         price: number;
-        rating: number;
         title: string;
-        isB2BOnly: boolean;
         stock: number;
+        rating: number;
         soldCount: number;
         imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     createProduct(data: {
         title: string;
@@ -52,12 +52,12 @@ export declare class MarketplaceService {
         description: string | null;
         category: string;
         price: number;
-        rating: number;
         title: string;
-        isB2BOnly: boolean;
         stock: number;
+        rating: number;
         soldCount: number;
         imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     updateProduct(id: string, data: any): Promise<{
         id: string;
@@ -66,12 +66,12 @@ export declare class MarketplaceService {
         description: string | null;
         category: string;
         price: number;
-        rating: number;
         title: string;
-        isB2BOnly: boolean;
         stock: number;
+        rating: number;
         soldCount: number;
         imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     deleteProduct(id: string): Promise<{
         id: string;
@@ -80,12 +80,12 @@ export declare class MarketplaceService {
         description: string | null;
         category: string;
         price: number;
-        rating: number;
         title: string;
-        isB2BOnly: boolean;
         stock: number;
+        rating: number;
         soldCount: number;
         imageUrls: string[];
+        isB2BOnly: boolean;
     }>;
     createOrder(data: {
         buyerType: string;
@@ -107,19 +107,19 @@ export declare class MarketplaceService {
                     description: string | null;
                     category: string;
                     price: number;
-                    rating: number;
                     title: string;
-                    isB2BOnly: boolean;
                     stock: number;
+                    rating: number;
                     soldCount: number;
                     imageUrls: string[];
+                    isB2BOnly: boolean;
                 };
             } & {
                 id: string;
                 quantity: number;
                 orderId: string;
-                priceAtPurchase: number;
                 productId: string;
+                priceAtPurchase: number;
             })[];
         } & {
             id: string;
@@ -162,19 +162,19 @@ export declare class MarketplaceService {
                 description: string | null;
                 category: string;
                 price: number;
-                rating: number;
                 title: string;
-                isB2BOnly: boolean;
                 stock: number;
+                rating: number;
                 soldCount: number;
                 imageUrls: string[];
+                isB2BOnly: boolean;
             };
         } & {
             id: string;
             quantity: number;
             orderId: string;
-            priceAtPurchase: number;
             productId: string;
+            priceAtPurchase: number;
         })[];
     } & {
         id: string;

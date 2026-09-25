@@ -4,6 +4,7 @@
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>
 #include "driver/gpio.h"
+#include "esp_sleep.h"
 #include <ESP32QRCodeReader.h>
 #include <Preferences.h>
 
@@ -12,12 +13,12 @@ Preferences preferences;
 // --- DOOR PINS (V1 Wiring) ---
 #define GREEN_LED 2   // Mapped to IO2
 #define RED_LED 12    // Moved to IO12 (Safe pull-down at boot)
-#define RELAY_PIN 13  // V1 Relay
+#define RELAY_PIN 14  // Swapped to IO14 (Output is safe here)
 #define FLASH_LED 4
 #define BUILTIN_LED 33 // The tiny red LED on the back of the board
 
 // --- SWITCH & BUZZER ---
-#define SWITCH_PIN 14
+#define SWITCH_PIN 13 // Swapped to IO13 (Safe for Input)
 #define BUZZER_PIN 15
 
 // --- CONFIG ---
@@ -67,6 +68,10 @@ bool cameraSleeping = false; // Tracks if the camera driver is fully deinitializ
 const int CAMERA_PWDN_PIN = 32; // AI-Thinker Power Down Pin
 unsigned long lastSwitchPrintTime = 0;
 
+// --- WIFI STATE TRACKING ---
+bool wifiIsOff = false;       // Tracks if the radio is physically off
+bool syncDoneThisCycle = false; // Prevents multiple syncs per phone insertion
+
 // --- OFFLINE QUEUE ---
 String offlineQueue[50];
 int offlineQueueCount = 0;
@@ -91,21 +96,49 @@ void pushToOfflineQueue(String userId) {
 }
 
 // ============================================================
+// WIFI POWER MANAGEMENT
+// ============================================================
+void wifiPowerOn() {
+  if (!wifiIsOff) return; // Already on
+  Serial.println("📡 Wi-Fi Radio ON...");
+  WiFi.mode(WIFI_STA);
+  WiFi.setTxPower(WIFI_POWER_8_5dBm);
+  WiFi.begin(ssid, password);
+  wifiIsOff = false;
+}
+
+void wifiPowerOff() {
+  if (wifiIsOff) return; // Already off
+  WiFi.disconnect(true);  // Disconnect and erase stored credentials
+  WiFi.mode(WIFI_OFF);    // Completely turn off the radio hardware
+  wifiIsOff = true;
+  Serial.println("📡 Wi-Fi Radio OFF (0 Heat)");
+}
+
+// Wait for Wi-Fi connection with a timeout. Returns true if connected.
+bool waitForWifi(int timeoutMs) {
+  if (WiFi.status() == WL_CONNECTED) return true;
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < (unsigned long)timeoutMs) {
+    delay(100);
+  }
+  return WiFi.status() == WL_CONNECTED;
+}
+
+// ============================================================
 // CACHE - Fetch active users from backend (NON-BLOCKING)
 // ============================================================
 bool isSyncing = false;
 
-void syncTaskCode(void * parameter) {
-  isSyncing = true;
-  
+// Synchronous sync function (runs on the calling thread).
+// Returns true if sync was successful.
+bool syncNow() {
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("WiFi dropped! Attempting to reconnect...");
-    WiFi.reconnect();
-    // Exit immediately so we don't block. Next cycle will check again.
-    isSyncing = false;
-    vTaskDelete(NULL);
-    return;
+    Serial.println("Sync skipped: Wi-Fi not connected.");
+    return false;
   }
+
+  bool success = false;
 
   if (xSemaphoreTake(networkMutex, pdMS_TO_TICKS(15000)) == pdTRUE) {
     
@@ -124,7 +157,7 @@ void syncTaskCode(void * parameter) {
           http.setTimeout(5000);
           http.begin(client, backendUrl + "/door/qr-check-in");
           http.addHeader("Content-Type", "application/json");
-          String json = "{\"gymId\":\"" + String(gymId) + "\",\"appUserId\":\"" + uId + "\"}";
+          String json = "{\"gymId\":\"" + String(gymId) + "\",\"userId\":\"" + uId + "\"}";
           int httpCode = http.POST(json);
           http.end();
           
@@ -132,11 +165,10 @@ void syncTaskCode(void * parameter) {
             successfulLogs++;
           } else {
             handleNetworkFailover(httpCode);
-            break; // Internet down or server error, stop trying
+            break;
           }
         }
         
-        // Shift array and update flash if we had successes
         if (successfulLogs > 0) {
           int remaining = offlineQueueCount - successfulLogs;
           for (int i = 0; i < remaining; i++) {
@@ -158,15 +190,15 @@ void syncTaskCode(void * parameter) {
 
     // --- 2. SYNC CACHE ---
     WiFiClientSecure client;
-    client.setInsecure(); // Prevent HTTPS memory crashes
+    client.setInsecure();
     HTTPClient http;
-    http.setTimeout(5000); // 5 seconds max (reduced from 30s)
+    http.setTimeout(5000);
 
     String url = backendUrl + "/active-users?gymId=" + gymId;
-    Serial.println("Syncing cache (background task)...");
+    Serial.println("Syncing cache...");
 
     http.begin(client, url);
-    int httpCode = http.GET(); // Now running in background, doesn't block scanner!
+    int httpCode = http.GET();
 
     if (httpCode == 200) {
       String payload = http.getString();
@@ -174,7 +206,6 @@ void syncTaskCode(void * parameter) {
       DeserializationError error = deserializeJson(doc, payload);
       
       if (!error) {
-        // Store in temp array first to prevent race conditions with the scanner
         String tempUsers[50];
         int tempCount = 0;
         JsonArray users = doc.as<JsonArray>();
@@ -186,20 +217,18 @@ void syncTaskCode(void * parameter) {
           }
         }
         
-        // Fast atomic-like copy to the main array
         preferences.begin("door-cache", false);
         preferences.putInt("count", tempCount);
-        
         for(int i=0; i<tempCount; i++) {
           activeUsers[i] = tempUsers[i];
           preferences.putString(String("user" + String(i)).c_str(), tempUsers[i]);
         }
-        
         activeUsersCount = tempCount;
         preferences.end();
         
-        Serial.print("Cache OK & Saved to Flash! Users: ");
+        Serial.print("Cache OK & Saved! Users: ");
         Serial.println(activeUsersCount);
+        success = true;
       } else {
         Serial.print("JSON error: ");
         Serial.println(error.c_str());
@@ -216,22 +245,41 @@ void syncTaskCode(void * parameter) {
     Serial.println("Cache sync skipped: Network busy.");
   }
   
+  return success;
+}
+
+// Background sync task: syncs and then deletes itself.
+void syncAndShutdownTask(void * parameter) {
+  isSyncing = true;
+  
+  // Wait for Wi-Fi to connect (max 8 seconds)
+  if (waitForWifi(8000)) {
+    syncNow();
+  } else {
+    Serial.println("Wi-Fi failed to connect. Logs queued for next attempt.");
+  }
+  
+  // Note: We intentionally DO NOT call wifiPowerOff() here!
+  // Turning off the Wi-Fi radio while the camera is actively scanning
+  // causes a hardware bug where the camera clock dies and freezes the ESP32.
+  // Wi-Fi will stay on until the phone is removed, and then the ESP.restart() will kill it safely!
+  
+  syncDoneThisCycle = true;
   isSyncing = false;
   vTaskDelete(NULL);
 }
 
-void updateCache() {
-  if (isSyncing) return; // Prevent overlapping syncs
+void launchBackgroundSync() {
+  if (isSyncing) return;
   
-  // Launch the HTTPS request in a dedicated FreeRTOS task with 8KB stack
   xTaskCreatePinnedToCore(
-    syncTaskCode,   // Task function
-    "SyncTask",     // Name
-    8192,           // Stack size (HTTPS requires a lot)
-    NULL,           // Parameter
-    1,              // Priority
-    NULL,           // Handle
-    1               // Core 1 (same as loop, leaving Core 0 for QR scanning)
+    syncAndShutdownTask,
+    "SyncTask",
+    8192,
+    NULL,
+    1,
+    NULL,
+    1
   );
 }
 
@@ -269,7 +317,7 @@ void logAttendanceTask(void * parameter) {
       http.setTimeout(10000);
       http.begin(client, backendUrl + "/door/qr-check-in");
       http.addHeader("Content-Type", "application/json");
-      String json = "{\"gymId\":\"" + String(gymId) + "\",\"appUserId\":\"" + userId + "\"}";
+      String json = "{\"gymId\":\"" + String(gymId) + "\",\"userId\":\"" + userId + "\"}";
       int httpCode = http.POST(json);
       Serial.print("Attendance log HTTP Code: ");
       Serial.println(httpCode);
@@ -378,33 +426,16 @@ void setup() {
   digitalWrite(FLASH_LED, LOW);
   pinMode(BUZZER_PIN, INPUT); // High-Z state = dead silent!
 
-  // --- 2. WiFi ---
-  // LOWER TX POWER: This stops the ESP32 from drawing 500mA and crashing your weak power supply!
-  WiFi.setTxPower(WIFI_POWER_8_5dBm); 
-  WiFi.begin(ssid, password);
-  WiFi.setSleep(false);
-  
-  Serial.print("Connecting to WiFi ");
-  int wifiRetries = 0;
-  while (WiFi.status() != WL_CONNECTED && wifiRetries < 20) { // Wait max 10 seconds
-    delay(500);
-    Serial.print(".");
-    wifiRetries++;
-  }
-  
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\nWiFi OK! IP: " + WiFi.localIP().toString());
-  } else {
-    Serial.println("\nWiFi not found! Booting in OFFLINE mode. Will keep trying in background.");
-  }
-  delay(3000);
+  // --- 2. WiFi: Force OFF at Boot (Zero Heat) ---
+  WiFi.mode(WIFI_OFF);
+  wifiIsOff = true;
+  Serial.println("📡 Wi-Fi Radio forced OFF at boot.");
 
-  // --- 3. Load Offline Cache & Queue ---
-  preferences.begin("door-cache", true); // true = Read-only mode
+  // --- 3. Load Offline Cache & Queue from Flash ---
+  preferences.begin("door-cache", true);
   activeUsersCount = preferences.getInt("count", 0);
   Serial.print("Loaded Offline Cache! Users remembered: ");
   Serial.println(activeUsersCount);
-  
   for (int i = 0; i < activeUsersCount; i++) {
     activeUsers[i] = preferences.getString(String("user" + String(i)).c_str(), "");
   }
@@ -419,153 +450,159 @@ void setup() {
   }
   preferences.end();
 
-  // (Moved cache sync to after camera init so PSRAM is available for HTTPS)
-
-  // --- 4. Init QR Scanner ---
-  Serial.println("Starting scanner...");
-  
-  // Turn off deep debug logs so the serial monitor stays clean!
-  reader.setDebug(false);
-  
-  // Check for setup errors (like missing PSRAM or broken camera)
-  int setupStatus = reader.setup();
-  Serial.print("Scanner Setup Status (0 is OK): ");
-  Serial.println(setupStatus);
-  
-  if (setupStatus != 0) {
-    Serial.println("CRITICAL ERROR: Scanner failed to initialize! Check PSRAM settings in Arduino IDE or Camera connection.");
-  } else {
-    // Match the exact natural colors that you just saw in the focus tool!
-    sensor_t *s = esp_camera_sensor_get();
-    if (s) {
-      s->set_vflip(s, 1);       // Match V1 orientation
-    }
-
-    Serial.println("Scanner setup complete. Putting camera into Deep Sleep until phone is inserted...");
-    
-    // Completely tear down the camera driver (stops the 20MHz clock)
-    esp_camera_deinit();
-    Serial.flush();
-  }
-
-  // FORCE POWER DOWN: Physically cut power to the camera sensor (kills all heat).
-  // We do this REGARDLESS of setupStatus so the camera never overheats on failure.
+  // --- 4. Camera: STAY OFF until phone is inserted ---
   pinMode(CAMERA_PWDN_PIN, OUTPUT);
-  digitalWrite(CAMERA_PWDN_PIN, HIGH); // HIGH = Power Down
+  digitalWrite(CAMERA_PWDN_PIN, HIGH); // HIGH = Power Down = ZERO HEAT
   cameraSleeping = true;
+  reader.setDebug(false);
+  Serial.println("Camera is OFF (Deep Sleep Mode). Will wake up when phone is inserted.");
 
-  // --- 5. Fetch cache (AFTER camera enables PSRAM) ---
-  // The moment of truth! Re-enabling the internet cache sync.
-  updateCache();
-  lastCacheUpdate = millis();
+  Serial.println("\n=== SYSTEM READY (Zero Heat Mode) ===");
+  Serial.println("Waiting for phone insertion (IO14 -> GND)...");
 
-  // Force all board lights OFF one last time (in case the camera driver turned them on)
+  // Force all board lights OFF
   pinMode(BUILTIN_LED, OUTPUT);
-  digitalWrite(BUILTIN_LED, HIGH); // Built-in Red LED is active-low (HIGH = OFF)
-  digitalWrite(FLASH_LED, LOW);    // Front Flash LED is active-high (LOW = OFF)
+  digitalWrite(BUILTIN_LED, HIGH);
+  digitalWrite(FLASH_LED, LOW);
 }
 
 // ============================================================
 // MAIN LOOP
 // ============================================================
 void loop() {
-  // 1. Periodic cache update
-  if (millis() - lastCacheUpdate >= CACHE_UPDATE_INTERVAL) {
-    updateCache();
-    lastCacheUpdate = millis();
-  }
-
-  // 2. Read Switch 
-  // IO14 is wired to the White wire, GND is wired to the Black wire.
+  // 1. Read Switch
   bool phoneInserted = (digitalRead(SWITCH_PIN) == LOW); 
   
-  // Handle Camera Power Up / Power Down exactly once when state changes
+  // === STATE CHANGE: Phone Inserted or Removed ===
   if (phoneInserted != lastPhoneState) {
     lastSwitchPrintTime = millis();
+    
     if (phoneInserted) {
-      Serial.println("\n✅ [PHONE INSERTED] Waking up Camera Hardware...");
+      // ========== PHONE INSERTED ==========
+      Serial.println("\n✅ [PHONE INSERTED] Waking up Camera + Wi-Fi...");
+      syncDoneThisCycle = false;
       
-      // 1. Physically power up the camera sensor
-      digitalWrite(CAMERA_PWDN_PIN, LOW); // LOW = Power On
-      delay(300); // Wait 300ms for camera chip to boot up!
+      // 1. Wake up Camera
+      digitalWrite(CAMERA_PWDN_PIN, LOW); // Power On
+      delay(200); // Ultra-fast boot: Wait only 200ms for camera chip to power up!
+      int status = reader.setup();
+      if (status != 0) {
+        Serial.println("Camera init FAILED! Powering back down.");
+        digitalWrite(CAMERA_PWDN_PIN, HIGH);
+        cameraSleeping = true;
+      } else {
+        sensor_t *s = esp_camera_sensor_get();
+        if (s) { s->set_vflip(s, 1); }
+        reader.beginOnCore(0);
+        cameraSleeping = false;
+        Serial.println("Camera is ON and Scanning!");
+      }
       
-      // 2. Re-initialize the entire camera driver
-      reader.setup();
-      
-      // 3. Start the QR reader task on Core 0
-      reader.beginOnCore(0);
-      cameraSleeping = false;
-      Serial.println("Camera is ON and Scanning!");
+      // 2. Wake up Wi-Fi (connects in background while camera scans)
+      wifiPowerOn();
       
     } else {
-      Serial.println("\n❌ [PHONE REMOVED] Stopping Scanner and powering down Camera...");
+      // ========== PHONE REMOVED ==========
+      Serial.println("\n❌ [PHONE REMOVED] Performing HARD RESET via Deep Sleep to guarantee ZERO HEAT...");
+      Serial.flush();
+      delay(100);
       
-      // 1. Kill the heavy QR reader task
-      reader.end();
-      
-      // 2. Completely destroy the camera driver to STOP ALL CLOCKS
-      esp_camera_deinit();
-      
-      // 3. Physically cut power to the camera sensor to STOP ALL HEAT
-      digitalWrite(CAMERA_PWDN_PIN, HIGH); // HIGH = Power Down
-      
-      cameraSleeping = true;
-      Serial.println("Camera is completely OFF (0 Heat). Wi-Fi remains active.");
+      // 1. HARD REBOOT via Deep Sleep: 
+      // Deep sleep powers down the entire digital core of the ESP32 (including the
+      // clock generator), exactly like pushing the physical RESET button!
+      // We sleep for just 10 milliseconds, then wake up completely fresh.
+      esp_sleep_enable_timer_wakeup(10000); // 10,000 microseconds = 10ms
+      esp_deep_sleep_start();
     }
     lastPhoneState = phoneInserted;
   }
   
-  // 3. Process QR Codes ONLY if camera is awake
+  // === BACKGROUND SYNC: After Wi-Fi connects, sync once then kill Wi-Fi ===
+  if (phoneInserted && !syncDoneThisCycle && !isSyncing && !wifiIsOff) {
+    if (WiFi.status() == WL_CONNECTED) {
+      // Wi-Fi just connected! Launch background sync.
+      launchBackgroundSync();
+    }
+  }
+  
+  // === PROCESS QR CODES ===
   if (phoneInserted && !cameraSleeping) {
     if (reader.receiveQrCode(&qrCodeData, 100)) {
       if (qrCodeData.valid) {
-        // COOLDOWN: Ignore any scans that happen within 5 seconds of the last unlock!
-        // This prevents the "infinite queue" of scans from keeping the door open forever.
-        if (lastUnlockTime > 0 && millis() - lastUnlockTime < 5000) {
+        // COOLDOWN: Ignore scans within 1 second of last unlock (Ultra-Fast)
+        if (lastUnlockTime > 0 && millis() - lastUnlockTime < 1000) {
           Serial.println("Scan ignored (Cooldown Active)");
           return;
         }
 
-      // Create a clean String using the exact payload length so we don't read garbage memory!
-      String payload = "";
-      for (int i = 0; i < qrCodeData.payloadLen; i++) {
-        payload += (char)qrCodeData.payload[i];
-      }
-      payload.trim();
-      
-      Serial.print("\n=== SCANNED QR: '");
-      Serial.print(payload);
-      Serial.println("' ===");
+        // Extract QR payload
+        String payload = "";
+        for (int i = 0; i < qrCodeData.payloadLen; i++) {
+          payload += (char)qrCodeData.payload[i];
+        }
+        payload.trim();
+        
+        Serial.print("\n=== SCANNED QR: '");
+        Serial.print(payload);
+        Serial.println("' ===");
 
-      bool authorized = false;
-      
-      // 1. MASTER KEY TEST
-      if (payload == "MASTER-KEY-123") {
-        Serial.println("MASTER KEY DETECTED! Bypassing cache...");
-        authorized = true;
-      } 
-      // 2. CACHE CHECK
-      else {
-        for (int i = 0; i < activeUsersCount; i++) {
-          if (activeUsers[i] == payload) {
-            Serial.println("MATCH FOUND IN CACHE!");
-            authorized = true;
-            break;
+        bool authorized = false;
+        
+        // === FAST PATH: Check offline cache FIRST (instant!) ===
+        if (payload == "MASTER-KEY-123") {
+          Serial.println("MASTER KEY DETECTED!");
+          authorized = true;
+        } else {
+          for (int i = 0; i < activeUsersCount; i++) {
+            if (activeUsers[i] == payload) {
+              Serial.println("✅ MATCH FOUND IN CACHE! (Instant unlock)");
+              authorized = true;
+              break;
+            }
           }
         }
-      }
+        
+        // === SLOW PATH: Cache miss -> Wait for Wi-Fi and check live server ===
+        if (!authorized && !wifiIsOff) {
+          Serial.println("Not in cache. Checking live server...");
+          if (waitForWifi(5000)) {
+            if (xSemaphoreTake(networkMutex, pdMS_TO_TICKS(5000)) == pdTRUE) {
+              WiFiClientSecure client;
+              client.setInsecure();
+              HTTPClient http;
+              http.setTimeout(5000);
+              http.begin(client, backendUrl + "/door/validate-qr");
+              http.addHeader("Content-Type", "application/json");
+              String json = "{\"gymId\":\"" + String(gymId) + "\",\"qrPayload\":\"" + payload + "\"}";
+              int httpCode = http.POST(json);
+              
+              if (httpCode == 200) {
+                String response = http.getString();
+                if (response.indexOf("true") >= 0 || response.indexOf("valid") >= 0) {
+                  Serial.println("✅ LIVE SERVER: Authorized!");
+                  authorized = true;
+                }
+              } else {
+                handleNetworkFailover(httpCode);
+              }
+              http.end();
+              xSemaphoreGive(networkMutex);
+            }
+          } else {
+            Serial.println("Wi-Fi not ready. Cannot check live server.");
+          }
+        }
 
-      if (authorized) {
-        triggerUnlock(payload);
-      } else {
-        Serial.println("ACCESS DENIED - Not found in cache.");
-        triggerError();
-      }
-    } // Close if (qrCodeData.valid)
-  } // Close if (reader.receiveQrCode...)
-  } // Close if (phoneInserted)
+        if (authorized) {
+          triggerUnlock(payload);
+        } else {
+          Serial.println("ACCESS DENIED - Not in cache or server.");
+          triggerError();
+        }
+      } // qrCodeData.valid
+    } // receiveQrCode
+  } // phoneInserted && !cameraSleeping
   else {
-    // Switch not pressed. Save power and prevent false reads by just sleeping.
-    delay(100);
+    delay(100); // Save power when idle
   }
-} // Close void loop()
+} // loop()

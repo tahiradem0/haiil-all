@@ -124,7 +124,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
 
     try {
       const contact = userContact || phone;
-      const res = await fetchWithFailover('/members/mobile-profile/${encodeURIComponent(contact)}', {
+      const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email }),

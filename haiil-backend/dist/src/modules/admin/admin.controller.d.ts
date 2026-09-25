@@ -219,6 +219,18 @@ export declare class AdminController {
             status: string;
         }[];
     }>;
+    getUserEcosystemProfile(userId: string): Promise<{
+        workoutChart: {
+            d: string;
+            v: number;
+        }[];
+        marketplaceSpend: number;
+        recentActivity: {
+            type: any;
+            title: any;
+            time: string;
+        }[];
+    }>;
     getGymEquipment(gymId: string): Promise<{
         id: string;
         name: string;

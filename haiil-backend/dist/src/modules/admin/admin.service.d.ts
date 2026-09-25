@@ -364,4 +364,16 @@ export declare class AdminService implements OnModuleInit {
         haiilRating: number | null;
         referralCode: string | null;
     }>;
+    getUserEcosystemProfile(userId: string): Promise<{
+        workoutChart: {
+            d: string;
+            v: number;
+        }[];
+        marketplaceSpend: number;
+        recentActivity: {
+            type: any;
+            title: any;
+            time: string;
+        }[];
+    }>;
 }

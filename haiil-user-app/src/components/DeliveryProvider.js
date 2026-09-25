@@ -34,7 +34,7 @@ export const DeliveryProvider = ({ children }) => {
       const contact = await storage.default.getItem('@haiil_user_contact');
       if (!contact) return;
 
-      const res = await fetchWithFailover('/nutrition/orders/active/${encodeURIComponent(contact)}');
+      const res = await fetchWithFailover(`/nutrition/orders/active/${encodeURIComponent(contact)}`);
       if (!res.ok) {
         // Endpoint might not exist yet or no orders — silently ignore
         return;
