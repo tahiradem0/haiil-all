@@ -1,21 +1,40 @@
-- the solenoid +ve connected to the NO of the relay module 
-- the solenoid -ve connected to -ve of the 12v adapter
-- +ve of 12v adapter is connected to COM of the realy module 
-- -ve of the realy module connected to GND of the MB board of esp32 
-- +ve of the realy module connected to breadboard of +ve to connect it to 5v of esp32 (connected to 5v esp32 borad
-- s of relay module is connected to io13 of esp32 borad
-- 5v of esp32 borad connected to breadboard of +ve to connect it to MB board (connected to 5v of the MB board)
-- one of GND of esp32 connected to GND of the MB board 
-- U0R of esp32 connected to U0R of the MB board 
-- U0T of esp32 connected to U0T of the MB board 
-- one of GND of esp32 borad connected to -ve of the breadboard 
-- on the -ve of the bread board there is 2 resistor one legs for each 
-- one leg of the negative connected to -ve of the breadboard and the other leg connected to +ve of the red led 
-- one leg of the negative connected to -ve of the breadboard and the other leg connected to +ve of the green led 
-- io12 is connected to -ve of the red led (assuming typo in original file where it said green)
-- io2 is connected to -ve of the green led
-- buzzer +ve connected to 3.3V of esp32 board (power source)
-- buzzer -ve connected to io14 of esp32 board (sink pin - LOW=beep, HIGH=silent)
-- RCWL-0516 VIN connected to 5V (or 3.3V) of esp32 board
-- RCWL-0516 GND connected to GND
-- RCWL-0516 OUT connected to io15 of esp32 board
+=== HAIIL SMART DOOR: FINAL MASTER WIRING GUIDE ===
+
+--- 1. POWER & CAPACITOR (The Muscle) ---
+- 12V Adapter (+ve)  -> Buck Converter IN+
+- 12V Adapter (-ve)  -> Buck Converter IN-
+- Capacitor (+ve / Black)        -> Buck Converter IN+
+- Capacitor (-ve / Grey Stripe)  -> Buck Converter IN-
+- Solenoid (-ve)                 -> Buck Converter IN- (or 12V -ve)
+
+--- 2. BUCK CONVERTER TO MB BOARD (The Brain Power) ---
+- Buck Converter OUT+ -> Red wire of cut USB cable
+- Buck Converter OUT- -> Black wire of cut USB cable
+*(Plug the cut USB cable into the MB board to power it with 5V)*
+
+--- 3. ESP32 TO MB BOARD (Direct Connections) ---
+- ESP32 5V  -> MB Board 5V
+- ESP32 GND -> MB Board GND
+- ESP32 U0R -> MB Board U0R
+- ESP32 U0T -> MB Board U0T
+
+--- 4. RELAY MODULE (The Switch) ---
+- Relay VCC -> Breadboard +ve (Connected to ESP32 5V)
+- Relay GND -> Breadboard -ve (Connected to ESP32 GND)
+- Relay IN (Signal) -> ESP32 IO14
+- Relay COM -> Buck Converter IN+ (Main 12V +ve power)
+- Relay NO  -> Solenoid (+ve)
+
+--- 5. PHONE INSERTION SWITCH ---
+- Switch Leg 1 -> ESP32 IO13
+- Switch Leg 2 -> ESP32 GND (Breadboard -ve)
+
+--- 6. LEDS (Active Low Setup) ---
+- Red LED (+ve)   -> Connected to Resistor -> Breadboard +ve (5V)
+- Red LED (-ve)   -> ESP32 IO12
+- Green LED (+ve) -> Connected to Resistor -> Breadboard +ve (5V)
+- Green LED (-ve) -> ESP32 IO2
+
+--- 7. BUZZER ---
+- Buzzer (+ve) -> ESP32 3.3V pin
+- Buzzer (-ve) -> ESP32 IO15

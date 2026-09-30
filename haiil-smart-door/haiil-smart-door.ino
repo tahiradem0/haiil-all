@@ -345,29 +345,42 @@ void logAttendanceTask(void * parameter) {
 
 void triggerUnlock(String userId) {
   doorUnlocking = true;
-  Serial.println("ACCESS GRANTED! Opening door...");
+  Serial.println("ACCESS GRANTED! Executing Phase 1 (Feedback)...");
 
-  // 1. Red OFF, Green ON, Relay ON
-  digitalWrite(RED_LED, HIGH);
+  // === PHASE 1: Feedback (Tell the user it worked) ===
+  digitalWrite(RED_LED, HIGH);  // Red OFF
   digitalWrite(FLASH_LED, LOW);
+  digitalWrite(GREEN_LED, LOW); // Green ON (Active Low)
   
-  digitalWrite(GREEN_LED, LOW);
+  // Happy success beep (500ms)
+  buzzerBeep(500);
+
+  Serial.println("Executing Phase 2 (Load Shedding)...");
+  // === PHASE 2: Load Shedding (Kill all power hogs) ===
+  digitalWrite(GREEN_LED, HIGH);       // Green OFF
+  digitalWrite(CAMERA_PWDN_PIN, HIGH); // Kill Camera
+  wifiPowerOff();                      // Kill Wi-Fi
+  
+  // Give the 12V adapter a moment to completely recharge its internal capacitors
+  delay(250);
+
+  Serial.println("Executing Phase 3 (Unlock)...");
+  // === PHASE 3: Action (Fire the Solenoid) ===
   pinMode(RELAY_PIN, OUTPUT);
   gpio_set_drive_capability((gpio_num_t)RELAY_PIN, GPIO_DRIVE_CAP_3);
-  digitalWrite(RELAY_PIN, HIGH);
+  digitalWrite(RELAY_PIN, HIGH); // *CLICK* Door Opens!
 
-  // 2. Beep for 3 seconds while door is open (this replaces the old delay!)
-  buzzerBeep(3000);
+  // Hold the door open for 3 seconds
+  delay(3000);
 
-  // 3. Lock up: Red ON (LOW), Green OFF (HIGH), Relay OFF
-  digitalWrite(RELAY_PIN, LOW);
-  digitalWrite(RED_LED, LOW); // Active Low ON
-  digitalWrite(GREEN_LED, HIGH);
+  // === LOCK UP ===
+  digitalWrite(RELAY_PIN, LOW); // Turn off relay
+  digitalWrite(RED_LED, LOW);   // Red back ON (Active Low)
 
   doorUnlocking = false;
-  lastUnlockTime = millis(); // Start the cooldown timer so it doesn't instantly rescan!
+  lastUnlockTime = millis(); // Start the cooldown timer
 
-  // 7. Log attendance (best-effort, in background to prevent scanner deadlock)
+  // Log attendance (best-effort, in background to prevent scanner deadlock)
   char* userIdStr = strdup(userId.c_str());
   if (userIdStr != NULL) {
     xTaskCreatePinnedToCore(
