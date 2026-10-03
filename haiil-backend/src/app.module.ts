@@ -25,6 +25,7 @@ import { join } from 'path';
 
 import { HardwareModule } from './modules/hardware/hardware.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { GroupProgramsModule } from './modules/group-programs/group-programs.module';
 
 @Module({
   imports: [
@@ -43,7 +44,7 @@ import { FinanceModule } from './modules/finance/finance.module';
       }
     ),
     EventEmitterModule.forRoot(),
-    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule, SeoModule, HardwareModule, FinanceModule
+    UsersModule, GymsModule, WorkoutsModule, NutritionModule, AuthModule, AdminModule, MembersModule, ScheduleModule.forRoot(), MarketplaceModule, AiCoreModule, NutritionAIModule, WorkoutAiModule, AffiliatesModule, SurveyModule, SeoModule, HardwareModule, FinanceModule, GroupProgramsModule
   ],
   controllers: [AppController],
   providers: [

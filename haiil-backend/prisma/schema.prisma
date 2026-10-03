@@ -552,6 +552,9 @@ model GymAdmin {
   rewardLogs        RewardLog[]
   gamificationRules GamificationRule[]
   equipmentRequests EquipmentRequest[]
+
+  trainers GymTrainer[]
+  programs GymProgram[]
 }
 
 model GymPlan {
@@ -588,6 +591,9 @@ model GymMember {
   lastCheckIn      DateTime?
   bills            MemberBill[]
   attendanceLogs   GymAttendanceLog[]
+
+  programEnrollments ProgramEnrollment[]
+  sessionAttendances ProgramSessionAttendance[]
 }
 
 model GymAttendanceLog {
@@ -988,7 +994,7 @@ model ScheduledPost {
   platform      String
   topic         String
   caption       String
-  tags          String   
+  tags          String
   imagePrompt   String?
   imageUrl      String?
   phone         String?
@@ -998,6 +1004,7 @@ model ScheduledPost {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
+
 model SystemExpense {
   id          String   @id @default(uuid())
   category    String   @default("other")
@@ -1005,4 +1012,95 @@ model SystemExpense {
   amount      Float
   recurring   Boolean  @default(false)
   createdAt   DateTime @default(now())
+}
+
+model GymTrainer {
+  id              String    @id @default(uuid())
+  gymId           String
+  gym             GymAdmin  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  name            String
+  phone           String?
+  specializations String[]  @default([])
+  bio             String?
+  avatar          String?
+  certifications  String[]  @default([])
+  rating          Float?    @default(0)
+  hireDate        DateTime? @default(now())
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  classes  ProgramSession[]
+  programs GymProgram[]
+}
+
+model GymProgram {
+  id              String      @id @default(uuid())
+  gymId           String
+  gym             GymAdmin    @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  trainerId       String?
+  trainer         GymTrainer? @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  name            String
+  description     String?
+  type            String      @default("group_class")
+  difficulty      String      @default("beginner")
+  maxParticipants Int         @default(20)
+  currentEnrolled Int         @default(0)
+  schedule        Json?
+  isPremium       Boolean     @default(false)
+  extraPrice      Float?      @default(0)
+  status          String      @default("active")
+  startDate       DateTime?
+  endDate         DateTime?
+  imageUrl        String?
+  tags            String[]    @default([])
+  reminderHours   Int         @default(4)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  sessions    ProgramSession[]
+  enrollments ProgramEnrollment[]
+}
+
+model ProgramEnrollment {
+  id         String     @id @default(uuid())
+  programId  String
+  program    GymProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  memberId   String
+  member     GymMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  status     String     @default("active")
+  enrolledAt DateTime   @default(now())
+
+  @@unique([programId, memberId])
+}
+
+model ProgramSession {
+  id        String      @id @default(uuid())
+  programId String
+  program   GymProgram  @relation(fields: [programId], references: [id], onDelete: Cascade)
+  trainerId String?
+  trainer   GymTrainer? @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  date      DateTime    @db.Date
+  startTime String
+  endTime   String
+  status    String      @default("scheduled")
+  topic     String?
+  notes     String?
+  createdAt DateTime    @default(now())
+
+  sessionAttendance ProgramSessionAttendance[]
+}
+
+model ProgramSessionAttendance {
+  id          String         @id @default(uuid())
+  sessionId   String
+  session     ProgramSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      GymMember      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  status      String         @default("present")
+  rating      Int?
+  feedback    String?
+  checkedInAt DateTime?      @default(now())
+
+  @@unique([sessionId, memberId])
 }
