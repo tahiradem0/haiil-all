@@ -729,10 +729,14 @@ export const WorkoutScreen = () => {
       
       if (res.ok) {
         const data = await res.json();
-        setWorkout(data);
-        await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(data));
+        if (data && data.exists === false) {
+           await generateAIWorkout();
+        } else {
+           setWorkout(data);
+           await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(data));
+        }
       } else if (res.status === 404) {
-        // Automatically generate if no workout exists for today
+        // Fallback for live server which still returns 404
         await generateAIWorkout();
       } else {
         if (!cached) setWorkout(null);
@@ -756,7 +760,17 @@ export const WorkoutScreen = () => {
       if (res.ok) {
         const data = await res.json();
         if (data.statusCode >= 400 || data.error) {
-           showNotification('Coach AI', data.message || 'Failed to generate workout', 'error');
+           let errMsg = 'Failed to generate workout. The AI model might be busy.';
+           try {
+             if (data.error && data.error.message) errMsg = data.error.message;
+             else if (typeof data.message === 'string' && data.message.includes('"error"')) {
+               const parsed = JSON.parse(data.message);
+               if (parsed.error && parsed.error.message) errMsg = parsed.error.message;
+             } else if (data.message) {
+               errMsg = data.message;
+             }
+           } catch (e) {}
+           showNotification('Coach AI', errMsg, 'error');
            return;
         }
         setWorkout(data);

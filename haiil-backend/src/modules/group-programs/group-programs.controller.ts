@@ -33,6 +33,11 @@ export class GroupProgramsController {
     return this.programsService.deleteTrainer(id);
   }
 
+  @Post('trainers/login')
+  trainerLogin(@Body() data: any) {
+    return this.programsService.trainerLogin(data);
+  }
+
   // =====================
   // PROGRAMS
   // =====================

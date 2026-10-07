@@ -273,7 +273,7 @@ export class WorkoutAiService {
     });
 
     if (!workout) {
-      throw new NotFoundException('No workout found for today. Generate one first!');
+      return { exists: false };
     }
 
     // Dynamically fetch and attach the latest admin media

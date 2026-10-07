@@ -504,6 +504,7 @@ export const HomeScreen = ({ navigation, onLogout }) => {
   const [qrVisible, setQrVisible] = useState(false);
   const [user, setUser] = useState(EMPTY_USER);
   const [nextMeal, setNextMeal] = useState(null);
+  const [programs, setPrograms] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const onStartWorkout = () => navigation.navigate('Workout');
@@ -521,7 +522,23 @@ export const HomeScreen = ({ navigation, onLogout }) => {
       if (!currentContact) return;
 
       const resUser = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(currentContact)}`);
-      if (resUser.ok) setUser(await resUser.json());
+      let gymId = 'g_001';
+      if (resUser.ok) {
+        const u = await resUser.json();
+        setUser(u);
+        gymId = u?.gym?.id || 'g_001';
+      }
+
+      // Fetch upcoming programs
+      try {
+        const resPrograms = await fetchWithFailover(`/group-programs/gym/${gymId}/programs`);
+        if (resPrograms.ok) {
+          const data = await resPrograms.json();
+          setPrograms(data.filter(p => p.status === 'active'));
+        }
+      } catch (err) {
+        console.log('Failed to fetch programs on home', err);
+      }
 
       const resMeal = await fetchWithFailover(`/nutrition/plan?phone=${encodeURIComponent(currentContact)}`);
       if (resMeal.ok) {
@@ -591,6 +608,50 @@ export const HomeScreen = ({ navigation, onLogout }) => {
           </Animated.View>
 
           <StreakCard user={user} />
+
+          <SectionHeader title="Programs at Your Gym" action={t('common.seeAll')} onAction={() => navigation.navigate('GroupPrograms')} />
+          {programs.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.md, paddingBottom: Spacing.lg }}>
+              {programs.slice(0, 3).map(prog => {
+                const schedule = typeof prog.schedule === 'string' ? JSON.parse(prog.schedule) : prog.schedule;
+                return (
+                  <Pressable 
+                    key={prog.id} 
+                    style={{ width: 260, backgroundColor: colors.white, borderRadius: Radius.xl, overflow: 'hidden', ...Shadow.sm }}
+                    onPress={() => navigation.navigate('GroupPrograms')}
+                  >
+                    {prog.imageUrl ? (
+                      <Image source={{ uri: prog.imageUrl }} style={{ width: '100%', height: 110, resizeMode: 'cover' }} />
+                    ) : (
+                      <View style={{ width: '100%', height: 110, backgroundColor: 'rgba(99, 102, 241, 0.1)', alignItems: 'center', justifyContent: 'center' }}>
+                        <Ionicons name="fitness" size={40} color={colors.primary} />
+                      </View>
+                    )}
+                    <View style={{ padding: Spacing.md }}>
+                      <Text style={{ fontSize: 16, fontWeight: Typography.bold, color: colors.black, marginBottom: 4 }} numberOfLines={1}>{prog.name}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Ionicons name="time-outline" size={14} color={colors.textMuted} />
+                        <Text style={{ fontSize: 12, color: colors.textMuted }}>{schedule?.days?.[0] || 'Any day'} • {schedule?.startTime || ''}</Text>
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : (
+            <HaiilCard onPress={() => navigation.navigate('GroupPrograms')} style={{ marginBottom: Spacing.lg }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View>
+                  <Text style={{ fontSize: 18, fontWeight: Typography.bold, color: colors.black, marginBottom: 4 }}>Group Classes</Text>
+                  <Text style={{ fontSize: 13, color: colors.textMuted }}>Book classes & see your schedule</Text>
+                </View>
+                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(99, 102, 241, 0.1)', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="people-outline" size={20} color={colors.primary} />
+                </View>
+              </View>
+            </HaiilCard>
+          )}
+
           <SectionHeader title={t('home.todaysPlan')} action={t('common.seeAll')} onAction={onStartWorkout} />
           <TodayWorkout onStart={onStartWorkout} user={user} />
           <SectionHeader title={t('home.activity')} subtitle={t('home.today')} />

@@ -11,12 +11,12 @@ export declare class MarketplaceService {
         id: string;
         createdAt: Date;
         updatedAt: Date;
+        rating: number;
         description: string | null;
         category: string;
         price: number;
         title: string;
         stock: number;
-        rating: number;
         soldCount: number;
         imageUrls: string[];
         isB2BOnly: boolean;
@@ -25,12 +25,12 @@ export declare class MarketplaceService {
         id: string;
         createdAt: Date;
         updatedAt: Date;
+        rating: number;
         description: string | null;
         category: string;
         price: number;
         title: string;
         stock: number;
-        rating: number;
         soldCount: number;
         imageUrls: string[];
         isB2BOnly: boolean;
@@ -49,12 +49,12 @@ export declare class MarketplaceService {
         id: string;
         createdAt: Date;
         updatedAt: Date;
+        rating: number;
         description: string | null;
         category: string;
         price: number;
         title: string;
         stock: number;
-        rating: number;
         soldCount: number;
         imageUrls: string[];
         isB2BOnly: boolean;
@@ -63,12 +63,12 @@ export declare class MarketplaceService {
         id: string;
         createdAt: Date;
         updatedAt: Date;
+        rating: number;
         description: string | null;
         category: string;
         price: number;
         title: string;
         stock: number;
-        rating: number;
         soldCount: number;
         imageUrls: string[];
         isB2BOnly: boolean;
@@ -77,12 +77,12 @@ export declare class MarketplaceService {
         id: string;
         createdAt: Date;
         updatedAt: Date;
+        rating: number;
         description: string | null;
         category: string;
         price: number;
         title: string;
         stock: number;
-        rating: number;
         soldCount: number;
         imageUrls: string[];
         isB2BOnly: boolean;
@@ -104,12 +104,12 @@ export declare class MarketplaceService {
                     id: string;
                     createdAt: Date;
                     updatedAt: Date;
+                    rating: number;
                     description: string | null;
                     category: string;
                     price: number;
                     title: string;
                     stock: number;
-                    rating: number;
                     soldCount: number;
                     imageUrls: string[];
                     isB2BOnly: boolean;
@@ -123,10 +123,10 @@ export declare class MarketplaceService {
             })[];
         } & {
             id: string;
-            status: string;
+            referralCode: string | null;
             createdAt: Date;
             updatedAt: Date;
-            referralCode: string | null;
+            status: string;
             totalAmount: number;
             contactPhone: string | null;
             buyerType: string;
@@ -159,12 +159,12 @@ export declare class MarketplaceService {
                 id: string;
                 createdAt: Date;
                 updatedAt: Date;
+                rating: number;
                 description: string | null;
                 category: string;
                 price: number;
                 title: string;
                 stock: number;
-                rating: number;
                 soldCount: number;
                 imageUrls: string[];
                 isB2BOnly: boolean;
@@ -178,10 +178,10 @@ export declare class MarketplaceService {
         })[];
     } & {
         id: string;
-        status: string;
+        referralCode: string | null;
         createdAt: Date;
         updatedAt: Date;
-        referralCode: string | null;
+        status: string;
         totalAmount: number;
         contactPhone: string | null;
         buyerType: string;
@@ -190,10 +190,10 @@ export declare class MarketplaceService {
     })[]>;
     updateOrderStatus(id: string, status: string): Promise<{
         id: string;
-        status: string;
+        referralCode: string | null;
         createdAt: Date;
         updatedAt: Date;
-        referralCode: string | null;
+        status: string;
         totalAmount: number;
         contactPhone: string | null;
         buyerType: string;

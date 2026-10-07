@@ -11,11 +11,15 @@ import HaiilHub from './pages/HaiilHub';
 import Billing from './pages/Billing';
 import Marketing from './pages/Marketing';
 import Settings from './pages/Settings';
+import GroupPrograms from './pages/GroupPrograms';
+
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Payment from './pages/Payment';
 import PaymentSuccess from './pages/PaymentSuccess';
 import SubscriptionExpired from './pages/SubscriptionExpired';
+import TrainerLogin from './pages/TrainerLogin';
+import TrainerDashboard from './pages/TrainerDashboard';
 import { useGym } from './context/GymContext';
 import './index.css';
 
@@ -52,6 +56,16 @@ const AuthGuard = ({ children }) => {
   return children;
 };
 
+const TrainerAuthGuard = ({ children }) => {
+  const isTrainerAuth = localStorage.getItem('trainerAuth') === 'true';
+  const location = useLocation();
+
+  if (!isTrainerAuth) {
+    return <Navigate to="/trainer/login" state={{ from: location }} replace />;
+  }
+  return children;
+};
+
 function App() {
   return (
     <GymProvider>
@@ -83,12 +97,17 @@ function App() {
         <Route path="/payment-success" element={<AuthGuard><PaymentSuccess /></AuthGuard>} />
         <Route path="/subscription-expired" element={<AuthGuard><SubscriptionExpired /></AuthGuard>} />
         
+        {/* Trainer Portal Routes */}
+        <Route path="/trainer/login" element={<TrainerLogin />} />
+        <Route path="/trainer/dashboard" element={<TrainerAuthGuard><TrainerDashboard /></TrainerAuthGuard>} />
+        
         <Route path="/" element={<AuthGuard><Layout /></AuthGuard>}>
           <Route index element={<Dashboard />} />
           <Route path="members" element={<Members />} />
           <Route path="attendance" element={<Attendance />} />
           <Route path="billing" element={<Billing />} />
           <Route path="equipment" element={<Equipment />} />
+          <Route path="programs" element={<GroupPrograms />} />
           <Route path="marketing" element={<Marketing />} />
           <Route path="haiilhub" element={<HaiilHub />} />
           <Route path="settings" element={<Settings />} />

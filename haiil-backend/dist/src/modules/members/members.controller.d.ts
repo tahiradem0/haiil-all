@@ -198,37 +198,37 @@ export declare class MembersController {
     }>;
     getPlansByGym(gymId: string): Promise<{
         id: string;
-        gymId: string;
-        currency: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
-        duration: string;
+        name: string;
+        gymId: string;
         active: boolean;
+        currency: string;
+        duration: string;
         price: number;
         features: string[];
     }[]>;
     addPlan(gymId: string, name: string, price: number, currency?: string, duration?: string, features?: string[]): Promise<{
         id: string;
-        gymId: string;
-        currency: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
-        duration: string;
+        name: string;
+        gymId: string;
         active: boolean;
+        currency: string;
+        duration: string;
         price: number;
         features: string[];
     }>;
     updatePlan(planId: string, name?: string, price?: number, currency?: string, duration?: string, features?: string[], active?: boolean): Promise<{
         id: string;
-        gymId: string;
-        currency: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
-        duration: string;
+        name: string;
+        gymId: string;
         active: boolean;
+        currency: string;
+        duration: string;
         price: number;
         features: string[];
     }>;
@@ -372,11 +372,11 @@ export declare class MembersController {
     }[]>;
     debugMembers(): Promise<{
         id: string;
-        gymId: string;
-        status: string;
-        name: string;
         email: string | null;
         phone: string;
+        name: string;
+        gymId: string;
+        status: string;
         plan: string;
         planDuration: number;
         verificationCode: string | null;

@@ -18,11 +18,11 @@ export declare class NutritionOrdersController {
             }[];
         } & {
             id: string;
-            status: string;
+            gymName: string | null;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             appUserId: string | null;
-            gymName: string | null;
             paidAt: Date | null;
             contact: string;
             totalAmount: number;
@@ -51,11 +51,11 @@ export declare class NutritionOrdersController {
             }[];
         } & {
             id: string;
-            status: string;
+            gymName: string | null;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             appUserId: string | null;
-            gymName: string | null;
             paidAt: Date | null;
             contact: string;
             totalAmount: number;
@@ -85,11 +85,11 @@ export declare class NutritionOrdersController {
             }[];
         } & {
             id: string;
-            status: string;
+            gymName: string | null;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             appUserId: string | null;
-            gymName: string | null;
             paidAt: Date | null;
             contact: string;
             totalAmount: number;
@@ -129,11 +129,11 @@ export declare class NutritionOrdersController {
         }[];
     } & {
         id: string;
-        status: string;
+        gymName: string | null;
         createdAt: Date;
         updatedAt: Date;
+        status: string;
         appUserId: string | null;
-        gymName: string | null;
         paidAt: Date | null;
         contact: string;
         totalAmount: number;
@@ -159,11 +159,11 @@ export declare class NutritionOrdersController {
         }[];
     } & {
         id: string;
-        status: string;
+        gymName: string | null;
         createdAt: Date;
         updatedAt: Date;
+        status: string;
         appUserId: string | null;
-        gymName: string | null;
         paidAt: Date | null;
         contact: string;
         totalAmount: number;
@@ -189,11 +189,11 @@ export declare class NutritionOrdersController {
         }[];
     } & {
         id: string;
-        status: string;
+        gymName: string | null;
         createdAt: Date;
         updatedAt: Date;
+        status: string;
         appUserId: string | null;
-        gymName: string | null;
         paidAt: Date | null;
         contact: string;
         totalAmount: number;
@@ -219,11 +219,11 @@ export declare class NutritionOrdersController {
         }[];
     } & {
         id: string;
-        status: string;
+        gymName: string | null;
         createdAt: Date;
         updatedAt: Date;
+        status: string;
         appUserId: string | null;
-        gymName: string | null;
         paidAt: Date | null;
         contact: string;
         totalAmount: number;

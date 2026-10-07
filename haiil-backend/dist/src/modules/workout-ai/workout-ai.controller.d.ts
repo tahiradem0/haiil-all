@@ -29,12 +29,12 @@ export declare class WorkoutAiController {
     } & {
         id: string;
         name: string;
+        difficulty: string;
         user_id: string;
         date: Date;
         calories: number;
         duration: number;
         exerciseCount: number;
-        difficulty: string;
         muscleGroups: string[];
     }) | {
         statusCode: number;
@@ -42,7 +42,7 @@ export declare class WorkoutAiController {
         stack: any;
         details: string;
     }>;
-    getTodayWorkout(contact: string): Promise<{
+    getTodayWorkout(contact: string): Promise<({
         exercises: ({
             alternatives: {
                 id: string;
@@ -68,13 +68,15 @@ export declare class WorkoutAiController {
     } & {
         id: string;
         name: string;
+        difficulty: string;
         user_id: string;
         date: Date;
         calories: number;
         duration: number;
         exerciseCount: number;
-        difficulty: string;
         muscleGroups: string[];
+    }) | {
+        exists: boolean;
     }>;
     proxyImage(id: string, res: Response): Promise<void>;
 }

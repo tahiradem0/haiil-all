@@ -2,8 +2,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SERVERS = [
-  'https://haiil-backend-2.onrender.com', // Primary
-  'https://haiil-backend-2.onrender.com'    // Backup
+  'http://localhost:4000',                // Primary (Local)
+  'https://haiil-backend-2.onrender.com'  // Backup (Cloud)
 ];
 
 export const fetchWithFailover = async (endpoint, options = {}) => {
@@ -19,8 +19,8 @@ export const fetchWithFailover = async (endpoint, options = {}) => {
     
     try {
       const res = await fetch(url, options);
-      // If network succeeds and not 404/5xx, return it
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
+      // If network succeeds and not 5xx, return it. 404 is a valid API response.
+      if (res.ok || (res.status >= 400 && res.status < 500)) {
         if (serverIndex !== activeIndex) {
           AsyncStorage.setItem('activeServerIndex', serverIndex.toString());
         }

@@ -17,9 +17,9 @@ export declare class FinanceController {
         }[];
         outcomes: {
             id: string;
-            amount: number;
             createdAt: Date;
             description: string;
+            amount: number;
             category: string;
             recurring: boolean;
         }[];
@@ -41,17 +41,17 @@ export declare class FinanceController {
         recurring: boolean;
     }): Promise<{
         id: string;
-        amount: number;
         createdAt: Date;
         description: string;
+        amount: number;
         category: string;
         recurring: boolean;
     }>;
     deleteExpense(id: string): Promise<{
         id: string;
-        amount: number;
         createdAt: Date;
         description: string;
+        amount: number;
         category: string;
         recurring: boolean;
     }>;

@@ -16,11 +16,11 @@ export declare class SeoService {
         success: boolean;
         post: {
             id: string;
-            status: string;
+            phone: string | null;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             imageUrl: string | null;
-            phone: string | null;
             tags: string;
             topic: string;
             platform: string;
@@ -45,11 +45,11 @@ export declare class SeoService {
                 imagePrompt: string | null;
             } | null;
             id: string;
-            status: string;
+            phone: string | null;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             imageUrl: string | null;
-            phone: string | null;
             tags: string;
             topic: string;
             platform: string;
@@ -69,11 +69,11 @@ export declare class SeoService {
         post: {
             postDate: string;
             id: string;
-            status: string;
+            phone: string | null;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             imageUrl: string | null;
-            phone: string | null;
             tags: string;
             topic: string;
             platform: string;

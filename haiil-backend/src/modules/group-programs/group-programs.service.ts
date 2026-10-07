@@ -36,6 +36,7 @@ export class GroupProgramsService {
         avatar: data.avatar,
         specializations: data.specializations,
         certifications: data.certifications,
+        password: data.password || '123456', // Default password if none provided
       }
     });
   }
@@ -43,7 +44,15 @@ export class GroupProgramsService {
   async updateTrainer(id: string, data: any) {
     return this.prisma.gymTrainer.update({
       where: { id },
-      data
+      data: {
+        name: data.name,
+        phone: data.phone,
+        bio: data.bio,
+        avatar: data.avatar,
+        specializations: data.specializations,
+        certifications: data.certifications,
+        password: data.password
+      }
     });
   }
 
@@ -52,6 +61,24 @@ export class GroupProgramsService {
       where: { id },
       data: { isActive: false }
     });
+  }
+
+  async trainerLogin(data: { trainerId: string, password: string }) {
+    const trainer = await this.prisma.gymTrainer.findUnique({
+      where: { id: data.trainerId }
+    });
+    
+    if (!trainer) throw new NotFoundException('Trainer not found');
+    if (trainer.password !== data.password) {
+      throw new Error('Invalid credentials');
+    }
+    
+    return {
+      success: true,
+      trainerId: trainer.id,
+      name: trainer.name,
+      gymId: trainer.gymId
+    };
   }
 
   // =====================

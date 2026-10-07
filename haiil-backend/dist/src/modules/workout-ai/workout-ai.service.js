@@ -236,7 +236,7 @@ let WorkoutAiService = WorkoutAiService_1 = class WorkoutAiService {
             },
         });
         if (!workout) {
-            throw new common_1.NotFoundException('No workout found for today. Generate one first!');
+            return { exists: false };
         }
         try {
             const exerciseMedia = await this.prisma.$queryRaw `

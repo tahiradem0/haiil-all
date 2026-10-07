@@ -29,11 +29,11 @@ export declare class AuthController {
         };
         affiliate: {
             id: string;
-            status: string;
+            referralCode: string;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             appUserId: string;
-            referralCode: string;
             totalEarnings: number;
             availableBalance: number;
             pendingBalance: number;
@@ -52,11 +52,11 @@ export declare class AuthController {
         };
         affiliate: {
             id: string;
-            status: string;
+            referralCode: string;
             createdAt: Date;
             updatedAt: Date;
+            status: string;
             appUserId: string;
-            referralCode: string;
             totalEarnings: number;
             availableBalance: number;
             pendingBalance: number;

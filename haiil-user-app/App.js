@@ -33,6 +33,8 @@ import { ScannerScreen } from './src/screens/ScannerScreen';
 import { AnalyticsScreen } from './src/screens/AnalyticsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { EditProfileScreen } from './src/screens/EditProfileScreen';
+import { GroupProgramsScreen } from './src/screens/GroupProgramsScreen';
+import { MyProgramsScreen } from './src/screens/MyProgramsScreen';
 
 const Tab = createMaterialTopTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -149,6 +151,8 @@ const MainStack = ({ onLogout }) => {
         <Stack.Screen name="Settings">
           {(props) => <SettingsScreen {...props} onLogout={onLogout} />}
         </Stack.Screen>
+        <Stack.Screen name="GroupPrograms" component={GroupProgramsScreen} />
+        <Stack.Screen name="MyPrograms" component={MyProgramsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -15,6 +15,7 @@ const navItems = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
   { path: '/members', label: 'Members', icon: Users },
   { path: '/attendance', label: 'Attendance', icon: UserCheck },
+  { path: '/programs', label: 'Programs', icon: Store },
   { path: '/billing', label: 'Billing', icon: CreditCard },
   { path: '/equipment', label: 'Equipment', icon: Dumbbell },
   { path: '/marketing', label: 'Marketing', icon: Megaphone },

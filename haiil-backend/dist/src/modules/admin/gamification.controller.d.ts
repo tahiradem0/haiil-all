@@ -9,40 +9,40 @@ export declare class GamificationController {
         } | null;
     } & {
         id: string;
-        gymId: string | null;
-        status: string;
         createdAt: Date;
         updatedAt: Date;
+        gymId: string | null;
+        status: string;
         title: string;
         targetDays: number;
         reward: string;
     })[]>;
     createRule(title: string, targetDays: number, reward: string, gymId?: string): Promise<{
         id: string;
-        gymId: string | null;
-        status: string;
         createdAt: Date;
         updatedAt: Date;
+        gymId: string | null;
+        status: string;
         title: string;
         targetDays: number;
         reward: string;
     }>;
     updateRule(id: string, updates: any): Promise<{
         id: string;
-        gymId: string | null;
-        status: string;
         createdAt: Date;
         updatedAt: Date;
+        gymId: string | null;
+        status: string;
         title: string;
         targetDays: number;
         reward: string;
     }>;
     deleteRule(id: string): Promise<{
         id: string;
-        gymId: string | null;
-        status: string;
         createdAt: Date;
         updatedAt: Date;
+        gymId: string | null;
+        status: string;
         title: string;
         targetDays: number;
         reward: string;
@@ -53,16 +53,16 @@ export declare class GamificationController {
             address: string;
         };
         user: {
-            name: string;
             email: string;
             phone: string | null;
+            name: string;
         };
         rule: {
             id: string;
-            gymId: string | null;
-            status: string;
             createdAt: Date;
             updatedAt: Date;
+            gymId: string | null;
+            status: string;
             title: string;
             targetDays: number;
             reward: string;

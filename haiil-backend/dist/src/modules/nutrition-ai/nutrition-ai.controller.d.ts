@@ -18,6 +18,7 @@ export declare class NutritionAIController {
         plan: {
             items: {
                 id: string;
+                imageUrl: string | null;
                 mealType: string;
                 foodId: string;
                 foodName: string;
@@ -27,19 +28,18 @@ export declare class NutritionAIController {
                 protein: number;
                 carbs: number;
                 fat: number;
-                imageUrl: string | null;
                 mealPlanId: string;
             }[];
         } & {
             id: string;
             createdAt: Date;
+            updatedAt: Date;
             userId: string;
             date: Date;
             totalCalories: number;
             totalProtein: number;
             totalCarbs: number;
             totalFat: number;
-            updatedAt: Date;
         };
         message?: undefined;
     }>;

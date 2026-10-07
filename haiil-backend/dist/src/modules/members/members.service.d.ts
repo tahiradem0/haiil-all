@@ -138,13 +138,13 @@ export declare class MembersService {
     }>;
     getPlansByGym(gymId: string): Promise<{
         id: string;
-        gymId: string;
-        currency: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
-        duration: string;
+        name: string;
+        gymId: string;
         active: boolean;
+        currency: string;
+        duration: string;
         price: number;
         features: string[];
     }[]>;
@@ -156,13 +156,13 @@ export declare class MembersService {
         features?: string[];
     }): Promise<{
         id: string;
-        gymId: string;
-        currency: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
-        duration: string;
+        name: string;
+        gymId: string;
         active: boolean;
+        currency: string;
+        duration: string;
         price: number;
         features: string[];
     }>;
@@ -175,13 +175,13 @@ export declare class MembersService {
         active?: boolean;
     }): Promise<{
         id: string;
-        gymId: string;
-        currency: string;
         createdAt: Date;
-        name: string;
         updatedAt: Date;
-        duration: string;
+        name: string;
+        gymId: string;
         active: boolean;
+        currency: string;
+        duration: string;
         price: number;
         features: string[];
     }>;
