@@ -16,6 +16,39 @@ import { ChapaPaymentSheet } from '../components/ChapaPaymentSheet';
 import { chapaService } from '../services/chapaService';
 import { useTranslation } from 'react-i18next';
 
+// ── Ethiopian Cultural Pairing Helper ──────────────────────────────────────
+const getEthiopianVehicle = (foodName) => {
+  if (!foodName) return null;
+  const n = foodName.toLowerCase().trim();
+  
+  // If it's the staple bread/vehicle itself
+  if ((n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce')) {
+    return { type: 'staple', label: '🫓 Staple Ethiopian Vehicle', vehicle: 'Injera' };
+  }
+  if (n.includes('dabo') || (n.includes('bread') && !n.includes('pudding'))) {
+    return { type: 'staple', label: '🥖 Staple Vehicle', vehicle: 'Dabo' };
+  }
+  
+  // Injera pairings: stews, meats, legumes, greens
+  const isStewOrMeat = n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
+                       n.includes('shiro') || n.includes('misir') || n.includes('kik') || 
+                       n.includes('gomen') || n.includes('siga') || n.includes('doro') || 
+                       n.includes('asa') || n.includes('bakela') || n.includes('dinich') || 
+                       n.includes('kitfo') || n.includes('dulet') || n.includes('ayib');
+                       
+  if (isStewOrMeat) {
+    return { type: 'paired', label: '🫓 Served with Injera', vehicle: 'Injera' };
+  }
+
+  // Bread / Dabo pairings: breakfast eggs and ful
+  const isBreadPairing = n.includes('ful') || n.includes('foul') || n.includes('enkulal') || (n.includes('egg') && !n.includes('plant'));
+  if (isBreadPairing) {
+    return { type: 'paired', label: '🥖 Served with Dabo (Bread)', vehicle: 'Dabo' };
+  }
+
+  return null;
+};
+
 // ── Daily Modal ────────────────────────────────────────────────────────────
 const DailyModal = ({ visible, onClose }) => {
   const { colors } = useGlobalContext();
@@ -246,6 +279,39 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                 ))}
               </View>
               <Text style={st.serving}>{trans('nutrition.servingSize', 'Serving size:')} <Text style={{fontWeight: 'bold', color: colors.black}}>{food.servingSize}</Text></Text>
+
+              {(() => {
+                const v = getEthiopianVehicle(food.name);
+                if (!v) return null;
+                const isStaple = v.type === 'staple';
+                return (
+                  <View style={{
+                    backgroundColor: isStaple ? '#ecfdf5' : '#fffbeb',
+                    borderColor: isStaple ? '#10b981' : '#f59e0b',
+                    borderWidth: 1,
+                    borderRadius: 12,
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    marginVertical: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10
+                  }}>
+                    <Text style={{ fontSize: 22 }}>{isStaple ? '🫓' : (v.vehicle === 'Injera' ? '🫓' : '🥖')}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: isStaple ? '#065f46' : '#92400e' }}>
+                        {isStaple ? 'Ethiopian Culinary Staple' : `Traditional Vehicle: Served with ${v.vehicle}`}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: isStaple ? '#047857' : '#b45309', marginTop: 2 }}>
+                        {isStaple 
+                          ? 'The foundational vehicle used to scoop and enjoy stews and meats in Ethiopian meals.'
+                          : `In Ethiopian culinary culture, this dish is traditionally scooped and eaten with ${v.vehicle}.`}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })()}
+
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{food.tags.map(t => <Tag key={t} label={t} />)}</View>
 
               {/* Detailed Food Loading State */}
@@ -359,6 +425,8 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
   const st = getStyles(colors);
   const scale = useRef(new Animated.Value(1)).current;
   const spring = (v) => Animated.spring(scale, { toValue: v, tension: 300, friction: 20, useNativeDriver: true }).start();
+  const vehicle = getEthiopianVehicle(food.name);
+
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable style={st.foodCard} onPress={() => onPress(food, meal)}
@@ -377,6 +445,13 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
             <Text style={{ color: colors.borderStrong, fontSize: 10 }}>•</Text>
             <Text style={st.foodMacroChip}>P {food.protein}  C {food.carbs}  F {food.fat}</Text>
           </View>
+          {vehicle && (
+            <View style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={{ fontSize: 11, color: vehicle.type === 'staple' ? '#059669' : '#d97706', fontWeight: '700' }}>
+                {vehicle.label}
+              </Text>
+            </View>
+          )}
         </View>
         <Pressable 
           style={{ padding: 8, paddingRight: 0 }}

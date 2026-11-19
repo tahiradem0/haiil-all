@@ -269,6 +269,45 @@ export class MealGeneratorService {
       highestCalItem.quantity -= 0.5;
     }
 
+    // FINAL ETHIOPIAN STAPLE AUDIT & PAIRING ENFORCEMENT
+    const isPlainInjera = (name?: string): boolean => {
+      const n = (name || '').toLowerCase().trim();
+      return (n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce');
+    };
+
+    const finalHasStew = mealItems.some(i => {
+      const n = (i.foodName || '').toLowerCase();
+      return n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
+             n.includes('shiro') || n.includes('misir') || n.includes('kik') || 
+             n.includes('gomen') || n.includes('siga') || n.includes('doro') || 
+             n.includes('asa') || n.includes('bakela') || n.includes('dinich wot') ||
+             n.includes('tikil gomen') || n.includes('kitfo') || n.includes('dulet');
+    });
+    const finalHasInjera = mealItems.some(i => isPlainInjera(i.foodName));
+    const finalHasBread = mealItems.some(i => {
+      const n = (i.foodName || '').toLowerCase();
+      return n.includes('dabo') || (n.includes('bread') && !n.includes('pudding')) || n.includes('ambasha');
+    });
+
+    if (finalHasStew && !finalHasInjera) {
+      const injera = allFoods.find(f => isPlainInjera(f.name)) || allFoods.find(f => (f.name || '').toLowerCase() === 'injera');
+      if (injera) {
+        const injeraQty = mealTarget.calories >= 800 ? 2.5 : (mealTarget.calories >= 500 ? 2.0 : 1.5);
+        mealItems.push(createItem(injera, injeraQty, undefined, true));
+      }
+    }
+
+    const finalHasEggOrFul = mealItems.some(i => {
+      const n = (i.foodName || '').toLowerCase();
+      return n.includes('ful') || n.includes('enkulal') || n.includes('egg');
+    });
+    if (finalHasEggOrFul && !finalHasBread && !finalHasInjera) {
+      const dabo = allFoods.find(f => (f.name || '').toLowerCase().includes('dabo')) || allFoods.find(f => (f.name || '').toLowerCase().includes('bread'));
+      if (dabo) {
+        mealItems.push(createItem(dabo, 1.0, undefined, true));
+      }
+    }
+
     return mealItems.map(item => {
       const itemProtein = item.protein * item.quantity;
       const itemLeucine = estimateFoodLeucine(item.foodName, itemProtein, item.isAnimal);

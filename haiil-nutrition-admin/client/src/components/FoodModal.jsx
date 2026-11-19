@@ -462,8 +462,72 @@ export default function FoodModal({ food, onClose, onSaved }) {
 
                         <hr style={{ border: 'none', borderTop: '1px solid var(--gray-200)', margin: '24px 0' }} />
 
-                        <h4 style={{ marginTop: 0, marginBottom: 12, color: 'var(--text-secondary)' }}>Served With (Pairings)</h4>
-                        <p className="form-hint" style={{ marginBottom: 16 }}>Automatically add these foods when this food is selected.</p>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                            <h4 style={{ margin: 0, color: 'var(--text-secondary)' }}>Served With (Staple Vehicle / Pairings)</h4>
+                            {(() => {
+                                const pairedNames = d.interactions.map(i => {
+                                    const match = allFoods.find(f => f.food_id === i.related_food_id);
+                                    return match?.name || '';
+                                }).join(' ').toLowerCase();
+
+                                if (pairedNames.includes('injera')) {
+                                    return <span className="badge badge-success" style={{ fontSize: '12px', padding: '4px 10px' }}>🫓 Served with Injera</span>;
+                                } else if (pairedNames.includes('dabo') || pairedNames.includes('bread')) {
+                                    return <span className="badge badge-accent" style={{ fontSize: '12px', padding: '4px 10px' }}>🥖 Served with Bread (Dabo)</span>;
+                                }
+                                return <span className="badge badge-neutral" style={{ fontSize: '12px', padding: '4px 10px' }}>🍲 Standalone / No Vehicle</span>;
+                            })()}
+                        </div>
+                        <p className="form-hint" style={{ marginBottom: 14 }}>
+                            In Ethiopian culinary tradition, stews and eggs are accompanied by Injera or Bread (Dabo). Quick-assign below or customize ratio:
+                        </p>
+
+                        <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                style={{ display: 'flex', alignItems: 'center', gap: 6, borderColor: 'var(--success)', fontWeight: 600 }}
+                                onClick={() => {
+                                    const injera = allFoods.find(f => (f.name || '').toLowerCase() === 'injera' || (f.name || '').toLowerCase().includes('injera'));
+                                    if (!injera) { toast('Injera not found in database', 'error'); return; }
+                                    const existing = d.interactions.filter(i => i.related_food_id !== injera.food_id);
+                                    set('interactions', [...existing, { related_food_id: injera.food_id, rule_type: 'pairs_with', severity_score: 2.0 }]);
+                                    toast('Assigned: Served with Injera (2.0 rolls)', 'success');
+                                }}
+                            >
+                                🫓 Assign Injera (2.0 Rolls)
+                            </button>
+
+                            <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                style={{ display: 'flex', alignItems: 'center', gap: 6, borderColor: 'var(--primary)', fontWeight: 600 }}
+                                onClick={() => {
+                                    const dabo = allFoods.find(f => (f.name || '').toLowerCase().includes('dabo') || (f.name || '').toLowerCase().includes('bread'));
+                                    if (!dabo) { toast('Bread (Dabo) not found in database', 'error'); return; }
+                                    const existing = d.interactions.filter(i => i.related_food_id !== dabo.food_id);
+                                    set('interactions', [...existing, { related_food_id: dabo.food_id, rule_type: 'pairs_with', severity_score: 1.0 }]);
+                                    toast('Assigned: Served with Bread / Dabo (1.0 pc)', 'success');
+                                }}
+                            >
+                                🥖 Assign Bread / Dabo (1.0 pc)
+                            </button>
+
+                            {d.interactions.length > 0 && (
+                                <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    style={{ color: 'var(--text-tertiary)' }}
+                                    onClick={() => {
+                                        set('interactions', []);
+                                        toast('Cleared serving pairings', 'info');
+                                    }}
+                                >
+                                    Clear Pairings
+                                </button>
+                            )}
+                        </div>
+
                         {d.interactions.map((inter, idx) => (
                             <div key={idx} style={{ display: 'flex', gap: 12, marginBottom: 8, alignItems: 'flex-end' }}>
                                 <div className="form-group" style={{ flex: 2, marginBottom: 0 }}>

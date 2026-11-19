@@ -324,6 +324,48 @@ class NutritionEngine {
       highest.serving_size_g = Math.round(100 * highest.quantity);
     }
 
+    // FINAL ETHIOPIAN STAPLE AUDIT & PAIRING ENFORCEMENT
+    // No Ethiopian stew, meat, pulse, or egg/ful dish can ever be served standalone!
+    const isPlainInjera = (name) => {
+      const n = (name || '').toLowerCase().trim();
+      return (n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce');
+    };
+
+    const finalHasStew = mealItems.some(i => {
+      const n = (i.food.name || '').toLowerCase();
+      return n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
+             n.includes('shiro') || n.includes('misir') || n.includes('kik') || 
+             n.includes('gomen') || n.includes('siga') || n.includes('doro') || 
+             n.includes('asa') || n.includes('bakela') || n.includes('dinich wot') ||
+             n.includes('tikil gomen') || n.includes('kitfo') || n.includes('dulet');
+    });
+    const finalHasInjera = mealItems.some(i => isPlainInjera(i.food.name));
+    const finalHasBread = mealItems.some(i => {
+      const n = (i.food.name || '').toLowerCase();
+      return n.includes('dabo') || (n.includes('bread') && !n.includes('pudding')) || n.includes('ambasha');
+    });
+
+    // 1. If any stew/meat/pulse is present and no Injera is in the meal, add Injera!
+    if (finalHasStew && !finalHasInjera) {
+      const injera = foods.find(f => isPlainInjera(f.name)) || foods.find(f => (f.name || '').toLowerCase() === 'injera');
+      if (injera) {
+        const injeraQty = targetCals >= 800 ? 2.5 : (targetCals >= 500 ? 2.0 : 1.5);
+        mealItems.push(createItem(injera, injeraQty));
+      }
+    }
+
+    // 2. If egg/ful is present and neither Bread nor Injera is in the meal, add Bread (Dabo)!
+    const finalHasEggOrFul = mealItems.some(i => {
+      const n = (i.food.name || '').toLowerCase();
+      return n.includes('ful') || n.includes('enkulal') || n.includes('egg');
+    });
+    if (finalHasEggOrFul && !finalHasBread && !finalHasInjera) {
+      const dabo = foods.find(f => (f.name || '').toLowerCase().includes('dabo')) || foods.find(f => (f.name || '').toLowerCase().includes('bread'));
+      if (dabo) {
+        mealItems.push(createItem(dabo, 1.0));
+      }
+    }
+
     // Decorate final items with exact metrics
     return mealItems.map(item => {
       const multiplier = item.serving_size_g / 100;
