@@ -754,6 +754,7 @@ export const NutritionScreen = ({ navigation }) => {
   const { showNotification } = useNotification();
   const [meals, setMeals] = useState([]);
   const [loadingMeals, setLoadingMeals] = useState(true);
+  const [planTargets, setPlanTargets] = useState({ calories: 2500, protein: 135, carbs: 340, fat: 65 });
   const [supplements, setSupplements] = useState([]);
   const [activePeriod, setActivePeriod] = useState('Breakfast');
   const [selectedFood, setSelectedFood] = useState(null);
@@ -797,9 +798,31 @@ export const NutritionScreen = ({ navigation }) => {
         ? `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(contact)}`
         : `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`;
 
+      const getRealisticPrice = (name, quantity, calories) => {
+        const lower = (name || '').toLowerCase();
+        if (lower.includes('injera')) return Math.round(15 * (quantity || 1));
+        if (lower.includes('firfir') || lower.includes('fitfit')) return Math.round(35 * (quantity || 1));
+        if (lower.includes('egg') || lower.includes('enkulal')) return Math.round(25 * (quantity || 1));
+        if (lower.includes('bread') || lower.includes('dabo')) return Math.round(30 * (quantity || 1));
+        if (lower.includes('kik') || lower.includes('shiro') || lower.includes('misir')) return Math.round(35 * (quantity || 1));
+        if (lower.includes('gomen') || lower.includes('salata')) return Math.round(30 * (quantity || 1));
+        if (lower.includes('ful') || lower.includes('bakela')) return Math.round(35 * (quantity || 1));
+        if (lower.includes('meat') || lower.includes('tibs') || lower.includes('chicken')) return Math.round(80 * (quantity || 1));
+        return Math.round(Math.max(25, (calories / 250) * 35));
+      };
+
       const processPlan = (data) => {
         if (data.success && data.plan && data.plan.items) {
            const rawItems = data.plan.items;
+           
+           if (data.plan.totalCalories) {
+             setPlanTargets({
+               calories: Math.round(data.plan.totalCalories),
+               protein: Math.round(data.plan.totalProtein || 135),
+               carbs: Math.round(data.plan.totalCarbs || 340),
+               fat: Math.round(data.plan.totalFat || 65)
+             });
+           }
            
            const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
            
@@ -836,7 +859,7 @@ export const NutritionScreen = ({ navigation }) => {
                  liked: null,
                  eaten: false,
                  deliverable: true,
-                 price: 150
+                 price: getRealisticPrice(item.foodName, item.quantity, item.calories)
                }))
              };
            });
@@ -973,6 +996,8 @@ export const NutritionScreen = ({ navigation }) => {
 
   const allItems = meals.flatMap(m => m.items);
   const totals = allItems.reduce((a, f) => ({ cal: a.cal + f.calories, p: a.p + f.protein, c: a.c + f.carbs, fat: a.fat + f.fat }), { cal: 0, p: 0, c: 0, fat: 0 });
+  const eatenItems = allItems.filter(f => f.eaten);
+  const eatenTotals = eatenItems.reduce((a, f) => ({ cal: a.cal + f.calories, p: a.p + f.protein, c: a.c + f.carbs, fat: a.fat + f.fat }), { cal: 0, p: 0, c: 0, fat: 0 });
 
   const activeMeal = meals.find(m => m.period === activePeriod);
 
@@ -1076,7 +1101,9 @@ export const NutritionScreen = ({ navigation }) => {
         <View style={st.header}>
           <View style={{ flex: 1, paddingRight: Spacing.md }}>
             <Text style={st.screenTitle} numberOfLines={1} adjustsFontSizeToFit>{t('nutrition.title')}</Text>
-            <Text style={st.screenSub}>{totals.cal} kcal consumed today</Text>
+            <Text style={st.screenSub}>
+              {eatenTotals.cal > 0 ? `${eatenTotals.cal} kcal consumed of ${planTargets.calories} kcal goal` : `${totals.cal} kcal planned today`}
+            </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
             <Pressable style={st.topActionBtn} onPress={() => setDailyVisible(true)}>
@@ -1097,9 +1124,16 @@ export const NutritionScreen = ({ navigation }) => {
             <View>
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: Typography.xs, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4 }}>Daily Energy</Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                <Text style={{ fontSize: 52, fontWeight: '900', color: colors.white, letterSpacing: -2 }}>{totals.cal}</Text>
-                <Text style={{ fontSize: Typography.md, color: 'rgba(255,255,255,0.6)', marginLeft: 4, fontWeight: '700' }}>/ 3800 kcal</Text>
+                <Text style={{ fontSize: 52, fontWeight: '900', color: colors.white, letterSpacing: -2 }}>
+                  {eatenTotals.cal > 0 ? eatenTotals.cal : totals.cal}
+                </Text>
+                <Text style={{ fontSize: Typography.md, color: 'rgba(255,255,255,0.6)', marginLeft: 4, fontWeight: '700' }}>
+                  / {planTargets.calories} kcal
+                </Text>
               </View>
+              <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 2, fontWeight: '600' }}>
+                {eatenTotals.cal > 0 ? `${eatenTotals.cal} kcal logged today` : `Planned day total: ${totals.cal} kcal`}
+              </Text>
             </View>
             <View style={{ backgroundColor: 'rgba(255,255,255,0.1)', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 20 }}>⚡</Text>
@@ -1108,15 +1142,19 @@ export const NutritionScreen = ({ navigation }) => {
           
           {/* Progress Bar for Calories */}
           <View style={{ height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 4, marginBottom: Spacing.xl, overflow: 'hidden' }}>
-            <Animated.View style={{ width: `${Math.min((totals.cal / 3800) * 100, 100)}%`, height: '100%', backgroundColor: colors.white, borderRadius: 4 }} />
+            <Animated.View style={{ width: `${Math.min(((eatenTotals.cal > 0 ? eatenTotals.cal : totals.cal) / planTargets.calories) * 100, 100)}%`, height: '100%', backgroundColor: colors.white, borderRadius: 4 }} />
           </View>
 
           {/* Macros Grid */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.sm }}>
-            {[['Protein', totals.p, 'g', 220], ['Carbs', totals.c, 'g', 300], ['Fat', totals.fat, 'g', 90]].map(([k, v, u, target]) => (
+            {[
+              ['Protein', eatenTotals.cal > 0 ? eatenTotals.p : totals.p, 'g', planTargets.protein],
+              ['Carbs', eatenTotals.cal > 0 ? eatenTotals.c : totals.c, 'g', planTargets.carbs],
+              ['Fat', eatenTotals.cal > 0 ? eatenTotals.fat : totals.fat, 'g', planTargets.fat]
+            ].map(([k, v, u, target]) => (
               <View key={k} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', padding: Spacing.md, borderRadius: Radius.lg }}>
                 <Text style={{ fontSize: Typography.xs, color: 'rgba(255,255,255,0.5)', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>{k}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 6 }}>
                   <Text style={{ fontSize: 22, fontWeight: '900', color: colors.white, letterSpacing: -1 }}>{v}</Text>
                   <Text style={{ fontSize: Typography.xs, color: 'rgba(255,255,255,0.5)', fontWeight: '700', marginLeft: 2 }}>{u}</Text>
                 </View>
@@ -1124,6 +1162,7 @@ export const NutritionScreen = ({ navigation }) => {
                 <View style={{ height: 4, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 2, overflow: 'hidden' }}>
                   <Animated.View style={{ width: `${Math.min((v / target) * 100, 100)}%`, height: '100%', backgroundColor: colors.white, borderRadius: 2 }} />
                 </View>
+                <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 4, fontWeight: '600' }}>Goal: {target}{u}</Text>
               </View>
             ))}
           </View>

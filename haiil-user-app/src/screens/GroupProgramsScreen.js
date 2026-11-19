@@ -28,10 +28,12 @@ export const GroupProgramsScreen = ({ navigation }) => {
           console.warn('Failed to fetch user profile, using fallback gymId');
         }
         
-        const resPrograms = await fetchWithFailover(`/group-programs/gym/${gymId}/programs`);
-        if (resPrograms.ok) {
-          const data = await resPrograms.json();
-          setPrograms(data.filter(p => p.status === 'active'));
+        if (gymId && gymId !== 'g_001') {
+          const resPrograms = await fetchWithFailover(`/group-programs/gym/${gymId}/programs`);
+          if (resPrograms.ok) {
+            const data = await resPrograms.json();
+            setPrograms(data.filter(p => p.status === 'active'));
+          }
         }
       } catch (err) {
         console.warn('Failed to fetch programs', err);

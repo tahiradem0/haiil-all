@@ -529,15 +529,17 @@ export const HomeScreen = ({ navigation, onLogout }) => {
         gymId = u?.gym?.id || 'g_001';
       }
 
-      // Fetch upcoming programs
-      try {
-        const resPrograms = await fetchWithFailover(`/group-programs/gym/${gymId}/programs`);
-        if (resPrograms.ok) {
-          const data = await resPrograms.json();
-          setPrograms(data.filter(p => p.status === 'active'));
+      // Fetch upcoming programs if user is attached to a real gym
+      if (gymId && gymId !== 'g_001') {
+        try {
+          const resPrograms = await fetchWithFailover(`/group-programs/gym/${gymId}/programs`);
+          if (resPrograms.ok) {
+            const data = await resPrograms.json();
+            setPrograms(data.filter(p => p.status === 'active'));
+          }
+        } catch (err) {
+          console.log('Failed to fetch programs on home', err);
         }
-      } catch (err) {
-        console.log('Failed to fetch programs on home', err);
       }
 
       const resMeal = await fetchWithFailover(`/nutrition/plan?phone=${encodeURIComponent(currentContact)}`);
