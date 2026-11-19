@@ -1,10 +1,25 @@
 const pool = require('../db');
 const aiService = require('./ai');
 
+const MAX_PORTIONS = {
+  'milk': 2, 'juice': 2, 'yogurt': 2, 'smoothie': 1,
+  'egg': 4, 'chicken': 2, 'beef': 1.5, 'fish': 2, 'meat': 1.5,
+  'bread': 3, 'rice': 2, 'injera': 2.5, 'pasta': 2, 'genfo': 2, 'kinche': 2,
+  'shiro': 2, 'lentil': 2, 'bean': 2, 'azifa': 2
+};
+
+function getMaxPortions(foodName) {
+  const lower = (foodName || '').toLowerCase();
+  for (const [kw, max] of Object.entries(MAX_PORTIONS)) {
+    if (lower.includes(kw)) return max;
+  }
+  return 3;
+}
+
 class NutritionEngine {
   static calculateBMR(weight_kg, height_cm, age, gender) {
     let bmr = (10 * weight_kg) + (6.25 * height_cm) - (5 * age);
-    return gender === 'female' ? bmr - 161 : bmr + 5;
+    return gender?.toLowerCase() === 'female' ? bmr - 161 : bmr + 5;
   }
 
   static getActivityMultiplier(fitness_level) {
@@ -15,69 +30,321 @@ class NutritionEngine {
     return 1.9;
   }
 
-  static getMacroSplit(dietary_preference, goal) {
-    // Returns [proteinPct, carbPct, fatPct]
-    if (dietary_preference === 'keto') return [0.25, 0.05, 0.70];
-    if (dietary_preference === 'high_protein' || goal === 'muscle_gain') return [0.40, 0.35, 0.25];
-    return [0.30, 0.40, 0.30]; // balanced
-  }
-
   static calculateDailyTargets(profile) {
     const bmr = this.calculateBMR(profile.weight_kg, profile.height_cm, profile.age, profile.gender);
-    const tdee = bmr * this.getActivityMultiplier(profile.fitness_level);
+    const tdee = bmr * this.getActivityMultiplier(profile.fitness_level || 5);
     
     let targetCalories = tdee;
-    if (profile.goal === 'fat_loss') targetCalories -= 500;
+    if (profile.goal === 'fat_loss') targetCalories = Math.max(1200, tdee - 500);
     else if (profile.goal === 'muscle_gain') targetCalories += 300;
 
     targetCalories = Math.round(targetCalories / 50) * 50;
 
-    const [pPct, cPct, fPct] = this.getMacroSplit(profile.dietary_preference, profile.goal);
-    
-    // Protein constraint based on science: 1.6 to 2.4 g/kg
-    let protein_g = Math.round((targetCalories * pPct) / 4);
-    const minProtein = profile.goal === 'fat_loss' ? 2.2 * profile.weight_kg : 1.8 * profile.weight_kg;
-    if (protein_g < minProtein) protein_g = Math.round(minProtein);
-    
-    const fat_g = Math.round((targetCalories * fPct) / 9);
+    const restrictions = Array.isArray(profile.restrictions) 
+      ? profile.restrictions 
+      : (profile.restrictions ? [profile.restrictions] : []);
+    const isFastingOrVegan = restrictions.some(r => ['fasting', 'vegan', 'plant_based'].includes(String(r).toLowerCase()));
+
+    let proteinMultiplier = 1.8;
+    let fatPct = 0.25;
+
+    if (profile.goal === 'muscle_gain') {
+      proteinMultiplier = isFastingOrVegan ? 1.8 : 2.2;
+      fatPct = 0.25;
+    } else if (profile.goal === 'fat_loss') {
+      proteinMultiplier = isFastingOrVegan ? 1.5 : 2.2;
+      fatPct = isFastingOrVegan ? 0.22 : 0.30;
+    }
+
+    let protein_g = profile.weight_kg * proteinMultiplier;
+    // Safety clamp: Protein calories <= 35% of total intake for fasting
+    if ((protein_g * 4) > (targetCalories * 0.35)) {
+      protein_g = (targetCalories * 0.30) / 4;
+    }
+
+    protein_g = Math.round(protein_g);
+    const fat_g = Math.round((targetCalories * fatPct) / 9);
     const remainingCals = targetCalories - (protein_g * 4) - (fat_g * 9);
     const carbs_g = Math.round(Math.max(0, remainingCals) / 4);
 
     return { calories: targetCalories, protein: protein_g, carbs: carbs_g, fat: fat_g };
   }
 
-  static async selectFoodsForMeal(client, profile, mealType, targetCals, targetProtein) {
-    // Fetch valid foods from DB
-    let query = `
-      SELECT f.food_id, f.name, f.food_type, m.calories_kcal, m.protein_g, m.carbs_g, m.fat_g 
+  static async selectFoodsForMeal(client, profile, mealType, targetCals, targetProtein, recentTracker = [], dailyUsedFoods = []) {
+    const res = await client.query(`
+      SELECT f.food_id, f.name, f.food_type, f.food_culture,
+             f.price_per_kg_etb, f.price_per_portion_etb, f.budget_tier,
+             m.calories_kcal, m.protein_g, m.carbs_g, m.fat_g, m.fiber_g,
+             COALESCE(gs.muscle_gain_score, 0.5) as muscle_gain_score,
+             COALESCE(gs.fat_loss_score, 0.5) as fat_loss_score,
+             COALESCE(qm.inflammation_score, 0) as inflammation_score
       FROM foods f
       JOIN food_macronutrients m ON f.food_id = m.food_id
+      LEFT JOIN food_goal_scores gs ON f.food_id = gs.food_id
+      LEFT JOIN food_quality_metrics qm ON f.food_id = qm.food_id
       WHERE f.is_active = true AND m.calories_kcal > 0
-    `;
-    
-    const res = await client.query(query);
+    `);
     let foods = res.rows;
 
-    // VERY basic greedy selection for this version
-    // We pick a protein base, a carb base, and a fat/veggie base
-    const proteins = foods.filter(f => f.protein_g > 15);
-    const carbs = foods.filter(f => f.carbs_g > 20 && f.protein_g < 10);
-    const others = foods.filter(f => f.calories_kcal < 100);
+    const lowerMealType = (mealType || '').toLowerCase();
+    const restrictions = Array.isArray(profile.restrictions) ? profile.restrictions : [];
+    const isFasting = restrictions.some(r => ['fasting', 'vegan', 'plant_based'].includes(String(r).toLowerCase()));
+    const dailyBudget = (profile.daily_budget || 'medium').toLowerCase();
 
-    const randomPick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    
-    let pFood = randomPick(proteins) || randomPick(foods);
-    let cFood = randomPick(carbs) || randomPick(foods);
-    let vFood = randomPick(others) || randomPick(foods);
+    // 1. Filter
+    const eligible = foods.filter(f => {
+      const lower = (f.name || '').toLowerCase();
 
-    // Calculate portion sizes to roughly hit targets
-    const pMultiplier = (targetProtein * 0.8) / (pFood.protein_g || 1);
-    
-    return [
-      { food: pFood, quantity: 1, serving_size_g: Math.round(100 * pMultiplier) },
-      { food: cFood, quantity: 1, serving_size_g: Math.round(100 * 1.5) },
-      { food: vFood, quantity: 1, serving_size_g: 100 }
-    ];
+      // Zero same-day duplicate for main foods (Injera allowed across lunch/dinner as vehicle)
+      if (dailyUsedFoods.includes(f.food_id) && !lower.includes('injera')) {
+        return false;
+      }
+
+      // Filter out raw cooking ingredients (e.g. raw chicken meat, raw kale leaves, raw pulses)
+      if (f.food_type === 'raw') {
+        const readyToEat = ['banana', 'apple', 'orange', 'avocado', 'peanut', 'kolo', 'milk', 'yogurt', 'ergo', 'kurt', 'kitfo', 'egg'];
+        if (!readyToEat.some(kw => lower.includes(kw))) return false;
+      }
+
+      // Fasting filter
+      if (isFasting) {
+        const nonVegan = ['chicken', 'beef', 'meat', 'tibs', 'kitfo', 'dulet', 'egg', 'milk', 'yogurt', 'cheese', 'fish', 'sega', 'doro', 'kikil', 'kurt'];
+        if (nonVegan.some(kw => lower.includes(kw))) return false;
+      }
+
+      // Economic filter for low budget
+      if (dailyBudget === 'low') {
+        const luxuryMeats = ['kurt', 'kitfo', 'tibs', 'beef steak', 'doro wat', 'sega wat', 'key wat'];
+        if (luxuryMeats.some(kw => lower.includes(kw))) return false;
+        if (f.budget_tier === 'luxury') return false;
+      }
+
+      // BREAKFAST CULTURAL RULES:
+      if (lowerMealType === 'breakfast') {
+        // Strictly no lunch/dinner stews or heavy meats at breakfast
+        const stewsAndMeats = ['wot', 'wat', 'tibs', 'kurt', 'kitfo', 'dulet', 'kikil', 'siga', 'doro', 'ye-bere', 'ye-beg', 'asa '];
+        const isBreakfastException = lower.includes('firfir') || lower.includes('fitfit') || lower.includes('enkulal');
+        if (!isBreakfastException && stewsAndMeats.some(kw => lower.includes(kw))) return false;
+
+        // Must be authentic breakfast food (No raw legumes/pulses like raw mash/gibto at breakfast)
+        const isBfItem = [
+          'kinche', 'genfo', 'chechebsa', 'ful', 'firfir', 'fitfit', 'dabo', 'bread', 'oat', 'aja',
+          'egg', 'enkulal', 'milk', 'wetet', 'ergo', 'yogurt', 'ambasha', 'tea', 'shay',
+          'banana', 'apple', 'orange', 'avocado', 'peanut', 'telba'
+        ].some(kw => lower.includes(kw));
+        if (!isBfItem) return false;
+      }
+
+      // LUNCH & DINNER RULES:
+      if (lowerMealType === 'lunch' || lowerMealType === 'dinner') {
+        // No morning porridges at lunch/dinner
+        const morningOnly = ['kinche', 'genfo', 'oatmeal', 'otmil', 'chechebsa'];
+        if (morningOnly.some(kw => lower.includes(kw))) return false;
+        // No sweet fruits in savory stews
+        const sweetFruits = ['banana', 'apple', 'orange', 'papaya', 'mango'];
+        if (sweetFruits.some(kw => lower.includes(kw))) return false;
+      }
+
+      return true;
+    });
+
+    // 2. Score
+    const scored = eligible.map(f => {
+      let score = 50;
+      const lower = (f.name || '').toLowerCase();
+      let rawGoal = profile.goal === 'muscle_gain' ? f.muscle_gain_score : f.fat_loss_score;
+      if (rawGoal <= 1.0 && rawGoal > 0) rawGoal *= 100;
+      score += (rawGoal * 0.25);
+
+      if (f.food_culture === 'ethiopian') score += 15;
+      else if (f.food_culture === 'global') score += 5;
+
+      const isAnimal = ['chicken', 'meat', 'beef', 'egg', 'fish', 'milk', 'yogurt'].some(kw => lower.includes(kw));
+      const leucine = f.protein_g * (isAnimal ? 0.088 : 0.065);
+      if (leucine >= 1.5) score += 10;
+      if (f.fiber_g >= 5) score += 5;
+      if (['gomen', 'garlic', 'ginger', 'berbere', 'turmeric', 'tea'].some(kw => lower.includes(kw))) score += 5;
+
+      // Economic budget efficiency boost
+      if (dailyBudget === 'low') {
+        const cheapStaples = ['shiro', 'misir', 'kik', 'egg', 'soybean', 'bean', 'fava', 'nifro', 'injera', 'dabo', 'ful', 'kinche'];
+        if (cheapStaples.some(kw => lower.includes(kw))) score += 25;
+        if (f.budget_tier === 'budget_friendly') score += 10;
+      } else if (dailyBudget === 'medium') {
+        const balancedStaples = ['shiro', 'misir', 'egg', 'fish', 'chicken', 'injera', 'dabo', 'kinche'];
+        if (balancedStaples.some(kw => lower.includes(kw))) score += 10;
+      }
+
+      // Circadian & Cultural Meal-Role Timing Boost
+      if (lowerMealType === 'breakfast') {
+        if (isFasting) {
+          if (['ful', 'kinche', 'chechebsa', 'firfir', 'fitfit', 'genfo', 'dabo'].some(kw => lower.includes(kw))) score += 40;
+        } else {
+          if (['enkulal', 'egg', 'kinche', 'chechebsa', 'ful', 'dabo'].some(kw => lower.includes(kw))) score += 40;
+        }
+      } else if (lowerMealType === 'lunch') {
+        if (['wot', 'wat', 'tibs', 'shiro', 'misir', 'kik', 'doro', 'siga'].some(kw => lower.includes(kw))) score += 25;
+        if (lower.includes('injera')) score += 35; // Injera is primary lunch staple
+      } else if (lowerMealType === 'dinner') {
+        if (['shiro', 'gomen', 'salata', 'fish', 'asa', 'misir', 'kik', 'fasolia'].some(kw => lower.includes(kw))) score += 25;
+        if (lower.includes('injera')) score += 30; // Injera is primary dinner staple
+      }
+
+      const recentCount = recentTracker.filter(id => id === f.food_id).length;
+      if (recentCount > 0) score -= (recentCount * 30);
+
+      return { ...f, score: Math.max(0, Math.min(100, score)) };
+    }).sort((a, b) => b.score - a.score);
+
+    // 3. Candidate pool
+    const proteinFoods = scored.filter(f => (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.20 || f.protein_g >= 10);
+    const carbFoods = scored.filter(f => f.carbs_g >= 15 || f.name.toLowerCase().includes('injera') || f.name.toLowerCase().includes('rice'));
+
+    const poolList = [];
+    const used = new Set();
+    const add = (item) => {
+      if (item && !used.has(item.food_id)) {
+        used.add(item.food_id);
+        poolList.push(item);
+      }
+    };
+
+    if (proteinFoods[0]) add(proteinFoods[0]);
+    if (carbFoods[0]) add(carbFoods[0]);
+    if (proteinFoods[1]) add(proteinFoods[1]);
+    if (carbFoods[1]) add(carbFoods[1]);
+    for (const s of scored) {
+      if (poolList.length >= 6) break;
+      add(s);
+    }
+
+    if (poolList.length === 0) return [];
+
+    const mealItems = [];
+    const createItem = (f, startQty = 1) => ({
+      food: f,
+      quantity: startQty,
+      maxQuantity: getMaxPortions(f.name),
+      isProteinSource: f.protein_g >= 10 || (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.25,
+      serving_size_g: Math.round(100 * startQty)
+    });
+
+    const initialQty = targetCals < 400 ? 0.5 : 1;
+    mealItems.push(createItem(poolList[0], initialQty));
+
+    // PAIRING RULE 1: Breakfast Ful + Dabo or Egg + Dabo (Prevent Dry-on-Dry Carb Stacking)
+    if (lowerMealType === 'breakfast') {
+      const firstLower = (poolList[0].name || '').toLowerCase();
+      if (firstLower.includes('ful')) {
+        const dabo = foods.find(f => (f.name || '').toLowerCase().includes('dabo') || (f.name || '').toLowerCase().includes('bread'));
+        if (dabo) mealItems.push(createItem(dabo, initialQty));
+      } else if (firstLower.includes('enkulal') || firstLower.includes('egg')) {
+        const carb = foods.find(f => (f.name || '').toLowerCase().includes('dabo')) || foods.find(f => (f.name || '').toLowerCase().includes('injera'));
+        if (carb) mealItems.push(createItem(carb, initialQty));
+      } else if (firstLower.includes('kinche') || firstLower.includes('genfo') || firstLower.includes('chechebsa')) {
+        const tea = foods.find(f => (f.name || '').toLowerCase().includes('tea') || (f.name || '').toLowerCase().includes('shay'));
+        if (tea) mealItems.push(createItem(tea, 1.0));
+      } else {
+        const firstIsDry = ['oat', 'aja', 'dabo', 'bread'].some(kw => firstLower.includes(kw));
+        const second = poolList.slice(1).find(f => {
+          const l = f.name.toLowerCase();
+          if (firstIsDry && ['oat', 'aja', 'dabo', 'bread', 'ambasha'].some(kw => l.includes(kw))) return false;
+          return true;
+        });
+        if (second) mealItems.push(createItem(second, initialQty));
+      }
+    } else {
+      if (poolList.length > 1 && (poolList[0].calories_kcal * initialQty) < (targetCals * 0.75)) {
+        mealItems.push(createItem(poolList[1], initialQty));
+      }
+    }
+
+    // PAIRING RULE 2: MANDATORY INJERA PAIRING FOR ALL ETHIOPIAN STEWS & MEATS
+    const hasStew = mealItems.some(i => {
+      const n = (i.food.name || '').toLowerCase();
+      return n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
+             n.includes('shiro') || n.includes('misir') || n.includes('kik') || 
+             n.includes('gomen') || n.includes('siga') || n.includes('doro') || n.includes('asa');
+    });
+    const hasInjera = mealItems.some(i => (i.food.name || '').toLowerCase().includes('injera'));
+
+    if (hasStew && !hasInjera) {
+      const injera = foods.find(f => (f.name || '').toLowerCase() === 'injera') || foods.find(f => (f.name || '').toLowerCase().includes('injera'));
+      if (injera) {
+        const injeraPortion = targetCals >= 800 ? 2.5 : (targetCals >= 500 ? 1.5 : 1.0);
+        mealItems.push(createItem(injera, injeraPortion));
+      }
+    }
+
+    const getCals = () => mealItems.reduce((s, i) => s + (i.food.calories_kcal * i.quantity), 0);
+    const getPro = () => mealItems.reduce((s, i) => s + (i.food.protein_g * i.quantity), 0);
+
+    let nextIdx = 2;
+    let safety = 0;
+
+    // Decoupled Knapsack scaling
+    while (getCals() < targetCals - 50 && safety < 25) {
+      safety++;
+      const proSatisfied = getPro() >= targetProtein - 3;
+      let best = null;
+      let bestRoom = 0;
+
+      for (const item of mealItems) {
+        if (proSatisfied && item.isProteinSource) continue;
+        const room = item.maxQuantity - item.quantity;
+        if (room > 0 && room > bestRoom) {
+          bestRoom = room;
+          best = item;
+        }
+      }
+
+      if (best) {
+        best.quantity += 0.5;
+        best.serving_size_g = Math.round(100 * best.quantity);
+      } else {
+        if (nextIdx < poolList.length) {
+          const nextF = poolList[nextIdx];
+          nextIdx++;
+          if (proSatisfied && nextF.protein_g >= 15) continue;
+          mealItems.push(createItem(nextF));
+        } else {
+          break;
+        }
+      }
+    }
+
+    // Scale down if overshot
+    let trimSafety = 0;
+    while (getCals() > targetCals + 60 && trimSafety < 20) {
+      trimSafety++;
+      const reducible = mealItems.filter(i => i.quantity > 0.5);
+      if (reducible.length === 0) break;
+      const highest = reducible.reduce((p, c) => (c.food.calories_kcal * c.quantity > p.food.calories_kcal * p.quantity) ? c : p);
+      highest.quantity -= 0.5;
+      highest.serving_size_g = Math.round(100 * highest.quantity);
+    }
+
+    // Decorate final items with exact metrics
+    return mealItems.map(item => {
+      const multiplier = item.serving_size_g / 100;
+      const lower = (item.food.name || '').toLowerCase();
+      const isAnimal = ['chicken', 'meat', 'beef', 'egg', 'fish', 'milk', 'yogurt'].some(kw => lower.includes(kw));
+      const protein_g = Math.round(item.food.protein_g * multiplier * 10) / 10;
+      const portionPrice = item.food.price_per_portion_etb > 0 
+        ? item.food.price_per_portion_etb 
+        : Math.round((item.food.price_per_kg_etb || 200) * (item.serving_size_g / 1000));
+
+      return {
+        ...item,
+        calories: Math.round(item.food.calories_kcal * multiplier),
+        protein_g,
+        carbs_g: Math.round(item.food.carbs_g * multiplier * 10) / 10,
+        fat_g: Math.round(item.food.fat_g * multiplier * 10) / 10,
+        fiber_g: Math.round((item.food.fiber_g || 0) * multiplier * 10) / 10,
+        leucine_g: Math.round(protein_g * (isAnimal ? 0.088 : 0.065) * 10) / 10,
+        cost_etb: Math.round(item.quantity * portionPrice)
+      };
+    });
   }
 
   static async generateMultiDayPlan(userId, numDays = 14) {
@@ -89,7 +356,6 @@ class NutritionEngine {
       const profile = userRes.rows[0];
       const targets = this.calculateDailyTargets(profile);
       
-      // Phase 1: Actor (Math Engine) generates all raw days
       const rawMathPlans = [];
       const mealSplits = {
         'breakfast': { cal: 0.30, p: 0.25 },
@@ -98,19 +364,29 @@ class NutritionEngine {
       };
 
       let baseDate = new Date();
+      const recentTracker = [];
+
       for (let dayOffset = 1; dayOffset <= numDays; dayOffset++) {
         let d = new Date(baseDate);
         d.setDate(d.getDate() + dayOffset);
         let targetDate = d.toISOString().split('T')[0];
         
         let dailyMeals = [];
+        let dailyUsedFoods = [];
+
         for (const [mealType, split] of Object.entries(mealSplits)) {
           const mCals = targets.calories * split.cal;
           const mPro = targets.protein * split.p;
-          const items = await this.selectFoodsForMeal(client, profile, mealType, mCals, mPro);
-          items.forEach(i => i.mealType = mealType);
+          const items = await this.selectFoodsForMeal(client, profile, mealType, mCals, mPro, recentTracker, dailyUsedFoods);
+          items.forEach(i => {
+            i.mealType = mealType;
+            dailyUsedFoods.push(i.food.food_id);
+            recentTracker.push(i.food.food_id);
+          });
           dailyMeals.push(...items);
         }
+
+        if (recentTracker.length > 20) recentTracker.splice(0, recentTracker.length - 20);
         
         rawMathPlans.push({
           date: targetDate,
@@ -119,19 +395,18 @@ class NutritionEngine {
         });
       }
 
-      // Phase 2: Critic (AI Review)
+      // Review with AI critic
       let finalPlans = await aiService.reviewAndRefineMultiDayPlan(rawMathPlans, profile);
       const isOptimized = finalPlans !== rawMathPlans;
       
       if (!Array.isArray(finalPlans) || finalPlans.length !== rawMathPlans.length) {
-         finalPlans = rawMathPlans; // Fallback to math if AI failed to return correct structure
+         finalPlans = rawMathPlans;
       }
 
-      // Phase 3: Validation & Save
+      // Save to database
       await client.query('BEGIN');
       
       for (const plan of finalPlans) {
-        // Create Plan record
         const planRes = await client.query(`
           INSERT INTO user_meal_plans (user_id, target_date, total_calories, total_protein_g, total_carbs_g, total_fat_g, ai_chef_notes, ai_optimization_status)
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)

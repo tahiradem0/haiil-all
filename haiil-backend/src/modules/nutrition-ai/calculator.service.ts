@@ -6,7 +6,7 @@ export class CalculatorService {
    */
   static calculateBMR(weightKg: number, heightCm: number, age: number, sex: string): number {
     let bmr = (10 * weightKg) + (6.25 * heightCm) - (5 * age);
-    if (sex.toLowerCase() === 'male') {
+    if (sex?.toLowerCase() === 'male') {
       bmr += 5;
     } else {
       bmr -= 161;
@@ -19,11 +19,6 @@ export class CalculatorService {
    */
   static calculateTDEE(bmr: number, fitnessLevel: number): number {
     // fitnessLevel 1-10 mapping to activity multipliers
-    // 1-2: Sedentary (1.2)
-    // 3-4: Lightly active (1.375)
-    // 5-6: Moderately active (1.55)
-    // 7-8: Very active (1.725)
-    // 9-10: Extra active (1.9)
     let multiplier = 1.2;
     if (fitnessLevel >= 3 && fitnessLevel <= 4) multiplier = 1.375;
     else if (fitnessLevel >= 5 && fitnessLevel <= 6) multiplier = 1.55;
@@ -34,14 +29,14 @@ export class CalculatorService {
   }
 
   /**
-   * Adjusts daily calories based on user goal.
+   * Adjusts daily calories based on user goal with a safe physiological floor.
    */
   static adjustCaloriesForGoal(tdee: number, goal: string): number {
     switch (goal?.toLowerCase()) {
       case 'fat_loss':
-        return tdee - 500; // 500 kcal deficit
+        return Math.max(1200, tdee - 500); // Enforce safe baseline floor of 1200 kcal
       case 'muscle_gain':
-        return tdee + 300; // 300 kcal surplus
+        return tdee + 300; // Lean bulk
       case 'maintenance':
       default:
         return tdee;
@@ -49,29 +44,46 @@ export class CalculatorService {
   }
 
   /**
-   * Calculates daily macros (Protein, Carbs, Fats) in grams.
+   * Calculates daily macros with dynamic clamping for fasting/vegan and body types.
    */
-  static calculateDailyMacros(calories: number, weightKg: number, goal: string): { calories: number, protein: number, carbs: number, fat: number } {
-    let proteinMultiplier = 1.8; // Default maintenance/general
-    let fatPercentage = 0.25; // 25% of calories from fat
+  static calculateDailyMacros(
+    calories: number,
+    weightKg: number,
+    goal: string,
+    restrictions: string[] = []
+  ): { calories: number; protein: number; carbs: number; fat: number } {
+    const isFastingOrVegan = restrictions.some(r => 
+      ['fasting', 'vegan', 'plant_based'].includes(r.toLowerCase())
+    );
+    
+    let proteinMultiplier = 1.8; // Default maintenance
+    let fatPercentage = 0.25;
 
     if (goal?.toLowerCase() === 'muscle_gain') {
-      proteinMultiplier = 2.2; // High protein
+      proteinMultiplier = isFastingOrVegan ? 1.8 : 2.2;
+      fatPercentage = 0.25;
     } else if (goal?.toLowerCase() === 'fat_loss') {
-      proteinMultiplier = 2.4; // Preserve muscle
-      fatPercentage = 0.3; // slightly higher fat for satiety, lower carbs
+      // Plant proteins carry carbohydrates; dynamic clamp prevents impossible calorie deficits
+      proteinMultiplier = isFastingOrVegan ? 1.5 : 2.2;
+      fatPercentage = isFastingOrVegan ? 0.22 : 0.30;
     }
 
-    const proteinGrams = weightKg * proteinMultiplier;
-    const proteinCalories = proteinGrams * 4;
+    let proteinGrams = weightKg * proteinMultiplier;
 
+    // Safety Clamp: Protein calories should never exceed 35% of total caloric intake
+    if ((proteinGrams * 4) > (calories * 0.35)) {
+      proteinGrams = (calories * 0.30) / 4;
+    }
+
+    const proteinCalories = proteinGrams * 4;
     const fatCalories = calories * fatPercentage;
     const fatGrams = fatCalories / 9;
 
     const remainingCalories = calories - proteinCalories - fatCalories;
     const carbGrams = Math.max(0, remainingCalories / 4);
 
-    return { calories,
+    return {
+      calories: Math.round(calories),
       protein: Math.round(proteinGrams),
       carbs: Math.round(carbGrams),
       fat: Math.round(fatGrams)
@@ -79,18 +91,17 @@ export class CalculatorService {
   }
 
   /**
-   * Distributes total macros into individual meals.
+   * Distributes total macros into individual meals ensuring main meals hit MPS.
    */
   static calculateMealSplits(totalCalories: number, macros: any, mealsPerDayStr: string) {
     const mealsPerDay = parseInt(mealsPerDayStr) || 3;
     let splits: any[] = [];
 
-    // Simple distribution:
     if (mealsPerDay === 3) {
       splits = [
-        { type: 'breakfast', pct: 0.3 },
-        { type: 'lunch', pct: 0.4 },
-        { type: 'dinner', pct: 0.3 }
+        { type: 'breakfast', pct: 0.30 },
+        { type: 'lunch', pct: 0.40 },
+        { type: 'dinner', pct: 0.30 }
       ];
     } else if (mealsPerDay === 4) {
       splits = [
@@ -101,11 +112,11 @@ export class CalculatorService {
       ];
     } else { // 5 meals
       splits = [
-        { type: 'breakfast', pct: 0.2 },
-        { type: 'snack_1', pct: 0.1 },
-        { type: 'lunch', pct: 0.3 },
-        { type: 'snack_2', pct: 0.1 },
-        { type: 'dinner', pct: 0.3 }
+        { type: 'breakfast', pct: 0.20 },
+        { type: 'snack_1', pct: 0.10 },
+        { type: 'lunch', pct: 0.30 },
+        { type: 'snack_2', pct: 0.10 },
+        { type: 'dinner', pct: 0.30 }
       ];
     }
 

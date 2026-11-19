@@ -26,6 +26,9 @@ async function migrate() {
       is_active BOOLEAN DEFAULT TRUE,
       image_url TEXT,
       video_url TEXT,
+      price_per_kg_etb FLOAT DEFAULT 0,
+      price_per_portion_etb FLOAT DEFAULT 0,
+      budget_tier VARCHAR(20) DEFAULT 'budget_friendly',
       created_at TIMESTAMP DEFAULT NOW(),
       updated_at TIMESTAMP DEFAULT NOW()
     )`,
@@ -272,7 +275,14 @@ async function migrate() {
     // Seed some common tags
     `INSERT INTO food_tags (name) VALUES 
       ('vegan'),('vegetarian'),('halal'),('kosher'),('keto'),('paleo'),('gluten_free'),('dairy_free'),('high_protein'),('low_carb'),('low_fat'),('organic'),('whole_grain'),('sugar_free')
-    ON CONFLICT (name) DO NOTHING`
+    ON CONFLICT (name) DO NOTHING`,
+
+    // Upgrade schema with pricing if updating existing DB
+    `ALTER TABLE foods ADD COLUMN IF NOT EXISTS price_per_kg_etb FLOAT DEFAULT 0`,
+    `ALTER TABLE foods ADD COLUMN IF NOT EXISTS price_per_portion_etb FLOAT DEFAULT 0`,
+    `ALTER TABLE foods ADD COLUMN IF NOT EXISTS budget_tier VARCHAR(20) DEFAULT 'budget_friendly'`,
+    `ALTER TABLE recipes ADD COLUMN IF NOT EXISTS cost_per_serving_etb FLOAT DEFAULT 0`,
+    `ALTER TABLE recipe_nutrition_summary ADD COLUMN IF NOT EXISTS cost_per_serving_etb FLOAT DEFAULT 0`
   ];
 
   const client = await pool.connect();

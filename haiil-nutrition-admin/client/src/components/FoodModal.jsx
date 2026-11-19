@@ -4,7 +4,7 @@ import { useToast } from '../App';
 
 const FOOD_TYPES = ['raw', 'cooked', 'snack', 'beverage', 'supplement'];
 const FOOD_CULTURES = ['ethiopian', 'global', 'mixed'];
-const TABS = ['Basic Info', 'Macros', 'Micros', 'Portions', 'AI Scores', 'Quality', 'Tags, Allergens & Seasons', 'Suitability & Pairings', 'Recipe'];
+const TABS = ['Basic Info', 'Macros', 'Micros', 'Portions', 'Pricing & Budget', 'AI Scores', 'Quality', 'Tags, Allergens & Seasons', 'Suitability & Pairings', 'Recipe'];
 const INGREDIENT_ROLES = ['base', 'protein', 'vegetable', 'sauce', 'topping', 'drink', 'side'];
 
 export default function FoodModal({ food, onClose, onSaved }) {
@@ -28,6 +28,7 @@ export default function FoodModal({ food, onClose, onSaved }) {
     const [d, setD] = useState({
         name: '', scientific_name: '', description: '', food_culture: 'global', food_type: 'raw',
         category_id: '', is_recipe: false, is_active: true,
+        price_per_kg_etb: 0, price_per_portion_etb: 0, budget_tier: 'budget_friendly',
         macronutrients: { calories_kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0, saturated_fat_g: 0, trans_fat_g: 0, cholesterol_mg: 0 },
         micronutrients: { sodium_mg: 0, potassium_mg: 0, calcium_mg: 0, iron_mg: 0, magnesium_mg: 0, zinc_mg: 0, phosphorus_mg: 0, vitamin_a_mcg: 0, vitamin_c_mg: 0, vitamin_d_iu: 0, vitamin_b12_mcg: 0, folate_mcg: 0 },
         portions: [],
@@ -48,6 +49,7 @@ export default function FoodModal({ food, onClose, onSaved }) {
                 name: food.name || '', scientific_name: food.scientific_name || '', description: food.description || '',
                 food_culture: food.food_culture || 'global', food_type: food.food_type || 'raw',
                 category_id: food.category_id || '', is_recipe: food.is_recipe || false, is_active: food.is_active !== false,
+                price_per_kg_etb: food.price_per_kg_etb || 0, price_per_portion_etb: food.price_per_portion_etb || 0, budget_tier: food.budget_tier || 'budget_friendly',
                 macronutrients: food.macronutrients || d.macronutrients,
                 micronutrients: food.micronutrients || d.micronutrients,
                 portions: food.portions || [],
@@ -263,8 +265,101 @@ export default function FoodModal({ food, onClose, onSaved }) {
                         {d.portions.length === 0 && <div className="empty-state"><div className="empty-state-text">No portions added</div></div>}
                     </>}
 
-                    {/* Tab 4: AI Scores */}
+                    {/* Tab 4: Pricing & Budget */}
                     {tab === 4 && <>
+                        <div style={{ background: 'var(--gray-50)', padding: '16px', borderRadius: '8px', marginBottom: '20px', border: '1px solid var(--gray-200)' }}>
+                            <h4 style={{ margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <span>🇪🇹</span> Ethiopian Market Economics (ETB)
+                            </h4>
+                            <p className="form-hint" style={{ margin: 0 }}>
+                                Set retail prices in Ethiopian Birr. The AI Nutrition Engine uses these values to calculate meal costs and protect the user's daily budget.
+                            </p>
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label className="form-label">Price per Kilogram (ETB)</label>
+                                <input
+                                    className="form-input"
+                                    type="number"
+                                    step="0.5"
+                                    min="0"
+                                    value={d.price_per_kg_etb || ''}
+                                    onChange={e => setD({ ...d, price_per_kg_etb: parseFloat(e.target.value) || 0 })}
+                                    placeholder="e.g. 250 for Lentils, 1300 for Beef"
+                                />
+                                <span className="form-hint">Used for recipe ingredient costing</span>
+                            </div>
+
+                            <div className="form-group">
+                                <label className="form-label">Price per Default Portion (ETB)</label>
+                                <input
+                                    className="form-input"
+                                    type="number"
+                                    step="0.5"
+                                    min="0"
+                                    value={d.price_per_portion_etb || ''}
+                                    onChange={e => setD({ ...d, price_per_portion_etb: parseFloat(e.target.value) || 0 })}
+                                    placeholder="e.g. 25 for 1 Injera, 22 for 1 Egg"
+                                />
+                                <span className="form-hint">Direct portion price (if served as a unit)</span>
+                            </div>
+                        </div>
+
+                        <div className="form-group" style={{ marginTop: '12px' }}>
+                            <label className="form-label">Budget Classification</label>
+                            <select
+                                className="form-select"
+                                value={d.budget_tier || 'budget_friendly'}
+                                onChange={e => setD({ ...d, budget_tier: e.target.value })}
+                            >
+                                <option value="budget_friendly">🟢 Budget-Friendly (≤ 50 ETB per portion - Students & Low Budget)</option>
+                                <option value="mid_range">🟡 Moderate / Mid-Range (50 - 150 ETB per portion)</option>
+                                <option value="premium">🔴 Premium / High-End (> 150 ETB per portion - Beef, Doro Wat, Imported)</option>
+                            </select>
+                        </div>
+
+                        {/* LIVE PROTEIN EFFICIENCY CARD */}
+                        {(() => {
+                            const proteinG = d.macronutrients?.protein_g || 0;
+                            const pricePer100g = d.price_per_kg_etb ? (d.price_per_kg_etb / 10) : (d.price_per_portion_etb || 0);
+                            const proteinPer100ETB = pricePer100g > 0 ? ((proteinG / pricePer100g) * 100).toFixed(1) : 0;
+                            const isHighValue = proteinPer100ETB >= 50;
+                            const isMidValue = proteinPer100ETB >= 25 && proteinPer100ETB < 50;
+
+                            return (
+                                <div style={{
+                                    marginTop: '24px',
+                                    padding: '16px',
+                                    borderRadius: '8px',
+                                    background: isHighValue ? 'rgba(16, 185, 129, 0.08)' : (isMidValue ? 'rgba(245, 158, 11, 0.08)' : 'rgba(239, 68, 68, 0.08)'),
+                                    border: `1px solid ${isHighValue ? 'rgba(16, 185, 129, 0.3)' : (isMidValue ? 'rgba(245, 158, 11, 0.3)' : 'rgba(239, 68, 68, 0.3)')}`
+                                }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div>
+                                            <div style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--text-secondary)' }}>
+                                                PROTEIN AFFORDABILITY METRIC
+                                            </div>
+                                            <div style={{ fontSize: '24px', fontWeight: 'bold', marginTop: '4px' }}>
+                                                {proteinPer100ETB}g <span style={{ fontSize: '14px', fontWeight: 'normal', color: 'var(--text-secondary)' }}>protein per 100 ETB</span>
+                                            </div>
+                                        </div>
+                                        <div style={{ textAlign: 'right' }}>
+                                            <span className={`badge ${isHighValue ? 'badge-success' : (isMidValue ? 'badge-warning' : 'badge-danger')}`} style={{ fontSize: '13px', padding: '6px 12px' }}>
+                                                {isHighValue ? '🏆 High Economic Value' : (isMidValue ? '🟡 Fair Value' : '⚠️ Expensive Protein')}
+                                            </span>
+                                            <div style={{ fontSize: '12px', color: 'var(--text-tertiary)', marginTop: '4px' }}>
+                                                Estimated {pricePer100g > 0 ? `${pricePer100g.toFixed(1)} ETB per 100g` : 'Price not set'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })()}
+                    </>}
+
+                    {/* Tab 5: AI Scores */}
+                    {tab === 5 && <>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                             <p className="form-hint" style={{ margin: 0 }}>Scores range from 0 to 1. Higher = better fit for the goal.</p>
                             <button className="btn btn-secondary btn-sm" onClick={handleAutoScore} disabled={saving}>✨ Auto-Score with AI</button>
@@ -281,8 +376,8 @@ export default function FoodModal({ food, onClose, onSaved }) {
                         ))}
                     </>}
 
-                    {/* Tab 5: Quality */}
-                    {tab === 5 && <>
+                    {/* Tab 6: Quality */}
+                    {tab === 6 && <>
                         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
                             <button className="btn btn-secondary btn-sm" onClick={handleAutoScore} disabled={saving}>✨ Auto-Score with AI</button>
                         </div>
@@ -292,8 +387,8 @@ export default function FoodModal({ food, onClose, onSaved }) {
                         )}
                     </div></>}
 
-                    {/* Tab 6: Tags & Allergens */}
-                    {tab === 6 && <>
+                    {/* Tab 7: Tags & Allergens */}
+                    {tab === 7 && <>
                         <div className="form-group"><label className="form-label">Allergens</label>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                                 {allergens.map(a => (
@@ -345,8 +440,8 @@ export default function FoodModal({ food, onClose, onSaved }) {
                         </div>
                     </>}
 
-                    {/* Tab 7: Meal Suitability & Pairings */}
-                    {tab === 7 && <>
+                    {/* Tab 8: Meal Suitability & Pairings */}
+                    {tab === 8 && <>
                         <h4 style={{ marginTop: 0, marginBottom: 16, color: 'var(--text-secondary)' }}>Meal Suitability</h4>
                         <p className="form-hint" style={{ marginBottom: 16 }}>Select which meal types this food is suitable for and set a score.</p>
                         {mealTypes.map(mt => {
@@ -402,8 +497,8 @@ export default function FoodModal({ food, onClose, onSaved }) {
                         }}>+ Add Pairing</button>
                     </>}
 
-                    {/* Tab 8: Recipe */}
-                    {tab === 8 && <>
+                    {/* Tab 9: Recipe */}
+                    {tab === 9 && <>
                         {!d.is_recipe && <div className="empty-state"><div className="empty-state-icon">📖</div><div className="empty-state-text">Enable "Is Recipe" on the Basic Info tab first</div></div>}
                         {d.is_recipe && <>
                             <div className="form-row">

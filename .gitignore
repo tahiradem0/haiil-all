@@ -94,3 +94,6 @@ Thumbs.db
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# Scratch directory
+scratch/

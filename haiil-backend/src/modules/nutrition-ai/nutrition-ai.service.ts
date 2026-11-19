@@ -27,7 +27,8 @@ export class NutritionAIService {
     let dailyCalories = CalculatorService.calculateDailyMacros(
       CalculatorService.adjustCaloriesForGoal(tdee, userProfile.goal || 'maintenance'),
       userProfile.weight_kg || 70,
-      userProfile.goal || 'maintenance'
+      userProfile.goal || 'maintenance',
+      (userProfile.restrictions as string[]) || []
     );
 
     // Apply Weekly Reflection Adjustments
@@ -91,11 +92,17 @@ export class NutritionAIService {
       let dailyTotalCarbs = 0;
       let dailyTotalFat = 0;
       const mealPlanItemsToCreate: any[] = [];
+      const dailyUsedFoods: string[] = [];
 
       for (const split of mealSplits) {
+        // Filter out foods already used today to guarantee variety (except staple Injera)
+        const dayCandidates = allFoods.filter(f => 
+          !dailyUsedFoods.includes(f.food_id) || (f.name || '').toLowerCase().includes('injera')
+        );
+
         // Filter and Score
-        const eligibleFoods = FoodFilterService.filterEligibleFoods(allFoods, userProfile, split.mealType);
-        const scoredFoods = FoodFilterService.scoreFoods(eligibleFoods, userProfile, recentFoodsTracker);
+        const eligibleFoods = FoodFilterService.filterEligibleFoods(dayCandidates, userProfile, split.mealType);
+        const scoredFoods = FoodFilterService.scoreFoods(eligibleFoods, userProfile, recentFoodsTracker, split.mealType);
         if (dayOffset === 0) console.log(`[Debug] ${split.mealType}: found ${eligibleFoods.length} eligible, ${scoredFoods.length} scored`);
 
         // Generate Meal
@@ -103,6 +110,7 @@ export class NutritionAIService {
 
         // Add to tracker for variety penalty
         mealItems.forEach(item => {
+          dailyUsedFoods.push(item.foodId);
           recentFoodsTracker.push(item.foodId);
           mealPlanItemsToCreate.push({
             mealType: split.mealType,

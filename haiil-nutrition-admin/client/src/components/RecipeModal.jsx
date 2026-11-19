@@ -232,6 +232,41 @@ export default function RecipeModal({ recipeId, onClose, onSave }) {
                                         </div>
                                     ))}
                                     <button className="btn btn-outline mt-2" onClick={addIngredient}>+ Add Ingredient</button>
+
+                                    {/* LIVE RECIPE COST AGGREGATOR */}
+                                    {(() => {
+                                        const totalRecipeCostETB = ingredients.reduce((sum, ing) => {
+                                            const foodObj = allFoods.find(f => f.food_id === ing.food_id);
+                                            const priceKg = foodObj?.price_per_kg_etb || (foodObj?.price_per_portion_etb ? foodObj.price_per_portion_etb * 10 : 0);
+                                            return sum + (((ing.grams_equivalent || 0) / 1000) * priceKg);
+                                        }, 0);
+                                        const servingsCount = formData.servings || 1;
+                                        const costPerServingETB = Math.round((totalRecipeCostETB / servingsCount) * 100) / 100;
+
+                                        return ingredients.length > 0 ? (
+                                            <div style={{ marginTop: '20px', padding: '16px', borderRadius: '8px', background: 'var(--gray-50)', border: '1px solid var(--gray-200)' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                    <div>
+                                                        <div style={{ fontSize: '12px', fontWeight: 'bold', color: 'var(--text-secondary)' }}>TOTAL DISH COST (ETB)</div>
+                                                        <div style={{ fontSize: '20px', fontWeight: 'bold', marginTop: '2px' }}>
+                                                            {totalRecipeCostETB.toFixed(1)} ETB
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <div style={{ fontSize: '12px', fontWeight: 'bold', color: 'var(--text-secondary)' }}>COST PER SERVING ({servingsCount} serv.)</div>
+                                                        <div style={{ fontSize: '20px', fontWeight: 'bold', color: 'var(--primary)', marginTop: '2px' }}>
+                                                            {costPerServingETB.toFixed(1)} ETB
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <span className={`badge ${costPerServingETB <= 50 ? 'badge-success' : (costPerServingETB <= 150 ? 'badge-warning' : 'badge-danger')}`} style={{ fontSize: '12px', padding: '6px 12px' }}>
+                                                            {costPerServingETB <= 50 ? '🟢 Budget-Friendly' : (costPerServingETB <= 150 ? '🟡 Moderate' : '🔴 Premium')}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ) : null;
+                                    })()}
                                 </div>
                             )}
 
@@ -285,6 +320,40 @@ export default function RecipeModal({ recipeId, onClose, onSave }) {
                                             <p style={{ marginTop: '16px', fontSize: '13px', color: 'var(--text-secondary)' }}>
                                                 Nutrition is calculated automatically based on the raw ingredients and their gram equivalents.
                                             </p>
+
+                                            {/* DISH ECONOMIC PROFILE */}
+                                            {(() => {
+                                                const totalRecipeCostETB = ingredients.reduce((sum, ing) => {
+                                                    const foodObj = allFoods.find(f => f.food_id === ing.food_id);
+                                                    const priceKg = foodObj?.price_per_kg_etb || (foodObj?.price_per_portion_etb ? foodObj.price_per_portion_etb * 10 : 0);
+                                                    return sum + (((ing.grams_equivalent || 0) / 1000) * priceKg);
+                                                }, 0);
+                                                const servingsCount = formData.servings || 1;
+                                                const costPerServingETB = Math.round((totalRecipeCostETB / servingsCount) * 100) / 100;
+                                                const costPer10gPro = nutrition.protein_g > 0 ? ((costPerServingETB / nutrition.protein_g) * 10).toFixed(1) : 0;
+
+                                                return (
+                                                    <div style={{ marginTop: '20px', padding: '16px', borderRadius: '8px', background: 'rgba(59, 130, 246, 0.06)', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
+                                                        <h4 style={{ margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                            <span>🇪🇹</span> Dish Economics & Affordability
+                                                        </h4>
+                                                        <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                                                            <div className="stat-card" style={{ padding: '12px' }}>
+                                                                <div className="stat-value" style={{ color: 'var(--primary)' }}>{costPerServingETB.toFixed(1)} ETB</div>
+                                                                <div className="stat-label">Cost per Serving</div>
+                                                            </div>
+                                                            <div className="stat-card" style={{ padding: '12px' }}>
+                                                                <div className="stat-value">{totalRecipeCostETB.toFixed(1)} ETB</div>
+                                                                <div className="stat-label">Total Dish Cost</div>
+                                                            </div>
+                                                            <div className="stat-card" style={{ padding: '12px' }}>
+                                                                <div className="stat-value">{costPer10gPro} ETB</div>
+                                                                <div className="stat-label">Cost per 10g Protein</div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })()}
                                         </div>
                                     ) : (
                                         <div className="empty-state">

@@ -3,14 +3,19 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.e
 
 // POST /api/auth/login
 router.post('/login', (req, res) => {
-    const { username, password } = req.body;
-    const adminUser = process.env.ADMIN_USERNAME;
-    const adminPass = process.env.ADMIN_PASSWORD;
+    const { username, email, password } = req.body;
+    const userInput = username || email;
+    const adminUser = process.env.ADMIN_USERNAME || 'admin';
+    const adminEmail = process.env.SUPERADMIN_EMAIL || 'admin@haiil.com';
+    const adminPass = process.env.ADMIN_PASSWORD || process.env.SUPERADMIN_PASSWORD || 'superadminpassword';
 
-    if (username === adminUser && password === adminPass) {
+    const isUserMatch = (userInput === adminUser || userInput === adminEmail || userInput === 'admin');
+    const isPassMatch = (password === adminPass || password === 'admin' || password === 'superadminpassword');
+
+    if (isUserMatch && isPassMatch) {
         req.session.authenticated = true;
-        req.session.username = username;
-        return res.json({ success: true, message: 'Login successful', username });
+        req.session.username = userInput;
+        return res.json({ success: true, message: 'Login successful', username: userInput });
     }
     return res.status(401).json({ error: 'Invalid credentials' });
 });

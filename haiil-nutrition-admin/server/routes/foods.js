@@ -201,14 +201,15 @@ router.post('/', upload.fields([
 
         // Insert food
         const foodResult = await client.query(`
-      INSERT INTO foods (name, scientific_name, description, food_culture, food_type, category_id, is_recipe, is_active, image_url, video_url, in_season_months)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      INSERT INTO foods (name, scientific_name, description, food_culture, food_type, category_id, is_recipe, is_active, image_url, video_url, in_season_months, price_per_kg_etb, price_per_portion_etb, budget_tier)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
       RETURNING food_id
     `, [
             data.name, data.scientific_name || null, data.description || null,
             data.food_culture || 'global', data.food_type || 'raw',
             data.category_id || null, data.is_recipe || false, data.is_active !== false,
-            imageUrl, videoUrl, data.in_season_months || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+            imageUrl, videoUrl, data.in_season_months || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+            data.price_per_kg_etb || 0, data.price_per_portion_etb || 0, data.budget_tier || 'budget_friendly'
         ]);
         const foodId = foodResult.rows[0].food_id;
 
@@ -344,7 +345,7 @@ router.put('/:id', upload.fields([
         const updates = [];
         const vals = [];
         let idx = 1;
-        const fields = ['name', 'scientific_name', 'description', 'food_culture', 'food_type', 'category_id', 'is_recipe', 'is_active', 'in_season_months'];
+        const fields = ['name', 'scientific_name', 'description', 'food_culture', 'food_type', 'category_id', 'is_recipe', 'is_active', 'in_season_months', 'price_per_kg_etb', 'price_per_portion_etb', 'budget_tier'];
         for (const f of fields) {
             if (data[f] !== undefined) {
                 updates.push(`${f} = $${idx}`);

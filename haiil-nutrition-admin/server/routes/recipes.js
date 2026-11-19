@@ -29,7 +29,7 @@ router.get('/:id', async (req, res) => {
 
         const [ingredients, steps, summary] = await Promise.all([
             pool.query(`
-        SELECT ri.*, f.name as ingredient_name
+        SELECT ri.*, f.name as ingredient_name, f.price_per_kg_etb, f.price_per_portion_etb
         FROM recipe_ingredients ri
         JOIN foods f ON ri.food_id = f.food_id
         WHERE ri.recipe_id = $1
@@ -103,16 +103,19 @@ router.post('/:id/calculate-nutrition', async (req, res) => {
         if (recipe.rows.length === 0) return res.status(404).json({ error: 'Recipe not found' });
         const servings = recipe.rows[0].servings || 1;
 
-        // Get all ingredients with their macros
+        // Get all ingredients with their macros and prices
         const ingredients = await pool.query(`
-      SELECT ri.grams_equivalent, fm.*
+      SELECT ri.grams_equivalent, fm.*, f.price_per_kg_etb, f.price_per_portion_etb
       FROM recipe_ingredients ri
       JOIN food_macronutrients fm ON ri.food_id = fm.food_id
+      LEFT JOIN foods f ON ri.food_id = f.food_id
       WHERE ri.recipe_id = $1
     `, [req.params.id]);
 
-        // Calculate total nutrition (nutrients are per 100g, so scale by grams)
+        // Calculate total nutrition and cost
         const totals = { calories_kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0, sodium_mg: 0 };
+        let totalCostETB = 0;
+
         for (const ing of ingredients.rows) {
             const scale = (ing.grams_equivalent || 0) / 100;
             totals.calories_kcal += (ing.calories_kcal || 0) * scale;
@@ -121,6 +124,9 @@ router.post('/:id/calculate-nutrition', async (req, res) => {
             totals.fat_g += (ing.fat_g || 0) * scale;
             totals.fiber_g += (ing.fiber_g || 0) * scale;
             totals.sugar_g += (ing.sugar_g || 0) * scale;
+
+            const priceKg = ing.price_per_kg_etb || (ing.price_per_portion_etb ? ing.price_per_portion_etb * 10 : 0);
+            totalCostETB += ((ing.grams_equivalent || 0) / 1000) * priceKg;
         }
 
         // Per serving
@@ -128,6 +134,8 @@ router.post('/:id/calculate-nutrition', async (req, res) => {
         for (const k of Object.keys(totals)) {
             perServing[k] = Math.round((totals[k] / servings) * 100) / 100;
         }
+
+        const costPerServingETB = Math.round((totalCostETB / servings) * 100) / 100;
 
         // Upsert into recipe_nutrition_summary
         await pool.query(`
@@ -137,7 +145,15 @@ router.post('/:id/calculate-nutrition', async (req, res) => {
         calories_kcal=$2, protein_g=$3, carbs_g=$4, fat_g=$5, fiber_g=$6, sugar_g=$7, sodium_mg=$8
     `, [req.params.id, perServing.calories_kcal, perServing.protein_g, perServing.carbs_g, perServing.fat_g, perServing.fiber_g, perServing.sugar_g, perServing.sodium_mg]);
 
-        res.json({ per_serving: perServing, total: totals, servings });
+        res.json({
+            per_serving: perServing,
+            total: totals,
+            servings,
+            cost: {
+                total_cost_etb: Math.round(totalCostETB * 100) / 100,
+                cost_per_serving_etb: costPerServingETB
+            }
+        });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

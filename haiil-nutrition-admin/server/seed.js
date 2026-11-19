@@ -35,12 +35,18 @@ async function seed() {
             const existing = await client.query('SELECT food_id FROM foods WHERE name = $1', [data.name]);
 
             let foodId;
+            const pricePerKg = data.price_per_kg_etb || 0;
+            const pricePerPortion = data.price_per_portion_etb || 0;
+            const budgetTier = data.budget_tier || 'budget_friendly';
+
             if (existing.rows.length > 0) {
                 // UPDATE existing food
                 foodId = existing.rows[0].food_id;
                 await client.query(`
-                    UPDATE foods SET description=$1, food_culture=$2, food_type=$3, category_id=$4, is_recipe=$5 WHERE food_id=$6
-                `, [data.description, data.food_culture, data.food_type, categoryId, data.is_recipe, foodId]);
+                    UPDATE foods SET description=$1, food_culture=$2, food_type=$3, category_id=$4, is_recipe=$5,
+                                     price_per_kg_etb=$6, price_per_portion_etb=$7, budget_tier=$8
+                    WHERE food_id=$9
+                `, [data.description, data.food_culture, data.food_type, categoryId, data.is_recipe, pricePerKg, pricePerPortion, budgetTier, foodId]);
 
                 // Delete old related data to re-insert
                 await client.query('DELETE FROM food_macronutrients WHERE food_id=$1', [foodId]);
@@ -51,9 +57,11 @@ async function seed() {
             } else {
                 // INSERT new food
                 const foodResult = await client.query(`
-                    INSERT INTO foods (name, scientific_name, description, food_culture, food_type, category_id, is_recipe, is_active)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING food_id
-                `, [data.name, data.scientific_name, data.description, data.food_culture, data.food_type, categoryId, data.is_recipe, true]);
+                    INSERT INTO foods (name, scientific_name, description, food_culture, food_type, category_id, is_recipe, is_active,
+                                       price_per_kg_etb, price_per_portion_etb, budget_tier)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING food_id
+                `, [data.name, data.scientific_name, data.description, data.food_culture, data.food_type, categoryId, data.is_recipe, true,
+                    pricePerKg, pricePerPortion, budgetTier]);
                 foodId = foodResult.rows[0].food_id;
             }
 
