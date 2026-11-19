@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 
 const nav = [
     { id: '/', label: 'Dashboard', icon: '📊' },
+    { id: '/simulator', label: 'Nutrition Simulator', icon: '🧪' },
     { id: '/foods', label: 'Foods', icon: '🍗' },
     { id: '/categories', label: 'Categories', icon: '📁' },
     { id: '/recipes', label: 'Recipes', icon: '👨‍🍳' },

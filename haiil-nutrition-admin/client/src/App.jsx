@@ -51,6 +51,7 @@ export function Logo({ size = 36 }) {
 // Lazy-loaded pages
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const SimulatorPage = lazy(() => import('./pages/SimulatorPage'));
 const FoodsPage = lazy(() => import('./pages/FoodsPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const RecipesPage = lazy(() => import('./pages/RecipesPage'));
@@ -90,6 +91,7 @@ function AuthenticatedApp({ auth, handleLogout }) {
                 <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
+                    <Route path="/simulator" element={<SimulatorPage />} />
                     <Route path="/foods" element={<FoodsPage />} />
                     <Route path="/categories" element={<CategoriesPage />} />
                     <Route path="/recipes" element={<RecipesPage />} />

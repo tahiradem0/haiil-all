@@ -28,6 +28,7 @@ export const api = {
     // Dashboard
     getStats: () => request('/api/dashboard/stats'),
     getAnalytics: () => request('/api/dashboard/analytics'),
+    simulateNutrition: (data) => request('/api/algorithm/simulate', { method: 'POST', body: data }),
 
     // Foods
     getFoods: (params = '') => request(`/api/foods${params ? '?' + params : ''}`),
