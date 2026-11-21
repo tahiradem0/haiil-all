@@ -873,6 +873,7 @@ export const NutritionScreen = ({ navigation }) => {
   const [weeklyVisible, setWeeklyVisible] = useState(false);
   
   const { startDelivery } = useDelivery();
+  const opacity = useRef(new Animated.Value(0)).current;
 
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const [selectedDate, setSelectedDate] = useState(todayStr);
