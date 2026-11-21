@@ -25,10 +25,12 @@ export const api = {
     logout: () => request('/api/auth/logout', { method: 'POST' }),
     checkAuth: () => request('/api/auth/check'),
 
-    // Dashboard
+    // Dashboard & Algorithm
     getStats: () => request('/api/dashboard/stats'),
     getAnalytics: () => request('/api/dashboard/analytics'),
     simulateNutrition: (data) => request('/api/algorithm/simulate', { method: 'POST', body: data }),
+    assignPlanToUser: (data) => request('/api/algorithm/assign-plan', { method: 'POST', body: data }),
+    getAlgorithmUsers: () => request('/api/algorithm/users'),
 
     // Foods
     getFoods: (params = '') => request(`/api/foods${params ? '?' + params : ''}`),

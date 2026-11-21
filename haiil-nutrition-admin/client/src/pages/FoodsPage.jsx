@@ -83,7 +83,7 @@ export default function FoodsPage() {
                         ) : (
                             <div className="data-table-wrap">
                                 <table className="data-table">
-                                    <thead><tr><th>Food</th><th>Type</th><th>Culture</th><th>Category</th><th>Recipe</th><th>Actions</th></tr></thead>
+                                    <thead><tr><th>Food</th><th>Type</th><th>Culture</th><th>Price / Portion</th><th>Staple Vehicle</th><th>Actions</th></tr></thead>
                                     <tbody>
                                         {foods.map(f => (
                                             <tr key={f.food_id}>
@@ -94,8 +94,29 @@ export default function FoodsPage() {
                                                 </div></td>
                                                 <td><span className="badge badge-accent">{f.food_type}</span></td>
                                                 <td><span className="badge badge-neutral">{f.food_culture}</span></td>
-                                                <td>{f.category_name || '—'}</td>
-                                                <td>{f.is_recipe ? <span className="badge badge-success">Yes</span> : '—'}</td>
+                                                <td>
+                                                    <span style={{ fontWeight: 600, color: 'var(--success)' }}>
+                                                        {f.price_per_portion_etb ? `${f.price_per_portion_etb} ETB` : (f.price_per_kg_etb ? `~${Math.round(f.price_per_kg_etb * 0.15)} ETB` : '—')}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    {(() => {
+                                                        const n = (f.name || '').toLowerCase();
+                                                        if ((n === 'injera' || n.includes('plain injera') || n.includes('teff injera')) && !n.includes('firfir') && !n.includes('fitfit')) {
+                                                            return <span className="badge badge-success">🫓 Staple (Injera)</span>;
+                                                        }
+                                                        if (n.includes('dabo') || (n.includes('bread') && !n.includes('pudding'))) {
+                                                            return <span className="badge badge-accent">🥖 Staple (Bread)</span>;
+                                                        }
+                                                        if (['wot', 'wat', 'tibs', 'shiro', 'misir', 'kik', 'gomen', 'siga', 'doro', 'asa', 'bakela', 'kitfo', 'dulet'].some(kw => n.includes(kw))) {
+                                                            return <span className="badge badge-purple">🫓 with Injera</span>;
+                                                        }
+                                                        if (['ful', 'enkulal', 'egg'].some(kw => n.includes(kw))) {
+                                                            return <span className="badge badge-warning">🥖 with Bread</span>;
+                                                        }
+                                                        return <span style={{ color: 'var(--gray-400)', fontSize: '12px' }}>Standalone</span>;
+                                                    })()}
+                                                </td>
                                                 <td><div className="actions-cell">
                                                     <button className="btn btn-ghost btn-sm" onClick={() => openEdit(f.food_id)} disabled={editingId === f.food_id}>
                                                         {editingId === f.food_id ? '⏳ Loading...' : '✏️ Edit'}

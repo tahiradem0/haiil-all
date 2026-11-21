@@ -230,7 +230,7 @@ const WeeklyModal = ({ visible, onClose }) => {
 };
 
 // ── Food Detail Modal ─────────────────────────────────────────────────────
-const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, onLike, onDislike, onOrder }) => {
+const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, onLike, onDislike, onOrder, onSwap }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
@@ -407,6 +407,30 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                 </View>
               </View>
               
+              {onSwap && (
+                <Pressable 
+                  onPress={() => onSwap(food, meal)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    paddingVertical: 12,
+                    borderRadius: Radius.lg,
+                    borderWidth: 1,
+                    borderColor: colors.borderStrong || '#d1d5db',
+                    backgroundColor: colors.bgSecondary,
+                    marginTop: Spacing.sm,
+                    marginBottom: 4
+                  }}
+                >
+                  <Text style={{ fontSize: 16 }}>🔄</Text>
+                  <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>
+                    Swap with Ethiopian Alternative
+                  </Text>
+                </Pressable>
+              )}
+
               {food.deliverable && (
                 <HaiilButton title={`${trans('nutrition.orderMeal', 'Order this Meal')}  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
               )}
@@ -850,7 +874,153 @@ export const NutritionScreen = ({ navigation }) => {
   
   const { startDelivery } = useDelivery();
 
-  const opacity = useRef(new Animated.Value(0)).current;
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+
+  const weekDays = useMemo(() => {
+    const days = [];
+    const base = new Date();
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      const dateStr = d.toISOString().split('T')[0];
+      const dayName = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+      const dayNumber = d.getDate();
+      days.push({ dateStr, dayName, dayNumber });
+    }
+    return days;
+  }, []);
+
+  const getRealisticPrice = (name, quantity, calories) => {
+    const lower = (name || '').toLowerCase();
+    if (lower.includes('injera')) return Math.round(15 * (quantity || 1));
+    if (lower.includes('firfir') || lower.includes('fitfit')) return Math.round(35 * (quantity || 1));
+    if (lower.includes('egg') || lower.includes('enkulal')) return Math.round(25 * (quantity || 1));
+    if (lower.includes('bread') || lower.includes('dabo')) return Math.round(30 * (quantity || 1));
+    if (lower.includes('kik') || lower.includes('shiro') || lower.includes('misir')) return Math.round(35 * (quantity || 1));
+    if (lower.includes('gomen') || lower.includes('salata')) return Math.round(30 * (quantity || 1));
+    if (lower.includes('ful') || lower.includes('bakela')) return Math.round(35 * (quantity || 1));
+    if (lower.includes('meat') || lower.includes('tibs') || lower.includes('chicken')) return Math.round(80 * (quantity || 1));
+    return Math.round(Math.max(25, (calories / 250) * 35));
+  };
+
+  const processPlan = useCallback((data) => {
+    if (data.success && data.plan && data.plan.items) {
+       const rawItems = data.plan.items;
+       
+       if (data.plan.totalCalories) {
+         setPlanTargets({
+           calories: Math.round(data.plan.totalCalories),
+           protein: Math.round(data.plan.totalProtein || 135),
+           carbs: Math.round(data.plan.totalCarbs || 340),
+           fat: Math.round(data.plan.totalFat || 65)
+         });
+       }
+       
+       const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
+       
+       const getLabel = (type) => {
+          if (type === 'snack_1') return 'Morning Snack';
+          if (type === 'snack_2') return 'Evening Snack';
+          if (type === 'snack') return 'Snacks';
+          return type.charAt(0).toUpperCase() + type.slice(1);
+       };
+       const emojis = { breakfast: '🍳', lunch: '🥗', dinner: '🥩', snack: '🥜', snack_1: '🍎', snack_2: '🥛', other: '🍽️' };
+       const getEmoji = (type) => emojis[type] || '🍽️';
+
+       const transformedMeals = uniqueMealTypes.map((type, i) => {
+         const periodItems = rawItems.filter(item => (item.mealType?.toLowerCase() || 'other') === type);
+         return {
+           id: `meal_gen_${i}`,
+           period: getLabel(type),
+           emoji: getEmoji(type),
+           time: '12:00', // Time is cosmetic for now
+           items: periodItems.map(item => ({
+             id: item.id,
+             foodId: item.foodId,
+             name: item.foodName,
+             calories: Math.round(item.calories),
+             protein: Math.round(item.protein),
+             carbs: Math.round(item.carbs),
+             fat: Math.round(item.fat),
+             servingSize: (item.portionName.toLowerCase() === '1 serving' || item.portionName.toLowerCase() === 'serving') 
+               ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}` 
+               : `${item.quantity}x ${item.portionName}`,
+             emoji: '🍲',
+             image: item.imageUrl,
+             tags: ['AI Plan'],
+             liked: null,
+             eaten: false,
+             deliverable: true,
+             price: getRealisticPrice(item.foodName, item.quantity, item.calories)
+           }))
+         };
+       });
+
+       setMeals(transformedMeals);
+       if (transformedMeals.length > 0) {
+         setActivePeriod(transformedMeals[0].period);
+       }
+    } else {
+      console.log('[Nutrition] No meal plan available:', data?.message || 'Unknown reason');
+      setMeals([]);
+    }
+  }, []);
+
+  const loadPlanForDate = useCallback(async (targetDate) => {
+    setLoadingMeals(true);
+    try {
+      const contact = await AsyncStorage.getItem('@haiil_user_contact');
+      const baseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://haiil-backend.onrender.com';
+      const q = new URLSearchParams();
+      if (contact) q.append('phone', contact);
+      if (targetDate) q.append('date', targetDate);
+
+      const url = `${baseUrl}/nutrition/plan?${q.toString()}`;
+
+      if (targetDate === todayStr) {
+        const cached = await AsyncStorage.getItem('@haiil_nutrition_today');
+        if (cached) {
+          processPlan(JSON.parse(cached));
+        }
+      }
+
+      let res = await fetch(url);
+      let data = await res.json();
+
+      if (data.success && !data.plan && targetDate === todayStr) {
+        console.log('[Nutrition] No plan found, triggering generation...');
+        try {
+          const genBody = contact ? { phone: contact } : {};
+          await fetchWithFailover('/nutrition/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(genBody)
+          });
+          res = await fetch(url);
+          data = await res.json();
+        } catch (genErr) {
+          console.warn('[Nutrition] Auto-generation failed:', genErr);
+        }
+      }
+
+      if (data.success && data.plan) {
+        if (targetDate === todayStr) {
+          await AsyncStorage.setItem('@haiil_nutrition_today', JSON.stringify(data));
+        }
+        processPlan(data);
+      }
+    } catch (err) {
+      console.error('Failed to load AI meal plan', err);
+    } finally {
+      setLoadingMeals(false);
+    }
+  }, [todayStr, processPlan]);
+
+  useEffect(() => {
+    loadPlanForDate(selectedDate);
+  }, [selectedDate, loadPlanForDate]);
+
   useEffect(() => {
     Animated.timing(opacity, {
       toValue: 1,
@@ -866,126 +1036,56 @@ export const NutritionScreen = ({ navigation }) => {
         setSupplements(supps.length > 0 ? supps : data); 
       })
       .catch(err => console.log('Marketplace error in Nutrition:', err));
-
-    // Fetch AI Meal Plan from Backend using the logged-in user
-    AsyncStorage.getItem('@haiil_user_contact').then(async (contact) => {
-      const url = contact 
-        ? `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan?phone=${encodeURIComponent(contact)}`
-        : `${process.env.EXPO_PUBLIC_API_URL}/nutrition/plan`;
-
-      const getRealisticPrice = (name, quantity, calories) => {
-        const lower = (name || '').toLowerCase();
-        if (lower.includes('injera')) return Math.round(15 * (quantity || 1));
-        if (lower.includes('firfir') || lower.includes('fitfit')) return Math.round(35 * (quantity || 1));
-        if (lower.includes('egg') || lower.includes('enkulal')) return Math.round(25 * (quantity || 1));
-        if (lower.includes('bread') || lower.includes('dabo')) return Math.round(30 * (quantity || 1));
-        if (lower.includes('kik') || lower.includes('shiro') || lower.includes('misir')) return Math.round(35 * (quantity || 1));
-        if (lower.includes('gomen') || lower.includes('salata')) return Math.round(30 * (quantity || 1));
-        if (lower.includes('ful') || lower.includes('bakela')) return Math.round(35 * (quantity || 1));
-        if (lower.includes('meat') || lower.includes('tibs') || lower.includes('chicken')) return Math.round(80 * (quantity || 1));
-        return Math.round(Math.max(25, (calories / 250) * 35));
-      };
-
-      const processPlan = (data) => {
-        if (data.success && data.plan && data.plan.items) {
-           const rawItems = data.plan.items;
-           
-           if (data.plan.totalCalories) {
-             setPlanTargets({
-               calories: Math.round(data.plan.totalCalories),
-               protein: Math.round(data.plan.totalProtein || 135),
-               carbs: Math.round(data.plan.totalCarbs || 340),
-               fat: Math.round(data.plan.totalFat || 65)
-             });
-           }
-           
-           const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
-           
-           const getLabel = (type) => {
-              if (type === 'snack_1') return 'Morning Snack';
-              if (type === 'snack_2') return 'Evening Snack';
-              if (type === 'snack') return 'Snacks';
-              return type.charAt(0).toUpperCase() + type.slice(1);
-           };
-           const emojis = { breakfast: '🍳', lunch: '🥗', dinner: '🥩', snack: '🥜', snack_1: '🍎', snack_2: '🥛', other: '🍽️' };
-           const getEmoji = (type) => emojis[type] || '🍽️';
-
-           const transformedMeals = uniqueMealTypes.map((type, i) => {
-             const periodItems = rawItems.filter(item => (item.mealType?.toLowerCase() || 'other') === type);
-             return {
-               id: `meal_gen_${i}`,
-               period: getLabel(type),
-               emoji: getEmoji(type),
-               time: '12:00', // Time is cosmetic for now
-               items: periodItems.map(item => ({
-                 id: item.id,
-                 foodId: item.foodId,
-                 name: item.foodName,
-                 calories: Math.round(item.calories),
-                 protein: Math.round(item.protein),
-                 carbs: Math.round(item.carbs),
-                 fat: Math.round(item.fat),
-                 servingSize: (item.portionName.toLowerCase() === '1 serving' || item.portionName.toLowerCase() === 'serving') 
-                   ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}` 
-                   : `${item.quantity}x ${item.portionName}`,
-                 emoji: '🍲',
-                 image: item.imageUrl,
-                 tags: ['AI Plan'],
-                 liked: null,
-                 eaten: false,
-                 deliverable: true,
-                 price: getRealisticPrice(item.foodName, item.quantity, item.calories)
-               }))
-             };
-           });
-
-           setMeals(transformedMeals);
-           if (transformedMeals.length > 0) {
-             setActivePeriod(transformedMeals[0].period);
-           }
-        } else {
-          console.log('[Nutrition] No meal plan available:', data?.message || 'Unknown reason');
-        }
-      };
-
-      try {
-        const cached = await AsyncStorage.getItem('@haiil_nutrition_today');
-        if (cached) {
-          processPlan(JSON.parse(cached));
-        }
-
-        let res = await fetch(url);
-        let data = await res.json();
-
-        // If no plan exists for today, auto-generate one
-        if (data.success && !data.plan) {
-          console.log('[Nutrition] No plan found, triggering generation...');
-          try {
-            const genBody = contact ? { phone: contact } : {};
-            await fetchWithFailover('/nutrition/generate', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(genBody)
-            });
-            // Re-fetch the plan after generation
-            res = await fetch(url);
-            data = await res.json();
-          } catch (genErr) {
-            console.warn('[Nutrition] Auto-generation failed:', genErr);
-          }
-        }
-
-        if (data.success && data.plan) {
-           await AsyncStorage.setItem('@haiil_nutrition_today', JSON.stringify(data));
-           processPlan(data);
-        }
-      } catch (err) {
-        console.error('Failed to load AI meal plan', err);
-      } finally {
-        setLoadingMeals(false);
-      }
-    });
   }, []);
+
+  const handleSwapFood = (foodToSwap, mealObj) => {
+    if (!foodToSwap || !mealObj) return;
+    const lower = (foodToSwap.name || '').toLowerCase();
+
+    const stewAlternatives = [
+      { name: 'Shiro Wot - ሽሮ ወጥ', calories: 280, protein: 12, carbs: 32, fat: 10, price: 35, emoji: '🍲' },
+      { name: 'Red Lentil Stew - ምስር ወጥ (Misir Wot)', calories: 260, protein: 14, carbs: 36, fat: 6, price: 35, emoji: '🍲' },
+      { name: 'Yellow Split Pea Stew - ክክ አሊቻ (Kik Alicha)', calories: 290, protein: 13, carbs: 38, fat: 8, price: 30, emoji: '🍲' },
+      { name: 'Collard Greens Stew - ጎመን ወጥ (Gomen Wot)', calories: 95, protein: 4, carbs: 12, fat: 4, price: 30, emoji: '🥬' },
+      { name: 'Fava Bean Stew - ባቄላ ወጥ (Bakela Wot)', calories: 240, protein: 15, carbs: 30, fat: 6, price: 35, emoji: '🍲' },
+    ];
+    
+    const breakfastAlternatives = [
+      { name: 'Scrambled Eggs - እንቁላል ፍርፍር (Enkulal Firfir)', calories: 290, protein: 16, carbs: 8, fat: 22, price: 35, emoji: '🍳' },
+      { name: 'Fava Bean Breakfast - ፉል (Ful)', calories: 270, protein: 15, carbs: 38, fat: 6, price: 35, emoji: '🧆' },
+      { name: 'Teff Injera Fitfit - ፍትፍት / ፍርፍር', calories: 330, protein: 9, carbs: 55, fat: 7, price: 35, emoji: '🫓' },
+      { name: 'Cracked Wheat Porridge - ቂንጬ (Kinche)', calories: 310, protein: 10, carbs: 58, fat: 5, price: 30, emoji: '🥣' },
+    ];
+
+    const isBreakfast = (mealObj.period || '').toLowerCase().includes('breakfast');
+    const pool = isBreakfast ? breakfastAlternatives : stewAlternatives;
+    const choices = pool.filter(c => !c.name.toLowerCase().includes(lower.split(' ')[0]));
+    const pick = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+
+    setMeals(prevMeals => prevMeals.map(m => {
+      if (m.period !== mealObj.period) return m;
+      return {
+        ...m,
+        items: m.items.map(it => {
+          if (it.id !== foodToSwap.id) return it;
+          return {
+            ...it,
+            name: pick.name,
+            calories: pick.calories,
+            protein: pick.protein,
+            carbs: pick.carbs,
+            fat: pick.fat,
+            price: pick.price,
+            emoji: pick.emoji,
+            tags: ['Alternative Ethiopian Dish']
+          };
+        })
+      };
+    }));
+
+    setFoodVisible(false);
+    showNotification('Dish Swapped!', `Replaced with ${pick.name}`, 'success');
+  };
 
   const handleFoodPress = async (food, meal) => { 
     setSelectedFood(food); 
@@ -1122,6 +1222,7 @@ export const NutritionScreen = ({ navigation }) => {
           onLike={handleLike} 
           onDislike={handleDislike}
           onOrder={handleOrderSingle}
+          onSwap={handleSwapFood}
         />
         <DeliveryModal 
           visible={deliveryVisible} 
@@ -1189,6 +1290,55 @@ export const NutritionScreen = ({ navigation }) => {
             </Pressable>
           </View>
         </View>
+
+        {/* ── 7-Day Week Strip ──────────────────────────────────────────────── */}
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false} 
+          contentContainerStyle={{ gap: 8, paddingBottom: 14, paddingTop: 4 }}
+          style={{ marginBottom: 10 }}
+        >
+          {weekDays.map(d => {
+            const isSelected = selectedDate === d.dateStr;
+            return (
+              <Pressable
+                key={d.dateStr}
+                onPress={() => setSelectedDate(d.dateStr)}
+                style={{
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingVertical: 10,
+                  paddingHorizontal: 16,
+                  borderRadius: Radius.lg,
+                  backgroundColor: isSelected ? colors.black : colors.white,
+                  minWidth: 62,
+                  borderWidth: 1,
+                  borderColor: isSelected ? colors.black : colors.border,
+                  ...Shadow.sm
+                }}
+              >
+                <Text style={{ 
+                  fontSize: Typography.xs, 
+                  fontWeight: '700', 
+                  color: isSelected ? 'rgba(255,255,255,0.75)' : colors.textMuted,
+                  marginBottom: 2 
+                }}>
+                  {d.dayName}
+                </Text>
+                <Text style={{ 
+                  fontSize: Typography.base, 
+                  fontWeight: '900', 
+                  color: isSelected ? colors.white : colors.black 
+                }}>
+                  {d.dayNumber}
+                </Text>
+                {isSelected && (
+                  <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: colors.white, marginTop: 4 }} />
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {/* Daily summary - Premium Dark Card */}
         <View style={{ backgroundColor: colors.black, borderRadius: Radius.xxl, padding: Spacing.xl, marginBottom: 40, overflow: 'hidden', ...Shadow.md }}>

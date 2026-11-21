@@ -203,4 +203,73 @@ router.post('/simulate', async (req, res) => {
   }
 });
 
+// POST /api/algorithm/assign-plan -> Directly assign simulated or custom plan to a user
+router.post('/assign-plan', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { userId, phone, date, meals, dailyTotals } = req.body;
+    let targetUserId = userId;
+
+    if (!targetUserId && phone) {
+      const uRes = await client.query('SELECT user_id FROM users WHERE phone = $1 OR email = $1', [phone]);
+      if (uRes.rows[0]) targetUserId = uRes.rows[0].user_id;
+    }
+
+    if (!targetUserId) {
+      return res.status(400).json({ error: 'User ID or Phone is required' });
+    }
+
+    const planDate = date ? new Date(date) : new Date();
+    planDate.setUTCHours(0, 0, 0, 0);
+    const nextDay = new Date(planDate.getTime() + 86400000);
+
+    // Clean existing meal plan for this user and date
+    const existing = await client.query(
+      `SELECT id FROM "MealPlan" WHERE "userId" = $1 AND date >= $2 AND date < $3`,
+      [targetUserId, planDate, nextDay]
+    );
+    if (existing.rows.length > 0) {
+      const pIds = existing.rows.map(r => r.id);
+      await client.query(`DELETE FROM "MealPlanItem" WHERE "mealPlanId" = ANY($1)`, [pIds]);
+      await client.query(`DELETE FROM "MealPlan" WHERE id = ANY($1)`, [pIds]);
+    }
+
+    const crypto = require('crypto');
+    const planId = crypto.randomUUID();
+
+    const totalCals = dailyTotals?.calories || (meals || []).reduce((s, m) => s + (m.summary?.calories || 0), 0);
+    const totalP = dailyTotals?.protein_g || (meals || []).reduce((s, m) => s + (m.summary?.protein_g || 0), 0);
+    const totalC = dailyTotals?.carbs_g || (meals || []).reduce((s, m) => s + (m.summary?.carbs_g || 0), 0);
+    const totalF = dailyTotals?.fat_g || (meals || []).reduce((s, m) => s + (m.summary?.fat_g || 0), 0);
+
+    await client.query(`
+      INSERT INTO "MealPlan" (id, "userId", date, "totalCalories", "totalProtein", "totalCarbs", "totalFat", "createdAt", "updatedAt")
+      VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+    `, [planId, targetUserId, planDate, Math.round(totalCals), Math.round(totalP * 10) / 10, Math.round(totalC * 10) / 10, Math.round(totalF * 10) / 10]);
+
+    if (Array.isArray(meals)) {
+      for (const m of meals) {
+        const mealType = (m.meal_name || 'other').toLowerCase();
+        for (const it of (m.items || [])) {
+          await client.query(`
+            INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "portionName", quantity, calories, protein, carbs, fat, "imageUrl")
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          `, [
+            crypto.randomUUID(), planId, mealType, it.food_id, it.name,
+            `${it.quantity} serving${it.quantity !== 1 ? 's' : ''}`, it.quantity, Math.round(it.calories),
+            it.protein_g, it.carbs_g, it.fat_g, it.image_url || null
+          ]);
+        }
+      }
+    }
+
+    res.json({ success: true, message: 'Meal plan assigned to user successfully!', planId });
+  } catch (err) {
+    console.error('Error assigning plan:', err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = router;

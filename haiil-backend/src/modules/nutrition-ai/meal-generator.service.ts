@@ -270,11 +270,6 @@ export class MealGeneratorService {
     }
 
     // FINAL ETHIOPIAN STAPLE AUDIT & PAIRING ENFORCEMENT
-    const isPlainInjera = (name?: string): boolean => {
-      const n = (name || '').toLowerCase().trim();
-      return (n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce');
-    };
-
     const finalHasStew = mealItems.some(i => {
       const n = (i.foodName || '').toLowerCase();
       return n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
@@ -283,14 +278,14 @@ export class MealGeneratorService {
              n.includes('asa') || n.includes('bakela') || n.includes('dinich wot') ||
              n.includes('tikil gomen') || n.includes('kitfo') || n.includes('dulet');
     });
-    const finalHasInjera = mealItems.some(i => isPlainInjera(i.foodName));
+    const finalHasInjera = mealItems.some(i => (i.foodName || '').toLowerCase().includes('injera'));
     const finalHasBread = mealItems.some(i => {
       const n = (i.foodName || '').toLowerCase();
-      return n.includes('dabo') || (n.includes('bread') && !n.includes('pudding')) || n.includes('ambasha');
+      return n.includes('dabo') || n.includes('bread') || n.includes('ambasha');
     });
 
     if (finalHasStew && !finalHasInjera) {
-      const injera = allFoods.find(f => isPlainInjera(f.name)) || allFoods.find(f => (f.name || '').toLowerCase() === 'injera');
+      const injera = allFoods.find(f => (f.name || '').toLowerCase() === 'injera' || (f.name || '').toLowerCase().includes('injera'));
       if (injera) {
         const injeraQty = mealTarget.calories >= 800 ? 2.5 : (mealTarget.calories >= 500 ? 2.0 : 1.5);
         mealItems.push(createItem(injera, injeraQty, undefined, true));
@@ -302,7 +297,7 @@ export class MealGeneratorService {
       return n.includes('ful') || n.includes('enkulal') || n.includes('egg');
     });
     if (finalHasEggOrFul && !finalHasBread && !finalHasInjera) {
-      const dabo = allFoods.find(f => (f.name || '').toLowerCase().includes('dabo')) || allFoods.find(f => (f.name || '').toLowerCase().includes('bread'));
+      const dabo = allFoods.find(f => (f.name || '').toLowerCase().includes('dabo') || (f.name || '').toLowerCase().includes('bread'));
       if (dabo) {
         mealItems.push(createItem(dabo, 1.0, undefined, true));
       }

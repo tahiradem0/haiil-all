@@ -326,11 +326,6 @@ class NutritionEngine {
 
     // FINAL ETHIOPIAN STAPLE AUDIT & PAIRING ENFORCEMENT
     // No Ethiopian stew, meat, pulse, or egg/ful dish can ever be served standalone!
-    const isPlainInjera = (name) => {
-      const n = (name || '').toLowerCase().trim();
-      return (n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce');
-    };
-
     const finalHasStew = mealItems.some(i => {
       const n = (i.food.name || '').toLowerCase();
       return n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
@@ -339,15 +334,15 @@ class NutritionEngine {
              n.includes('asa') || n.includes('bakela') || n.includes('dinich wot') ||
              n.includes('tikil gomen') || n.includes('kitfo') || n.includes('dulet');
     });
-    const finalHasInjera = mealItems.some(i => isPlainInjera(i.food.name));
+    const finalHasInjera = mealItems.some(i => (i.food.name || '').toLowerCase().includes('injera'));
     const finalHasBread = mealItems.some(i => {
       const n = (i.food.name || '').toLowerCase();
-      return n.includes('dabo') || (n.includes('bread') && !n.includes('pudding')) || n.includes('ambasha');
+      return n.includes('dabo') || n.includes('bread') || n.includes('ambasha');
     });
 
     // 1. If any stew/meat/pulse is present and no Injera is in the meal, add Injera!
     if (finalHasStew && !finalHasInjera) {
-      const injera = foods.find(f => isPlainInjera(f.name)) || foods.find(f => (f.name || '').toLowerCase() === 'injera');
+      const injera = foods.find(f => (f.name || '').toLowerCase() === 'injera') || foods.find(f => (f.name || '').toLowerCase().includes('injera'));
       if (injera) {
         const injeraQty = targetCals >= 800 ? 2.5 : (targetCals >= 500 ? 2.0 : 1.5);
         mealItems.push(createItem(injera, injeraQty));

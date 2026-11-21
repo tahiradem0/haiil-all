@@ -7,6 +7,13 @@ export default function SimulatorPage() {
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState(null);
 
+    // Assign to Member App state
+    const [showAssignModal, setShowAssignModal] = useState(false);
+    const [assignLoading, setAssignLoading] = useState(false);
+    const [assignUserId, setAssignUserId] = useState('86aa9553-8c43-4f8b-bb9e-c4217609a1bc'); // Hamza Adem
+    const [assignDate, setAssignDate] = useState(new Date().toISOString().split('T')[0]);
+    const [usersList, setUsersList] = useState([]);
+
     const [form, setForm] = useState({
         weight_kg: 60,
         height_cm: 178,
@@ -36,17 +43,62 @@ export default function SimulatorPage() {
         }
     };
 
-    // Auto-run initially
+    const handleAssignPlan = async () => {
+        if (!result || !result.meals) {
+            toast('No active plan to assign', 'error');
+            return;
+        }
+        setAssignLoading(true);
+        try {
+            await api.assignPlanToUser({
+                userId: assignUserId,
+                date: assignDate,
+                meals: result.meals,
+                dailyTotals: result.daily_totals
+            });
+            toast(`✅ Meal plan pushed to member app for ${assignDate}!`, 'success');
+            setShowAssignModal(false);
+        } catch (err) {
+            toast(err.message || 'Failed to assign plan', 'error');
+        } finally {
+            setAssignLoading(false);
+        }
+    };
+
+    // Auto-run initially & load users
     useEffect(() => {
         runSimulation();
+        api.getAlgorithmUsers().then(u => {
+            if (Array.isArray(u) && u.length > 0) {
+                setUsersList(u);
+            }
+        }).catch(() => {});
     }, []);
 
     return (
         <div className="page-container">
-            <div className="page-header">
+            <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                     <h1 className="page-title">Interactive Nutrition Simulator</h1>
                     <p className="page-subtitle">Test and fine-tune meal plans live for any user profile, budget, or dietary goal.</p>
+                </div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                    <button 
+                        className="btn btn-secondary" 
+                        onClick={() => setShowAssignModal(true)} 
+                        disabled={!result || loading}
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, borderColor: 'var(--primary)' }}
+                    >
+                        📲 Push Plan to Member App
+                    </button>
+                    <button 
+                        className="btn btn-primary" 
+                        onClick={runSimulation} 
+                        disabled={loading}
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}
+                    >
+                        {loading ? '🔄 Simulating...' : '⚡ Generate Plan'}
+                    </button>
                 </div>
             </div>
 
@@ -316,6 +368,56 @@ export default function SimulatorPage() {
                         ))}
                     </div>
                 </>
+            )}
+
+            {/* Modal: Push Plan to Member Mobile App */}
+            {showAssignModal && (
+                <div className="modal-overlay" onClick={() => setShowAssignModal(false)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 480, width: '90%', padding: 24, borderRadius: 'var(--r-lg)', background: 'var(--bg-card, #fff)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700 }}>📲 Push Plan to Member's App</h3>
+                            <button className="btn btn-ghost btn-sm" onClick={() => setShowAssignModal(false)}>✕</button>
+                        </div>
+                        <p style={{ fontSize: '0.88rem', color: 'var(--gray-600)', marginBottom: 20 }}>
+                            Directly save this simulated Ethiopian meal plan into the member's profile in the live database. The user will instantly see it on their mobile app.
+                        </p>
+
+                        <div className="form-group" style={{ marginBottom: 16 }}>
+                            <label className="form-label" style={{ fontWeight: 600 }}>Select Member / Athlete</label>
+                            <select 
+                                className="form-select"
+                                value={assignUserId}
+                                onChange={e => setAssignUserId(e.target.value)}
+                            >
+                                <option value="86aa9553-8c43-4f8b-bb9e-c4217609a1bc">Hamza Adem (+251978787960) — Active</option>
+                                {usersList.filter(u => u.user_id !== '86aa9553-8c43-4f8b-bb9e-c4217609a1bc').map(u => (
+                                    <option key={u.user_id} value={u.user_id}>
+                                        {u.name} ({u.email || u.user_id.slice(0, 8)}) — {u.goal || 'General'}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="form-group" style={{ marginBottom: 24 }}>
+                            <label className="form-label" style={{ fontWeight: 600 }}>Target Plan Date</label>
+                            <input 
+                                type="date"
+                                className="form-input"
+                                value={assignDate}
+                                onChange={e => setAssignDate(e.target.value)}
+                            />
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+                            <button className="btn btn-secondary" onClick={() => setShowAssignModal(false)} disabled={assignLoading}>
+                                Cancel
+                            </button>
+                            <button className="btn btn-primary" onClick={handleAssignPlan} disabled={assignLoading}>
+                                {assignLoading ? '⏳ Pushing to Live DB...' : '🚀 Push Plan to App'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );
