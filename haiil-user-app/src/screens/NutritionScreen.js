@@ -1,5 +1,5 @@
 import { fetchWithFailover } from '../utils/apiFailover';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
   Animated, Modal, TextInput, Platform, Image, Linking, Switch, ActivityIndicator
