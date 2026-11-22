@@ -1603,7 +1603,7 @@ export const NutritionScreen = ({ navigation }) => {
 
     // Persist swap to PostgreSQL database
     try {
-      const selectedDayObj = weekDays[activeDay]?.date || new Date();
+      const selectedDayObj = selectedDate ? new Date(selectedDate) : new Date();
       fetchWithFailover('/api/algorithm/swap', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -1967,8 +1967,8 @@ export const NutritionScreen = ({ navigation }) => {
     const isSide = lower.includes('gomen') || lower.includes('salata') || lower.includes('tikil') || lower.includes('cabbage') || (foodToSwap.calories < 120 && !isBreakfast);
 
     // Check if selected date is a Fasting (Tsom) day (Wednesday=3, Friday=5)
-    const selectedDate = weekDays[activeDay]?.date ? new Date(weekDays[activeDay].date) : new Date();
-    const isFastingDay = selectedDate.getDay() === 3 || selectedDate.getDay() === 5;
+    const activeDateObj = selectedDate ? new Date(selectedDate) : new Date();
+    const isFastingDay = activeDateObj.getDay() === 3 || activeDateObj.getDay() === 5;
 
     let breakfastAlternatives = [
       { name: 'Egg Firfir (Served with 2 Dabo)', calories: 540, protein: 25.5, carbs: 64, fat: 21, price: 55, emoji: '🍳', portionName: '1 plate (with 2 Dabo)' },
@@ -2041,7 +2041,7 @@ export const NutritionScreen = ({ navigation }) => {
 
     // Persist quick swap to PostgreSQL database
     try {
-      const selectedDayObj = weekDays[activeDay]?.date || new Date();
+      const selectedDayObj = selectedDate ? new Date(selectedDate) : new Date();
       fetchWithFailover('/api/algorithm/swap', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -2210,7 +2210,7 @@ export const NutritionScreen = ({ navigation }) => {
         visible={smartSwapVisible}
         food={smartSwapFood}
         meal={smartSwapMeal}
-        activeDate={weekDays[activeDay]?.date}
+        activeDate={selectedDate}
         onClose={() => setSmartSwapVisible(false)}
         onSelectAlternative={handleSelectSwapAlternative}
       />
