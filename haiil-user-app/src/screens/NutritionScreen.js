@@ -160,19 +160,47 @@ const DailyModal = ({ visible, onClose }) => {
   );
 };
 
-// ── Weekly Modal ───────────────────────────────────────────────────────────
-const WeeklyModal = ({ visible, onClose }) => {
-  const { colors } = useGlobalContext();
+// ── Weekly Modal (Weekly Reflection & Dietary Rules) ─────────────────────────
+const WeeklyModal = ({ visible, onClose, onRestrictionsUpdated }) => {
+  const { colors, isAmharic, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const [form, setForm] = useState({ hungry: '', portion: '', lowEnergy: '', discomfort: '' });
+  const [restrictions, setRestrictions] = useState(['Halal', 'Fasting (Tsom)']);
+  const [submitting, setSubmitting] = useState(false);
   const slideY = useRef(new Animated.Value(600)).current;
 
   useEffect(() => {
-    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
-    else slideY.setValue(600);
+    if (visible) {
+      Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+      (async () => {
+        try {
+          const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+          if (!contact) return;
+          const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`);
+          if (res.ok) {
+            const data = await res.json();
+            const raw = data.stats?.restrictions || data.profile?.restrictions;
+            if (Array.isArray(raw)) {
+              setRestrictions(raw);
+            }
+          }
+        } catch (e) {
+          console.log('Error loading restrictions in weekly modal:', e);
+        }
+      })();
+    } else {
+      slideY.setValue(600);
+    }
   }, [visible]);
+
+  const toggleRestriction = (tag) => {
+    setRestrictions(prev => {
+      const arr = Array.isArray(prev) ? prev : [];
+      return arr.includes(tag) ? arr.filter(r => r !== tag) : [...arr, tag];
+    });
+  };
 
   if (!visible) return null;
 
@@ -182,7 +210,7 @@ const WeeklyModal = ({ visible, onClose }) => {
         <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 40, maxHeight: '90%' }]}>
           <Pressable>
             <View style={st.handle} />
-            <Text style={st.sheetTitle}>{t('nutrition.weeklyReflection')}</Text>
+            <Text style={st.sheetTitle}>{isAmharic ? 'ሳምንታዊ ግምገማ' : (t('nutrition.weeklyReflection') || 'Weekly Reflection')}</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
 
               <Text style={st.editLabel}>{t('nutrition.wereYouHungry') || 'Were you often hungry?'}</Text>
@@ -213,7 +241,7 @@ const WeeklyModal = ({ visible, onClose }) => {
               </View>
 
               <Text style={st.editLabel}>{t('nutrition.discomfort') || 'Digestive discomfort?'}</Text>
-              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.xl }}>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.lg }}>
                 {['Yes', 'No'].map(opt => (
                   <Pressable key={opt} style={[st.radio, form.discomfort === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, discomfort: opt }))}>
                     <Text style={[st.radioText, form.discomfort === opt && st.radioTextActive]}>{opt}</Text>
@@ -221,25 +249,109 @@ const WeeklyModal = ({ visible, onClose }) => {
                 ))}
               </View>
 
-              <HaiilButton title={t('nutrition.submitWeeklyFeedback') || 'Submit Weekly Feedback'} onPress={async () => {
-                try {
-                  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-                  const contact = await AsyncStorage.getItem('@haiil_user_contact');
-                  if (!contact) return;
-                  await fetchWithFailover(`/members/mobile-profile/${contact}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      weekly_feedback: form
-                    })
-                  });
-                  showNotification('Feedback Submitted', 'AI models updated successfully.', 'success');
-                  onClose();
-                } catch (e) {
-                  console.error('Failed to submit weekly feedback', e);
-                  showNotification('Error', 'Failed to submit weekly feedback', 'error');
-                }
-              }} />
+              {/* Dietary & Fasting Rules Section */}
+              <View style={{ marginTop: Spacing.md, marginBottom: Spacing.lg }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.sm }}>
+                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bgTertiary || '#f3f4f6', alignItems: 'center', justifyContent: 'center' }}>
+                    <FontAwesome5 name="utensils" size={13} color={colors.black} />
+                  </View>
+                  <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>
+                    {isAmharic ? 'የአመጋገብ እና የጾም ደንቦች' : 'Dietary & Fasting Rules'}
+                  </Text>
+                </View>
+
+                <View style={{ backgroundColor: colors.white, borderRadius: Radius.lg, borderWidth: 1, borderColor: colors.border, padding: 6 }}>
+                  {[
+                    {
+                      id: 'Halal',
+                      title: isAmharic ? 'ሀላል ምግብ (Halal)' : 'Halal Diet',
+                      sub: isAmharic ? 'በእስልምና የተፈቀዱ ምግቦች ብቻ' : 'Permissible food only (No pork, 100% Halal meat)',
+                      emoji: '🥩',
+                    },
+                    {
+                      id: 'Fasting (Tsom)',
+                      title: isAmharic ? 'የጾም ቀናት (ረቡዕ እና አርብ)' : 'Fasting / Tsom (Wed & Fri)',
+                      sub: isAmharic ? 'በጾም ቀናት ከእንስሳት ተዋጽኦ ነፃ (100% እፅዋት)' : 'Plant-based on Wed & Fri (Zero egg, meat, or dairy)',
+                      emoji: '⛪',
+                    },
+                    {
+                      id: 'Vegan',
+                      title: isAmharic ? 'ሁልጊዜ የጾም / ቪጋን' : 'Strict Vegetarian / Vegan',
+                      sub: isAmharic ? 'በሁሉም ቀናት ከእንስሳት ተዋጽኦ ሙሉ በሙሉ ነፃ' : '100% plant-based on all 7 days of the week',
+                      emoji: '🥗',
+                    },
+                  ].map((rule, idx, arr) => {
+                    const isActive = (Array.isArray(restrictions) ? restrictions : []).includes(rule.id);
+                    return (
+                      <React.Fragment key={rule.id}>
+                        <Pressable
+                          onPress={() => toggleRestriction(rule.id)}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingVertical: 12,
+                            paddingHorizontal: 12,
+                            borderRadius: Radius.md,
+                            backgroundColor: isActive ? (colors.bgSecondary || '#f3f4f6') : 'transparent',
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 }}>
+                            <Text style={{ fontSize: 22 }}>{rule.emoji}</Text>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }}>{rule.title}</Text>
+                              <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>{rule.sub}</Text>
+                            </View>
+                          </View>
+                          <View
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              backgroundColor: isActive ? colors.black : 'transparent',
+                              borderWidth: isActive ? 0 : 1.5,
+                              borderColor: colors.borderStrong || '#d1d5db',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            {isActive && <Feather name="check" size={13} color={colors.white} />}
+                          </View>
+                        </Pressable>
+                        {idx < arr.length - 1 && <View style={{ height: 1, backgroundColor: colors.border, marginHorizontal: 8 }} />}
+                      </React.Fragment>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <HaiilButton
+                title={submitting ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Saving...') : (t('nutrition.submitWeeklyFeedback') || 'Submit Feedback')}
+                disabled={submitting}
+                onPress={async () => {
+                  setSubmitting(true);
+                  try {
+                    const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+                    if (!contact) return;
+                    await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        weekly_feedback: form,
+                        restrictions: restrictions
+                      })
+                    });
+                    showNotification('Weekly Reflection Saved', 'Dietary rules and feedback updated successfully.', 'success');
+                    if (onRestrictionsUpdated) onRestrictionsUpdated();
+                    onClose();
+                  } catch (e) {
+                    console.error('Failed to submit weekly feedback', e);
+                    showNotification('Error', 'Failed to submit weekly feedback', 'error');
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+              />
             </ScrollView>
           </Pressable>
         </Animated.View>
@@ -2310,7 +2422,11 @@ export const NutritionScreen = ({ navigation }) => {
         onClose={() => setChapaVisible(false)}
       />
       <DailyModal visible={dailyVisible} onClose={() => setDailyVisible(false)} />
-      <WeeklyModal visible={weeklyVisible} onClose={() => setWeeklyVisible(false)} />
+      <WeeklyModal
+        visible={weeklyVisible}
+        onClose={() => setWeeklyVisible(false)}
+        onRestrictionsUpdated={() => loadPlanForDate(selectedDate)}
+      />
 
       <Animated.ScrollView style={[st.screen, { opacity }]}
         contentContainerStyle={st.scroll} showsVerticalScrollIndicator={false}>

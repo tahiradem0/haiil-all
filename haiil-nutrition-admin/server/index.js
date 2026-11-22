@@ -225,7 +225,7 @@ app.get('/members/mobile-profile/:contact', async (req, res) => {
 app.put('/members/mobile-profile/:contact', async (req, res) => {
     try {
         const { contact } = req.params;
-        const { name, daily_budget, hydration_factors, restrictions } = req.body;
+        const { name, daily_budget, hydration_factors, restrictions, weekly_feedback } = req.body;
         const uRes = await pool.query(
             'SELECT user_id FROM app_users WHERE phone = $1 OR email = $1 LIMIT 1',
             [contact]
@@ -238,14 +238,15 @@ app.put('/members/mobile-profile/:contact', async (req, res) => {
         }
 
         await pool.query(`
-            INSERT INTO user_profiles (user_id, daily_budget, hydration_factors, restrictions, updated_at)
-            VALUES ($1, $2, $3, $4, NOW())
+            INSERT INTO user_profiles (user_id, daily_budget, hydration_factors, restrictions, weekly_feedback, updated_at)
+            VALUES ($1, $2, $3, $4, $5, NOW())
             ON CONFLICT (user_id) DO UPDATE SET
                 daily_budget = COALESCE($2, user_profiles.daily_budget),
                 hydration_factors = COALESCE($3, user_profiles.hydration_factors),
                 restrictions = COALESCE($4, user_profiles.restrictions),
+                weekly_feedback = COALESCE($5, user_profiles.weekly_feedback),
                 updated_at = NOW()
-        `, [userId, daily_budget || null, hydration_factors || null, restrictions || null]);
+        `, [userId, daily_budget || null, hydration_factors || null, restrictions || null, weekly_feedback ? JSON.stringify(weekly_feedback) : null]);
 
         res.json({ success: true, message: 'Profile updated' });
     } catch (err) {

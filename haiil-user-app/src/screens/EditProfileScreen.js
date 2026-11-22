@@ -67,12 +67,9 @@ export const EditProfileScreen = ({ navigation, route }) => {
   const { showNotification } = useNotification();
   const initialUser = route?.params?.user || {};
 
-  const rawRestrictions = initialUser.stats?.restrictions || initialUser.profile?.restrictions;
-  const initialRestrictions = Array.isArray(rawRestrictions) ? rawRestrictions : ['Halal', 'Fasting (Tsom)'];
   const [name, setName] = useState(initialUser.name || '');
   const [email, setEmail] = useState(initialUser.email || '');
   const [phone] = useState(initialUser.phone || userContact || '');
-  const [restrictions, setRestrictions] = useState(initialRestrictions);
   const [profileImage, setProfileImage] = useState(null);
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
@@ -89,35 +86,12 @@ export const EditProfileScreen = ({ navigation, route }) => {
       Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 12, useNativeDriver: true }),
       Animated.spring(scaleAnim, { toValue: 1, tension: 60, friction: 12, useNativeDriver: true }),
     ]).start();
-
-    const contact = userContact || phone;
-    if (contact) {
-      fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`)
-        .then(r => r.json())
-        .then(data => {
-          if (data?.stats?.restrictions && Array.isArray(data.stats.restrictions)) {
-            setRestrictions(data.stats.restrictions);
-          }
-        })
-        .catch(() => {});
-    }
   }, []);
 
-  const toggleRestriction = (tag) => {
-    setRestrictions(prev => {
-      const arr = Array.isArray(prev) ? prev : [];
-      const updated = arr.includes(tag) ? arr.filter(r => r !== tag) : [...arr, tag];
-      return updated;
-    });
-  };
-
   useEffect(() => {
-    const currentList = Array.isArray(restrictions) ? restrictions : [];
-    const baseList = Array.isArray(initialRestrictions) ? initialRestrictions : [];
-    const isRestrictionsChanged = JSON.stringify([...currentList].sort()) !== JSON.stringify([...baseList].sort());
-    const changed = name !== (initialUser.name || '') || email !== (initialUser.email || '') || profileImage !== null || isRestrictionsChanged;
+    const changed = name !== (initialUser.name || '') || email !== (initialUser.email || '') || profileImage !== null;
     setHasChanges(changed);
-  }, [name, email, profileImage, restrictions]);
+  }, [name, email, profileImage]);
 
   const pickImage = async () => {
     // Pulse animation on press
@@ -153,7 +127,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
       const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, restrictions }),
+        body: JSON.stringify({ name, email }),
       });
 
       if (res.ok) {
@@ -330,82 +304,6 @@ export const EditProfileScreen = ({ navigation, route }) => {
                 </View>
               )}
             </Pressable>
-          </View>
-        </View>
-
-        {/* Dietary & Fasting Preferences */}
-        <View style={st.sectionContainer}>
-          <View style={st.sectionHeaderRow}>
-            <View style={[st.sectionIcon, { backgroundColor: colors.bgTertiary }]}>
-              <FontAwesome5 name="utensils" size={14} color={colors.black} />
-            </View>
-            <Text style={[st.sectionTitle, { color: colors.black }]}>
-              {isAmharic ? 'የአመጋገብ እና የጾም ደንቦች' : 'Dietary & Fasting Rules'}
-            </Text>
-          </View>
-
-          <View style={[st.sectionCard, { backgroundColor: colors.white, borderColor: colors.border, padding: 6 }]}>
-            {[
-              {
-                id: 'Halal',
-                title: isAmharic ? 'ሀላል ምግብ (Halal)' : 'Halal Diet',
-                sub: isAmharic ? 'በእስልምና የተፈቀዱ ምግቦች ብቻ' : 'Permissible food only (No pork, 100% Halal meat)',
-                emoji: '🥩',
-              },
-              {
-                id: 'Fasting (Tsom)',
-                title: isAmharic ? 'የጾም ቀናት (ረቡዕ እና አርብ)' : 'Fasting / Tsom (Wed & Fri)',
-                sub: isAmharic ? 'በጾም ቀናት ከእንስሳት ተዋጽኦ ነፃ (100% እፅዋት)' : 'Plant-based on Wed & Fri (Zero egg, meat, or dairy)',
-                emoji: '⛪',
-              },
-              {
-                id: 'Vegan',
-                title: isAmharic ? 'ሁልጊዜ የጾም / ቪጋን' : 'Strict Vegetarian / Vegan',
-                sub: isAmharic ? 'በሁሉም ቀናት ከእንስሳት ተዋጽኦ ሙሉ በሙሉ ነፃ' : '100% plant-based on all 7 days of the week',
-                emoji: '🥗',
-              },
-            ].map((rule, idx, arr) => {
-              const isActive = (Array.isArray(restrictions) ? restrictions : []).includes(rule.id);
-              return (
-                <React.Fragment key={rule.id}>
-                  <Pressable
-                    onPress={() => toggleRestriction(rule.id)}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingVertical: 12,
-                      paddingHorizontal: 14,
-                      borderRadius: Radius.md,
-                      backgroundColor: isActive ? (colors.bgSecondary || '#f3f4f6') : 'transparent',
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 }}>
-                      <Text style={{ fontSize: 22 }}>{rule.emoji}</Text>
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }}>{rule.title}</Text>
-                        <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>{rule.sub}</Text>
-                      </View>
-                    </View>
-                    <View
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: 11,
-                        backgroundColor: isActive ? colors.black : 'transparent',
-                        borderWidth: isActive ? 0 : 1.5,
-                        borderColor: colors.borderStrong || '#d1d5db',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {isActive && <Feather name="check" size={13} color={colors.white} />}
-                    </View>
-                  </Pressable>
-                  {idx < arr.length - 1 && <View style={[st.fieldDivider, { backgroundColor: colors.border }]} />}
-                </React.Fragment>
-              );
-            })}
           </View>
         </View>
 
