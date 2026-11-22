@@ -312,11 +312,69 @@ router.put('/swap', async (req, res) => {
       [targetUserId, targetDateStr]
     );
 
-    if (planRes.rows.length === 0) {
-      return res.status(404).json({ error: 'No meal plan found for this date and user' });
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let newFoodId = newFood.foodId || newFood.food_id || newFood.id;
+    if (!newFoodId || !UUID_REGEX.test(newFoodId)) {
+      const cleanName = (newFood.name || '').replace(/\(.*\)/, '').trim().toLowerCase();
+      const foodSearch = await client.query('SELECT food_id FROM foods WHERE LOWER(name) LIKE $1 LIMIT 1', [`%${cleanName}%`]);
+      if (foodSearch.rows[0]?.food_id && UUID_REGEX.test(foodSearch.rows[0].food_id)) {
+        newFoodId = foodSearch.rows[0].food_id;
+      } else {
+        newFoodId = require('crypto').randomUUID();
+      }
     }
 
-    const planId = planRes.rows[0].id;
+    let planId;
+    if (planRes.rows.length === 0) {
+      // Auto-initialize the MealPlan for this user and date so swapping saves permanently
+      planId = require('crypto').randomUUID();
+      const newItemId = require('crypto').randomUUID();
+
+      await client.query(`
+        INSERT INTO "MealPlan" (id, "userId", date, "totalCalories", "totalProtein", "totalCarbs", "totalFat", "createdAt", "updatedAt")
+        VALUES ($1, $2, $3::date, $4, $5, $6, $7, NOW(), NOW())
+      `, [
+        planId,
+        targetUserId,
+        targetDateStr,
+        Math.round(newFood.calories || 500),
+        Math.round((newFood.protein || 20) * 10) / 10,
+        Math.round((newFood.carbs || 60) * 10) / 10,
+        Math.round((newFood.fat || 15) * 10) / 10
+      ]);
+
+      await client.query(`
+        INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "portionName", quantity, calories, protein, carbs, fat, "vehicleType")
+        VALUES ($1, $2, $3, $4::uuid, $5, $6, 1, $7, $8, $9, $10, $11)
+      `, [
+        newItemId,
+        planId,
+        cleanPeriod,
+        newFoodId,
+        newFood.name,
+        newFood.servingSize || newFood.portionName || '1 plate',
+        Math.round(newFood.calories || 0),
+        Math.round((newFood.protein || 0) * 10) / 10,
+        Math.round((newFood.carbs || 0) * 10) / 10,
+        Math.round((newFood.fat || 0) * 10) / 10,
+        newFood.vehicleType || 'none'
+      ]);
+
+      return res.json({
+        success: true,
+        message: 'Meal plan initialized and dish swapped successfully!',
+        planId,
+        updatedItemId: newItemId,
+        dailyTotals: {
+          calories: Math.round(newFood.calories || 0),
+          protein: Math.round((newFood.protein || 0) * 10) / 10,
+          carbs: Math.round((newFood.carbs || 0) * 10) / 10,
+          fat: Math.round((newFood.fat || 0) * 10) / 10
+        }
+      });
+    }
+
+    planId = planRes.rows[0].id;
     const cleanPeriod = (mealPeriod || 'breakfast').toLowerCase();
 
     // Find the item to replace
@@ -342,44 +400,54 @@ router.put('/swap', async (req, res) => {
         `SELECT id FROM "MealPlanItem" WHERE "mealPlanId" = $1 AND LOWER("mealType") = $2 LIMIT 1`,
         [planId, cleanPeriod]
       );
-      if (fallbackItemRes.rows.length === 0) {
-        return res.status(404).json({ error: 'Meal item to swap not found' });
-      }
       itemRes = fallbackItemRes;
     }
 
-    const targetItemId = itemRes.rows[0].id;
+    const targetItemId = itemRes.rows[0]?.id || require('crypto').randomUUID();
 
-    // Resolve foodId for new food
-    let newFoodId = newFood.id || newFood.foodId;
-    if (!newFoodId || !newFoodId.includes('-')) {
-      const foodSearch = await client.query('SELECT food_id FROM foods WHERE LOWER(name) LIKE $1 LIMIT 1', [`%${(newFood.name || '').toLowerCase()}%`]);
-      newFoodId = foodSearch.rows[0]?.food_id || require('crypto').randomUUID();
+    if (itemRes.rows.length === 0) {
+      // If item was not yet in MealPlanItem, insert it cleanly
+      await client.query(`
+        INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "portionName", quantity, calories, protein, carbs, fat, "vehicleType")
+        VALUES ($1, $2, $3, $4::uuid, $5, $6, 1, $7, $8, $9, $10, $11)
+      `, [
+        targetItemId,
+        planId,
+        cleanPeriod,
+        newFoodId,
+        newFood.name,
+        newFood.servingSize || newFood.portionName || '1 plate (350g)',
+        Math.round(newFood.calories || 0),
+        Math.round((newFood.protein || 0) * 10) / 10,
+        Math.round((newFood.carbs || 0) * 10) / 10,
+        Math.round((newFood.fat || 0) * 10) / 10,
+        newFood.vehicleType || 'none'
+      ]);
+    } else {
+      // Update the MealPlanItem
+      await client.query(`
+        UPDATE "MealPlanItem"
+        SET "foodId" = $1::uuid,
+            "foodName" = $2,
+            calories = $3,
+            protein = $4,
+            carbs = $5,
+            fat = $6,
+            "portionName" = $7,
+            "vehicleType" = $8
+        WHERE id = $9
+      `, [
+        newFoodId,
+        newFood.name,
+        Math.round(newFood.calories || 0),
+        Math.round((newFood.protein || 0) * 10) / 10,
+        Math.round((newFood.carbs || 0) * 10) / 10,
+        Math.round((newFood.fat || 0) * 10) / 10,
+        newFood.servingSize || newFood.portionName || '1 plate (350g)',
+        newFood.vehicleType || 'none',
+        targetItemId
+      ]);
     }
-
-    // Update the MealPlanItem
-    await client.query(`
-      UPDATE "MealPlanItem"
-      SET "foodId" = $1::uuid,
-          "foodName" = $2,
-          calories = $3,
-          protein = $4,
-          carbs = $5,
-          fat = $6,
-          "portionName" = $7,
-          "vehicleType" = $8
-      WHERE id = $9
-    `, [
-      newFoodId,
-      newFood.name,
-      Math.round(newFood.calories || 0),
-      Math.round((newFood.protein || 0) * 10) / 10,
-      Math.round((newFood.carbs || 0) * 10) / 10,
-      Math.round((newFood.fat || 0) * 10) / 10,
-      newFood.servingSize || newFood.portionName || '1 plate (350g)',
-      newFood.vehicleType || 'none',
-      targetItemId
-    ]);
 
     // Recalculate MealPlan totals
     const totalsRes = await client.query(`
