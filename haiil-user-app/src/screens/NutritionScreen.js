@@ -1603,7 +1603,7 @@ export const NutritionScreen = ({ navigation }) => {
 
     // Persist swap to PostgreSQL database
     try {
-      const selectedDayObj = days[activeDay]?.date || new Date();
+      const selectedDayObj = weekDays[activeDay]?.date || new Date();
       fetchWithFailover('/api/algorithm/swap', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -1967,7 +1967,7 @@ export const NutritionScreen = ({ navigation }) => {
     const isSide = lower.includes('gomen') || lower.includes('salata') || lower.includes('tikil') || lower.includes('cabbage') || (foodToSwap.calories < 120 && !isBreakfast);
 
     // Check if selected date is a Fasting (Tsom) day (Wednesday=3, Friday=5)
-    const selectedDate = days[activeDay]?.date ? new Date(days[activeDay].date) : new Date();
+    const selectedDate = weekDays[activeDay]?.date ? new Date(weekDays[activeDay].date) : new Date();
     const isFastingDay = selectedDate.getDay() === 3 || selectedDate.getDay() === 5;
 
     let breakfastAlternatives = [
@@ -2041,7 +2041,7 @@ export const NutritionScreen = ({ navigation }) => {
 
     // Persist quick swap to PostgreSQL database
     try {
-      const selectedDayObj = days[activeDay]?.date || new Date();
+      const selectedDayObj = weekDays[activeDay]?.date || new Date();
       fetchWithFailover('/api/algorithm/swap', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -2210,7 +2210,7 @@ export const NutritionScreen = ({ navigation }) => {
         visible={smartSwapVisible}
         food={smartSwapFood}
         meal={smartSwapMeal}
-        activeDate={days[activeDay]?.date}
+        activeDate={weekDays[activeDay]?.date}
         onClose={() => setSmartSwapVisible(false)}
         onSelectAlternative={handleSelectSwapAlternative}
       />

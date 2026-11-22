@@ -283,6 +283,96 @@ app.post('/members/hydration/log/:contact', async (req, res) => {
     }
 });
 
+// ── In-Memory Active Nutrition Orders Cache ────────────────────────────────
+const activeOrders = new Map();
+
+// GET /market/products -> Supplements & fitness products for store cards
+app.get('/market/products', (req, res) => {
+    const products = [
+        {
+            id: 'supp-whey-1',
+            name: 'Gold Standard 100% Whey Protein (2kg)',
+            category: 'Supplements',
+            price: 5400,
+            imageUrl: 'https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?w=400&q=80',
+            rating: 4.9,
+            sold: 210
+        },
+        {
+            id: 'supp-creatine-1',
+            name: 'Micronized Creatine Monohydrate (300g)',
+            category: 'Supplements',
+            price: 2800,
+            imageUrl: 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?w=400&q=80',
+            rating: 4.8,
+            sold: 345
+        },
+        {
+            id: 'supp-bcaa-1',
+            name: 'Essential Amino BCAA + Electrolytes Powder',
+            category: 'Supplements',
+            price: 3200,
+            imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400&q=80',
+            rating: 4.7,
+            sold: 180
+        },
+        {
+            id: 'supp-pre-1',
+            name: 'Pre-Workout Explosive Energy & Focus (30 serv)',
+            category: 'Supplements',
+            price: 3600,
+            imageUrl: 'https://images.unsplash.com/photo-1546483875-ad9014c88eba?w=400&q=80',
+            rating: 4.8,
+            sold: 155
+        },
+        {
+            id: 'supp-multi-1',
+            name: 'Active Men Daily Multivitamin & Minerals (90 tabs)',
+            category: 'Supplements',
+            price: 1950,
+            imageUrl: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400&q=80',
+            rating: 4.6,
+            sold: 95
+        }
+    ];
+
+    const { category } = req.query;
+    if (category) {
+        return res.json(products.filter(p => p.category.toLowerCase().includes(category.toLowerCase())));
+    }
+    res.json(products);
+});
+
+// GET /nutrition/orders/active/:contact -> Get active delivery order
+app.get('/nutrition/orders/active/:contact', (req, res) => {
+    const { contact } = req.params;
+    const cleanContact = decodeURIComponent(contact).toLowerCase().trim();
+    const order = activeOrders.get(cleanContact) || null;
+    res.json(order);
+});
+
+// POST /nutrition/orders -> Place new meal delivery order
+app.post('/nutrition/orders', (req, res) => {
+    const { contact, items, totalAmount, deliveryType, deliveryAddress, paymentMethod, gymName } = req.body;
+    const cleanContact = (contact || 'unknown').toLowerCase().trim();
+    const orderId = 'ord-' + Date.now();
+    const newOrder = {
+        id: orderId,
+        contact: cleanContact,
+        items: items || [],
+        total: totalAmount || 0,
+        status: 'preparing',
+        deliveryType: deliveryType || 'gym',
+        address: deliveryAddress || '',
+        gymName: gymName || 'Iron fit gym',
+        paymentMethod: paymentMethod || 'cash',
+        periodName: items?.[0]?.name || 'Meal Order',
+        createdAt: new Date().toISOString()
+    };
+    activeOrders.set(cleanContact, newOrder);
+    res.json({ success: true, order: newOrder });
+});
+
 // Dashboard stats endpoint
 app.get('/api/dashboard/stats', requireAuth, async (req, res) => {
     const pool = require('./db');
