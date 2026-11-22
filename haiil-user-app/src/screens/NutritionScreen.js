@@ -796,8 +796,17 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
 
   if (!food || !meal) return null;
 
-  const dateObj = activeDate ? new Date(activeDate) : new Date();
-  const isFastingDay = dateObj.getDay() === 3 || dateObj.getDay() === 5;
+  let isFastingDay = false;
+  if (activeDate) {
+    const parts = String(activeDate).split('T')[0].split('-');
+    if (parts.length === 3) {
+      const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      isFastingDay = d.getDay() === 3 || d.getDay() === 5;
+    }
+  } else {
+    const d = new Date();
+    isFastingDay = d.getDay() === 3 || d.getDay() === 5;
+  }
 
   const isBreakfast = (meal.period || '').toLowerCase().includes('breakfast');
   const lowerName = (food.name || '').toLowerCase();
@@ -816,7 +825,7 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
   if (isFastingDay) {
     alternatives = alternatives.filter(c => {
       const cn = c.name.toLowerCase();
-      return !cn.includes('egg') && !cn.includes('enkulal') && !cn.includes('meat') && !cn.includes('tibs') && !cn.includes('siga') && !cn.includes('doro');
+      return !cn.includes('egg') && !cn.includes('enkulal') && !cn.includes('meat') && !cn.includes('tibs') && !cn.includes('siga') && !cn.includes('doro') && !cn.includes('cheese') && !cn.includes('ayib');
     });
   }
 
@@ -874,9 +883,11 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
               justifyContent: 'space-between'
             }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 8 }}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: '#6b7280' }}>Replacing:</Text>
+                <Text style={{ fontSize: 11, fontWeight: '600', color: '#6b7280' }}>
+                  {isAmharic ? 'የሚቀየረው:' : 'Replacing:'}
+                </Text>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827' }} numberOfLines={1}>
-                  {food.name.split(' - ')[0]}
+                  {isAmharic ? food.name : (food.name || '').replace(/[\u1200-\u137F]+/g, '').replace(/\s*-\s*$/, '').trim()}
                 </Text>
               </View>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>
@@ -892,10 +903,10 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
               style={{ marginVertical: 8 }}
             >
               {[
-                { id: 'all', label: '🌟 All' },
-                { id: 'budget', label: '💰 Lowest Price' },
-                { id: 'speed', label: '⚡ Fastest' },
-                { id: 'protein', label: '💪 Most Protein' }
+                { id: 'all', label: isAmharic ? '🌟 ሁሉም' : '🌟 All' },
+                { id: 'budget', label: isAmharic ? '💰 ዝቅተኛ ዋጋ' : '💰 Lowest Price' },
+                { id: 'speed', label: isAmharic ? '⚡ ፈጣን' : '⚡ Fastest' },
+                { id: 'protein', label: isAmharic ? '💪 ከፍተኛ ፕሮቲን' : '💪 Most Protein' }
               ].map(tab => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -973,7 +984,7 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }} numberOfLines={1}>
-                          {cand.name}
+                          {isAmharic ? cand.name : (cand.name || '').replace(/[\u1200-\u137F]+/g, '').replace(/\s*-\s*$/, '').trim()}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>
                           {cand.portionName}
@@ -1077,7 +1088,7 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                     gap: 6
                   }}>
                     <Text style={{ fontSize: 12, fontWeight: '700', color: colors.white }}>
-                      Swap to this Dish
+                      {isAmharic ? 'ለዚህ ምግብ ቀይር' : 'Swap to this Dish'}
                     </Text>
                     <Feather name="arrow-right" size={13} color={colors.white} />
                   </View>
@@ -1699,6 +1710,35 @@ export const NutritionScreen = ({ navigation }) => {
       const transformedMeals = uniqueMealTypes.map((type, i) => {
         let periodItems = rawItems.filter(item => (item.mealType?.toLowerCase() || 'other') === type);
 
+        // 0. ETHIOPIAN FASTING / TSOM ENFORCEMENT (WEDNESDAY & FRIDAY):
+        const planDateStr = String(data.plan?.date || selectedDate || '');
+        const dateParts = planDateStr.split('T')[0].split('-');
+        let isPlanFasting = false;
+        if (dateParts.length === 3) {
+          const d = new Date(parseInt(dateParts[0], 10), parseInt(dateParts[1], 10) - 1, parseInt(dateParts[2], 10));
+          isPlanFasting = d.getDay() === 3 || d.getDay() === 5;
+        }
+
+        if (isPlanFasting) {
+          periodItems = periodItems.filter(item => {
+            const fn = (item.foodName || '').toLowerCase();
+            return !fn.includes('egg') && !fn.includes('enkulal') && !fn.includes('meat') && !fn.includes('siga') && !fn.includes('tibs') && !fn.includes('doro');
+          });
+
+          if (type === 'breakfast' && periodItems.length === 0) {
+            periodItems = [{
+              foodId: 'bf-kinche',
+              foodName: 'Cracked Wheat Porridge (Kinche)',
+              portionName: '2 bowls (350g)',
+              quantity: 1,
+              calories: 480,
+              protein: 16,
+              carbs: 82,
+              fat: 8
+            }];
+          }
+        }
+
         // 1. ETHIOPIAN CULTURAL BREAKFAST RULE:
         // Enkulal Firfir and Ful are standardly prepared and served WITH 2 Dabo.
         // Discard redundant standalone White Bread (Dabo) and fitfit items.
@@ -1893,9 +1933,17 @@ export const NutritionScreen = ({ navigation }) => {
             const hasDuplicates = new Set(foodNames).size !== foodNames.length;
             const hasOldSeparateBreadWithEgg = items.some(i => (i.foodName || '').toLowerCase().includes('bread')) &&
               items.some(i => (i.foodName || '').toLowerCase().includes('firfir'));
+            const dateParts = String(targetDate || todayStr).split('-');
+            let isTargetFasting = false;
+            if (dateParts.length === 3) {
+              const d = new Date(parseInt(dateParts[0], 10), parseInt(dateParts[1], 10) - 1, parseInt(dateParts[2], 10));
+              isTargetFasting = d.getDay() === 3 || d.getDay() === 5;
+            }
+            const hasEggOnFastingDay = isTargetFasting && items.some(i => (i.foodName || '').toLowerCase().includes('egg') || (i.foodName || '').toLowerCase().includes('enkulal'));
+
             const isInvalid = !parsed.plan || parsed.plan?.totalCalories > 3500 ||
               items.some(i => (i.foodName || '').toLowerCase().includes('raw')) ||
-              hasDuplicates || hasOldSeparateBreadWithEgg;
+              hasDuplicates || hasOldSeparateBreadWithEgg || hasEggOnFastingDay;
 
             if (!isInvalid) {
               processPlan(parsed);

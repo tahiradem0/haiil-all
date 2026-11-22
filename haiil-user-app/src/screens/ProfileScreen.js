@@ -419,16 +419,38 @@ export const ProfileScreen = ({ onLogout }) => {
       const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(currentContact)}`);
       if (res.ok) {
         const data = await res.json();
-        setUser(data);
+        const userData = data.user || data;
+        const formattedUser = {
+          ...EMPTY_USER,
+          ...data,
+          ...userData,
+          id: userData.id || userData.user_id || data.id,
+          name: userData.name || data.name || 'Member',
+          email: userData.email || data.email,
+          phone: userData.phone || data.phone,
+          gym: {
+            ...EMPTY_USER.gym,
+            ...(data.gym || userData.gym || {})
+          },
+          stats: {
+            ...EMPTY_USER.stats,
+            ...(data.stats || userData.stats || {})
+          },
+          personal: {
+            ...EMPTY_USER.personal,
+            ...(data.personal || userData.personal || {})
+          }
+        };
+        setUser(formattedUser);
         // Fetch dynamic gamification/streak data
-        if (data.id) fetchRewardData(data.id);
+        if (formattedUser.id) fetchRewardData(formattedUser.id);
         if (data.schedule && data.schedule.customSplit) {
           setWeeklyPlan(data.schedule.customSplit);
         }
         
         // Sync or generate avatar color
-        if (!data.personal?.avatarColor) {
-          const generatedColor = getAvatarColor(data.name);
+        if (!formattedUser.personal?.avatarColor) {
+          const generatedColor = getAvatarColor(formattedUser.name);
           setUser(prev => ({ ...prev, personal: { ...prev.personal, avatarColor: generatedColor } }));
           // Save to backend quietly
           fetchWithFailover(`/members/avatar-color/${encodeURIComponent(currentContact)}`, {
@@ -686,14 +708,14 @@ export const ProfileScreen = ({ onLogout }) => {
 
               {/* Header */}
               <Animated.View style={[st.profileHeader, { transform: [{ translateY: slideY }] }]}>
-                <View style={[st.avatar, { backgroundColor: user.personal?.avatarColor || getAvatarColor(user.name) }]}>
-                  <Text style={st.avatarText}>{getInitials(user.name)}</Text>
+                <View style={[st.avatar, { backgroundColor: user?.personal?.avatarColor || getAvatarColor(user?.name) }]}>
+                  <Text style={st.avatarText}>{getInitials(user?.name)}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={st.profileName}>{user.name}</Text>
-                  <Text style={st.profileGym}>{user.gym.name}</Text>
-                  <View style={[st.memberBadge, { backgroundColor: (user.personal?.avatarColor || colors.bgTertiary) + '20' }]}>
-                    <Text style={[st.memberBadgeText, { color: user.personal?.avatarColor || colors.textSecondary }]}>{user.gym.membershipType}</Text>
+                  <Text style={st.profileName}>{user?.name || 'Hamza Adem'}</Text>
+                  <Text style={st.profileGym}>{user?.gym?.name || 'Iron fit gym'}</Text>
+                  <View style={[st.memberBadge, { backgroundColor: (user?.personal?.avatarColor || colors.bgTertiary) + '20' }]}>
+                    <Text style={[st.memberBadgeText, { color: user?.personal?.avatarColor || colors.textSecondary }]}>{user?.gym?.membershipType || 'Premium'}</Text>
                   </View>
                 </View>
                 <Pressable
@@ -707,11 +729,11 @@ export const ProfileScreen = ({ onLogout }) => {
 
               {/* Streak Reward Banner */}
               {(() => {
-                const dynStreak = rewardData ? rewardData.currentStreak : (user.stats.streak || 0);
+                const dynStreak = rewardData ? rewardData.currentStreak : (user?.stats?.streak || 0);
                 const dynDaysLeft = rewardData?.nextRule?.daysLeft ?? (30 - (dynStreak % 30));
                 const dynProgress = rewardData?.nextRule ? Math.min((dynStreak / rewardData.nextRule.targetDays) * 100, 100) : (dynStreak % 30) / 30 * 100;
                 const dynReward = rewardData?.nextRule?.reward || 'Special Reward';
-                const accentColor = user.personal?.avatarColor || '#FF5E5E';
+                const accentColor = user?.personal?.avatarColor || '#FF5E5E';
                 const isCompleted = dynDaysLeft === 0;
                 return (
                   <HaiilCard style={{ backgroundColor: isCompleted ? '#064E3B' : colors.black, marginBottom: Spacing.xl, overflow: 'hidden' }}>

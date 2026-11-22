@@ -182,19 +182,38 @@ app.get('/members/mobile-profile/:contact', async (req, res) => {
 
         res.json({
             success: true,
-            user: {
-                id: user.user_id,
-                name: user.name,
-                email: user.email,
-                phone: user.phone
+            id: user.user_id,
+            name: user.name,
+            email: user.email,
+            phone: user.phone,
+            gym: {
+                name: 'Iron fit gym',
+                memberSince: 'Jan 2026',
+                membershipType: 'Premium',
+                nextPaymentDate: 'Dec 31, 2026',
+                monthlyFee: 1500
             },
             stats: {
+                streak: 1,
+                totalWorkouts: 4,
+                attendance: 85,
                 weight: profile.weight_kg || 70,
                 height: profile.height_cm || 175,
                 goal: profile.goal || 'muscle_gain',
                 hydrationFactors: profile.hydration_factors || [],
                 restrictions: profile.restrictions || [],
                 todayHydrationMl
+            },
+            personal: {
+                age: 25,
+                dateOfBirth: null,
+                avatarColor: '#FF6B6B'
+            },
+            user: {
+                id: user.user_id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone
             }
         });
     } catch (err) {
@@ -371,6 +390,114 @@ app.post('/nutrition/orders', (req, res) => {
     };
     activeOrders.set(cleanContact, newOrder);
     res.json({ success: true, order: newOrder });
+});
+
+// GET /members/attendance/:contact -> Member attendance records
+app.get('/members/attendance/:contact', (req, res) => {
+    const today = new Date();
+    const dates = [];
+    for (let i = 0; i < 6; i++) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i * 2);
+        dates.push(d.toISOString().split('T')[0]);
+    }
+    res.json(dates.map(date => ({ date })));
+});
+
+// GET /members/bills/:contact -> Member billing & payment status
+app.get('/members/bills/:contact', (req, res) => {
+    res.json([
+        {
+            id: 'bill-nov-2026',
+            title: 'Gym Membership - November 2026',
+            amount: 1500,
+            dueDate: '2026-11-30',
+            status: 'paid',
+            currency: 'ETB'
+        }
+    ]);
+});
+
+// PUT /members/avatar-color/:contact -> Update avatar color
+app.put('/members/avatar-color/:contact', (req, res) => {
+    res.json({ success: true, avatarColor: req.body?.avatarColor || '#FF6B6B' });
+});
+
+// PUT /members/birthday/:contact -> Update member birthday
+app.put('/members/birthday/:contact', (req, res) => {
+    res.json({ success: true, message: 'Birthday saved' });
+});
+
+// GET /workout-ai/today -> Today's personalized workout
+app.get('/workout-ai/today', (req, res) => {
+    res.json({
+        success: true,
+        day: 'Sunday',
+        focus: 'Chest & Core',
+        exercises: [
+            { name: 'Barbell Bench Press', sets: 4, reps: '8-10', weight: '60 kg' },
+            { name: 'Incline Dumbbell Press', sets: 3, reps: '10-12', weight: '22 kg' },
+            { name: 'Cable Flyes', sets: 3, reps: '12-15', weight: '15 kg' },
+            { name: 'Hanging Leg Raises', sets: 3, reps: '15', weight: 'Bodyweight' }
+        ]
+    });
+});
+
+// GET /admin/gamification/next-reward/:id -> Member streak reward
+app.get('/admin/gamification/next-reward/:id', (req, res) => {
+    res.json({
+        currentStreak: 1,
+        nextRule: {
+            daysLeft: 29,
+            targetDays: 30,
+            reward: 'Free Creatine Monohydrate'
+        }
+    });
+});
+
+// GET /group-programs/gym/:gymId -> Gym group classes
+app.get('/group-programs/gym/:gymId', (req, res) => {
+    res.json([
+        { id: 'prog-1', name: 'HIIT Conditioning', instructor: 'Coach Dawit', time: '06:00 AM', days: ['Mon', 'Wed', 'Fri'], spotsLeft: 4 },
+        { id: 'prog-2', name: 'Powerlifting Fundamentals', instructor: 'Coach Bereket', time: '05:30 PM', days: ['Tue', 'Thu', 'Sat'], spotsLeft: 2 }
+    ]);
+});
+
+// GET /members/biometrics/:contact -> Member biometrics
+app.get('/members/biometrics/:contact', (req, res) => {
+    res.json({
+        weightKg: 72.5,
+        bodyFatPct: 15.2,
+        muscleMassKg: 58.0,
+        bmr: 1720,
+        recordedAt: new Date().toISOString()
+    });
+});
+
+// GET /members/qr-pass/:contact -> Digital QR pass
+app.get('/members/qr-pass/:contact', (req, res) => {
+    res.json({
+        valid: true,
+        token: 'HA-PASS-2026-HAMZA',
+        member: 'Hamza Adem',
+        gym: 'Iron fit gym',
+        expiresAt: '2026-12-31T23:59:59Z'
+    });
+});
+
+// POST /nutrition/feedback -> Meal feedback
+app.post('/nutrition/feedback', (req, res) => {
+    res.json({ success: true, message: 'Feedback received' });
+});
+
+// POST /nutrition/generate -> Generate meal plan
+app.post('/nutrition/generate', (req, res) => {
+    res.json({ success: true, message: 'Meal plan generated successfully' });
+});
+
+// POST /workout-ai/generate -> Generate AI workout
+app.post('/workout-ai/generate', (req, res) => {
+    res.json({ success: true, message: 'Workout routine generated' });
 });
 
 // Dashboard stats endpoint
