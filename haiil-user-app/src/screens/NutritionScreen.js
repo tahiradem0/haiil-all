@@ -1650,7 +1650,7 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
 
 // ── NUTRITION SCREEN ──────────────────────────────────────────────────────
 export const NutritionScreen = ({ navigation }) => {
-  const { colors } = useGlobalContext();
+  const { colors, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
