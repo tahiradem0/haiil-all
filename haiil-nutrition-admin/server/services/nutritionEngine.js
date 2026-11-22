@@ -72,6 +72,81 @@ class NutritionEngine {
     return false;
   }
 
+  static getEthiopianPortionName(foodName, quantity, grams = 100, customPortion = null) {
+    if (customPortion && customPortion.includes('with 2 Dabo')) return customPortion;
+    const n = (foodName || '').toLowerCase().trim();
+    const q = Math.round((quantity || 1) * 10) / 10;
+
+    // 1. Teff Injera: strictly in whole / half Injeras, NEVER raw grams!
+    if (n.includes('injera') && !n.includes('fitfit') && !n.includes('firfir')) {
+      if (q === 1) return '1 Teff Injera';
+      if (q === 1.5) return '1.5 Teff Injeras';
+      if (q === 2) return '2 Teff Injeras';
+      return `${q} Teff Injeras`;
+    }
+
+    // 2. Bread (Dabo)
+    if (n.includes('dabo') || n.includes('bread') || n.includes('ambasha')) {
+      if (q <= 1) return '1 Dabo (Bread)';
+      return `${Math.round(q)} Dabo (Bread)`;
+    }
+
+    // 3. Stews (Wot / Wat / Shiro / Misir / Kik / Kikil / Dinich / Gomen)
+    const isStew = n.includes('wot') || n.includes('wat') || n.includes('shiro') || 
+                   n.includes('misir') || n.includes('kik') || n.includes('gomen') || 
+                   n.includes('dinich') || n.includes('kikil');
+    if (isStew) {
+      if (q <= 1) return '1 big spoon (ladle / ጭልፋ)';
+      if (q <= 1.5) return '1.5 big spoons (ladles / ጭልፋ)';
+      return '2 big spoons (ladles / ጭልፋ)';
+    }
+
+    // 4. Meats (Tibs, Kitfo, Kurt, Dulet)
+    if (n.includes('tibs') || n.includes('kitfo') || n.includes('kurt') || n.includes('dulet')) {
+      if (q <= 1) return '1 plate (portion)';
+      return `${q} plates (portions)`;
+    }
+
+    // 5. Eggs (Enkulal)
+    if (n.includes('enkulal') || n.includes('egg')) {
+      if (n.includes('firfir') || n.includes('fitfit')) {
+        const eggCount = q <= 1 ? 2 : 3;
+        return `${eggCount} eggs Firfir (Served with 2 Dabo)`;
+      }
+      const count = Math.round(q * 2) || 2;
+      return `${count} Boiled Eggs (እንቁላል)`;
+    }
+
+    // 6. Breakfast Porridges & Bowls (Ful, Kinche, Genfo, Chechebsa)
+    if (n.includes('ful') || n.includes('bakela')) {
+      return '1 bowl (Served with 2 Dabo)';
+    }
+    if (n.includes('kinche') || n.includes('genfo')) {
+      return q <= 1 ? '1 bowl (with butter)' : `${q} bowls (with butter)`;
+    }
+    if (n.includes('chechebsa')) {
+      return '1 plate (with honey & butter)';
+    }
+
+    // 7. Beverages (Coffee / Tea / Milk / Ergo)
+    if (n.includes('tea') || n.includes('shay') || n.includes('coffee') || n.includes('buna')) {
+      return '1 cup (Sini)';
+    }
+    if (n.includes('milk') || n.includes('ergo') || n.includes('yogurt')) {
+      return '1 cup / glass (250ml)';
+    }
+
+    // 8. Snacks (Kolo, Fruits)
+    if (n.includes('kolo') || n.includes('peanut')) {
+      return '1 fistful (Efeign / እፍኝ)';
+    }
+    if (n.includes('banana') || n.includes('apple') || n.includes('orange')) {
+      return `${Math.round(q) || 1} whole fruit`;
+    }
+
+    return `${q} portion${q !== 1 ? 's' : ''} (${grams}g)`;
+  }
+
   static calculateDailyTargets(profile) {
     const bmr = this.calculateBMR(profile.weight_kg, profile.height_cm, profile.age, profile.gender);
     const tdee = bmr * this.getActivityMultiplier(profile.fitness_level || 5);
@@ -164,11 +239,16 @@ class NutritionEngine {
         if (nonHalal.some(kw => lower.includes(kw))) return false;
       }
 
-      // Economic filter for low budget
+      // Economic filter for low budget (250 - 300 ETB / day)
       if (dailyBudget === 'low') {
-        const luxuryMeats = ['kurt', 'kitfo', 'tibs', 'beef steak', 'doro wat', 'sega wat', 'key wat'];
+        const luxuryMeats = ['kurt', 'kitfo', 'tibs', 'beef steak', 'doro wat', 'sega wat', 'key wat', 'meat'];
         if (luxuryMeats.some(kw => lower.includes(kw))) return false;
         if (f.budget_tier === 'luxury') return false;
+        if (f.price_per_portion_etb > 150) return false;
+      } else if (dailyBudget === 'medium') {
+        // Moderate / balanced budget (400 - 800 ETB / day)
+        // Allow moderate stews and occasional meats, filter out top luxury
+        if (f.price_per_portion_etb > 350) return false;
       }
 
       // BREAKFAST CULTURAL RULES:
@@ -220,11 +300,14 @@ class NutritionEngine {
       // Economic budget efficiency boost
       if (dailyBudget === 'low') {
         const cheapStaples = ['shiro', 'misir', 'kik', 'egg', 'soybean', 'bean', 'fava', 'nifro', 'injera', 'dabo', 'ful', 'kinche'];
-        if (cheapStaples.some(kw => lower.includes(kw))) score += 25;
-        if (f.budget_tier === 'budget_friendly') score += 10;
+        if (cheapStaples.some(kw => lower.includes(kw))) score += 35;
+        if (f.budget_tier === 'budget_friendly') score += 15;
       } else if (dailyBudget === 'medium') {
-        const balancedStaples = ['shiro', 'misir', 'egg', 'fish', 'chicken', 'injera', 'dabo', 'kinche'];
-        if (balancedStaples.some(kw => lower.includes(kw))) score += 10;
+        const balancedStaples = ['shiro', 'misir', 'egg', 'fish', 'chicken', 'injera', 'dabo', 'kinche', 'siga'];
+        if (balancedStaples.some(kw => lower.includes(kw))) score += 15;
+        if (f.budget_tier === 'moderate') score += 10;
+      } else if (dailyBudget === 'high') {
+        if (f.budget_tier === 'luxury') score += 20;
       }
 
       // Circadian & Cultural Meal-Role Timing Boost
@@ -615,7 +698,7 @@ class NutritionEngine {
           const itemId = crypto.randomUUID();
           const mealType = (item.mealType || 'other').toLowerCase();
           const foodName = item.food.name || 'Food';
-          const portionName = `${item.quantity || 1} serving (${item.serving_size_g || 100}g)`;
+          const portionName = NutritionEngine.getEthiopianPortionName(foodName, item.quantity, item.serving_size_g, item.portionName);
           const calories = Math.round((item.food.calories_kcal || 0) * m);
           const protein = Math.round((item.food.protein_g || 0) * m * 10) / 10;
           const carbs = Math.round((item.food.carbs_g || 0) * m * 10) / 10;

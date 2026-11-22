@@ -124,13 +124,73 @@ const DailyModal = ({ visible, onClose }) => {
             <Text style={st.sheetTitle}>{t('nutrition.dailySetup')}</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
 
-              <Text style={st.editLabel}>{t('nutrition.dailyBudget')}</Text>
-              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
-                {['low', 'medium', 'high'].map(opt => (
-                  <Pressable key={opt} style={[st.radio, form.budget === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, budget: opt }))}>
-                    <Text style={[st.radioText, form.budget === opt && st.radioTextActive]}>{t(`nutrition.${opt}`)}</Text>
-                  </Pressable>
-                ))}
+              <Text style={st.editLabel}>{isAmharic ? 'የዕለት የምግብ በጀት' : 'Daily Nutrition Budget'}</Text>
+              <View style={{ gap: Spacing.sm, marginBottom: Spacing.lg }}>
+                {[
+                  {
+                    id: 'low',
+                    title: isAmharic ? 'ዝቅተኛ ዋጋ (Economy)' : 'Low Budget (Economy)',
+                    range: '250 - 300 ETB / day',
+                    sub: isAmharic ? 'ተመጣጣኝ ዋጋ ያላቸው ምግቦች፡ ሽሮ፣ ምስር፣ እንቁላል፣ ቂንጬ፣ ፉል ከዳቦ/እንጀራ ጋር' : 'Affordable staples: Shiro, Misir, Eggs, Kinche, Ful with Injera/Dabo',
+                    emoji: '🪙'
+                  },
+                  {
+                    id: 'medium',
+                    title: isAmharic ? 'መካከለኛ ዋጋ (Balanced)' : 'Mid-Range (Balanced)',
+                    range: '400 - 800 ETB / day',
+                    sub: isAmharic ? 'የተመጣጠነ ዕለታዊ ምግብ፡ ሥጋ ወጥ፣ ዶሮ፣ ዓሳ፣ አትክልት፣ እርጎ' : 'Balanced daily meals: Mixed stews, Siga Wot, Chicken, Fish, Veggies',
+                    emoji: '⚖️'
+                  },
+                  {
+                    id: 'high',
+                    title: isAmharic ? 'የቅንጦት (Luxury / Premium)' : 'Luxury / Premium',
+                    range: '> 1,000 ETB / day',
+                    sub: isAmharic ? 'ከፍተኛ የፕሮቲን ምንጮች፡ ጥብስ፣ ክትፎ፣ ዶሮ ወጥ፣ ልዩ ምግቦች' : 'High-protein & specialty dining: Beef Tibs, Kitfo, Doro Wat, Steak',
+                    emoji: '👑'
+                  }
+                ].map(b => {
+                  const isSelected = form.budget === b.id;
+                  return (
+                    <Pressable
+                      key={b.id}
+                      onPress={() => setForm(f => ({ ...f, budget: b.id }))}
+                      style={{
+                        padding: Spacing.md,
+                        borderRadius: Radius.lg,
+                        borderWidth: 1.5,
+                        borderColor: isSelected ? colors.black : colors.border,
+                        backgroundColor: isSelected ? (colors.bgSecondary || '#F3F4F6') : colors.white,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                        <Text style={{ fontSize: 24 }}>{b.emoji}</Text>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>{b.title}</Text>
+                            <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: isSelected ? colors.primary || '#10B981' : colors.textMuted }}>{b.range}</Text>
+                          </View>
+                          <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>{b.sub}</Text>
+                        </View>
+                      </View>
+                      <View style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 10,
+                        borderWidth: isSelected ? 0 : 1.5,
+                        borderColor: colors.borderStrong || '#9CA3AF',
+                        backgroundColor: isSelected ? colors.black : 'transparent',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}>
+                        {isSelected && <Feather name="check" size={12} color={colors.white} />}
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
 
               <Text style={st.editLabel}>{t('nutrition.mealsOverride')}</Text>
@@ -1839,17 +1899,88 @@ export const NutritionScreen = ({ navigation }) => {
     return days;
   }, []);
 
+  const getEthiopianPortionDisplay = (name, quantity, rawPortion) => {
+    const n = (name || '').toLowerCase().trim();
+    const q = Math.round((quantity || 1) * 10) / 10;
+
+    if (rawPortion && (
+      rawPortion.toLowerCase().includes('injera') ||
+      rawPortion.toLowerCase().includes('dabo') ||
+      rawPortion.toLowerCase().includes('spoon') ||
+      rawPortion.toLowerCase().includes('ladle') ||
+      rawPortion.toLowerCase().includes('bowl') ||
+      rawPortion.toLowerCase().includes('plate') ||
+      rawPortion.toLowerCase().includes('cup') ||
+      rawPortion.toLowerCase().includes('egg')
+    )) {
+      return rawPortion;
+    }
+
+    if (n.includes('injera') && !n.includes('fitfit') && !n.includes('firfir')) {
+      if (q === 1) return '1 Teff Injera';
+      if (q === 1.5) return '1.5 Teff Injeras';
+      if (q === 2) return '2 Teff Injeras';
+      return `${q} Teff Injeras`;
+    }
+    if (n.includes('dabo') || n.includes('bread') || n.includes('ambasha')) {
+      if (q <= 1) return '1 Dabo (Bread)';
+      return `${Math.round(q)} Dabo (Bread)`;
+    }
+    const isStew = n.includes('wot') || n.includes('wat') || n.includes('shiro') || 
+                   n.includes('misir') || n.includes('kik') || n.includes('gomen') || 
+                   n.includes('dinich') || n.includes('kikil');
+    if (isStew) {
+      if (q <= 1) return '1 big spoon (ladle / ጭልፋ)';
+      if (q <= 1.5) return '1.5 big spoons (ladles / ጭልፋ)';
+      return '2 big spoons (ladles / ጭልፋ)';
+    }
+    if (n.includes('tibs') || n.includes('kitfo') || n.includes('kurt')) {
+      return q <= 1 ? '1 plate (portion)' : `${q} plates`;
+    }
+    if (n.includes('enkulal') || n.includes('egg')) {
+      if (n.includes('firfir') || n.includes('fitfit')) {
+        return q <= 1 ? '2 eggs Firfir (with 2 Dabo)' : '3 eggs Firfir (with 2 Dabo)';
+      }
+      const eggs = Math.round(q * 2) || 2;
+      return `${eggs} Boiled Eggs (እንቁላል)`;
+    }
+    if (n.includes('ful') || n.includes('bakela')) {
+      return '1 bowl (Served with 2 Dabo)';
+    }
+    if (n.includes('kinche') || n.includes('genfo')) {
+      return q <= 1 ? '1 bowl (with butter)' : `${q} bowls (with butter)`;
+    }
+    if (n.includes('chechebsa')) {
+      return '1 plate (with honey & butter)';
+    }
+    if (n.includes('tea') || n.includes('shay') || n.includes('coffee') || n.includes('buna')) {
+      return '1 cup (Sini)';
+    }
+    if (n.includes('milk') || n.includes('ergo')) {
+      return '1 cup / glass (250ml)';
+    }
+    if (n.includes('kolo') || n.includes('peanut')) {
+      return '1 fistful (Efeign / እፍኝ)';
+    }
+    return `${q} portion${q !== 1 ? 's' : ''}`;
+  };
+
   const getRealisticPrice = (name, quantity, calories) => {
     const lower = (name || '').toLowerCase();
-    if (lower.includes('injera')) return Math.round(15 * (quantity || 1));
-    if (lower.includes('firfir') || lower.includes('fitfit')) return Math.round(35 * (quantity || 1));
-    if (lower.includes('egg') || lower.includes('enkulal')) return Math.round(25 * (quantity || 1));
-    if (lower.includes('bread') || lower.includes('dabo')) return Math.round(30 * (quantity || 1));
-    if (lower.includes('kik') || lower.includes('shiro') || lower.includes('misir')) return Math.round(35 * (quantity || 1));
-    if (lower.includes('gomen') || lower.includes('salata')) return Math.round(30 * (quantity || 1));
-    if (lower.includes('ful') || lower.includes('bakela')) return Math.round(35 * (quantity || 1));
-    if (lower.includes('meat') || lower.includes('tibs') || lower.includes('chicken')) return Math.round(80 * (quantity || 1));
-    return Math.round(Math.max(25, (calories / 250) * 35));
+    const q = quantity || 1;
+    if (lower.includes('injera') && !lower.includes('firfir') && !lower.includes('fitfit')) return Math.round(25 * q);
+    if (lower.includes('egg firfir') || lower.includes('enkulal firfir')) return Math.round(120 * q);
+    if (lower.includes('egg') || lower.includes('enkulal')) return Math.round(20 * (q * 2));
+    if (lower.includes('dabo') || lower.includes('bread')) return Math.round(15 * q);
+    if (lower.includes('shiro')) return Math.round(105 * q);
+    if (lower.includes('misir') || lower.includes('kik')) return Math.round(115 * q);
+    if (lower.includes('ful') || lower.includes('bakela')) return Math.round(110 * q);
+    if (lower.includes('kinche') || lower.includes('genfo')) return Math.round(75 * q);
+    if (lower.includes('chechebsa')) return Math.round(140 * q);
+    if (lower.includes('siga wot') || lower.includes('key wot') || lower.includes('doro wot')) return Math.round(240 * q);
+    if (lower.includes('tibs')) return Math.round(300 * q);
+    if (lower.includes('kitfo') || lower.includes('kurt')) return Math.round(430 * q);
+    return Math.round(Math.max(50, (calories / 250) * 45 * q));
   };
 
   const processPlan = useCallback(async (data, targetDate = null) => {
@@ -2089,11 +2220,7 @@ export const NutritionScreen = ({ navigation }) => {
               protein: Math.round(item.protein),
               carbs: Math.round(item.carbs),
               fat: Math.round(item.fat),
-              servingSize: (item.portionName && item.portionName.toLowerCase().includes('with 2 dabo'))
-                ? item.portionName
-                : ((item.portionName?.toLowerCase() === '1 serving' || item.portionName?.toLowerCase() === 'serving')
-                  ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}`
-                  : `${item.quantity}x ${item.portionName}`),
+              servingSize: getEthiopianPortionDisplay(item.foodName, item.quantity, item.portionName),
               emoji: '🍲',
               image: item.imageUrl,
               tags: ['AI Plan'],
