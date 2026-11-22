@@ -305,61 +305,103 @@ app.post('/members/hydration/log/:contact', async (req, res) => {
 // ── In-Memory Active Nutrition Orders Cache ────────────────────────────────
 const activeOrders = new Map();
 
-// GET /market/products -> Supplements & fitness products for store cards
-app.get('/market/products', (req, res) => {
-    const products = [
-        {
-            id: 'supp-whey-1',
-            name: 'Gold Standard 100% Whey Protein (2kg)',
-            category: 'Supplements',
-            price: 5400,
-            imageUrl: 'https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?w=400&q=80',
-            rating: 4.9,
-            sold: 210
-        },
-        {
-            id: 'supp-creatine-1',
-            name: 'Micronized Creatine Monohydrate (300g)',
-            category: 'Supplements',
-            price: 2800,
-            imageUrl: 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?w=400&q=80',
-            rating: 4.8,
-            sold: 345
-        },
-        {
-            id: 'supp-bcaa-1',
-            name: 'Essential Amino BCAA + Electrolytes Powder',
-            category: 'Supplements',
-            price: 3200,
-            imageUrl: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400&q=80',
-            rating: 4.7,
-            sold: 180
-        },
-        {
-            id: 'supp-pre-1',
-            name: 'Pre-Workout Explosive Energy & Focus (30 serv)',
-            category: 'Supplements',
-            price: 3600,
-            imageUrl: 'https://images.unsplash.com/photo-1546483875-ad9014c88eba?w=400&q=80',
-            rating: 4.8,
-            sold: 155
-        },
-        {
-            id: 'supp-multi-1',
-            name: 'Active Men Daily Multivitamin & Minerals (90 tabs)',
-            category: 'Supplements',
-            price: 1950,
-            imageUrl: 'https://images.unsplash.com/photo-1584017911766-d451b3d0e843?w=400&q=80',
-            rating: 4.6,
-            sold: 95
-        }
-    ];
+// GET /market/products -> Live PostgreSQL database queries from "MarketProduct"
+app.get('/market/products', async (req, res) => {
+    try {
+        const { category, isB2BOnly, search } = req.query;
+        let query = 'SELECT * FROM "MarketProduct" WHERE 1=1';
+        const params = [];
 
-    const { category } = req.query;
-    if (category) {
-        return res.json(products.filter(p => p.category.toLowerCase().includes(category.toLowerCase())));
+        if (category && category !== 'all') {
+            params.push(`%${category}%`);
+            query += ` AND category ILIKE $${params.length}`;
+        }
+        if (isB2BOnly !== undefined) {
+            params.push(isB2BOnly === 'true');
+            query += ` AND "isB2BOnly" = $${params.length}`;
+        }
+        if (search) {
+            params.push(`%${search}%`);
+            query += ` AND (title ILIKE $${params.length} OR description ILIKE $${params.length})`;
+        }
+        query += ' ORDER BY "createdAt" DESC';
+
+        const { rows } = await pool.query(query, params);
+        const formatted = rows.map(r => ({
+            ...r,
+            name: r.title,
+            image: (r.imageUrls && r.imageUrls.length > 0) ? r.imageUrls[0] : null,
+            imageUrl: (r.imageUrls && r.imageUrls.length > 0) ? r.imageUrls[0] : null,
+            sold: r.soldCount || 120
+        }));
+        res.json(formatted);
+    } catch (err) {
+        console.error('Error fetching market products:', err);
+        res.status(500).json({ error: err.message });
     }
-    res.json(products);
+});
+
+// GET /market/products/:id -> Fetch single product by id
+app.get('/market/products/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { rows } = await pool.query('SELECT * FROM "MarketProduct" WHERE id = $1 LIMIT 1', [id]);
+        if (rows.length === 0) return res.status(404).json({ error: 'Product not found' });
+        const r = rows[0];
+        res.json({
+            ...r,
+            name: r.title,
+            image: (r.imageUrls && r.imageUrls.length > 0) ? r.imageUrls[0] : null,
+            imageUrl: (r.imageUrls && r.imageUrls.length > 0) ? r.imageUrls[0] : null,
+            sold: r.soldCount || 120
+        });
+    } catch (err) {
+        console.error('Error fetching single product:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /market/admin/products -> Admin create product
+app.post('/market/admin/products', async (req, res) => {
+    try {
+        const { title, description, price, stock, category, imageUrls, isB2BOnly } = req.body;
+        const crypto = require('crypto');
+        const id = crypto.randomUUID();
+        const { rows } = await pool.query(`
+            INSERT INTO "MarketProduct" (
+                id, title, description, price, stock, category, "imageUrls", "isB2BOnly", rating, "soldCount", "createdAt", "updatedAt"
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 5.0, 0, NOW(), NOW())
+            RETURNING *
+        `, [id, title, description || '', parseFloat(price) || 0, parseInt(stock) || 0, category || 'Supplements', imageUrls || [], Boolean(isB2BOnly)]);
+        res.status(201).json(rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// PUT /market/admin/products/:id -> Admin update product
+app.put('/market/admin/products/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { title, description, price, stock, category, imageUrls, isB2BOnly } = req.body;
+        const { rows } = await pool.query(`
+            UPDATE "MarketProduct"
+            SET title = COALESCE($1, title),
+                description = COALESCE($2, description),
+                price = COALESCE($3, price),
+                stock = COALESCE($4, stock),
+                category = COALESCE($5, category),
+                "imageUrls" = COALESCE($6, "imageUrls"),
+                "isB2BOnly" = COALESCE($7, "isB2BOnly"),
+                "updatedAt" = NOW()
+            WHERE id = $8
+            RETURNING *
+        `, [title, description, price ? parseFloat(price) : null, stock ? parseInt(stock) : null, category, imageUrls, isB2BOnly !== undefined ? Boolean(isB2BOnly) : null, id]);
+        if (rows.length === 0) return res.status(404).json({ error: 'Product not found' });
+        res.json(rows[0]);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // GET /nutrition/orders/active/:contact -> Get active delivery order

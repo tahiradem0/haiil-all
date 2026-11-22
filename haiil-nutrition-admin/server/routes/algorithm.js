@@ -88,6 +88,15 @@ router.post('/simulate', async (req, res) => {
       allergies: req.body.allergies || []
     };
 
+    const isTsom = req.body.date ? NutritionEngine.isFastingDay(req.body.date) : false;
+    const userWantsFasting = profile.restrictions.some(r => {
+      const s = String(r).toLowerCase();
+      return s.includes('fasting') || s.includes('tsom');
+    });
+    if (isTsom && userWantsFasting && !profile.restrictions.some(r => r.toLowerCase() === 'fasting')) {
+      profile.restrictions.push('fasting');
+    }
+
     const targets = NutritionEngine.calculateDailyTargets(profile);
     const bmr = NutritionEngine.calculateBMR(profile.weight_kg, profile.height_cm, profile.age, profile.gender);
     const activityMultiplier = NutritionEngine.getActivityMultiplier(profile.fitness_level);

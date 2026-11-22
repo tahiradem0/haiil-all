@@ -32,8 +32,18 @@ class NutritionEngine {
 
   static isFastingDay(date) {
     if (!date) return false;
-    const d = new Date(date);
-    const day = d.getUTCDay();
+    let day;
+    if (typeof date === 'string' && date.includes('-')) {
+      const parts = date.split('T')[0].split('-');
+      if (parts.length === 3) {
+        const d = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 12, 0, 0));
+        day = d.getUTCDay();
+      }
+    }
+    if (day === undefined) {
+      const d = new Date(date);
+      day = d.getDay();
+    }
     return day === 3 || day === 5; // Wednesday (3) or Friday (5)
   }
 
@@ -50,7 +60,10 @@ class NutritionEngine {
     const restrictions = Array.isArray(profile.restrictions) 
       ? profile.restrictions 
       : (profile.restrictions ? [profile.restrictions] : []);
-    const isFastingOrVegan = restrictions.some(r => ['fasting', 'vegan', 'plant_based'].includes(String(r).toLowerCase()));
+    const isFastingOrVegan = restrictions.some(r => {
+      const s = String(r).toLowerCase();
+      return s.includes('fasting') || s.includes('tsom') || s.includes('vegan') || s.includes('plant_based');
+    });
 
     let proteinMultiplier = 1.8;
     let fatPct = 0.25;
@@ -95,7 +108,11 @@ class NutritionEngine {
 
     const lowerMealType = (mealType || '').toLowerCase();
     const restrictions = Array.isArray(profile.restrictions) ? profile.restrictions : [];
-    const isFasting = restrictions.some(r => ['fasting', 'vegan', 'plant_based'].includes(String(r).toLowerCase()));
+    const isFasting = restrictions.some(r => {
+      const s = String(r).toLowerCase();
+      return s.includes('fasting') || s.includes('tsom') || s.includes('vegan') || s.includes('plant_based');
+    });
+    const isHalal = restrictions.some(r => String(r).toLowerCase().includes('halal'));
     const dailyBudget = (profile.daily_budget || 'medium').toLowerCase();
 
     // 1. Filter
@@ -119,8 +136,14 @@ class NutritionEngine {
 
       // Fasting filter
       if (isFasting) {
-        const nonVegan = ['chicken', 'beef', 'meat', 'tibs', 'kitfo', 'dulet', 'egg', 'milk', 'yogurt', 'cheese', 'fish', 'sega', 'doro', 'kikil', 'kurt'];
+        const nonVegan = ['chicken', 'beef', 'meat', 'tibs', 'kitfo', 'dulet', 'egg', 'enkulal', 'milk', 'yogurt', 'cheese', 'fish', 'sega', 'doro', 'kikil', 'kurt', 'ayib'];
         if (nonVegan.some(kw => lower.includes(kw))) return false;
+      }
+
+      // Halal filter
+      if (isHalal) {
+        const nonHalal = ['pork', 'bacon', 'ham', 'lard', 'swine'];
+        if (nonHalal.some(kw => lower.includes(kw))) return false;
       }
 
       // Economic filter for low budget

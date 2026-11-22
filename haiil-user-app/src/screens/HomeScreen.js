@@ -420,14 +420,15 @@ const MarketplaceWidget = () => {
   useEffect(() => {
     fetchWithFailover('/market/products?isB2BOnly=false')
       .then(res => res.json())
-      .then(data => setProducts(data.slice(0, 3)))
+      .then(data => setProducts(data.slice(0, 6)))
       .catch(err => console.log('Marketplace error:', err));
   }, []);
 
   const openMarketplace = (productId) => {
+    const baseUrl = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'http://localhost:3004';
     const url = productId
-      ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop/product/${productId}`
-      : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
+      ? `${baseUrl}/shop/product/${productId}`
+      : `${baseUrl}/shop`;
     Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
   };
 
@@ -446,7 +447,7 @@ const MarketplaceWidget = () => {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
           {(products || []).length > 0 ? (products || []).map(item => {
-            const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
+            const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : (item.image || item.imageUrl);
             return (
               <Pressable key={item.id} style={{ width: 170, backgroundColor: colors.white, borderRadius: Radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, ...Shadow.sm }} onPress={() => openMarketplace(item.id)}>
                 {/* Top Image Section */}
@@ -472,8 +473,8 @@ const MarketplaceWidget = () => {
                   </Text>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md }}>
-                    <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ 4.8</Text>
-                    <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · 120 sold</Text>
+                    <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ {item.rating || '4.8'}</Text>
+                    <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · {item.sold || item.soldCount || 120} sold</Text>
                   </View>
 
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

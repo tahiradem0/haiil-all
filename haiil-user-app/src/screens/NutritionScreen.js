@@ -984,7 +984,7 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }} numberOfLines={1}>
-                          {isAmharic ? cand.name : (cand.name || '').replace(/[\u1200-\u137F]+/g, '').replace(/\s*-\s*$/, '').trim()}
+                          {isAmharic ? cand.name : (cand.name || '').split(/\s*-\s*[\u1200-\u137F]/)[0].replace(/[\u1200-\u137F]/g, '').trim()}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>
                           {cand.portionName}
@@ -1662,7 +1662,10 @@ export const NutritionScreen = ({ navigation }) => {
     for (let i = 0; i < 7; i++) {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
-      const dateStr = d.toISOString().split('T')[0];
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dayNum = String(d.getDate()).padStart(2, '0');
+      const dateStr = `${y}-${m}-${dayNum}`;
       const dayName = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
       const dayNumber = d.getDate();
       days.push({ dateStr, dayName, dayNumber });
@@ -1711,8 +1714,8 @@ export const NutritionScreen = ({ navigation }) => {
         let periodItems = rawItems.filter(item => (item.mealType?.toLowerCase() || 'other') === type);
 
         // 0. ETHIOPIAN FASTING / TSOM ENFORCEMENT (WEDNESDAY & FRIDAY):
-        const planDateStr = String(data.plan?.date || selectedDate || '');
-        const dateParts = planDateStr.split('T')[0].split('-');
+        const activeDateStr = String(selectedDate || data.plan?.date || todayStr);
+        const dateParts = activeDateStr.split('T')[0].split('-');
         let isPlanFasting = false;
         if (dateParts.length === 3) {
           const d = new Date(parseInt(dateParts[0], 10), parseInt(dateParts[1], 10) - 1, parseInt(dateParts[2], 10));
@@ -1722,7 +1725,7 @@ export const NutritionScreen = ({ navigation }) => {
         if (isPlanFasting) {
           periodItems = periodItems.filter(item => {
             const fn = (item.foodName || '').toLowerCase();
-            return !fn.includes('egg') && !fn.includes('enkulal') && !fn.includes('meat') && !fn.includes('siga') && !fn.includes('tibs') && !fn.includes('doro');
+            return !fn.includes('egg') && !fn.includes('enkulal') && !fn.includes('meat') && !fn.includes('siga') && !fn.includes('tibs') && !fn.includes('doro') && !fn.includes('ayib') && !fn.includes('cheese');
           });
 
           if (type === 'breakfast' && periodItems.length === 0) {
@@ -2489,13 +2492,21 @@ export const NutritionScreen = ({ navigation }) => {
 
         {/* Marketplace Strip */}
         <View style={{ marginTop: Spacing.xl }}>
-          <SectionHeader title="Haiil Store" action="See All" />
+          <SectionHeader
+            title="Haiil Store"
+            action="See All"
+            onAction={() => {
+              const baseUrl = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'http://localhost:3004';
+              Linking.openURL(`${baseUrl}/shop`).catch(err => console.error("Couldn't open marketplace", err));
+            }}
+          />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.lg }}>
             {(supplements || []).length > 0 ? (supplements || []).map(item => {
-              const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
+              const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : (item.image || item.imageUrl);
               return (
                 <Pressable key={item.id} style={[st.marketCard, { padding: 0, overflow: 'hidden', width: 170, backgroundColor: colors.white }]} onPress={() => {
-                  const url = item.id ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop` : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
+                  const baseUrl = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'http://localhost:3004';
+                  const url = item.id ? `${baseUrl}/shop/product/${item.id}` : `${baseUrl}/shop`;
                   Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
                 }}>
                   {/* Top Image Section */}
@@ -2517,12 +2528,12 @@ export const NutritionScreen = ({ navigation }) => {
                       {item.category || 'Supplements'}
                     </Text>
                     <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black, marginBottom: 6, lineHeight: 18 }} numberOfLines={2}>
-                      {item.name}
+                      {item.name || item.title}
                     </Text>
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md }}>
-                      <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ 4.8</Text>
-                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · 120 sold</Text>
+                      <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ {item.rating || '4.8'}</Text>
+                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · {item.sold || item.soldCount || 120} sold</Text>
                     </View>
 
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2536,7 +2547,7 @@ export const NutritionScreen = ({ navigation }) => {
                     </View>
                   </View>
                 </Pressable>
-              )
+              );
             }) : (
               <Text style={{ color: colors.textMuted, fontSize: Typography.sm, marginTop: Spacing.sm }}>Loading supplements...</Text>
             )}
