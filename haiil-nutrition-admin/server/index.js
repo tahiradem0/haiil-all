@@ -141,6 +141,61 @@ app.get('/nutrition/swap-alternatives', (req, res, next) => {
     algorithmRoutes(req, res, next);
 });
 
+// PUT /nutrition/plan/eaten -> Persist food item eaten status in PostgreSQL
+const handleEatenUpdate = async (req, res) => {
+    try {
+        const { itemId, foodId, mealPlanId, eaten = true, contact, date, foodName, mealType, calories, protein, carbs, fat } = req.body;
+        
+        let targetUserId = null;
+        if (contact) {
+            const u = await pool.query('SELECT user_id FROM app_users WHERE phone = $1 OR email = $1', [contact]);
+            if (u.rows[0]) targetUserId = u.rows[0].user_id;
+        }
+
+        const isEatenVal = Boolean(eaten);
+
+        // 1. Update "MealPlanItem" if itemId or foodId matches
+        if (itemId) {
+            await pool.query(
+                `UPDATE "MealPlanItem" SET "isEaten" = $1 WHERE id = $2 OR "foodId"::text = $2`,
+                [isEatenVal, String(itemId)]
+            );
+        }
+        if (foodName && (mealPlanId || targetUserId)) {
+            let planQuery = mealPlanId ? `WHERE "mealPlanId" = $2` : `WHERE "mealPlanId" IN (SELECT id FROM "MealPlan" WHERE "userId" = $2 AND date = $4::date)`;
+            let planParams = mealPlanId ? [isEatenVal, mealPlanId, `%${foodName.toLowerCase().trim()}%`] : [isEatenVal, targetUserId, `%${foodName.toLowerCase().trim()}%`, date || new Date().toISOString().split('T')[0]];
+            await pool.query(
+                `UPDATE "MealPlanItem" SET "isEaten" = $1 ${planQuery} AND LOWER("foodName") LIKE $3`,
+                planParams
+            ).catch(() => {});
+        }
+
+        // 2. If marked as eaten and targetUserId exists, log to daily_nutrition_logs
+        if (isEatenVal && targetUserId) {
+            await pool.query(`
+                INSERT INTO daily_nutrition_logs (log_id, user_id, food_name, meal_type, calories, protein_g, carbs_g, fat_g, logged_at)
+                VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, NOW())
+            `, [
+                targetUserId,
+                foodName || 'Meal Item',
+                mealType || 'meal',
+                calories ? Number(calories) : 0,
+                protein ? Number(protein) : 0,
+                carbs ? Number(carbs) : 0,
+                fat ? Number(fat) : 0
+            ]).catch(e => console.warn('daily_nutrition_logs non-fatal note:', e.message));
+        }
+
+        res.json({ success: true, itemId, eaten: isEatenVal });
+    } catch (err) {
+        console.error('Error updating eaten status:', err);
+        res.status(500).json({ error: err.message });
+    }
+};
+
+app.put('/nutrition/plan/eaten', handleEatenUpdate);
+app.post('/nutrition/eaten', handleEatenUpdate);
+
 // GET /nutrition/foods/:id -> Food details with resilient MealPlanItem & name lookup
 app.get('/nutrition/foods/:id', async (req, res) => {
     try {

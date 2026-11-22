@@ -1852,9 +1852,20 @@ export const NutritionScreen = ({ navigation }) => {
     return Math.round(Math.max(25, (calories / 250) * 35));
   };
 
-  const processPlan = useCallback((data) => {
+  const processPlan = useCallback(async (data, targetDate = null) => {
     if (data.success && data.plan && data.plan.items) {
       const rawItems = data.plan.items;
+      const effectiveDateStr = targetDate || selectedDate || data.plan.date || todayStr;
+
+      // Retrieve cached eaten items for this date for instant offline & reload persistence
+      let eatenSet = new Set();
+      try {
+        const storedEaten = await AsyncStorage.getItem(`@haiil_eaten_${effectiveDateStr}`);
+        if (storedEaten) {
+          const parsed = JSON.parse(storedEaten);
+          if (Array.isArray(parsed)) eatenSet = new Set(parsed);
+        }
+      } catch (e) {}
 
       if (data.plan.totalCalories) {
         setPlanTargets({
@@ -2060,27 +2071,38 @@ export const NutritionScreen = ({ navigation }) => {
           period: getLabel(type),
           emoji: getEmoji(type),
           time: '12:00', // Time is cosmetic for now
-          items: periodItems.map(item => ({
-            id: item.id,
-            foodId: item.foodId,
-            name: item.foodName,
-            calories: Math.round(item.calories),
-            protein: Math.round(item.protein),
-            carbs: Math.round(item.carbs),
-            fat: Math.round(item.fat),
-            servingSize: (item.portionName && item.portionName.toLowerCase().includes('with 2 dabo'))
-              ? item.portionName
-              : ((item.portionName?.toLowerCase() === '1 serving' || item.portionName?.toLowerCase() === 'serving')
-                ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}`
-                : `${item.quantity}x ${item.portionName}`),
-            emoji: '🍲',
-            image: item.imageUrl,
-            tags: ['AI Plan'],
-            liked: null,
-            eaten: false,
-            deliverable: true,
-            price: getRealisticPrice(item.foodName, item.quantity, item.calories)
-          }))
+          items: periodItems.map(item => {
+            const isEaten = Boolean(
+              item.isEaten === true ||
+              item.eaten === true ||
+              eatenSet.has(item.id) ||
+              (item.foodId && eatenSet.has(item.foodId)) ||
+              (item.foodName && eatenSet.has(item.foodName)) ||
+              (item.foodName && eatenSet.has(item.foodName.toLowerCase()))
+            );
+
+            return {
+              id: item.id,
+              foodId: item.foodId,
+              name: item.foodName,
+              calories: Math.round(item.calories),
+              protein: Math.round(item.protein),
+              carbs: Math.round(item.carbs),
+              fat: Math.round(item.fat),
+              servingSize: (item.portionName && item.portionName.toLowerCase().includes('with 2 dabo'))
+                ? item.portionName
+                : ((item.portionName?.toLowerCase() === '1 serving' || item.portionName?.toLowerCase() === 'serving')
+                  ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}`
+                  : `${item.quantity}x ${item.portionName}`),
+              emoji: '🍲',
+              image: item.imageUrl,
+              tags: ['AI Plan'],
+              liked: null,
+              eaten: isEaten,
+              deliverable: true,
+              price: getRealisticPrice(item.foodName, item.quantity, item.calories)
+            };
+          })
         };
       });
 
@@ -2126,7 +2148,7 @@ export const NutritionScreen = ({ navigation }) => {
               hasDuplicates || hasOldSeparateBreadWithEgg || hasEggOnFastingDay;
 
             if (!isInvalid) {
-              processPlan(parsed);
+              await processPlan(parsed, targetDate);
             } else {
               await AsyncStorage.removeItem('@haiil_nutrition_today');
             }
@@ -2157,7 +2179,7 @@ export const NutritionScreen = ({ navigation }) => {
         if (targetDate === todayStr) {
           await AsyncStorage.setItem('@haiil_nutrition_today', JSON.stringify(data));
         }
-        processPlan(data);
+        await processPlan(data, targetDate);
       }
     } catch (err) {
       console.error('Failed to load AI meal plan', err);
@@ -2381,23 +2403,77 @@ export const NutritionScreen = ({ navigation }) => {
       } catch (e) { }
     }
   };
-  const handleToggleEaten = id => {
-    const meal = meals.find(m => m.items.some(f => f.id === id));
-    if (meal) {
-      const food = meal.items.find(f => f.id === id);
-      if (food && !food.eaten) {
-        showNotification('Food Logged', `${food.calories} kcal added.`, 'success');
+  const handleToggleEaten = async (id) => {
+    let nextEatenState = false;
+    let targetFood = null;
+    let targetMealObj = null;
+
+    setMeals(ms => ms.map(m => {
+      const found = m.items.find(f => f.id === id);
+      if (found) {
+        nextEatenState = !found.eaten;
+        targetFood = found;
+        targetMealObj = m;
       }
+      return {
+        ...m, items: m.items.map(f => {
+          if (f.id === id) {
+            return { ...f, eaten: !f.eaten };
+          }
+          return f;
+        })
+      };
+    }));
+
+    if (targetFood && nextEatenState) {
+      showNotification('Food Logged', `${targetFood.calories} kcal added.`, 'success');
     }
 
-    setMeals(ms => ms.map(m => ({
-      ...m, items: m.items.map(f => {
-        if (f.id === id) {
-          return { ...f, eaten: !f.eaten };
-        }
-        return f;
-      })
-    })));
+    const effectiveDateStr = selectedDate || todayStr;
+
+    // 1. Persist to AsyncStorage for instant local persistence across browser refreshes
+    try {
+      const key = `@haiil_eaten_${effectiveDateStr}`;
+      const stored = await AsyncStorage.getItem(key);
+      let list = stored ? JSON.parse(stored) : [];
+      const id1 = targetFood?.id || id;
+      const id2 = targetFood?.foodId;
+      const id3 = targetFood?.name;
+
+      if (nextEatenState) {
+        if (id1 && !list.includes(id1)) list.push(id1);
+        if (id2 && !list.includes(id2)) list.push(id2);
+        if (id3 && !list.includes(id3)) list.push(id3);
+      } else {
+        list = list.filter(x => x !== id1 && x !== id2 && x !== id3);
+      }
+      await AsyncStorage.setItem(key, JSON.stringify(list));
+    } catch (e) {
+      console.warn('Could not save eaten state to storage:', e);
+    }
+
+    // 2. Persist to Backend in PostgreSQL ("MealPlanItem"."isEaten" & daily_nutrition_logs)
+    try {
+      await fetchWithFailover('/nutrition/plan/eaten', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          itemId: targetFood?.id || id,
+          foodId: targetFood?.foodId,
+          foodName: targetFood?.name,
+          mealType: targetMealObj?.period || 'meal',
+          calories: targetFood?.calories,
+          protein: targetFood?.protein,
+          carbs: targetFood?.carbs,
+          fat: targetFood?.fat,
+          eaten: nextEatenState,
+          contact: userContact,
+          date: effectiveDateStr
+        })
+      });
+    } catch (e) {
+      console.warn('Could not persist eaten to backend:', e);
+    }
   };
 
   // Single item order from Modal
