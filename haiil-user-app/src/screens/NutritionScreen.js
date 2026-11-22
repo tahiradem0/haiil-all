@@ -343,7 +343,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                   );
                 })()}
 
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{food.tags.map(t => <Tag key={t} label={t} />)}</View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{(food.tags || []).map(t => <Tag key={t} label={t} />)}</View>
 
                 {/* Detailed Food Loading State */}
                 {loadingFood && (
@@ -2452,7 +2452,7 @@ export const NutritionScreen = ({ navigation }) => {
         </ScrollView>
 
         {/* Food list */}
-        {activeMeal?.items.map(food => (
+        {(activeMeal?.items || []).map(food => (
           <FoodCard key={food.id} food={food} meal={activeMeal} onPress={handleFoodPress} onToggleEaten={handleToggleEaten} />
         ))}
 
@@ -2491,7 +2491,7 @@ export const NutritionScreen = ({ navigation }) => {
         <View style={{ marginTop: Spacing.xl }}>
           <SectionHeader title="Haiil Store" action="See All" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.lg }}>
-            {supplements.length > 0 ? supplements.map(item => {
+            {(supplements || []).length > 0 ? (supplements || []).map(item => {
               const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
               return (
                 <Pressable key={item.id} style={[st.marketCard, { padding: 0, overflow: 'hidden', width: 170, backgroundColor: colors.white }]} onPress={() => {

@@ -355,14 +355,15 @@ const TodayWorkout = ({ onStart, user }) => {
 
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const todayName = dayNames[new Date().getDay()];
-  const todaysExercises = user.schedule?.customSplit?.[todayName] || ['Rest'];
+  const rawExercises = user?.schedule?.customSplit?.[todayName];
+  const todaysExercises = Array.isArray(rawExercises) ? rawExercises : (rawExercises ? [rawExercises] : ['Rest']);
 
   const { t } = useTranslation();
   return (
     <HaiilCard onPress={onStart} style={st.todayCard}>
       <Text style={st.todayTitle}>{todayName}'s Plan</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>
-        {todaysExercises.map(m => <Tag key={m} label={m} />)}
+        {(todaysExercises || []).map(m => <Tag key={m} label={m} />)}
       </View>
       <View style={st.startRow}><Text style={st.startText}>{t('home.startWorkout')}</Text></View>
     </HaiilCard>
@@ -444,7 +445,7 @@ const MarketplaceWidget = () => {
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-          {products.length > 0 ? products.map(item => {
+          {(products || []).length > 0 ? (products || []).map(item => {
             const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
             return (
               <Pressable key={item.id} style={{ width: 170, backgroundColor: colors.white, borderRadius: Radius.xl, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, ...Shadow.sm }} onPress={() => openMarketplace(item.id)}>
@@ -612,9 +613,9 @@ export const HomeScreen = ({ navigation, onLogout }) => {
           <StreakCard user={user} />
 
           <SectionHeader title="Programs at Your Gym" action={t('common.seeAll')} onAction={() => navigation.navigate('GroupPrograms')} />
-          {programs.length > 0 ? (
+          {(programs || []).length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.md, paddingBottom: Spacing.lg }}>
-              {programs.slice(0, 3).map(prog => {
+              {(programs || []).slice(0, 3).map(prog => {
                 const schedule = typeof prog.schedule === 'string' ? JSON.parse(prog.schedule) : prog.schedule;
                 return (
                   <Pressable 

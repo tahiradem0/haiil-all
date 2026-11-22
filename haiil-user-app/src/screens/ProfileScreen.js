@@ -63,7 +63,7 @@ const HeatMap = () => {
         const res = await fetchWithFailover(`/members/attendance/${encodeURIComponent(currentContact)}`);
         if (res.ok) {
           const data = await res.json();
-          setAttendanceRecords(data.map(d => d.date)); // e.g., ["2026-05-31", ...]
+          setAttendanceRecords(Array.isArray(data) ? data.map(d => d.date || d) : []); // e.g., ["2026-05-31", ...]
         }
       } catch (err) {
         console.error('Failed to fetch attendance', err);
@@ -520,7 +520,7 @@ export const ProfileScreen = ({ onLogout }) => {
       const res = await fetchWithFailover(`/members/bills/${encodeURIComponent(currentContact)}`);
       if (res.ok) {
         const data = await res.json();
-        setRealBills(data);
+        setRealBills(Array.isArray(data) ? data : (data?.bills || []));
       }
     } catch (err) {
       console.log('Failed to fetch real bills', err);
@@ -626,13 +626,13 @@ export const ProfileScreen = ({ onLogout }) => {
     }
   }, [userContact]);
 
-  const combinedInvoices = realBills.map(b => ({
+  const combinedInvoices = (Array.isArray(realBills) ? realBills : []).map(b => ({
     id: b.id,
-    month: new Date(b.createdAt).toLocaleDateString('default', { month: 'long', year: 'numeric' }),
+    month: b.createdAt ? new Date(b.createdAt).toLocaleDateString('default', { month: 'long', year: 'numeric' }) : 'November 2026',
     amount: b.amount,
     status: (b.status === 'paid' || b.status === 'Success') ? 'Paid' : 'Pending',
     paidDate: b.paidAt ? new Date(b.paidAt).toLocaleDateString('default', { month: 'short', day: 'numeric' }) : null,
-    dueDate: new Date(b.dueDate).toISOString().split('T')[0],
+    dueDate: b.dueDate ? new Date(b.dueDate).toISOString().split('T')[0] : '2026-11-30',
     gymName: b.gymName,
     isReal: true
   }));

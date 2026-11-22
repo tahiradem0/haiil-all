@@ -431,14 +431,77 @@ app.put('/members/birthday/:contact', (req, res) => {
 // GET /workout-ai/today -> Today's personalized workout
 app.get('/workout-ai/today', (req, res) => {
     res.json({
-        success: true,
+        id: 'workout_today_01',
+        name: 'Upper Body Power & Core',
         day: 'Sunday',
+        duration: 45,
+        exerciseCount: 4,
+        calories: 380,
+        difficulty: 'Intermediate',
         focus: 'Chest & Core',
+        muscleGroups: ['Chest', 'Core', 'Shoulders', 'Triceps'],
         exercises: [
-            { name: 'Barbell Bench Press', sets: 4, reps: '8-10', weight: '60 kg' },
-            { name: 'Incline Dumbbell Press', sets: 3, reps: '10-12', weight: '22 kg' },
-            { name: 'Cable Flyes', sets: 3, reps: '12-15', weight: '15 kg' },
-            { name: 'Hanging Leg Raises', sets: 3, reps: '15', weight: 'Bodyweight' }
+            {
+                id: 'ex_001',
+                name: 'Barbell Bench Press',
+                sets: 4,
+                reps: '8-10',
+                weight: '60 kg',
+                restSeconds: 90,
+                muscleGroup: 'Chest',
+                description: 'Lie flat on bench. Lower bar to mid-chest with control. Press up explosively.',
+                equipment: 'Barbell',
+                emoji: '🏋️',
+                alternatives: [
+                    { id: 'a1', name: 'Dumbbell Press', equipment: 'Dumbbells' },
+                    { id: 'a2', name: 'Push-Ups', equipment: 'Bodyweight' }
+                ]
+            },
+            {
+                id: 'ex_002',
+                name: 'Incline Dumbbell Press',
+                sets: 3,
+                reps: '10-12',
+                weight: '22 kg',
+                restSeconds: 75,
+                muscleGroup: 'Chest',
+                description: 'Set bench to 30-45 degrees. Press dumbbells up, converging slightly at the top.',
+                equipment: 'Dumbbells',
+                emoji: '💪',
+                alternatives: [
+                    { id: 'a3', name: 'Incline Push-Ups', equipment: 'Bodyweight' }
+                ]
+            },
+            {
+                id: 'ex_003',
+                name: 'Cable Flyes',
+                sets: 3,
+                reps: '12-15',
+                weight: '15 kg',
+                restSeconds: 60,
+                muscleGroup: 'Chest',
+                description: 'Bring handles together in a hugging motion. Squeeze chest at peak contraction.',
+                equipment: 'Cable Machine',
+                emoji: '🦅',
+                alternatives: [
+                    { id: 'a4', name: 'Dumbbell Flyes', equipment: 'Dumbbells' }
+                ]
+            },
+            {
+                id: 'ex_004',
+                name: 'Hanging Leg Raises',
+                sets: 3,
+                reps: '15',
+                weight: 'Bodyweight',
+                restSeconds: 60,
+                muscleGroup: 'Core',
+                description: 'Hang from pull-up bar. Raise legs straight up to parallel without swinging.',
+                equipment: 'Pull-up Bar',
+                emoji: '🤸',
+                alternatives: [
+                    { id: 'a5', name: 'Lying Leg Raises', equipment: 'Mat' }
+                ]
+            }
         ]
     });
 });

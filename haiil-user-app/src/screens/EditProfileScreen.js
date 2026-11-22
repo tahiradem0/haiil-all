@@ -67,7 +67,8 @@ export const EditProfileScreen = ({ navigation, route }) => {
   const { showNotification } = useNotification();
   const initialUser = route?.params?.user || {};
 
-  const initialRestrictions = initialUser.stats?.restrictions || initialUser.profile?.restrictions || ['Halal', 'Fasting (Tsom)'];
+  const rawRestrictions = initialUser.stats?.restrictions || initialUser.profile?.restrictions;
+  const initialRestrictions = Array.isArray(rawRestrictions) ? rawRestrictions : ['Halal', 'Fasting (Tsom)'];
   const [name, setName] = useState(initialUser.name || '');
   const [email, setEmail] = useState(initialUser.email || '');
   const [phone] = useState(initialUser.phone || userContact || '');
@@ -94,7 +95,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
       fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`)
         .then(r => r.json())
         .then(data => {
-          if (data?.stats?.restrictions) {
+          if (data?.stats?.restrictions && Array.isArray(data.stats.restrictions)) {
             setRestrictions(data.stats.restrictions);
           }
         })
@@ -104,13 +105,16 @@ export const EditProfileScreen = ({ navigation, route }) => {
 
   const toggleRestriction = (tag) => {
     setRestrictions(prev => {
-      const updated = prev.includes(tag) ? prev.filter(r => r !== tag) : [...prev, tag];
+      const arr = Array.isArray(prev) ? prev : [];
+      const updated = arr.includes(tag) ? arr.filter(r => r !== tag) : [...arr, tag];
       return updated;
     });
   };
 
   useEffect(() => {
-    const isRestrictionsChanged = JSON.stringify([...restrictions].sort()) !== JSON.stringify([...initialRestrictions].sort());
+    const currentList = Array.isArray(restrictions) ? restrictions : [];
+    const baseList = Array.isArray(initialRestrictions) ? initialRestrictions : [];
+    const isRestrictionsChanged = JSON.stringify([...currentList].sort()) !== JSON.stringify([...baseList].sort());
     const changed = name !== (initialUser.name || '') || email !== (initialUser.email || '') || profileImage !== null || isRestrictionsChanged;
     setHasChanges(changed);
   }, [name, email, profileImage, restrictions]);
@@ -361,7 +365,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
                 emoji: '🥗',
               },
             ].map((rule, idx, arr) => {
-              const isActive = restrictions.includes(rule.id);
+              const isActive = (Array.isArray(restrictions) ? restrictions : []).includes(rule.id);
               return (
                 <React.Fragment key={rule.id}>
                   <Pressable

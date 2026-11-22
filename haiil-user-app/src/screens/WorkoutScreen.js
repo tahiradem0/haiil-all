@@ -415,10 +415,10 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
       <Text style={st.exDesc} numberOfLines={3}>{exercise.description}</Text>
 
       {/* Alternatives */}
-      {showAlts && exercise.alternatives.length > 0 && (
+      {showAlts && (exercise.alternatives || []).length > 0 && (
         <View style={st.altSheet}>
           <Text style={st.altTitle}>{t('workout.alternatives')}</Text>
-          {exercise.alternatives.map(a => (
+          {(exercise.alternatives || []).map(a => (
             <Pressable key={a.id} style={st.altRow} onPress={() => { setShowAlts(false); onAlternative(a); }}>
               <ExerciseThumbnail exercise={a} size={48} />
               <View style={{ flex: 1, paddingHorizontal: Spacing.md }}>
@@ -661,7 +661,7 @@ const WorkoutOverview = ({ workout, onStart }) => {
             <View style={{ marginTop: Spacing.xs }}>
               <Text style={st.targetTitle}>Focus Areas</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {workout.muscleGroups.map((m, i) => (
+                {(workout?.muscleGroups || []).map((m, i) => (
                   <View key={m} style={[st.focusTag, i === 0 && st.focusTagPrimary]}>
                     <Text style={[st.focusTagText, i === 0 && st.focusTagTextPrimary]}>{m}</Text>
                   </View>
@@ -671,15 +671,15 @@ const WorkoutOverview = ({ workout, onStart }) => {
           </View>
           
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', marginTop: 10, marginLeft: -10, zIndex: 1 }}>
-            <MuscleMap size={160} muscles={workout.muscleGroups} />
+            <MuscleMap size={160} muscles={workout?.muscleGroups || []} />
           </View>
         </View>
       </Animated.View>
 
       <AnimatedStartButton onStart={onStart} />
 
-      <SectionHeader title={`${workout.exercises.length} Exercises`} />
-      {workout.exercises.map((ex, i) => (
+      <SectionHeader title={`${(workout?.exercises || []).length} Exercises`} />
+      {(workout?.exercises || []).map((ex, i) => (
         <HaiilCard key={ex.id} onPress={() => setSelectedEx(ex)}>
           <View style={st.exListRow}>
             <View style={st.exNumBadge}><Text style={st.exNumText}>{i + 1}</Text></View>
@@ -824,7 +824,7 @@ export const WorkoutScreen = () => {
         <Text style={st.completeTitle}>Workout{'\n'}Complete!</Text>
         <Text style={st.completeSub}>{workout.name}</Text>
         <View style={st.completeStats}>
-          {[[workout.duration, 'minutes'], [workout.calories, 'calories'], [workout.exercises.length, 'exercises']].map(([v, k]) => (
+          {[[workout?.duration || 45, 'minutes'], [workout?.calories || 350, 'calories'], [(workout?.exercises || []).length, 'exercises']].map(([v, k]) => (
             <View key={k} style={st.completeStat}>
               <Text style={st.completeStatVal}>{v}</Text>
               <Text style={st.completeStatKey}>{k}</Text>
