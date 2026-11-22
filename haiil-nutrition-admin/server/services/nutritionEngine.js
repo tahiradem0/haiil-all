@@ -47,6 +47,30 @@ class NutritionEngine {
     return day === 3 || day === 5; // Wednesday (3) or Friday (5)
   }
 
+  static isFastingApplicable(restrictions, date) {
+    if (!restrictions || !Array.isArray(restrictions)) {
+      restrictions = restrictions ? [restrictions] : [];
+    }
+
+    // 1. Strict Vegan / Vegetarian is plant-based on ALL 7 days
+    const isStrictVegan = restrictions.some(r => {
+      const s = String(r).toLowerCase();
+      return s.includes('vegan') || s.includes('plant_based');
+    });
+    if (isStrictVegan) return true;
+
+    // 2. Fasting / Tsom is plant-based ONLY on Wednesday (3) and Friday (5)
+    const userWantsTsom = restrictions.some(r => {
+      const s = String(r).toLowerCase();
+      return s.includes('tsom') || (s.includes('fasting') && !s.includes('intermittent'));
+    });
+    if (userWantsTsom) {
+      return this.isFastingDay(date);
+    }
+
+    return false;
+  }
+
   static calculateDailyTargets(profile) {
     const bmr = this.calculateBMR(profile.weight_kg, profile.height_cm, profile.age, profile.gender);
     const tdee = bmr * this.getActivityMultiplier(profile.fitness_level || 5);
@@ -57,13 +81,8 @@ class NutritionEngine {
 
     targetCalories = Math.round(targetCalories / 50) * 50;
 
-    const restrictions = Array.isArray(profile.restrictions) 
-      ? profile.restrictions 
-      : (profile.restrictions ? [profile.restrictions] : []);
-    const isFastingOrVegan = restrictions.some(r => {
-      const s = String(r).toLowerCase();
-      return s.includes('fasting') || s.includes('tsom') || s.includes('vegan') || s.includes('plant_based');
-    });
+    const targetDate = profile.target_date || profile.date;
+    const isFastingOrVegan = this.isFastingApplicable(profile.restrictions, targetDate);
 
     let proteinMultiplier = 1.8;
     let fatPct = 0.25;
@@ -108,10 +127,8 @@ class NutritionEngine {
 
     const lowerMealType = (mealType || '').toLowerCase();
     const restrictions = Array.isArray(profile.restrictions) ? profile.restrictions : [];
-    const isFasting = restrictions.some(r => {
-      const s = String(r).toLowerCase();
-      return s.includes('fasting') || s.includes('tsom') || s.includes('vegan') || s.includes('plant_based');
-    });
+    const targetDate = profile.target_date || profile.date;
+    const isFasting = this.isFastingApplicable(restrictions, targetDate);
     const isHalal = restrictions.some(r => String(r).toLowerCase().includes('halal'));
     const dailyBudget = (profile.daily_budget || 'medium').toLowerCase();
 

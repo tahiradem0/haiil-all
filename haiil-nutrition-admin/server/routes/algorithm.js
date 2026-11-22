@@ -85,15 +85,13 @@ router.post('/simulate', async (req, res) => {
       budget_etb: parseFloat(req.body.budget_etb) || 400,
       restrictions: Array.isArray(req.body.restrictions) ? req.body.restrictions : (req.body.restrictions ? [req.body.restrictions] : []),
       disliked_foods: req.body.disliked_foods || [],
-      allergies: req.body.allergies || []
+      allergies: req.body.allergies || [],
+      date: req.body.date,
+      target_date: req.body.date
     };
 
-    const isTsom = req.body.date ? NutritionEngine.isFastingDay(req.body.date) : false;
-    const userWantsFasting = profile.restrictions.some(r => {
-      const s = String(r).toLowerCase();
-      return s.includes('fasting') || s.includes('tsom');
-    });
-    if (isTsom && userWantsFasting && !profile.restrictions.some(r => r.toLowerCase() === 'fasting')) {
+    const isFastingToday = NutritionEngine.isFastingApplicable(profile.restrictions, req.body.date);
+    if (isFastingToday && !profile.restrictions.some(r => r.toLowerCase() === 'fasting')) {
       profile.restrictions.push('fasting');
     }
 

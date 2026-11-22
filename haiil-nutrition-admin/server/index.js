@@ -104,13 +104,11 @@ app.get('/nutrition/plan', async (req, res) => {
         }
         if (!finalUserId) return res.status(400).json({ error: 'No user found' });
 
-        const targetDate = date ? new Date(date) : new Date();
-        targetDate.setUTCHours(0, 0, 0, 0);
-        const nextDay = new Date(targetDate.getTime() + 86400000);
+        const dateStr = date ? String(date).split('T')[0] : new Date().toISOString().split('T')[0];
 
         const planRes = await pool.query(
-            `SELECT * FROM "MealPlan" WHERE "userId" = $1 AND date >= $2 AND date < $3 ORDER BY date ASC LIMIT 1`,
-            [finalUserId, targetDate, nextDay]
+            `SELECT * FROM "MealPlan" WHERE "userId" = $1 AND date = $2::date ORDER BY date ASC LIMIT 1`,
+            [finalUserId, dateStr]
         );
 
         if (planRes.rows.length === 0) {

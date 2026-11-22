@@ -1828,13 +1828,23 @@ export const NutritionScreen = ({ navigation }) => {
         // 0. ETHIOPIAN FASTING / TSOM ENFORCEMENT (WEDNESDAY & FRIDAY):
         const activeDateStr = String(selectedDate || data.plan?.date || todayStr);
         const dateParts = activeDateStr.split('T')[0].split('-');
-        let isPlanFasting = false;
+        let isPlanFastingDay = false;
         if (dateParts.length === 3) {
           const d = new Date(parseInt(dateParts[0], 10), parseInt(dateParts[1], 10) - 1, parseInt(dateParts[2], 10));
-          isPlanFasting = d.getDay() === 3 || d.getDay() === 5;
+          isPlanFastingDay = d.getDay() === 3 || d.getDay() === 5;
         }
 
-        if (isPlanFasting) {
+        const userWantsTsom = (restrictions || []).some(r => {
+          const s = String(r).toLowerCase();
+          return s.includes('tsom') || s.includes('fasting');
+        });
+        const isUserVegan = (restrictions || []).some(r => {
+          const s = String(r).toLowerCase();
+          return s.includes('vegan') || s.includes('plant_based');
+        });
+        const shouldFast = isUserVegan || (userWantsTsom && isPlanFastingDay);
+
+        if (shouldFast) {
           periodItems = periodItems.filter(item => {
             const fn = (item.foodName || '').toLowerCase();
             return !fn.includes('egg') && !fn.includes('enkulal') && !fn.includes('meat') && !fn.includes('siga') && !fn.includes('tibs') && !fn.includes('doro') && !fn.includes('ayib') && !fn.includes('cheese');
