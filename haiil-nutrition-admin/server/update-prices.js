@@ -67,8 +67,8 @@ async function updatePrices() {
             ELSE 30
           END,
           budget_tier = CASE
-            WHEN LOWER(name) LIKE '%beef%' OR LOWER(name) LIKE '%tibs%' OR LOWER(name) LIKE '%kurt%' OR LOWER(name) LIKE '%kitfo%' THEN 'luxury'
-            WHEN LOWER(name) LIKE '%chicken%' OR LOWER(name) LIKE '%fish%' THEN 'moderate'
+            WHEN (LOWER(name) LIKE '%beef%' OR LOWER(name) LIKE '%tibs%' OR (LOWER(name) LIKE '%kurt%' AND LOWER(name) NOT LIKE '%shinkurt%') OR LOWER(name) LIKE '%kitfo%') AND LOWER(name) NOT LIKE '%shinkurt%' THEN 'luxury'
+            WHEN LOWER(name) LIKE '%chicken%' OR LOWER(name) LIKE '%fish%' OR (LOWER(name) LIKE '%siga%' AND LOWER(name) LIKE '%wot%') THEN 'moderate'
             ELSE 'budget_friendly'
           END
       WHERE price_per_kg_etb = 0 OR price_per_kg_etb IS NULL

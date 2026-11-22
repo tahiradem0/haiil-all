@@ -10,7 +10,7 @@ async function runNutritionEngine() {
   try {
     // Only get users who have less than 3 days of future plans generated
     // (This query just gets all users for now, in a real production environment we would left join user_meal_plans and count future days)
-    const usersRes = await client.query('SELECT user_id FROM users WHERE is_active = true');
+    const usersRes = await client.query('SELECT user_id FROM app_users WHERE is_active = true');
     
     let successCount = 0;
     let failCount = 0;

@@ -234,14 +234,12 @@ router.post('/assign-plan', async (req, res) => {
       return res.status(400).json({ error: 'User ID or Phone is required' });
     }
 
-    const planDate = date ? new Date(date) : new Date();
-    planDate.setUTCHours(0, 0, 0, 0);
-    const nextDay = new Date(planDate.getTime() + 86400000);
+    const targetDateStr = (date ? (typeof date === 'string' ? date.split('T')[0] : new Date(date).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0]);
 
-    // Clean existing meal plan for this user and date
+    // Clean existing meal plan for this user and date with exact date precision
     const existing = await client.query(
-      `SELECT id FROM "MealPlan" WHERE "userId" = $1 AND date >= $2 AND date < $3`,
-      [targetUserId, planDate, nextDay]
+      `SELECT id FROM "MealPlan" WHERE "userId"::text = $1::text AND date = $2::date`,
+      [targetUserId, targetDateStr]
     );
     if (existing.rows.length > 0) {
       const pIds = existing.rows.map(r => r.id);
@@ -259,8 +257,8 @@ router.post('/assign-plan', async (req, res) => {
 
     await client.query(`
       INSERT INTO "MealPlan" (id, "userId", date, "totalCalories", "totalProtein", "totalCarbs", "totalFat", "createdAt", "updatedAt")
-      VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
-    `, [planId, targetUserId, planDate, Math.round(totalCals), Math.round(totalP * 10) / 10, Math.round(totalC * 10) / 10, Math.round(totalF * 10) / 10]);
+      VALUES ($1, $2, $3::date, $4, $5, $6, $7, NOW(), NOW())
+    `, [planId, targetUserId, targetDateStr, Math.round(totalCals), Math.round(totalP * 10) / 10, Math.round(totalC * 10) / 10, Math.round(totalF * 10) / 10]);
 
     if (Array.isArray(meals)) {
       for (const m of meals) {
@@ -306,14 +304,12 @@ router.put('/swap', async (req, res) => {
       return res.status(400).json({ error: 'User ID or Contact required' });
     }
 
-    const planDate = date ? new Date(date) : new Date();
-    planDate.setUTCHours(0, 0, 0, 0);
-    const nextDay = new Date(planDate.getTime() + 86400000);
+    const targetDateStr = (date ? (typeof date === 'string' ? date.split('T')[0] : new Date(date).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0]);
 
-    // Find the MealPlan
+    // Find the MealPlan with exact date precision
     const planRes = await client.query(
-      `SELECT id FROM "MealPlan" WHERE "userId"::text = $1::text AND date >= $2 AND date < $3 LIMIT 1`,
-      [targetUserId, planDate, nextDay]
+      `SELECT id FROM "MealPlan" WHERE "userId"::text = $1::text AND date = $2::date LIMIT 1`,
+      [targetUserId, targetDateStr]
     );
 
     if (planRes.rows.length === 0) {
@@ -426,6 +422,147 @@ router.put('/swap', async (req, res) => {
     });
   } catch (err) {
     console.error('Error swapping meal:', err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// GET /api/algorithm/swap-options -> Dynamically fetch culturally authentic swap alternatives from PostgreSQL
+router.get('/swap-options', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { mealPeriod, foodId, contact, userId, date } = req.query;
+    let targetUserId = userId;
+    if (!targetUserId && contact) {
+      const uRes = await client.query('SELECT user_id FROM app_users WHERE email = $1 OR phone = $1', [contact]);
+      if (uRes.rows[0]) targetUserId = uRes.rows[0].user_id;
+    }
+
+    let restrictions = [];
+    if (targetUserId) {
+      const pRes = await client.query('SELECT dietary_restrictions FROM user_profiles WHERE user_id = $1', [targetUserId]);
+      if (pRes.rows[0] && Array.isArray(pRes.rows[0].dietary_restrictions)) {
+        restrictions = pRes.rows[0].dietary_restrictions;
+      }
+    }
+
+    const planDate = date ? new Date(date) : new Date();
+    const isFastingDay = NutritionEngine.isFastingApplicable(restrictions, planDate);
+    const isHalal = restrictions.some(r => String(r).toLowerCase().includes('halal'));
+    const isVegan = restrictions.some(r => String(r).toLowerCase().includes('vegan'));
+
+    const cleanPeriod = (mealPeriod || 'lunch').toLowerCase();
+    const isBreakfast = cleanPeriod.includes('breakfast');
+
+    // Query active foods with nutritional profiles
+    const query = `
+      SELECT 
+        f.food_id,
+        f.name,
+        f.meal_type,
+        f.budget_tier,
+        f.price_per_portion_etb,
+        f.image_url,
+        COALESCE(fm.calories_kcal, 150) as calories,
+        COALESCE(fm.protein_g, 5) as protein,
+        COALESCE(fm.carbs_g, 25) as carbs,
+        COALESCE(fm.fat_g, 3) as fat,
+        COALESCE(fp.portion_name, '1 plate (350g)') as portion_name
+      FROM foods f
+      LEFT JOIN food_macronutrients fm ON f.food_id = fm.food_id
+      LEFT JOIN (
+        SELECT DISTINCT ON (food_id) food_id, portion_name 
+        FROM food_portions
+      ) fp ON f.food_id = fp.food_id
+      WHERE f.is_active = true
+      ORDER BY f.name ASC
+    `;
+
+    const allFoodsRes = await client.query(query);
+    let candidateFoods = allFoodsRes.rows;
+
+    // Filter out the current food
+    if (foodId) {
+      candidateFoods = candidateFoods.filter(f => f.food_id !== foodId && !f.name.toLowerCase().includes(foodId.toLowerCase()));
+    }
+
+    // Filter by meal type
+    if (isBreakfast) {
+      candidateFoods = candidateFoods.filter(f => {
+        const lower = f.name.toLowerCase();
+        return f.meal_type === 'breakfast' || f.meal_type === 'any' || 
+          ['kinche', 'chechebsa', 'firfir', 'fitfit', 'ful', 'enkulal', 'egg', 'genfo', 'dabo', 'oat'].some(kw => lower.includes(kw));
+      });
+    } else {
+      candidateFoods = candidateFoods.filter(f => {
+        const lower = f.name.toLowerCase();
+        return f.meal_type === 'lunch' || f.meal_type === 'dinner' || f.meal_type === 'any' ||
+          ['wot', 'wat', 'tibs', 'shiro', 'misir', 'kik', 'gomen', 'tikil', 'salata', 'fosolia', 'injera'].some(kw => lower.includes(kw));
+      });
+    }
+
+    // Fasting / Vegan filter (Wed/Fri or Vegan)
+    if (isFastingDay || isVegan) {
+      const animalKws = ['meat', 'beef', 'chicken', 'doro', 'siga', 'tibs', 'kitfo', 'kurt', 'qanta', 'egg', 'enkulal', 'milk', 'cheese', 'ayib', 'fish', 'asa', 'yogurt'];
+      candidateFoods = candidateFoods.filter(f => {
+        const lower = f.name.toLowerCase();
+        return !animalKws.some(kw => lower.includes(kw));
+      });
+    }
+
+    // Halal filter
+    if (isHalal) {
+      const porkKws = ['pork', 'bacon', 'ham', 'swine', 'lard'];
+      candidateFoods = candidateFoods.filter(f => {
+        const lower = f.name.toLowerCase();
+        return !porkKws.some(kw => lower.includes(kw));
+      });
+    }
+
+    // Map to standardized format with emojis
+    const alternatives = candidateFoods.slice(0, 15).map(f => {
+      const lower = f.name.toLowerCase();
+      let emoji = '🍲';
+      if (lower.includes('kinche') || lower.includes('porridge') || lower.includes('genfo')) emoji = '🥣';
+      else if (lower.includes('egg') || lower.includes('enkulal')) emoji = '🍳';
+      else if (lower.includes('chechebsa') || lower.includes('pancake')) emoji = '🥞';
+      else if (lower.includes('injera') || lower.includes('fitfit')) emoji = '🫓';
+      else if (lower.includes('salata') || lower.includes('salad')) emoji = '🥗';
+      else if (lower.includes('gomen') || lower.includes('cabbage')) emoji = '🥬';
+      else if (lower.includes('tibs') || lower.includes('meat') || lower.includes('siga')) emoji = '🥩';
+      else if (lower.includes('doro') || lower.includes('chicken')) emoji = '🍗';
+      else if (lower.includes('fish') || lower.includes('asa')) emoji = '🐟';
+
+      let formattedName = f.name;
+      // Pair with Injera for stews
+      if (!isBreakfast && (lower.includes('wot') || lower.includes('wat') || lower.includes('shiro') || lower.includes('misir') || lower.includes('tibs')) && !lower.includes('injera')) {
+        formattedName = `${f.name} (Served with Injera)`;
+      }
+
+      return {
+        food_id: f.food_id,
+        name: formattedName,
+        calories: Math.round(Number(f.calories)),
+        protein: Math.round(Number(f.protein) * 10) / 10,
+        carbs: Math.round(Number(f.carbs) * 10) / 10,
+        fat: Math.round(Number(f.fat) * 10) / 10,
+        portionName: f.portion_name,
+        price: Number(f.price_per_portion_etb) || 45,
+        budget_tier: f.budget_tier || 'budget_friendly',
+        emoji,
+        imageUrl: f.image_url
+      };
+    });
+
+    res.json({
+      success: true,
+      mealPeriod: cleanPeriod,
+      isFastingDay: isFastingDay || isVegan,
+      alternatives
+    });
+  } catch (err) {
+    console.error('Error fetching swap options:', err);
     res.status(500).json({ error: err.message });
   } finally {
     client.release();

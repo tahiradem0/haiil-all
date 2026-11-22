@@ -135,6 +135,12 @@ app.put('/nutrition/plan/swap', (req, res, next) => {
     algorithmRoutes(req, res, next);
 });
 
+// GET /nutrition/swap-alternatives -> Forward to swap options logic
+app.get('/nutrition/swap-alternatives', (req, res, next) => {
+    req.url = '/swap-options' + (req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : '');
+    algorithmRoutes(req, res, next);
+});
+
 // GET /nutrition/foods/:id -> Food details with resilient MealPlanItem & name lookup
 app.get('/nutrition/foods/:id', async (req, res) => {
     try {
@@ -637,16 +643,75 @@ app.get('/workout-ai/today', (req, res) => {
     });
 });
 
-// GET /admin/gamification/next-reward/:id -> Member streak reward
-app.get('/admin/gamification/next-reward/:id', (req, res) => {
-    res.json({
-        currentStreak: 1,
-        nextRule: {
-            daysLeft: 29,
-            targetDays: 30,
-            reward: 'Free Creatine Monohydrate'
+// GET /admin/gamification/next-reward/:id -> Member streak reward from PostgreSQL
+app.get('/admin/gamification/next-reward/:id', async (req, res) => {
+    const memberParam = req.params.id;
+    const client = await pool.connect();
+    try {
+        // Resolve GymMember or AppUser
+        let member = null;
+        let memberRes = await client.query(
+            `SELECT id, name, "gymId", "appUserId", "lastCheckIn" FROM "GymMember" WHERE id = $1 OR phone = $1 OR email = $1 LIMIT 1`,
+            [memberParam]
+        );
+        if (memberRes.rows[0]) {
+            member = memberRes.rows[0];
+        } else {
+            const userRes = await client.query(
+                `SELECT user_id, name, phone, email FROM app_users WHERE user_id::text = $1 OR phone = $1 OR email = $1 LIMIT 1`,
+                [memberParam]
+            );
+            if (userRes.rows[0]) {
+                member = { id: userRes.rows[0].user_id, appUserId: userRes.rows[0].user_id, name: userRes.rows[0].name };
+            }
         }
-    });
+
+        // Calculate current attendance streak
+        let currentStreak = 1;
+        if (member) {
+            const streakRes = await client.query(
+                `SELECT COUNT(DISTINCT DATE(time)) as streak_days 
+                 FROM "GymAttendanceLog" 
+                 WHERE "memberId" = $1 AND time >= NOW() - INTERVAL '30 days'`,
+                [member.id]
+            );
+            const loggedDays = parseInt(streakRes.rows[0]?.streak_days || 0, 10);
+            if (loggedDays > 0) currentStreak = loggedDays;
+        }
+
+        // Fetch active gamification rules ordered by target days
+        const rulesRes = await client.query(
+            `SELECT id, title, "targetDays", reward, status 
+             FROM "GamificationRule" 
+             WHERE status = 'Active' 
+             ORDER BY "targetDays" ASC`
+        );
+
+        let nextRule = null;
+        if (rulesRes.rows.length > 0) {
+            nextRule = rulesRes.rows.find(r => r.targetDays > currentStreak) || rulesRes.rows[rulesRes.rows.length - 1];
+        } else {
+            nextRule = { id: 'default', title: 'Consistency Champion', targetDays: 30, reward: 'Free Creatine Monohydrate' };
+        }
+
+        const daysLeft = Math.max(0, nextRule.targetDays - currentStreak);
+
+        res.json({
+            currentStreak,
+            nextRule: {
+                id: nextRule.id,
+                title: nextRule.title,
+                targetDays: nextRule.targetDays,
+                daysLeft,
+                reward: nextRule.reward
+            }
+        });
+    } catch (err) {
+        console.error('Error fetching gamification reward:', err);
+        res.status(500).json({ error: err.message, currentStreak: 1, nextRule: { targetDays: 30, daysLeft: 29, reward: 'Free Creatine Monohydrate' } });
+    } finally {
+        client.release();
+    }
 });
 
 // GET /group-programs/gym/:gymId -> Gym group classes
@@ -679,14 +744,108 @@ app.get('/members/qr-pass/:contact', (req, res) => {
     });
 });
 
-// POST /nutrition/feedback -> Meal feedback
-app.post('/nutrition/feedback', (req, res) => {
-    res.json({ success: true, message: 'Feedback received' });
+// GET /nutrition/sickness-options -> Dynamic list of symptoms with translations
+app.get('/nutrition/sickness-options', (req, res) => {
+    res.json([
+        { id: 'Fever', name: 'Fever', amharic: 'ትኩሳት' },
+        { id: 'Cold', name: 'Cold / Flu', amharic: 'ጉንፋን' },
+        { id: 'Stomach ache', name: 'Stomach ache', amharic: 'የሆድ ህመም' },
+        { id: 'Headache', name: 'Headache', amharic: 'ራስ ምታት' },
+        { id: 'Nausea', name: 'Nausea', amharic: 'ማቅለሽለሽ' },
+        { id: 'Fatigue', name: 'Fatigue / Low Energy', amharic: 'ድካም' },
+        { id: 'Loss of Appetite', name: 'Loss of Appetite', amharic: 'የምግብ ፍላጎት ማጣት' },
+        { id: 'Muscle Soreness', name: 'Muscle Soreness', amharic: 'የጡንቻ ህመም' }
+    ]);
 });
 
-// POST /nutrition/generate -> Generate meal plan
-app.post('/nutrition/generate', (req, res) => {
-    res.json({ success: true, message: 'Meal plan generated successfully' });
+// POST /nutrition/feedback -> Persist meal & reflection feedback to PostgreSQL
+app.post('/nutrition/feedback', async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const { foodId, action, reaction, mealId, contact, userId, weekly_feedback } = req.body;
+        
+        let targetUserId = userId;
+        if (!targetUserId && contact) {
+            const uRes = await client.query('SELECT user_id FROM app_users WHERE email = $1 OR phone = $1', [contact]);
+            if (uRes.rows[0]) targetUserId = uRes.rows[0].user_id;
+        }
+
+        const effectiveReaction = reaction || action || 'neutral';
+        const itemType = weekly_feedback ? 'weekly_reflection' : (foodId ? 'food' : 'general');
+        const itemId = foodId || (weekly_feedback ? 'weekly_reflection' : (mealId || 'general'));
+
+        // Save into user_feedback
+        await client.query(`
+            INSERT INTO user_feedback (feedback_id, user_id, item_type, item_id, reaction, created_at)
+            VALUES (gen_random_uuid(), $1, $2, $3, $4, NOW())
+            ON CONFLICT (user_id, item_type, item_id) DO UPDATE SET
+                reaction = EXCLUDED.reaction,
+                created_at = NOW()
+        `, [
+            targetUserId || null,
+            itemType,
+            itemId,
+            typeof weekly_feedback === 'object' ? JSON.stringify(weekly_feedback) : effectiveReaction
+        ]);
+
+        // If foodId was liked/disliked, record usage statistics
+        if (foodId && (effectiveReaction === 'like' || effectiveReaction === 'dislike')) {
+            await client.query(`
+                INSERT INTO food_usage_stats (food_id, times_recommended, times_selected, times_skipped, last_used)
+                VALUES ($1, 1, $2, $3, NOW())
+                ON CONFLICT (food_id) DO UPDATE SET
+                    times_recommended = food_usage_stats.times_recommended + 1,
+                    times_selected = food_usage_stats.times_selected + $2,
+                    times_skipped = food_usage_stats.times_skipped + $3,
+                    last_used = NOW()
+            `, [
+                foodId,
+                effectiveReaction === 'like' ? 1 : 0,
+                effectiveReaction === 'dislike' ? 1 : 0
+            ]).catch(e => console.warn('food_usage_stats non-fatal note:', e.message));
+        }
+
+        res.json({ success: true, message: 'Feedback persisted successfully in PostgreSQL' });
+    } catch (err) {
+        console.error('Error saving feedback:', err);
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
+// POST /nutrition/generate -> Generate meal plan using NutritionEngine and save to MealPlan/MealPlanItem
+app.post('/nutrition/generate', async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const { userId, contact, days = 7 } = req.body;
+        
+        let targetUserId = userId;
+        if (!targetUserId && contact) {
+            const uRes = await client.query('SELECT user_id FROM app_users WHERE email = $1 OR phone = $1', [contact]);
+            if (uRes.rows[0]) targetUserId = uRes.rows[0].user_id;
+        }
+
+        if (!targetUserId) {
+            return res.status(400).json({ error: 'User ID or Contact required to generate meal plan' });
+        }
+
+        const NutritionEngine = require('./services/nutritionEngine');
+        const result = await NutritionEngine.generateMultiDayPlan(targetUserId, Math.min(days, 14));
+
+        res.json({
+            success: true,
+            message: 'Meal plan generated and saved successfully',
+            daysGenerated: result.daysGenerated,
+            targets: result.targets,
+            optimized: result.optimized
+        });
+    } catch (err) {
+        console.error('Error in /nutrition/generate:', err);
+        res.status(500).json({ error: err.message });
+    } finally {
+        client.release();
+    }
 });
 
 // POST /workout-ai/generate -> Generate AI workout

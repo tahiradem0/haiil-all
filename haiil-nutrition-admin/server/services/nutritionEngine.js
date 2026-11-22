@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const pool = require('../db');
 const aiService = require('./ai');
 
@@ -499,10 +500,21 @@ class NutritionEngine {
   static async generateMultiDayPlan(userId, numDays = 14) {
     const client = await pool.connect();
     try {
-      const userRes = await client.query('SELECT * FROM user_health_profiles WHERE user_id = $1', [userId]);
-      if (userRes.rows.length === 0) throw new Error('User health profile not found');
-      
-      const profile = userRes.rows[0];
+      const userRes = await client.query('SELECT * FROM user_profiles WHERE user_id = $1', [userId]);
+      const profile = userRes.rows[0] || {
+        user_id: userId,
+        weight_kg: 72,
+        height_cm: 175,
+        age: 26,
+        gender: 'male',
+        fitness_level: 5,
+        goal: 'maintenance',
+        restrictions: []
+      };
+      if (!profile.gender && profile.sex) profile.gender = profile.sex;
+      if (!profile.weight_kg) profile.weight_kg = 72;
+      if (!profile.height_cm) profile.height_cm = 175;
+      if (!profile.age) profile.age = 26;
       const targets = this.calculateDailyTargets(profile);
       
       const rawMathPlans = [];
@@ -523,7 +535,7 @@ class NutritionEngine {
         let dailyMeals = [];
         let dailyUsedFoods = [];
 
-        const isTsom = this.isFastingDay(d);
+        const isTsom = this.isFastingApplicable(profile.restrictions, d);
         const dayProfile = {
           ...profile,
           restrictions: isTsom
@@ -564,26 +576,59 @@ class NutritionEngine {
       await client.query('BEGIN');
       
       for (const plan of finalPlans) {
-        const planRes = await client.query(`
-          INSERT INTO user_meal_plans (user_id, target_date, total_calories, total_protein_g, total_carbs_g, total_fat_g, ai_chef_notes, ai_optimization_status)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-          RETURNING plan_id
+        // Clean existing meal plan for this user and date
+        const existing = await client.query(
+          `SELECT id FROM "MealPlan" WHERE "userId"::text = $1::text AND date = $2::date`,
+          [userId, plan.date]
+        );
+        if (existing.rows.length > 0) {
+          const pIds = existing.rows.map(r => r.id);
+          await client.query(`DELETE FROM "MealPlanItem" WHERE "mealPlanId" = ANY($1)`, [pIds]);
+          await client.query(`DELETE FROM "MealPlan" WHERE id = ANY($1)`, [pIds]);
+        }
+
+        const planId = crypto.randomUUID();
+
+        // Calculate actual totals for the day
+        let totalCals = 0, totalP = 0, totalC = 0, totalF = 0;
+        for (const item of plan.meals) {
+          const m = (item.serving_size_g || 100) / 100;
+          totalCals += (item.food.calories_kcal || 0) * m;
+          totalP += (item.food.protein_g || 0) * m;
+          totalC += (item.food.carbs_g || 0) * m;
+          totalF += (item.food.fat_g || 0) * m;
+        }
+
+        await client.query(`
+          INSERT INTO "MealPlan" (id, "userId", date, "totalCalories", "totalProtein", "totalCarbs", "totalFat", "createdAt", "updatedAt")
+          VALUES ($1, $2, $3::date, $4, $5, $6, $7, NOW(), NOW())
         `, [
-          userId, plan.date, targets.calories, targets.protein, targets.carbs, targets.fat,
-          plan.ai_chef_notes || null, isOptimized ? 'ai_optimized' : 'math_only'
+          planId, userId, plan.date,
+          Math.round(totalCals),
+          Math.round(totalP * 10) / 10,
+          Math.round(totalC * 10) / 10,
+          Math.round(totalF * 10) / 10
         ]);
-        
-        const planId = planRes.rows[0].plan_id;
 
         for (const item of plan.meals) {
-          const m = item.serving_size_g / 100;
+          const m = (item.serving_size_g || 100) / 100;
+          const itemId = crypto.randomUUID();
+          const mealType = (item.mealType || 'other').toLowerCase();
+          const foodName = item.food.name || 'Food';
+          const portionName = `${item.quantity || 1} serving (${item.serving_size_g || 100}g)`;
+          const calories = Math.round((item.food.calories_kcal || 0) * m);
+          const protein = Math.round((item.food.protein_g || 0) * m * 10) / 10;
+          const carbs = Math.round((item.food.carbs_g || 0) * m * 10) / 10;
+          const fat = Math.round((item.food.fat_g || 0) * m * 10) / 10;
+          const imageUrl = item.food.image_url || null;
+
           await client.query(`
-            INSERT INTO user_meal_plan_items (plan_id, meal_type, food_id, quantity, serving_size_g, calories, protein_g, carbs_g, fat_g)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "portionName", quantity, calories, protein, carbs, fat, "imageUrl")
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
           `, [
-            planId, item.mealType, item.food.food_id, item.quantity, item.serving_size_g,
-            Math.round(item.food.calories_kcal * m), Math.round(item.food.protein_g * m),
-            Math.round(item.food.carbs_g * m), Math.round(item.food.fat_g * m)
+            itemId, planId, mealType, item.food.food_id, foodName,
+            portionName, item.quantity || 1, calories,
+            protein, carbs, fat, imageUrl
           ]);
         }
       }

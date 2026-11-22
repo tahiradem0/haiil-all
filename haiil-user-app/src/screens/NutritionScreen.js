@@ -70,20 +70,44 @@ const getEthiopianVehicle = (food) => {
 
 // ── Daily Modal ────────────────────────────────────────────────────────────
 const DailyModal = ({ visible, onClose }) => {
-  const { colors } = useGlobalContext();
+  const { colors, isAmharic } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const [form, setForm] = useState({ budget: '', meals: '', sickness: [] });
+  const [sicknessList, setSicknessList] = useState([
+    { id: 'Fever', name: 'Fever', amharic: 'ትኩሳት' },
+    { id: 'Cold', name: 'Cold / Flu', amharic: 'ጉንፋን' },
+    { id: 'Stomach ache', name: 'Stomach ache', amharic: 'የሆድ ህመም' },
+    { id: 'Headache', name: 'Headache', amharic: 'ራስ ምታት' },
+    { id: 'Nausea', name: 'Nausea', amharic: 'ማቅለሽለሽ' },
+    { id: 'Fatigue', name: 'Fatigue / Low Energy', amharic: 'ድካም' },
+    { id: 'Loss of Appetite', name: 'Loss of Appetite', amharic: 'የምግብ ፍላጎት ማጣት' },
+    { id: 'Muscle Soreness', name: 'Muscle Soreness', amharic: 'የጡንቻ ህመም' }
+  ]);
   const [search, setSearch] = useState('');
   const slideY = useRef(new Animated.Value(600)).current;
 
   useEffect(() => {
-    if (visible) Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
-    else slideY.setValue(600);
+    if (visible) {
+      Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+      fetchWithFailover('/nutrition/sickness-options')
+        .then(res => res.json())
+        .then(data => {
+          if (Array.isArray(data) && data.length > 0) setSicknessList(data);
+        })
+        .catch(() => {});
+    } else {
+      slideY.setValue(600);
+    }
   }, [visible]);
 
-  const sicknessOptions = ['Fever', 'Cold', 'Stomach ache', 'Headache', 'Nausea'].filter(x => x.toLowerCase().includes(search.toLowerCase()));
+  const sicknessOptions = sicknessList.filter(item => {
+    const q = search.toLowerCase();
+    const name = (item.name || item.id || item).toLowerCase();
+    const am = (item.amharic || '').toLowerCase();
+    return name.includes(q) || am.includes(q);
+  });
 
   const toggleSickness = (val) => setForm(f => ({
     ...f, sickness: f.sickness.includes(val) ? f.sickness.filter(x => x !== val) : [...f.sickness, val]
@@ -122,10 +146,12 @@ const DailyModal = ({ visible, onClose }) => {
               <TextInput style={st.editInput} placeholder="Search..." value={search} onChangeText={setSearch} placeholderTextColor={colors.textMuted} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.xl }}>
                 {sicknessOptions.map(opt => {
-                  const selected = form.sickness.includes(opt);
+                  const optId = opt.id || opt.name || opt;
+                  const optLabel = isAmharic && opt.amharic ? opt.amharic : (opt.name || optId);
+                  const selected = form.sickness.includes(optId);
                   return (
-                    <Pressable key={opt} style={[st.tag, selected && st.tagActive]} onPress={() => toggleSickness(opt)}>
-                      <Text style={[st.tagText, selected && st.tagTextActive]}>{opt}</Text>
+                    <Pressable key={optId} style={[st.tag, selected && st.tagActive]} onPress={() => toggleSickness(optId)}>
+                      <Text style={[st.tagText, selected && st.tagTextActive]}>{optLabel}</Text>
                     </Pressable>
                   );
                 })}
@@ -145,6 +171,15 @@ const DailyModal = ({ visible, onClose }) => {
                       current_sickness: form.sickness
                     })
                   });
+                  await fetchWithFailover('/nutrition/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      contact,
+                      action: 'daily_sickness_update',
+                      reaction: form.sickness.join(', ')
+                    })
+                  }).catch(() => {});
                   showNotification('Daily Setup Saved', 'Your adjustments have been recorded.', 'success');
                   onClose();
                 } catch (e) {
@@ -2152,7 +2187,7 @@ export const NutritionScreen = ({ navigation }) => {
       .catch(err => console.log('Marketplace error in Nutrition:', err));
   }, []);
 
-  const handleSwapFood = (foodToSwap, mealObj) => {
+  const handleSwapFood = async (foodToSwap, mealObj) => {
     if (!foodToSwap || !mealObj) return;
     const lower = (foodToSwap.name || '').toLowerCase();
 
@@ -2163,39 +2198,58 @@ export const NutritionScreen = ({ navigation }) => {
     const activeDateObj = selectedDate ? new Date(selectedDate) : new Date();
     const isFastingDay = activeDateObj.getDay() === 3 || activeDateObj.getDay() === 5;
 
-    let breakfastAlternatives = [
-      { name: 'Egg Firfir (Served with 2 Dabo)', calories: 540, protein: 25.5, carbs: 64, fat: 21, price: 55, emoji: '🍳', portionName: '1 plate (with 2 Dabo)' },
-      { name: 'Fava Bean Breakfast (Served with 2 Dabo)', calories: 480, protein: 20, carbs: 68, fat: 10, price: 50, emoji: '🧆', portionName: '1 bowl (with 2 Dabo)' },
-      { name: 'Teff Injera Fitfit', calories: 480, protein: 18, carbs: 75, fat: 12, price: 45, emoji: '🫓', portionName: '2 plates (300g)' },
-      { name: 'Cracked Wheat Porridge (Kinche)', calories: 480, protein: 16, carbs: 82, fat: 8, price: 40, emoji: '🥣', portionName: '2 bowls (350g)' },
-      { name: 'Chechebsa (Kita Firfir)', calories: 500, protein: 15, carbs: 78, fat: 16, price: 45, emoji: '🥞', portionName: '1 large plate' },
-    ];
+    let pick = null;
 
-    if (isFastingDay) {
-      // Strictly exclude eggs and animal items on Fasting days
-      breakfastAlternatives = breakfastAlternatives.filter(b => !b.name.toLowerCase().includes('egg'));
+    // 1. Fetch dynamic alternatives from PostgreSQL database
+    try {
+      const targetFoodId = foodToSwap.foodId || foodToSwap.id || '';
+      const res = await fetchWithFailover(`/nutrition/swap-alternatives?mealPeriod=${encodeURIComponent(mealObj.period || 'lunch')}&foodId=${encodeURIComponent(targetFoodId)}&contact=${encodeURIComponent(userContact || '')}&date=${encodeURIComponent(selectedDate || '')}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.alternatives) && data.alternatives.length > 0) {
+          const choices = data.alternatives.filter(c => !c.name.toLowerCase().includes(lower.split(' ')[0]));
+          pick = choices[Math.floor(Math.random() * choices.length)] || data.alternatives[0];
+        }
+      }
+    } catch (e) {
+      console.log('Swap alternatives query fallback:', e.message);
     }
 
-    const stewAlternativesWithInjera = [
-      { name: 'Shiro Wot (Served with Injera)', calories: 550, protein: 24, carbs: 84, fat: 13, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
-      { name: 'Red Lentil Stew (Served with Injera)', calories: 520, protein: 28, carbs: 82, fat: 9, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
-      { name: 'Yellow Split Pea Stew (Served with Injera)', calories: 530, protein: 27, carbs: 90, fat: 7, price: 50, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
-      { name: 'Fava Bean Stew (Served with Injera)', calories: 480, protein: 25, carbs: 76, fat: 8, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
-    ];
+    // 2. Calibrated fallback pool if offline
+    if (!pick) {
+      let breakfastAlternatives = [
+        { name: 'Egg Firfir (Served with 2 Dabo)', calories: 540, protein: 25.5, carbs: 64, fat: 21, price: 55, emoji: '🍳', portionName: '1 plate (with 2 Dabo)' },
+        { name: 'Fava Bean Breakfast (Served with 2 Dabo)', calories: 480, protein: 20, carbs: 68, fat: 10, price: 50, emoji: '🧆', portionName: '1 bowl (with 2 Dabo)' },
+        { name: 'Teff Injera Fitfit', calories: 480, protein: 18, carbs: 75, fat: 12, price: 45, emoji: '🫓', portionName: '2 plates (300g)' },
+        { name: 'Cracked Wheat Porridge (Kinche)', calories: 480, protein: 16, carbs: 82, fat: 8, price: 40, emoji: '🥣', portionName: '2 bowls (350g)' },
+        { name: 'Chechebsa (Kita Firfir)', calories: 500, protein: 15, carbs: 78, fat: 16, price: 45, emoji: '🥞', portionName: '1 large plate' },
+      ];
 
-    const sideAlternatives = [
-      { name: 'Collard Greens Stew (Gomen Wot)', calories: 75, protein: 4, carbs: 10, fat: 2, price: 25, emoji: '🥬', portionName: '1 cup' },
-      { name: 'Fresh Ethiopian Salad (Timatim Salata)', calories: 50, protein: 2, carbs: 8, fat: 1, price: 25, emoji: '🥗', portionName: '1 bowl' },
-      { name: 'Cabbage & Carrot Stew (Tikil Gomen)', calories: 85, protein: 3, carbs: 12, fat: 3, price: 25, emoji: '🥬', portionName: '1 bowl' },
-      { name: 'Green Bean Stew (Fosoliya Wot)', calories: 75, protein: 3, carbs: 11, fat: 2, price: 25, emoji: '🍲', portionName: '1 ladle' },
-    ];
+      if (isFastingDay) {
+        breakfastAlternatives = breakfastAlternatives.filter(b => !b.name.toLowerCase().includes('egg'));
+      }
 
-    let pool = isBreakfast
-      ? breakfastAlternatives
-      : (isSide ? sideAlternatives : stewAlternativesWithInjera);
+      const stewAlternativesWithInjera = [
+        { name: 'Shiro Wot (Served with Injera)', calories: 550, protein: 24, carbs: 84, fat: 13, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+        { name: 'Red Lentil Stew (Served with Injera)', calories: 520, protein: 28, carbs: 82, fat: 9, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+        { name: 'Yellow Split Pea Stew (Served with Injera)', calories: 530, protein: 27, carbs: 90, fat: 7, price: 50, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+        { name: 'Fava Bean Stew (Served with Injera)', calories: 480, protein: 25, carbs: 76, fat: 8, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+      ];
 
-    const choices = pool.filter(c => !c.name.toLowerCase().includes(lower.split(' ')[0]));
-    const pick = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+      const sideAlternatives = [
+        { name: 'Collard Greens Stew (Gomen Wot)', calories: 75, protein: 4, carbs: 10, fat: 2, price: 25, emoji: '🥬', portionName: '1 cup' },
+        { name: 'Fresh Ethiopian Salad (Timatim Salata)', calories: 50, protein: 2, carbs: 8, fat: 1, price: 25, emoji: '🥗', portionName: '1 bowl' },
+        { name: 'Cabbage & Carrot Stew (Tikil Gomen)', calories: 85, protein: 3, carbs: 12, fat: 3, price: 25, emoji: '🥬', portionName: '1 bowl' },
+        { name: 'Green Bean Stew (Fosoliya Wot)', calories: 75, protein: 3, carbs: 11, fat: 2, price: 25, emoji: '🍲', portionName: '1 ladle' },
+      ];
+
+      let pool = isBreakfast
+        ? breakfastAlternatives
+        : (isSide ? sideAlternatives : stewAlternativesWithInjera);
+
+      const choices = pool.filter(c => !c.name.toLowerCase().includes(lower.split(' ')[0]));
+      pick = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+    }
 
     // EQUAL-NUTRITION SCALING:
     // Strictly preserve targetCalories so swapping a dish NEVER decreases the user's daily budget!
@@ -2215,6 +2269,7 @@ export const NutritionScreen = ({ navigation }) => {
           if (it.id !== foodToSwap.id) return it;
           return {
             ...it,
+            foodId: pick.food_id || it.foodId || it.id,
             name: pick.name,
             calories: finalCalories,
             protein: finalProtein,
@@ -2222,7 +2277,7 @@ export const NutritionScreen = ({ navigation }) => {
             fat: finalFat,
             servingSize: pick.portionName || it.servingSize,
             price: pick.price,
-            emoji: pick.emoji,
+            emoji: pick.emoji || '🍲',
             tags: ['Alternative Ethiopian Dish']
           };
         })
@@ -2232,19 +2287,20 @@ export const NutritionScreen = ({ navigation }) => {
     setFoodVisible(false);
     showNotification('Dish Swapped!', `Replaced with ${pick.name} (${finalCalories} kcal)`, 'success');
 
-    // Persist quick swap to PostgreSQL database
+    // Persist quick swap to PostgreSQL database with exact date string
     try {
-      const selectedDayObj = selectedDate ? new Date(selectedDate) : new Date();
+      const targetDateStr = selectedDate || new Date().toISOString().split('T')[0];
       fetchWithFailover('/api/algorithm/swap', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contact: userContact,
-          date: selectedDayObj,
+          date: targetDateStr,
           mealPeriod: mealObj.period,
           oldFoodId: foodToSwap.id,
           oldFoodName: foodToSwap.name,
           newFood: {
+            foodId: pick.food_id || foodToSwap.foodId || foodToSwap.id,
             name: pick.name,
             calories: finalCalories,
             protein: finalProtein,
