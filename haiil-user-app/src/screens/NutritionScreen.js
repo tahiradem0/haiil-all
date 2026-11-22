@@ -342,7 +342,7 @@ const WeeklyModal = ({ visible, onClose, onRestrictionsUpdated }) => {
                       })
                     });
                     showNotification('Weekly Reflection Saved', 'Dietary rules and feedback updated successfully.', 'success');
-                    if (onRestrictionsUpdated) onRestrictionsUpdated();
+                    if (onRestrictionsUpdated) onRestrictionsUpdated(restrictions);
                     onClose();
                   } catch (e) {
                     console.error('Failed to submit weekly feedback', e);
@@ -1767,6 +1767,25 @@ export const NutritionScreen = ({ navigation }) => {
 
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [userRestrictions, setUserRestrictions] = useState(['Halal', 'Fasting (Tsom)']);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const contact = await AsyncStorage.getItem('@haiil_user_contact') || userContact;
+        if (contact) {
+          const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`);
+          if (res.ok) {
+            const data = await res.json();
+            const raw = data.stats?.restrictions || data.profile?.restrictions;
+            if (Array.isArray(raw)) {
+              setUserRestrictions(raw);
+            }
+          }
+        }
+      } catch (e) {}
+    })();
+  }, [userContact]);
 
   const weekDays = useMemo(() => {
     const days = [];
@@ -1834,11 +1853,12 @@ export const NutritionScreen = ({ navigation }) => {
           isPlanFastingDay = d.getDay() === 3 || d.getDay() === 5;
         }
 
-        const userWantsTsom = (restrictions || []).some(r => {
+        const activeRestrictions = data.plan?.userRestrictions || userRestrictions || ['Halal', 'Fasting (Tsom)'];
+        const userWantsTsom = (activeRestrictions || []).some(r => {
           const s = String(r).toLowerCase();
           return s.includes('tsom') || s.includes('fasting');
         });
-        const isUserVegan = (restrictions || []).some(r => {
+        const isUserVegan = (activeRestrictions || []).some(r => {
           const s = String(r).toLowerCase();
           return s.includes('vegan') || s.includes('plant_based');
         });
@@ -2450,7 +2470,10 @@ export const NutritionScreen = ({ navigation }) => {
       <WeeklyModal
         visible={weeklyVisible}
         onClose={() => setWeeklyVisible(false)}
-        onRestrictionsUpdated={() => loadPlanForDate(selectedDate)}
+        onRestrictionsUpdated={(updated) => {
+          if (Array.isArray(updated)) setUserRestrictions(updated);
+          loadPlanForDate(selectedDate);
+        }}
       />
 
       <Animated.ScrollView style={[st.screen, { opacity }]}

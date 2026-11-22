@@ -458,8 +458,22 @@ class NutritionEngine {
       }
     }
 
+    // Merge any duplicate food_id entries within this single meal to satisfy database uniqueness
+    const mergedMap = new Map();
+    for (const item of mealItems) {
+      const fid = item.food.food_id;
+      if (!mergedMap.has(fid)) {
+        mergedMap.set(fid, { ...item });
+      } else {
+        const existing = mergedMap.get(fid);
+        existing.quantity += item.quantity;
+        existing.serving_size_g += item.serving_size_g;
+      }
+    }
+    const distinctMealItems = Array.from(mergedMap.values());
+
     // Decorate final items with exact metrics
-    return mealItems.map(item => {
+    return distinctMealItems.map(item => {
       const isCompletePortion = item.portionName && item.portionName.includes('with 2 Dabo');
       const multiplier = isCompletePortion ? item.quantity : (item.serving_size_g / 100);
       const lower = (item.food.name || '').toLowerCase();
