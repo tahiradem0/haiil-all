@@ -696,8 +696,12 @@ export const ProfileScreen = ({ onLogout }) => {
                     <Text style={[st.memberBadgeText, { color: user.personal?.avatarColor || colors.textSecondary }]}>{user.gym.membershipType}</Text>
                   </View>
                 </View>
-                <Pressable style={st.editBtn} onPress={() => navigation.navigate('EditProfile', { user })}>
-                  <Text style={st.editBtnText}>{t('common.edit')}</Text>
+                <Pressable
+                  style={[st.editBtn, { width: 42, height: 42, paddingHorizontal: 0, paddingVertical: 0, alignItems: 'center', justifyContent: 'center' }]}
+                  onPress={() => navigation.navigate('EditProfile', { user })}
+                  accessibilityLabel="Settings"
+                >
+                  <Ionicons name="settings-outline" size={20} color={colors.black} />
                 </Pressable>
               </Animated.View>
 

@@ -3,7 +3,14 @@ import { api } from '../api';
 import { useToast } from '../App';
 
 export default function SimulatorPage() {
-    const toast = useToast();
+    const toastContext = useToast();
+    const toast = (msg, type = 'info') => {
+        if (typeof toastContext === 'function') {
+            toastContext(msg, type);
+        } else {
+            console.log(`[Toast ${type}]:`, msg);
+        }
+    };
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState(null);
 

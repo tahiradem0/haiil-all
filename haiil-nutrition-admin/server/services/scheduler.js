@@ -40,16 +40,23 @@ async function runNutritionEngine() {
 }
 
 async function startScheduler() {
-  const client = await pool.connect();
+  let client;
+  let runTime = '18:00'; // Default
   try {
+    client = await pool.connect();
     const res = await client.query("SELECT setting_value FROM system_settings WHERE setting_key = 'algorithm_run_time'");
-    let runTime = '18:00'; // Default
     if (res.rows.length > 0) runTime = res.rows[0].setting_value;
-    
+  } catch (err) {
+    console.warn('⚠️ Could not query system_settings for algorithm_run_time, using default 18:00:', err.message);
+  } finally {
+    if (client) {
+      try { client.release(); } catch (_) {}
+    }
+  }
+
+  try {
     const [hour, minute] = runTime.split(':');
-    
-    // Convert to cron expression: "minute hour * * *"
-    const cronExp = `${minute} ${hour} * * *`;
+    const cronExp = `${minute || '00'} ${hour || '18'} * * *`;
     
     if (activeCronJob) {
       activeCronJob.stop();
@@ -59,14 +66,12 @@ async function startScheduler() {
       runNutritionEngine();
     }, {
       scheduled: true,
-      timezone: "Africa/Addis_Ababa" // Matching local time context
+      timezone: "Africa/Addis_Ababa"
     });
     
     console.log(`⏱️ Nutrition Engine Scheduler started. Running daily at ${runTime}`);
   } catch (err) {
-    console.error('Failed to start scheduler:', err);
-  } finally {
-    client.release();
+    console.error('Failed to schedule cron job:', err);
   }
 }
 

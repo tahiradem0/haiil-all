@@ -30,6 +30,13 @@ class NutritionEngine {
     return 1.9;
   }
 
+  static isFastingDay(date) {
+    if (!date) return false;
+    const d = new Date(date);
+    const day = d.getUTCDay();
+    return day === 3 || day === 5; // Wednesday (3) or Friday (5)
+  }
+
   static calculateDailyTargets(profile) {
     const bmr = this.calculateBMR(profile.weight_kg, profile.height_cm, profile.age, profile.gender);
     const tdee = bmr * this.getActivityMultiplier(profile.fitness_level || 5);
@@ -100,10 +107,14 @@ class NutritionEngine {
         return false;
       }
 
-      // Filter out raw cooking ingredients (e.g. raw chicken meat, raw kale leaves, raw pulses)
+      // Filter out raw cooking ingredients (e.g. raw chicken meat, raw kale leaves, raw pulses, raw whole egg)
       if (f.food_type === 'raw') {
-        const readyToEat = ['banana', 'apple', 'orange', 'avocado', 'peanut', 'kolo', 'milk', 'yogurt', 'ergo', 'kurt', 'kitfo', 'egg'];
+        const readyToEat = ['banana', 'apple', 'orange', 'avocado', 'peanut', 'kolo', 'milk', 'yogurt', 'ergo', 'kurt', 'kitfo'];
         if (!readyToEat.some(kw => lower.includes(kw))) return false;
+      }
+      // Strictly ban raw whole eggs
+      if (lower.includes('raw') && lower.includes('egg')) {
+        return false;
       }
 
       // Fasting filter
@@ -197,8 +208,18 @@ class NutritionEngine {
     }).sort((a, b) => b.score - a.score);
 
     // 3. Candidate pool
-    const proteinFoods = scored.filter(f => (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.20 || f.protein_g >= 10);
-    const carbFoods = scored.filter(f => f.carbs_g >= 15 || f.name.toLowerCase().includes('injera') || f.name.toLowerCase().includes('rice'));
+    let proteinFoods = scored.filter(f => (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.20 || f.protein_g >= 10);
+    let carbFoods = scored.filter(f => f.carbs_g >= 15 || f.name.toLowerCase().includes('injera') || f.name.toLowerCase().includes('rice'));
+
+    // CULTURAL BREAKFAST RULE:
+    // Enkulal Firfir and Ful are served standard with 2 Dabo!
+    // They are already combined with bread; do NOT add separate White Bread (Dabo) or Fitfit.
+    const isBreakfast = lowerMealType === 'breakfast';
+    const topProteinIsFirfirOrFul = proteinFoods[0] && (
+      proteinFoods[0].name.toLowerCase().includes('enkulal') ||
+      proteinFoods[0].name.toLowerCase().includes('egg firfir') ||
+      proteinFoods[0].name.toLowerCase().includes('ful')
+    );
 
     const poolList = [];
     const used = new Set();
@@ -209,49 +230,85 @@ class NutritionEngine {
       }
     };
 
-    if (proteinFoods[0]) add(proteinFoods[0]);
-    if (carbFoods[0]) add(carbFoods[0]);
-    if (proteinFoods[1]) add(proteinFoods[1]);
-    if (carbFoods[1]) add(carbFoods[1]);
-    for (const s of scored) {
-      if (poolList.length >= 6) break;
-      add(s);
+    if (isBreakfast && topProteinIsFirfirOrFul) {
+      // Egg Firfir or Ful served with 2 Dabo is already the complete breakfast!
+      // Do not add standalone white bread, dabo, or fitfit to avoid redundant bread stacking.
+      poolList.push(proteinFoods[0]);
+    } else {
+      if (proteinFoods[0]) add(proteinFoods[0]);
+      if (carbFoods[0]) add(carbFoods[0]);
+      if (proteinFoods[1]) add(proteinFoods[1]);
+      if (carbFoods[1]) add(carbFoods[1]);
+      for (const s of scored) {
+        if (poolList.length >= 6) break;
+        add(s);
+      }
     }
 
     if (poolList.length === 0) return [];
 
     const mealItems = [];
-    const createItem = (f, startQty = 1) => ({
-      food: f,
-      quantity: startQty,
-      maxQuantity: getMaxPortions(f.name),
-      isProteinSource: f.protein_g >= 10 || (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.25,
-      serving_size_g: Math.round(100 * startQty)
-    });
+    const createItem = (f, startQty = 1) => {
+      const lower = (f.name || '').toLowerCase();
+      // If Enkulal Firfir or Ful in breakfast, combine the standard 2 Dabo into this single complete item
+      if (isBreakfast && (lower.includes('enkulal') || lower.includes('egg firfir'))) {
+        return {
+          food: {
+            ...f,
+            name: 'Egg Firfir (Served with 2 Dabo) - እንቁላል ፍርፍር በዳቦ',
+            calories_kcal: 540,
+            protein_g: 25,
+            carbs_g: 64,
+            fat_g: 21,
+            price_per_portion_etb: 55
+          },
+          quantity: 1,
+          maxQuantity: 1,
+          isProteinSource: true,
+          serving_size_g: 280,
+          customName: 'Egg Firfir (Served with 2 Dabo) - እንቁላል ፍርፍር በዳቦ',
+          portionName: '1 plate (with 2 Dabo)'
+        };
+      }
+      if (isBreakfast && lower.includes('ful')) {
+        return {
+          food: {
+            ...f,
+            name: 'Fava Bean Breakfast (Served with 2 Dabo) - ፉል በዳቦ',
+            calories_kcal: 480,
+            protein_g: 20,
+            carbs_g: 68,
+            fat_g: 10,
+            price_per_portion_etb: 50
+          },
+          quantity: 1,
+          maxQuantity: 1,
+          isProteinSource: true,
+          serving_size_g: 300,
+          customName: 'Fava Bean Breakfast (Served with 2 Dabo) - ፉል በዳቦ',
+          portionName: '1 bowl (with 2 Dabo)'
+        };
+      }
+
+      return {
+        food: f,
+        quantity: startQty,
+        maxQuantity: getMaxPortions(f.name),
+        isProteinSource: f.protein_g >= 10 || (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.25,
+        serving_size_g: Math.round(100 * startQty)
+      };
+    };
 
     const initialQty = targetCals < 400 ? 0.5 : 1;
     mealItems.push(createItem(poolList[0], initialQty));
 
-    // PAIRING RULE 1: Breakfast Ful + Dabo or Egg + Dabo (Prevent Dry-on-Dry Carb Stacking)
+    // PAIRING RULE 1: Breakfast Ful + Dabo or Egg + Dabo
+    // Enkulal Firfir and Ful already include their 2 Dabo above, so NO extra bread row is added!
     if (lowerMealType === 'breakfast') {
       const firstLower = (poolList[0].name || '').toLowerCase();
-      if (firstLower.includes('ful')) {
-        const dabo = foods.find(f => (f.name || '').toLowerCase().includes('dabo') || (f.name || '').toLowerCase().includes('bread'));
-        if (dabo) mealItems.push(createItem(dabo, initialQty));
-      } else if (firstLower.includes('enkulal') || firstLower.includes('egg')) {
-        const carb = foods.find(f => (f.name || '').toLowerCase().includes('dabo')) || foods.find(f => (f.name || '').toLowerCase().includes('injera'));
-        if (carb) mealItems.push(createItem(carb, initialQty));
-      } else if (firstLower.includes('kinche') || firstLower.includes('genfo') || firstLower.includes('chechebsa')) {
+      if (firstLower.includes('kinche') || firstLower.includes('genfo') || firstLower.includes('chechebsa')) {
         const tea = foods.find(f => (f.name || '').toLowerCase().includes('tea') || (f.name || '').toLowerCase().includes('shay'));
         if (tea) mealItems.push(createItem(tea, 1.0));
-      } else {
-        const firstIsDry = ['oat', 'aja', 'dabo', 'bread'].some(kw => firstLower.includes(kw));
-        const second = poolList.slice(1).find(f => {
-          const l = f.name.toLowerCase();
-          if (firstIsDry && ['oat', 'aja', 'dabo', 'bread', 'ambasha'].some(kw => l.includes(kw))) return false;
-          return true;
-        });
-        if (second) mealItems.push(createItem(second, initialQty));
       }
     } else {
       if (poolList.length > 1 && (poolList[0].calories_kcal * initialQty) < (targetCals * 0.75)) {
@@ -349,12 +406,12 @@ class NutritionEngine {
       }
     }
 
-    // 2. If egg/ful is present and neither Bread nor Injera is in the meal, add Bread (Dabo)!
-    const finalHasEggOrFul = mealItems.some(i => {
+    // 2. If standalone egg/ful without bread vehicle is present and neither Bread nor Injera is in the meal, add Bread (Dabo)!
+    const finalHasEggOrFulWithoutVehicle = mealItems.some(i => {
       const n = (i.food.name || '').toLowerCase();
-      return n.includes('ful') || n.includes('enkulal') || n.includes('egg');
+      return (n.includes('ful') || n.includes('enkulal') || n.includes('egg')) && !n.includes('dabo') && !n.includes('bread');
     });
-    if (finalHasEggOrFul && !finalHasBread && !finalHasInjera) {
+    if (finalHasEggOrFulWithoutVehicle && !finalHasBread && !finalHasInjera) {
       const dabo = foods.find(f => (f.name || '').toLowerCase().includes('dabo')) || foods.find(f => (f.name || '').toLowerCase().includes('bread'));
       if (dabo) {
         mealItems.push(createItem(dabo, 1.0));
@@ -363,20 +420,21 @@ class NutritionEngine {
 
     // Decorate final items with exact metrics
     return mealItems.map(item => {
-      const multiplier = item.serving_size_g / 100;
+      const isCompletePortion = item.portionName && item.portionName.includes('with 2 Dabo');
+      const multiplier = isCompletePortion ? item.quantity : (item.serving_size_g / 100);
       const lower = (item.food.name || '').toLowerCase();
       const isAnimal = ['chicken', 'meat', 'beef', 'egg', 'fish', 'milk', 'yogurt'].some(kw => lower.includes(kw));
-      const protein_g = Math.round(item.food.protein_g * multiplier * 10) / 10;
+      const protein_g = isCompletePortion ? item.food.protein_g : Math.round(item.food.protein_g * multiplier * 10) / 10;
       const portionPrice = item.food.price_per_portion_etb > 0 
         ? item.food.price_per_portion_etb 
         : Math.round((item.food.price_per_kg_etb || 200) * (item.serving_size_g / 1000));
 
       return {
         ...item,
-        calories: Math.round(item.food.calories_kcal * multiplier),
+        calories: isCompletePortion ? item.food.calories_kcal : Math.round(item.food.calories_kcal * multiplier),
         protein_g,
-        carbs_g: Math.round(item.food.carbs_g * multiplier * 10) / 10,
-        fat_g: Math.round(item.food.fat_g * multiplier * 10) / 10,
+        carbs_g: isCompletePortion ? item.food.carbs_g : Math.round(item.food.carbs_g * multiplier * 10) / 10,
+        fat_g: isCompletePortion ? item.food.fat_g : Math.round(item.food.fat_g * multiplier * 10) / 10,
         fiber_g: Math.round((item.food.fiber_g || 0) * multiplier * 10) / 10,
         leucine_g: Math.round(protein_g * (isAnimal ? 0.088 : 0.065) * 10) / 10,
         cost_etb: Math.round(item.quantity * portionPrice)
@@ -411,10 +469,18 @@ class NutritionEngine {
         let dailyMeals = [];
         let dailyUsedFoods = [];
 
+        const isTsom = this.isFastingDay(d);
+        const dayProfile = {
+          ...profile,
+          restrictions: isTsom
+            ? Array.from(new Set([...(profile.restrictions || []), 'fasting']))
+            : profile.restrictions
+        };
+
         for (const [mealType, split] of Object.entries(mealSplits)) {
           const mCals = targets.calories * split.cal;
           const mPro = targets.protein * split.p;
-          const items = await this.selectFoodsForMeal(client, profile, mealType, mCals, mPro, recentTracker, dailyUsedFoods);
+          const items = await this.selectFoodsForMeal(client, dayProfile, mealType, mCals, mPro, recentTracker, dailyUsedFoods);
           items.forEach(i => {
             i.mealType = mealType;
             dailyUsedFoods.push(i.food.food_id);

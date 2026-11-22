@@ -17,7 +17,8 @@ if (!fs.existsSync(uploadsDir)) {
 // Middleware
 const allowedOrigins = [
     process.env.FRONTEND_URL || 'http://localhost:5173',
-    'http://localhost:3002'
+    'http://localhost:3002',
+    'http://localhost:3006'
 ].filter(Boolean);
 
 app.set('trust proxy', 1); // Trust Render's proxy
@@ -84,6 +85,203 @@ app.use('/api/regional', requireAuth, regionalRoutes);
 app.use('/api/combos', requireAuth, combosRoutes);
 app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/algorithm', algorithmRoutes);
+
+// ── Unified Mobile & Nutrition Client Routes ────────────────────────────────
+const pool = require('./db');
+
+// GET /nutrition/plan -> Get meal plan for date & user
+app.get('/nutrition/plan', async (req, res) => {
+    try {
+        const { userId, phone, date } = req.query;
+        let finalUserId = userId;
+        if (!finalUserId && phone) {
+            const u = await pool.query('SELECT user_id FROM app_users WHERE phone = $1 OR email = $1', [phone]);
+            if (u.rows[0]) finalUserId = u.rows[0].user_id;
+        }
+        if (!finalUserId) {
+            const first = await pool.query('SELECT user_id FROM app_users LIMIT 1');
+            if (first.rows[0]) finalUserId = first.rows[0].user_id;
+        }
+        if (!finalUserId) return res.status(400).json({ error: 'No user found' });
+
+        const targetDate = date ? new Date(date) : new Date();
+        targetDate.setUTCHours(0, 0, 0, 0);
+        const nextDay = new Date(targetDate.getTime() + 86400000);
+
+        const planRes = await pool.query(
+            `SELECT * FROM "MealPlan" WHERE "userId" = $1 AND date >= $2 AND date < $3 ORDER BY date ASC LIMIT 1`,
+            [finalUserId, targetDate, nextDay]
+        );
+
+        if (planRes.rows.length === 0) {
+            return res.json({ success: true, plan: null, message: 'No meal plan found for this date.' });
+        }
+
+        const plan = planRes.rows[0];
+        const itemsRes = await pool.query(
+            `SELECT * FROM "MealPlanItem" WHERE "mealPlanId" = $1 ORDER BY "mealType" ASC`,
+            [plan.id]
+        );
+        plan.items = itemsRes.rows;
+
+        res.json({ success: true, plan });
+    } catch (err) {
+        console.error('Error fetching plan:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// PUT /nutrition/plan/swap -> Forward to swap logic
+app.put('/nutrition/plan/swap', (req, res, next) => {
+    req.url = '/swap';
+    algorithmRoutes(req, res, next);
+});
+
+// GET /nutrition/foods/:id -> Food details
+app.get('/nutrition/foods/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const foodRes = await pool.query(`
+            SELECT f.*, m.calories_kcal, m.protein_g, m.carbs_g, m.fat_g, m.fiber_g,
+                   c.name as category_name
+            FROM foods f
+            LEFT JOIN food_macronutrients m ON f.food_id = m.food_id
+            LEFT JOIN food_categories c ON f.category_id = c.category_id
+            WHERE f.food_id = $1
+        `, [id]);
+        if (foodRes.rows.length === 0) return res.status(404).json({ error: 'Food not found' });
+        res.json({ success: true, food: foodRes.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET /members/mobile-profile/:contact
+app.get('/members/mobile-profile/:contact', async (req, res) => {
+    try {
+        const { contact } = req.params;
+        const uRes = await pool.query(
+            'SELECT user_id, name, email, phone FROM app_users WHERE phone = $1 OR email = $1 LIMIT 1',
+            [contact]
+        );
+        if (uRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+        const user = uRes.rows[0];
+
+        const pRes = await pool.query(
+            'SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1',
+            [user.user_id]
+        );
+        const profile = pRes.rows[0] || {};
+
+        const hydRes = await pool.query(
+            `SELECT COALESCE(SUM(amount_ml), 0) as total_ml FROM hydration_logs 
+             WHERE user_id = $1 AND logged_at >= CURRENT_DATE`,
+            [user.user_id]
+        );
+        const todayHydrationMl = parseInt(hydRes.rows[0]?.total_ml || 0);
+
+        res.json({
+            success: true,
+            user: {
+                id: user.user_id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone
+            },
+            stats: {
+                weight: profile.weight_kg || 70,
+                height: profile.height_cm || 175,
+                goal: profile.goal || 'muscle_gain',
+                hydrationFactors: profile.hydration_factors || [],
+                restrictions: profile.restrictions || [],
+                todayHydrationMl
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// PUT /members/mobile-profile/:contact
+app.put('/members/mobile-profile/:contact', async (req, res) => {
+    try {
+        const { contact } = req.params;
+        const { name, daily_budget, hydration_factors, restrictions } = req.body;
+        const uRes = await pool.query(
+            'SELECT user_id FROM app_users WHERE phone = $1 OR email = $1 LIMIT 1',
+            [contact]
+        );
+        if (uRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+        const userId = uRes.rows[0].user_id;
+
+        if (name) {
+            await pool.query('UPDATE app_users SET name = $1 WHERE user_id = $2', [name, userId]);
+        }
+
+        await pool.query(`
+            INSERT INTO user_profiles (user_id, daily_budget, hydration_factors, restrictions, updated_at)
+            VALUES ($1, $2, $3, $4, NOW())
+            ON CONFLICT (user_id) DO UPDATE SET
+                daily_budget = COALESCE($2, user_profiles.daily_budget),
+                hydration_factors = COALESCE($3, user_profiles.hydration_factors),
+                restrictions = COALESCE($4, user_profiles.restrictions),
+                updated_at = NOW()
+        `, [userId, daily_budget || null, hydration_factors || null, restrictions || null]);
+
+        res.json({ success: true, message: 'Profile updated' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// PUT /members/hydration-factors/:contact
+app.put('/members/hydration-factors/:contact', async (req, res) => {
+    try {
+        const { contact } = req.params;
+        const factors = req.body.hydration_factors || [];
+        const uRes = await pool.query(
+            'SELECT user_id FROM app_users WHERE phone = $1 OR email = $1 LIMIT 1',
+            [contact]
+        );
+        if (uRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+        const userId = uRes.rows[0].user_id;
+
+        await pool.query(`
+            INSERT INTO user_profiles (user_id, hydration_factors, updated_at)
+            VALUES ($1, $2, NOW())
+            ON CONFLICT (user_id) DO UPDATE SET
+                hydration_factors = $2,
+                updated_at = NOW()
+        `, [userId, factors]);
+
+        res.json({ success: true, message: 'Hydration factors saved', hydration_factors: factors });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /members/hydration/log/:contact
+app.post('/members/hydration/log/:contact', async (req, res) => {
+    try {
+        const { contact } = req.params;
+        const { amount_ml = 250 } = req.body;
+        const uRes = await pool.query(
+            'SELECT user_id FROM app_users WHERE phone = $1 OR email = $1 LIMIT 1',
+            [contact]
+        );
+        if (uRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+        const userId = uRes.rows[0].user_id;
+
+        await pool.query(`
+            INSERT INTO hydration_logs (id, user_id, amount_ml, logged_at)
+            VALUES (gen_random_uuid(), $1, $2, NOW())
+        `, [userId, amount_ml]);
+
+        res.json({ success: true, message: 'Hydration logged' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
 
 // Dashboard stats endpoint
 app.get('/api/dashboard/stats', requireAuth, async (req, res) => {

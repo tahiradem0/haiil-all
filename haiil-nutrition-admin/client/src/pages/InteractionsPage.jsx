@@ -6,7 +6,11 @@ import ConfirmDialog from '../components/ConfirmDialog';
 const RULE_TYPES = ['pairs_with', 'avoid_with', 'avoid_after', 'avoid_before'];
 
 export default function InteractionsPage() {
-    const toast = useToast();
+    const toastContext = useToast();
+    const toast = (msg, type = 'info') => {
+        if (typeof toastContext === 'function') toastContext(msg, type);
+        else console.log(`[Toast ${type}]:`, msg);
+    };
     const [interactions, setInteractions] = useState([]);
     const [foods, setFoods] = useState([]);
     const [loading, setLoading] = useState(true);

@@ -17,33 +17,52 @@ import { chapaService } from '../services/chapaService';
 import { useTranslation } from 'react-i18next';
 
 // ── Ethiopian Cultural Pairing Helper ──────────────────────────────────────
-const getEthiopianVehicle = (foodName) => {
-  if (!foodName) return null;
+const getEthiopianVehicle = (food) => {
+  if (!food) return null;
+  const vType = (typeof food === 'object' && (food.vehicleType || food.vehicle_type))
+    ? (food.vehicleType || food.vehicle_type).toLowerCase()
+    : null;
+  if (vType === 'injera') return { type: 'complete', label: 'Served with Injera', vehicle: 'Injera' };
+  if (vType === 'dabo_2' || vType === 'dabo') return { type: 'complete', label: 'Served with 2 Dabo', vehicle: '2 Dabo' };
+  if (vType === 'side') return { type: 'side', label: 'Vegetable Side', vehicle: 'Injera' };
+  if (vType === 'staple') return { type: 'staple', label: 'Teff Injera', vehicle: 'Injera' };
+
+  const foodName = typeof food === 'string' ? food : (food.name || '');
   const n = foodName.toLowerCase().trim();
-  
-  // If it's the staple bread/vehicle itself
-  if ((n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce')) {
-    return { type: 'staple', label: '🫓 Staple Ethiopian Vehicle', vehicle: 'Injera' };
-  }
-  if (n.includes('dabo') || (n.includes('bread') && !n.includes('pudding'))) {
-    return { type: 'staple', label: '🥖 Staple Vehicle', vehicle: 'Dabo' };
-  }
-  
-  // Injera pairings: stews, meats, legumes, greens
-  const isStewOrMeat = n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
-                       n.includes('shiro') || n.includes('misir') || n.includes('kik') || 
-                       n.includes('gomen') || n.includes('siga') || n.includes('doro') || 
-                       n.includes('asa') || n.includes('bakela') || n.includes('dinich') || 
-                       n.includes('kitfo') || n.includes('dulet') || n.includes('ayib');
-                       
-  if (isStewOrMeat) {
-    return { type: 'paired', label: '🫓 Served with Injera', vehicle: 'Injera' };
+
+  // 1. Complete dishes served with Injera (Injera already combined as standard vehicle)
+  if (n.includes('with injera') || n.includes('በእንጀራ')) {
+    return { type: 'complete', label: 'Served with Injera', vehicle: 'Injera' };
   }
 
-  // Bread / Dabo pairings: breakfast eggs and ful
-  const isBreadPairing = n.includes('ful') || n.includes('foul') || n.includes('enkulal') || (n.includes('egg') && !n.includes('plant'));
-  if (isBreadPairing) {
-    return { type: 'paired', label: '🥖 Served with Dabo (Bread)', vehicle: 'Dabo' };
+  // 2. Complete dishes standardly served with 2 Dabo
+  if (n.includes('with 2 dabo') || n.includes('በዳቦ') || (n.includes('enkulal') && n.includes('firfir')) || (n.includes('egg') && n.includes('firfir'))) {
+    return { type: 'complete', label: 'Served with 2 Dabo', vehicle: '2 Dabo' };
+  }
+  if (n.includes('ful') && (n.includes('breakfast') || n.includes('dabo') || n.includes('ፉል'))) {
+    return { type: 'complete', label: '🥖 Served with 2 Dabo', vehicle: '2 Dabo' };
+  }
+
+  // 3. Side vegetable dishes (Gomen, Salata, Tikil Gomen, Fosoliya)
+  if (n.includes('gomen') || n.includes('salata') || n.includes('tikil') || n.includes('fosoliya')) {
+    return { type: 'side', label: 'Vegetable Side', vehicle: 'Injera' };
+  }
+
+  // 4. If it's the staple bread/vehicle itself
+  if ((n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce')) {
+    return { type: 'staple', label: 'Teff Injera', vehicle: 'Injera' };
+  }
+  if (n.includes('dabo') || (n.includes('bread') && !n.includes('pudding'))) {
+    return { type: 'staple', label: 'Dabo Bread', vehicle: 'Dabo' };
+  }
+
+  // 5. Traditional stews and meats: served standardly with Injera
+  const isStewOrMeat = n.includes('wot') || n.includes('wat') || n.includes('tibs') ||
+    n.includes('shiro') || n.includes('misir') || n.includes('kik') || n.includes('bakela') ||
+    n.includes('siga') || n.includes('doro') || n.includes('asa') || n.includes('dinich') ||
+    n.includes('kitfo') || n.includes('dulet') || n.includes('ayib');
+  if (isStewOrMeat) {
+    return { type: 'complete', label: '🫓 Served with Injera', vehicle: 'Injera' };
   }
 
   return null;
@@ -80,7 +99,7 @@ const DailyModal = ({ visible, onClose }) => {
             <View style={st.handle} />
             <Text style={st.sheetTitle}>{t('nutrition.dailySetup')}</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
-              
+
               <Text style={st.editLabel}>{t('nutrition.dailyBudget')}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
                 {['low', 'medium', 'high'].map(opt => (
@@ -112,27 +131,27 @@ const DailyModal = ({ visible, onClose }) => {
                 })}
               </View>
 
-                <HaiilButton title={t('nutrition.saveDailySetup')} onPress={async () => {
-                  try {
-                    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-                    const contact = await AsyncStorage.getItem('@haiil_user_contact');
-                    if (!contact) return;
-                    await fetchWithFailover(`/members/mobile-profile/${contact}`, {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        daily_budget: form.budget,
-                        meals_today_override: form.meals ? parseInt(form.meals) : undefined,
-                        current_sickness: form.sickness
-                      })
-                    });
-                    showNotification('Daily Setup Saved', 'Your adjustments have been recorded.', 'success');
-                    onClose();
-                  } catch (e) {
-                    console.error('Failed to save daily setup', e);
-                    showNotification('Error', 'Failed to save daily setup', 'error');
-                  }
-                }} />
+              <HaiilButton title={t('nutrition.saveDailySetup')} onPress={async () => {
+                try {
+                  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+                  const contact = await AsyncStorage.getItem('@haiil_user_contact');
+                  if (!contact) return;
+                  await fetchWithFailover(`/members/mobile-profile/${contact}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      daily_budget: form.budget,
+                      meals_today_override: form.meals ? parseInt(form.meals) : undefined,
+                      current_sickness: form.sickness
+                    })
+                  });
+                  showNotification('Daily Setup Saved', 'Your adjustments have been recorded.', 'success');
+                  onClose();
+                } catch (e) {
+                  console.error('Failed to save daily setup', e);
+                  showNotification('Error', 'Failed to save daily setup', 'error');
+                }
+              }} />
             </ScrollView>
           </Pressable>
         </Animated.View>
@@ -165,7 +184,7 @@ const WeeklyModal = ({ visible, onClose }) => {
             <View style={st.handle} />
             <Text style={st.sheetTitle}>{t('nutrition.weeklyReflection')}</Text>
             <ScrollView showsVerticalScrollIndicator={false}>
-              
+
               <Text style={st.editLabel}>{t('nutrition.wereYouHungry') || 'Were you often hungry?'}</Text>
               <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
                 {['Yes', 'No'].map(opt => (
@@ -202,25 +221,25 @@ const WeeklyModal = ({ visible, onClose }) => {
                 ))}
               </View>
 
-                <HaiilButton title={t('nutrition.submitWeeklyFeedback') || 'Submit Weekly Feedback'} onPress={async () => {
-                  try {
-                    const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-                    const contact = await AsyncStorage.getItem('@haiil_user_contact');
-                    if (!contact) return;
-                    await fetchWithFailover(`/members/mobile-profile/${contact}`, {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        weekly_feedback: form
-                      })
-                    });
-                    showNotification('Feedback Submitted', 'AI models updated successfully.', 'success');
-                    onClose();
-                  } catch (e) {
-                    console.error('Failed to submit weekly feedback', e);
-                    showNotification('Error', 'Failed to submit weekly feedback', 'error');
-                  }
-                }} />
+              <HaiilButton title={t('nutrition.submitWeeklyFeedback') || 'Submit Weekly Feedback'} onPress={async () => {
+                try {
+                  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+                  const contact = await AsyncStorage.getItem('@haiil_user_contact');
+                  if (!contact) return;
+                  await fetchWithFailover(`/members/mobile-profile/${contact}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      weekly_feedback: form
+                    })
+                  });
+                  showNotification('Feedback Submitted', 'AI models updated successfully.', 'success');
+                  onClose();
+                } catch (e) {
+                  console.error('Failed to submit weekly feedback', e);
+                  showNotification('Error', 'Failed to submit weekly feedback', 'error');
+                }
+              }} />
             </ScrollView>
           </Pressable>
         </Animated.View>
@@ -230,8 +249,8 @@ const WeeklyModal = ({ visible, onClose }) => {
 };
 
 // ── Food Detail Modal ─────────────────────────────────────────────────────
-const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, onLike, onDislike, onOrder, onSwap }) => {
-  const { colors } = useGlobalContext();
+const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, onLike, onDislike, onOrder, onSwap, onOpenSwapModal }) => {
+  const { colors, isAmharic } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const slideY = useRef(new Animated.Value(400)).current;
@@ -248,6 +267,16 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
   }, [visible]);
 
   if (!food) return null;
+
+  const displayName = isAmharic
+    ? food.name
+    : (food.name || '')
+        .replace(/[\u1200-\u137F]+/g, '')
+        .replace(/\s*-\s*-\s*/g, ' - ')
+        .replace(/\s*-\s*$/, '')
+        .replace(/\(\s*\)/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
       <Pressable style={st.overlay} onPress={onClose}>
@@ -256,185 +285,242 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
             <Pressable>
               <View style={st.handle} />
               <View style={st.foodVisual}>
-              {food.image ? (
-                <Image source={{ uri: food.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
-              ) : (
-                <Text style={st.foodEmoji}>{food.emoji}</Text>
-              )}
-            </View>
-            <View style={{ padding: Spacing.xl }}>
-              <Text style={st.foodName}>{food.name}</Text>
-              <Text style={st.foodPeriod}>{meal?.emoji} {meal?.period}</Text>
+                {food.image ? (
+                  <Image source={{ uri: food.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+                ) : (
+                  <Text style={st.foodEmoji}>{food.emoji}</Text>
+                )}
+              </View>
+              <View style={{ padding: Spacing.xl }}>
+                <Text style={st.foodName}>{displayName}</Text>
+                <Text style={st.foodPeriod}>{meal?.emoji} {meal?.period}</Text>
 
-              {/* Macro grid */}
-              <View style={st.macroGrid}>
-                {[[trans('nutrition.calories', 'Calories'), food.calories, 'kcal'], 
-                  [trans('nutrition.protein', 'Protein'), food.protein, 'g'], 
-                  [trans('nutrition.carbs', 'Carbs'), food.carbs, 'g'], 
+                {/* Macro grid */}
+                <View style={st.macroGrid}>
+                  {[[trans('nutrition.calories', 'Calories'), food.calories, 'kcal'],
+                  [trans('nutrition.protein', 'Protein'), food.protein, 'g'],
+                  [trans('nutrition.carbs', 'Carbs'), food.carbs, 'g'],
                   [trans('nutrition.fat', 'Fat'), food.fat, 'g']].map(([k, v, u]) => (
-                  <View key={k} style={st.macroCard}>
-                    <Text style={st.macroVal}>{v}<Text style={st.macroUnit}>{u}</Text></Text>
-                    <Text style={st.macroKey}>{k}</Text>
-                  </View>
-                ))}
-              </View>
-              <Text style={st.serving}>{trans('nutrition.servingSize', 'Serving size:')} <Text style={{fontWeight: 'bold', color: colors.black}}>{food.servingSize}</Text></Text>
-
-              {(() => {
-                const v = getEthiopianVehicle(food.name);
-                if (!v) return null;
-                const isStaple = v.type === 'staple';
-                return (
-                  <View style={{
-                    backgroundColor: isStaple ? '#ecfdf5' : '#fffbeb',
-                    borderColor: isStaple ? '#10b981' : '#f59e0b',
-                    borderWidth: 1,
-                    borderRadius: 12,
-                    paddingVertical: 10,
-                    paddingHorizontal: 14,
-                    marginVertical: 10,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 10
-                  }}>
-                    <Text style={{ fontSize: 22 }}>{isStaple ? '🫓' : (v.vehicle === 'Injera' ? '🫓' : '🥖')}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: isStaple ? '#065f46' : '#92400e' }}>
-                        {isStaple ? 'Ethiopian Culinary Staple' : `Traditional Vehicle: Served with ${v.vehicle}`}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: isStaple ? '#047857' : '#b45309', marginTop: 2 }}>
-                        {isStaple 
-                          ? 'The foundational vehicle used to scoop and enjoy stews and meats in Ethiopian meals.'
-                          : `In Ethiopian culinary culture, this dish is traditionally scooped and eaten with ${v.vehicle}.`}
-                      </Text>
+                    <View key={k} style={st.macroCard}>
+                      <Text style={st.macroVal}>{v}<Text style={st.macroUnit}>{u}</Text></Text>
+                      <Text style={st.macroKey}>{k}</Text>
                     </View>
-                  </View>
-                );
-              })()}
-
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{food.tags.map(t => <Tag key={t} label={t} />)}</View>
-
-              {/* Detailed Food Loading State */}
-              {loadingFood && (
-                <View style={{ paddingVertical: Spacing.xl, alignItems: 'center' }}>
-                  <Text style={{ color: colors.textMuted, fontSize: Typography.sm }}>Loading recipe details...</Text>
+                  ))}
                 </View>
-              )}
+                <Text style={st.serving}>{trans('nutrition.servingSize', 'Serving size:')} <Text style={{ fontWeight: 'bold', color: colors.black }}>{food.servingSize}</Text></Text>
 
-              {/* Detailed Food Content */}
-              {!loadingFood && detailedFood && (
-                <View style={{ marginTop: Spacing.sm }}>
-                  {detailedFood.description ? (
-                    <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 22, marginBottom: Spacing.lg }}>
-                      {detailedFood.description}
-                    </Text>
-                  ) : null}
+                {(() => {
+                  const v = getEthiopianVehicle(food.name);
+                  if (!v) return null;
+                  const isStaple = v.type === 'staple';
+                  return (
+                    <View style={{
+                      backgroundColor: isStaple ? '#ecfdf5' : '#fffbeb',
+                      borderColor: isStaple ? '#10b981' : '#f59e0b',
+                      borderWidth: 1,
+                      borderRadius: 12,
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      marginVertical: 10,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10
+                    }}>
+                      <Text style={{ fontSize: 22 }}>{isStaple ? '🫓' : (v.type === 'complete' ? '🥖' : (v.type === 'paired_both' ? '🫓🥖' : (v.vehicle === 'Injera' ? '🫓' : '🥖')))}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: isStaple ? '#065f46' : (v.type === 'complete' ? '#6d28d9' : '#92400e') }}>
+                          {isStaple ? `${v.label} (Base)` : (v.type === 'complete' ? `Complete Meal: ${v.label}` : `Traditional Vehicle: ${v.label}`)}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: isStaple ? '#047857' : (v.type === 'complete' ? '#5b21b6' : '#b45309'), marginTop: 2 }}>
+                          {isStaple
+                            ? 'The foundational staple bread used to scoop and enjoy stews and sides in Ethiopian meals.'
+                            : (v.type === 'complete'
+                              ? 'In Ethiopian culinary culture, this complete breakfast is standardly prepared and served with 2 fresh loaves of Dabo (bread).'
+                              : `In Ethiopian culinary culture, this dish is traditionally scooped and eaten with ${v.vehicle}.`)}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })()}
 
-                  {detailedFood.is_recipe && detailedFood.recipe && (
-                    <>
-                      {/* Ingredients */}
-                      {detailedFood.recipe.ingredients && detailedFood.recipe.ingredients.length > 0 && (
-                        <View style={{ marginBottom: Spacing.lg }}>
-                          <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Ingredients</Text>
-                          <View style={{ backgroundColor: 'rgba(0,0,0,0.03)', borderRadius: Radius.lg, padding: Spacing.md }}>
-                            {detailedFood.recipe.ingredients.map((ing, i) => (
-                              <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: i < detailedFood.recipe.ingredients.length - 1 ? 1 : 0, borderBottomColor: 'rgba(0,0,0,0.05)' }}>
-                                <Text style={{ color: colors.textSecondary, fontSize: Typography.sm }}>{ing.ingredient_name}</Text>
-                                <Text style={{ color: colors.black, fontWeight: '600', fontSize: Typography.sm }}>{ing.quantity} {ing.unit}</Text>
-                              </View>
-                            ))}
-                          </View>
-                        </View>
-                      )}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: Spacing.md }}>{food.tags.map(t => <Tag key={t} label={t} />)}</View>
 
-                      {/* Preparation Steps */}
-                      {detailedFood.recipe.steps && detailedFood.recipe.steps.length > 0 && (
-                        <View style={{ marginBottom: Spacing.lg }}>
-                          <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>How to Prepare</Text>
-                          <View style={{ gap: Spacing.sm }}>
-                            {detailedFood.recipe.steps.map((step, i) => (
-                              <View key={i} style={{ flexDirection: 'row', gap: Spacing.sm, backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
-                                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-                                  <Text style={{ color: colors.white, fontWeight: 'bold', fontSize: 12 }}>{step.step_number}</Text>
+                {/* Detailed Food Loading State */}
+                {loadingFood && (
+                  <View style={{ paddingVertical: Spacing.xl, alignItems: 'center' }}>
+                    <Text style={{ color: colors.textMuted, fontSize: Typography.sm }}>Loading recipe details...</Text>
+                  </View>
+                )}
+
+                {/* Detailed Food Content */}
+                {!loadingFood && detailedFood && (
+                  <View style={{ marginTop: Spacing.sm }}>
+                    {detailedFood.description ? (
+                      <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 22, marginBottom: Spacing.lg }}>
+                        {detailedFood.description}
+                      </Text>
+                    ) : null}
+
+                    {detailedFood.is_recipe && detailedFood.recipe && (
+                      <>
+                        {/* Ingredients */}
+                        {detailedFood.recipe.ingredients && detailedFood.recipe.ingredients.length > 0 && (
+                          <View style={{ marginBottom: Spacing.lg }}>
+                            <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Ingredients</Text>
+                            <View style={{ backgroundColor: 'rgba(0,0,0,0.03)', borderRadius: Radius.lg, padding: Spacing.md }}>
+                              {detailedFood.recipe.ingredients.map((ing, i) => (
+                                <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: i < detailedFood.recipe.ingredients.length - 1 ? 1 : 0, borderBottomColor: 'rgba(0,0,0,0.05)' }}>
+                                  <Text style={{ color: colors.textSecondary, fontSize: Typography.sm }}>{ing.ingredient_name}</Text>
+                                  <Text style={{ color: colors.black, fontWeight: '600', fontSize: Typography.sm }}>{ing.quantity} {ing.unit}</Text>
                                 </View>
-                                <View style={{ flex: 1 }}>
-                                  <Text style={{ color: colors.textSecondary, fontSize: Typography.sm, lineHeight: 20 }}>{step.instruction}</Text>
-                                  {step.duration_minutes > 0 && (
-                                    <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 4 }}>⏱ {step.duration_minutes} min</Text>
-                                  )}
-                                </View>
-                              </View>
-                            ))}
-                          </View>
-                        </View>
-                      )}
-                    </>
-                  )}
-
-                  {/* Pairings */}
-                  {detailedFood.pairings && detailedFood.pairings.length > 0 && (
-                    <View style={{ marginBottom: Spacing.lg, marginTop: Spacing.sm }}>
-                      <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Pairs well with</Text>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm }}>
-                        {detailedFood.pairings.map((pair, i) => (
-                          <View key={i} style={{ alignItems: 'center', backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2, width: 100 }}>
-                            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm }}>
-                              {pair.related_food_image ? (
-                                <Image source={{ uri: pair.related_food_image }} style={{ width: '100%', height: '100%', borderRadius: 24 }} resizeMode="cover" />
-                              ) : (
-                                <Text style={{ fontSize: 24 }}>🍽️</Text>
-                              )}
+                              ))}
                             </View>
-                            <Text style={{ fontSize: Typography.sm, fontWeight: '600', color: colors.black, textAlign: 'center' }} numberOfLines={2}>{pair.related_food_name}</Text>
                           </View>
-                        ))}
-                      </ScrollView>
-                    </View>
-                  )}
-                </View>
-              )}
+                        )}
 
-              <Divider />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md }}>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.black }}>{trans('nutrition.howDoesItLook', 'How does this look?')}</Text>
-                <View style={{ flexDirection: 'row', gap: 24 }}>
-                  <Pressable onPress={() => { onLike(food.id); onClose(); }}>
-                    <Text style={{ fontSize: 28, opacity: food.liked === true ? 1 : 0.3 }}>👍</Text>
-                  </Pressable>
-                  <Pressable onPress={() => { onDislike(food.id); onClose(); }}>
-                    <Text style={{ fontSize: 28, opacity: food.liked === false ? 1 : 0.3 }}>👎</Text>
-                  </Pressable>
+                        {/* Preparation Steps */}
+                        {detailedFood.recipe.steps && detailedFood.recipe.steps.length > 0 && (
+                          <View style={{ marginBottom: Spacing.lg }}>
+                            <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>How to Prepare</Text>
+                            <View style={{ gap: Spacing.sm }}>
+                              {detailedFood.recipe.steps.map((step, i) => (
+                                <View key={i} style={{ flexDirection: 'row', gap: Spacing.sm, backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
+                                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+                                    <Text style={{ color: colors.white, fontWeight: 'bold', fontSize: 12 }}>{step.step_number}</Text>
+                                  </View>
+                                  <View style={{ flex: 1 }}>
+                                    <Text style={{ color: colors.textSecondary, fontSize: Typography.sm, lineHeight: 20 }}>{step.instruction}</Text>
+                                    {step.duration_minutes > 0 && (
+                                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 4 }}>⏱ {step.duration_minutes} min</Text>
+                                    )}
+                                  </View>
+                                </View>
+                              ))}
+                            </View>
+                          </View>
+                        )}
+                      </>
+                    )}
+
+                    {/* Pairings */}
+                    {detailedFood.pairings && detailedFood.pairings.length > 0 && (
+                      <View style={{ marginBottom: Spacing.lg, marginTop: Spacing.sm }}>
+                        <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Pairs well with</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm }}>
+                          {detailedFood.pairings.map((pair, i) => (
+                            <View key={i} style={{ alignItems: 'center', backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2, width: 100 }}>
+                              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm }}>
+                                {pair.related_food_image ? (
+                                  <Image source={{ uri: pair.related_food_image }} style={{ width: '100%', height: '100%', borderRadius: 24 }} resizeMode="cover" />
+                                ) : (
+                                  <Text style={{ fontSize: 24 }}>🍽️</Text>
+                                )}
+                              </View>
+                              <Text style={{ fontSize: Typography.sm, fontWeight: '600', color: colors.black, textAlign: 'center' }} numberOfLines={2}>{pair.related_food_name}</Text>
+                            </View>
+                          ))}
+                        </ScrollView>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                <Divider />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md }}>
+                  <Text style={{ fontSize: 16, fontWeight: '600', color: colors.black }}>{trans('nutrition.howDoesItLook', 'How does this look?')}</Text>
+                  <View style={{ flexDirection: 'row', gap: 24 }}>
+                    <Pressable onPress={() => { onLike(food.id); onClose(); }}>
+                      <Text style={{ fontSize: 28, opacity: food.liked === true ? 1 : 0.3 }}>👍</Text>
+                    </Pressable>
+                    <Pressable onPress={() => { onDislike(food.id); onClose(); }}>
+                      <Text style={{ fontSize: 28, opacity: food.liked === false ? 1 : 0.3 }}>👎</Text>
+                    </Pressable>
+                  </View>
                 </View>
+
+                {/* Smart Swap Trigger considering Money, Nutrition & Time */}
+                {onOpenSwapModal ? (
+                  <View style={{ marginTop: Spacing.sm, marginBottom: 4, gap: 8 }}>
+                    <Pressable
+                      onPress={() => { onOpenSwapModal(food, meal); }}
+                      style={{
+                        paddingVertical: 12,
+                        paddingHorizontal: 14,
+                        borderRadius: Radius.lg,
+                        borderWidth: 1.5,
+                        borderColor: '#8b5cf6',
+                        backgroundColor: '#f5f3ff',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between'
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#ede9fe', alignItems: 'center', justifyContent: 'center' }}>
+                          <Text style={{ fontSize: 18 }}>🔄</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: Typography.sm, fontWeight: '800', color: '#5b21b6' }}>
+                            Compare Ethiopian Alternatives
+                          </Text>
+                          <Text style={{ fontSize: 11, color: '#7c3aed', marginTop: 1 }}>
+                            Evaluate by Money (ETB) • Nutrition • Prep Time
+                          </Text>
+                        </View>
+                      </View>
+                      <Feather name="chevron-right" size={18} color="#7c3aed" />
+                    </Pressable>
+
+                    {onSwap && (
+                      <Pressable
+                        onPress={() => onSwap(food, meal)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 6,
+                          paddingVertical: 9,
+                          borderRadius: Radius.md,
+                          backgroundColor: colors.bgSecondary
+                        }}
+                      >
+                        <Text style={{ fontSize: 12 }}>⚡</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary }}>
+                          Quick Auto-Swap (Balanced)
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                ) : (
+                  onSwap && (
+                    <Pressable
+                      onPress={() => onSwap(food, meal)}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        paddingVertical: 12,
+                        borderRadius: Radius.lg,
+                        borderWidth: 1,
+                        borderColor: colors.borderStrong || '#d1d5db',
+                        backgroundColor: colors.bgSecondary,
+                        marginTop: Spacing.sm,
+                        marginBottom: 4
+                      }}
+                    >
+                      <Text style={{ fontSize: 16 }}>🔄</Text>
+                      <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>
+                        Swap with Ethiopian Alternative
+                      </Text>
+                    </Pressable>
+                  )
+                )}
+
+                {food.deliverable && (
+                  <HaiilButton title={`${trans('nutrition.orderMeal', 'Order this Meal')}  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
+                )}
               </View>
-              
-              {onSwap && (
-                <Pressable 
-                  onPress={() => onSwap(food, meal)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    paddingVertical: 12,
-                    borderRadius: Radius.lg,
-                    borderWidth: 1,
-                    borderColor: colors.borderStrong || '#d1d5db',
-                    backgroundColor: colors.bgSecondary,
-                    marginTop: Spacing.sm,
-                    marginBottom: 4
-                  }}
-                >
-                  <Text style={{ fontSize: 16 }}>🔄</Text>
-                  <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>
-                    Swap with Ethiopian Alternative
-                  </Text>
-                </Pressable>
-              )}
-
-              {food.deliverable && (
-                <HaiilButton title={`${trans('nutrition.orderMeal', 'Order this Meal')}  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
-              )}
-            </View>
             </Pressable>
           </ScrollView>
         </Animated.View>
@@ -443,13 +529,584 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
   );
 };
 
-// ── Food Card ─────────────────────────────────────────────────────────────
+
+// ── Ethiopian Smart Swap Catalog (Money • Nutrition • Time) ───────────────
+const ETHIOPIAN_SMART_SWAP_CATALOG = {
+  breakfast: [
+    {
+      id: 'bf-kinche',
+      name: 'Cracked Wheat Porridge (Kinche)',
+      calories: 480,
+      protein: 16,
+      carbs: 82,
+      fat: 8,
+      price: 40,
+      prepTime: 5,
+      cookTime: 10,
+      totalTime: 15,
+      emoji: '🥣',
+      portionName: '2 bowls (350g)',
+      vehicle: 'Complete Dish',
+      nutritionTag: '🌾 Slow-release complex carbs & high fiber',
+      category: 'breakfast'
+    },
+    {
+      id: 'bf-fitfit',
+      name: 'Teff Injera Fitfit',
+      calories: 480,
+      protein: 18,
+      carbs: 75,
+      fat: 12,
+      price: 45,
+      prepTime: 5,
+      cookTime: 13,
+      totalTime: 18,
+      emoji: '🫓',
+      portionName: '2 plates (300g)',
+      vehicle: 'Complete Dish',
+      nutritionTag: '🫓 Iron-dense Teff minerals & easy digestion',
+      category: 'breakfast'
+    },
+    {
+      id: 'bf-ful',
+      name: 'Fava Bean Breakfast (Served with 2 Dabo)',
+      calories: 480,
+      protein: 20,
+      carbs: 68,
+      fat: 10,
+      price: 50,
+      prepTime: 5,
+      cookTime: 15,
+      totalTime: 20,
+      emoji: '🧆',
+      portionName: '1 bowl (with 2 Dabo)',
+      vehicle: 'Served with 2 Dabo',
+      nutritionTag: '💪 High plant satiety & sustained fullness',
+      category: 'breakfast'
+    },
+    {
+      id: 'bf-egg-firfir',
+      name: 'Egg Firfir (Served with 2 Dabo)',
+      calories: 540,
+      protein: 25.5,
+      carbs: 64,
+      fat: 21,
+      price: 55,
+      prepTime: 5,
+      cookTime: 12,
+      totalTime: 17,
+      emoji: '🍳',
+      portionName: '1 plate (with 2 Dabo)',
+      vehicle: 'Served with 2 Dabo',
+      nutritionTag: '💪 High leucine complete animal protein',
+      category: 'breakfast'
+    },
+    {
+      id: 'bf-chechebsa',
+      name: 'Chechebsa (Kita Firfir)',
+      calories: 500,
+      protein: 15,
+      carbs: 78,
+      fat: 16,
+      price: 45,
+      prepTime: 10,
+      cookTime: 15,
+      totalTime: 25,
+      emoji: '🥞',
+      portionName: '1 large plate',
+      vehicle: 'Complete Dish',
+      nutritionTag: '🥞 Warm wholesome comfort carb energy',
+      category: 'breakfast'
+    }
+  ],
+
+  stew: [
+    {
+      id: 'stew-shiro',
+      name: 'Shiro Wot (Served with Injera)',
+      calories: 550,
+      protein: 24,
+      carbs: 84,
+      fat: 13,
+      price: 50,
+      prepTime: 10,
+      cookTime: 15,
+      totalTime: 25,
+      emoji: '🍲',
+      portionName: '1 plate (with 2 Injeras)',
+      vehicle: 'Served with Injera',
+      nutritionTag: '🌾 Complete chickpea + teff amino profile',
+      category: 'stew'
+    },
+    {
+      id: 'stew-misir',
+      name: 'Red Lentil Stew (Served with Injera)',
+      calories: 520,
+      protein: 28,
+      carbs: 82,
+      fat: 9,
+      price: 60,
+      prepTime: 10,
+      cookTime: 25,
+      totalTime: 35,
+      emoji: '🍲',
+      portionName: '1 plate (with 2 Injeras)',
+      vehicle: 'Served with Injera',
+      nutritionTag: '💪 Rich plant protein, iron & dietary folate',
+      category: 'stew'
+    },
+    {
+      id: 'stew-kik',
+      name: 'Yellow Split Pea Stew (Served with Injera)',
+      calories: 530,
+      protein: 27,
+      carbs: 90,
+      fat: 7,
+      price: 55,
+      prepTime: 10,
+      cookTime: 30,
+      totalTime: 40,
+      emoji: '🍲',
+      portionName: '1 plate (with 2 Injeras)',
+      vehicle: 'Served with Injera',
+      nutritionTag: '🌱 Gentle split pea fiber & gut microbiome balance',
+      category: 'stew'
+    },
+    {
+      id: 'stew-bakela',
+      name: 'Fava Bean Stew (Served with Injera)',
+      calories: 480,
+      protein: 25,
+      carbs: 76,
+      fat: 8,
+      price: 55,
+      prepTime: 10,
+      cookTime: 30,
+      totalTime: 40,
+      emoji: '🍲',
+      portionName: '1 plate (with 2 Injeras)',
+      vehicle: 'Served with Injera',
+      nutritionTag: '💪 High mineral density & long-lasting fullness',
+      category: 'stew'
+    },
+    {
+      id: 'stew-tibs',
+      name: 'Beef Tibs (Served with Injera)',
+      calories: 680,
+      protein: 48,
+      carbs: 60,
+      fat: 22,
+      price: 160,
+      prepTime: 10,
+      cookTime: 12,
+      totalTime: 22,
+      emoji: '🥩',
+      portionName: '1 plate (with 2 Injeras)',
+      vehicle: 'Served with Injera',
+      nutritionTag: '💪 Maximum animal protein, zinc & bioavailable iron',
+      category: 'stew'
+    }
+  ],
+
+  side: [
+    {
+      id: 'side-salata',
+      name: 'Fresh Ethiopian Salad (Timatim Salata)',
+      calories: 50,
+      protein: 2.2,
+      carbs: 8,
+      fat: 1.5,
+      price: 25,
+      prepTime: 8,
+      cookTime: 0,
+      totalTime: 8,
+      emoji: '🥗',
+      portionName: '1 bowl',
+      vehicle: 'Vegetable Side',
+      nutritionTag: '🥗 High Vitamin C, lycopene & cellular hydration',
+      category: 'side'
+    },
+    {
+      id: 'side-gomen',
+      name: 'Collard Greens Stew (Gomen Wot)',
+      calories: 75,
+      protein: 4,
+      carbs: 10,
+      fat: 2,
+      price: 25,
+      prepTime: 10,
+      cookTime: 15,
+      totalTime: 25,
+      emoji: '🥬',
+      portionName: '1 cup',
+      vehicle: 'Vegetable Side',
+      nutritionTag: '🥬 High calcium, Vitamin K & lutein',
+      category: 'side'
+    },
+    {
+      id: 'side-tikil',
+      name: 'Cabbage & Carrot Stew (Tikil Gomen)',
+      calories: 85,
+      protein: 3,
+      carbs: 12,
+      fat: 3,
+      price: 25,
+      prepTime: 10,
+      cookTime: 15,
+      totalTime: 25,
+      emoji: '🥬',
+      portionName: '1 bowl (150g)',
+      vehicle: 'Vegetable Side',
+      nutritionTag: '🥕 Beta-carotene, antioxidant polyphenols & fiber',
+      category: 'side'
+    },
+    {
+      id: 'side-fosoliya',
+      name: 'Green Bean Stew (Fosoliya Wot)',
+      calories: 75,
+      protein: 3,
+      carbs: 11,
+      fat: 2,
+      price: 25,
+      prepTime: 10,
+      cookTime: 15,
+      totalTime: 25,
+      emoji: '🍲',
+      portionName: '1 ladle',
+      vehicle: 'Vegetable Side',
+      nutritionTag: '🌿 Tender young legume pod micronutrients',
+      category: 'side'
+    }
+  ]
+};
+
+const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlternative }) => {
+  const { colors, isAmharic } = useGlobalContext();
+  const st = getStyles(colors);
+  const slideY = useRef(new Animated.Value(500)).current;
+  const [activeTab, setActiveTab] = useState('all'); // all | budget | speed | protein
+
+  useEffect(() => {
+    if (visible) {
+      Animated.spring(slideY, { toValue: 0, tension: 85, friction: 14, useNativeDriver: true }).start();
+    } else {
+      slideY.setValue(500);
+    }
+  }, [visible]);
+
+  if (!food || !meal) return null;
+
+  const dateObj = activeDate ? new Date(activeDate) : new Date();
+  const isFastingDay = dateObj.getDay() === 3 || dateObj.getDay() === 5;
+
+  const isBreakfast = (meal.period || '').toLowerCase().includes('breakfast');
+  const lowerName = (food.name || '').toLowerCase();
+  const isSide = lowerName.includes('gomen') || lowerName.includes('salata') || lowerName.includes('tikil') || lowerName.includes('fosoliya') || (food.calories < 120 && !isBreakfast);
+
+  const rawPool = isBreakfast 
+    ? ETHIOPIAN_SMART_SWAP_CATALOG.breakfast 
+    : (isSide ? ETHIOPIAN_SMART_SWAP_CATALOG.side : ETHIOPIAN_SMART_SWAP_CATALOG.stew);
+
+  const targetCalories = food.calories && food.calories > 0 ? food.calories : 480;
+  const targetPrice = food.price || (isBreakfast ? 50 : (isSide ? 25 : 60));
+  const targetTime = isSide ? 15 : (isBreakfast ? 20 : 35);
+
+  // Exclude identical dish, and exclude egg/meat on Fasting days
+  let alternatives = rawPool.filter(c => !c.name.toLowerCase().includes(lowerName.split(' ')[0]));
+  if (isFastingDay) {
+    alternatives = alternatives.filter(c => {
+      const cn = c.name.toLowerCase();
+      return !cn.includes('egg') && !cn.includes('enkulal') && !cn.includes('meat') && !cn.includes('tibs') && !cn.includes('siga') && !cn.includes('doro');
+    });
+  }
+
+  // Sort based on activeTab
+  let sortedAlternatives = [...alternatives];
+  if (activeTab === 'budget') {
+    sortedAlternatives.sort((a, b) => a.price - b.price);
+  } else if (activeTab === 'speed') {
+    sortedAlternatives.sort((a, b) => a.totalTime - b.totalTime);
+  } else if (activeTab === 'protein') {
+    sortedAlternatives.sort((a, b) => {
+      const aScale = targetCalories / a.calories;
+      const bScale = targetCalories / b.calories;
+      return (b.protein * bScale) - (a.protein * aScale);
+    });
+  }
+
+  return (
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
+      <Pressable style={st.overlay} onPress={onClose}>
+        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }], maxHeight: '90%' }]}>
+          <Pressable>
+            {/* Top Handle */}
+            <View style={st.handle} />
+
+            {/* Clean Modal Header */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingTop: 4 }}>
+              <View>
+                <Text style={{ fontSize: Typography.lg, fontWeight: '800', color: colors.black }}>
+                  {isAmharic ? 'ምግብ ቀይር' : 'Swap Dish'}
+                </Text>
+                <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 1 }}>
+                  {isAmharic ? 'በገንዘብ፣ በጊዜ እና በንጥረ-ምግብ ያወዳድሩ' : 'Compare by Money, Time & Nutrition'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Feather name="x" size={16} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+
+            {/* Compact Current Target Pill */}
+            <View style={{
+              marginHorizontal: Spacing.lg,
+              marginTop: 10,
+              marginBottom: 4,
+              paddingVertical: 7,
+              paddingHorizontal: 12,
+              borderRadius: 10,
+              backgroundColor: '#f3f4f6',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 8 }}>
+                <Text style={{ fontSize: 11, fontWeight: '600', color: '#6b7280' }}>Replacing:</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827' }} numberOfLines={1}>
+                  {food.name.split(' - ')[0]}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>
+                {targetCalories} kcal • {targetPrice} ETB
+              </Text>
+            </View>
+
+            {/* Clean, Short Filter Pills */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingHorizontal: Spacing.lg }}
+              style={{ marginVertical: 8 }}
+            >
+              {[
+                { id: 'all', label: '🌟 All' },
+                { id: 'budget', label: '💰 Lowest Price' },
+                { id: 'speed', label: '⚡ Fastest' },
+                { id: 'protein', label: '💪 Most Protein' }
+              ].map(tab => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setActiveTab(tab.id)}
+                    style={{
+                      paddingVertical: 6,
+                      paddingHorizontal: 12,
+                      borderRadius: Radius.full,
+                      backgroundColor: isActive ? colors.black : colors.bgSecondary,
+                      borderWidth: 1,
+                      borderColor: isActive ? colors.black : (colors.borderStrong || '#e5e7eb')
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: isActive ? colors.white : colors.textPrimary }}>
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+
+          {/* Alternative Cards List */}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: 36, paddingTop: 4 }}
+          >
+            {sortedAlternatives.map((cand) => {
+              const scale = targetCalories / cand.calories;
+              const scaledCalories = Math.round(targetCalories);
+              const scaledProtein = Math.round(cand.protein * scale * 10) / 10;
+
+              const priceDelta = cand.price - targetPrice;
+              const isCheaper = priceDelta < 0;
+              const isSamePrice = priceDelta === 0;
+              const priceDeltaLabel = isCheaper
+                ? `Save ${Math.abs(priceDelta)} ETB`
+                : (isSamePrice ? 'Equal price' : `+${priceDelta} ETB`);
+
+              const timeDelta = cand.totalTime - targetTime;
+              const isFaster = timeDelta < 0;
+              const isSameTime = timeDelta === 0;
+              const timeDeltaLabel = isFaster
+                ? `${Math.abs(timeDelta)}m faster`
+                : (isSameTime ? 'Same time' : `+${timeDelta}m`);
+
+              const vehicleClean = cand.vehicle.replace(/^(🥖|🫓|🥬|🥄)s*/, '');
+
+              return (
+                <Pressable
+                  key={cand.id}
+                  onPress={() => onSelectAlternative(cand, food, meal)}
+                  style={({ pressed }) => ({
+                    backgroundColor: colors.white,
+                    borderRadius: 14,
+                    borderWidth: 1.5,
+                    borderColor: colors.borderStrong || '#e5e7eb',
+                    padding: 12,
+                    marginBottom: 10,
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 3,
+                    elevation: 1,
+                    opacity: pressed ? 0.96 : 1
+                  })}
+                >
+                  {/* Top Row: Emoji + Title + Vehicle Pill */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 6 }}>
+                      <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#f3f4f6', alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ fontSize: 22 }}>{cand.emoji}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }} numberOfLines={1}>
+                          {cand.name}
+                        </Text>
+                        <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>
+                          {cand.portionName}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={{ backgroundColor: '#f5f3ff', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
+                      <Text style={{ fontSize: 10, fontWeight: '700', color: '#7c3aed' }}>
+                        {vehicleClean}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* 3-Column Metrics: Money • Time • Nutrition */}
+                  <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+                    {/* Money Column */}
+                    <View style={{
+                      flex: 1,
+                      backgroundColor: isCheaper ? '#ecfdf5' : '#f9fafb',
+                      borderRadius: 8,
+                      paddingVertical: 6,
+                      paddingHorizontal: 4,
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: isCheaper ? '#a7f3d0' : '#f3f4f6'
+                    }}>
+                      <Text style={{ fontSize: 9, fontWeight: '700', color: '#6b7280', textTransform: 'uppercase' }}>
+                        💰 Money
+                      </Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 1 }}>
+                        {cand.price} ETB
+                      </Text>
+                      <Text style={{
+                        fontSize: 9,
+                        fontWeight: '700',
+                        marginTop: 1,
+                        color: isCheaper ? '#059669' : (isSamePrice ? '#6b7280' : '#d97706')
+                      }}>
+                        {priceDeltaLabel}
+                      </Text>
+                    </View>
+
+                    {/* Time Column */}
+                    <View style={{
+                      flex: 1,
+                      backgroundColor: isFaster ? '#eff6ff' : '#f9fafb',
+                      borderRadius: 8,
+                      paddingVertical: 6,
+                      paddingHorizontal: 4,
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: isFaster ? '#bfdbfe' : '#f3f4f6'
+                    }}>
+                      <Text style={{ fontSize: 9, fontWeight: '700', color: '#6b7280', textTransform: 'uppercase' }}>
+                        ⚡ Time
+                      </Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 1 }}>
+                        {cand.totalTime} min
+                      </Text>
+                      <Text style={{
+                        fontSize: 9,
+                        fontWeight: '700',
+                        marginTop: 1,
+                        color: isFaster ? '#2563eb' : (isSameTime ? '#6b7280' : '#b45309')
+                      }}>
+                        {timeDeltaLabel}
+                      </Text>
+                    </View>
+
+                    {/* Nutrition Column */}
+                    <View style={{
+                      flex: 1,
+                      backgroundColor: '#faf5ff',
+                      borderRadius: 8,
+                      paddingVertical: 6,
+                      paddingHorizontal: 4,
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: '#ede9fe'
+                    }}>
+                      <Text style={{ fontSize: 9, fontWeight: '700', color: '#6b7280', textTransform: 'uppercase' }}>
+                        🎯 Energy
+                      </Text>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 1 }}>
+                        {scaledCalories} kcal
+                      </Text>
+                      <Text style={{ fontSize: 9, fontWeight: '700', color: '#7c3aed', marginTop: 1 }}>
+                        {Math.round(scaledProtein)}g protein
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Clean Action Button */}
+                  <View style={{
+                    backgroundColor: colors.black,
+                    paddingVertical: 9,
+                    borderRadius: 8,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6
+                  }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.white }}>
+                      Swap to this Dish
+                    </Text>
+                    <Feather name="arrow-right" size={13} color={colors.white} />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+};
+
 const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
-  const { colors } = useGlobalContext();
+  const { colors, isAmharic } = useGlobalContext();
   const st = getStyles(colors);
   const scale = useRef(new Animated.Value(1)).current;
   const spring = (v) => Animated.spring(scale, { toValue: v, tension: 300, friction: 20, useNativeDriver: true }).start();
   const vehicle = getEthiopianVehicle(food.name);
+
+  const displayName = isAmharic
+    ? food.name
+    : (food.name || '')
+        .replace(/[\u1200-\u137F]+/g, '')
+        .replace(/\s*-\s*-\s*/g, ' - ')
+        .replace(/\s*-\s*$/, '')
+        .replace(/\(\s*\)/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
 
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
@@ -463,7 +1120,7 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
           )}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={st.foodCardName}>{food.name}</Text>
+          <Text style={st.foodCardName}>{displayName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
             <Text style={st.foodCardCal}>{food.calories} kcal</Text>
             <Text style={{ color: colors.borderStrong, fontSize: 10 }}>•</Text>
@@ -471,13 +1128,17 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
           </View>
           {vehicle && (
             <View style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={{ fontSize: 11, color: vehicle.type === 'staple' ? '#059669' : '#d97706', fontWeight: '700' }}>
+              <Text style={{
+                fontSize: 11,
+                color: vehicle.type === 'staple' ? '#059669' : (vehicle.type === 'complete' || vehicle.type === 'paired_both' ? '#7c3aed' : '#d97706'),
+                fontWeight: '700'
+              }}>
                 {vehicle.label}
               </Text>
             </View>
           )}
         </View>
-        <Pressable 
+        <Pressable
           style={{ padding: 8, paddingRight: 0 }}
           onPress={() => onToggleEaten(food.id)}>
           <Feather name={food.eaten ? 'check-circle' : 'circle'} size={24} color={food.eaten ? colors.success : colors.borderStrong} />
@@ -491,7 +1152,7 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
 const HydrationTracker = () => {
   const { colors, userContact } = useGlobalContext();
   const st = getStyles(colors);
-  
+
   const [glasses, setGlasses] = useState(0);
   const [target, setTarget] = useState(8);
   const [loading, setLoading] = useState(true);
@@ -518,14 +1179,28 @@ const HydrationTracker = () => {
 
   const fetchHydrationData = async () => {
     try {
-      if (!userContact) return;
-      const res = await fetchWithFailover(`/members/mobile-profile/${userContact}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      
-      const weight = data.stats?.weight || 70;
-      const hFactors = data.stats?.hydrationFactors || [];
-      
+      // 1. Check local storage first for offline / instant factor retention
+      const localCached = await AsyncStorage.getItem('@haiil_hydration_factors');
+      let localFactors = localCached ? JSON.parse(localCached) : null;
+
+      let weight = 70;
+      let hFactors = localFactors || [];
+      let currentMl = 0;
+
+      if (userContact) {
+        try {
+          const res = await fetchWithFailover(`/members/mobile-profile/${userContact}`);
+          if (res.ok) {
+            const data = await res.json();
+            weight = data.stats?.weight || 70;
+            if (!localFactors && data.stats?.hydrationFactors) {
+              hFactors = data.stats.hydrationFactors;
+            }
+            currentMl = data.stats?.todayHydrationMl || 0;
+          }
+        } catch (netErr) { }
+      }
+
       // Update local toggles
       const f = {
         creatine: hFactors.includes('creatine'),
@@ -541,8 +1216,7 @@ const HydrationTracker = () => {
       if (f.salt) baseMl += 500;
       if (f.hot) baseMl += 500;
       if (f.active) baseMl += 500;
-      
-      const currentMl = data.stats?.todayHydrationMl || 0;
+
       setGlasses(Math.floor(currentMl / 250));
       setTarget(Math.ceil(baseMl / 250));
       setLoading(false);
@@ -564,11 +1238,17 @@ const HydrationTracker = () => {
     setSaving(true);
     const selected = Object.keys(factors).filter(k => factors[k]);
     try {
-      await fetchWithFailover(`/members/hydration-factors/${userContact}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hydration_factors: selected })
-      });
+      // Save locally to AsyncStorage immediately - 100% reliable and zero 404
+      await AsyncStorage.setItem('@haiil_hydration_factors', JSON.stringify(selected));
+
+      if (userContact) {
+        await fetchWithFailover(`/members/mobile-profile/${userContact}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hydration_factors: selected })
+        }).catch(() => { });
+      }
+
       await fetchHydrationData(); // Recalculate target
     } catch (err) {
       console.warn(err);
@@ -601,8 +1281,8 @@ const HydrationTracker = () => {
 
   return (
     <Animated.View style={{ flex: 1, transform: [{ scale: scaleAnim }] }}>
-      <Pressable 
-        style={{ backgroundColor: colors.white, borderRadius: Radius.xxl, padding: Spacing.lg, flex: 1, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }} 
+      <Pressable
+        style={{ backgroundColor: colors.white, borderRadius: Radius.xxl, padding: Spacing.lg, flex: 1, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}
         onPressIn={() => Animated.spring(scaleAnim, { toValue: 0.96, tension: 300, friction: 20, useNativeDriver: true }).start()}
         onPressOut={() => Animated.spring(scaleAnim, { toValue: 1, tension: 300, friction: 20, useNativeDriver: true }).start()}
         onPress={add}
@@ -613,22 +1293,22 @@ const HydrationTracker = () => {
             <Feather name="settings" size={16} color={colors.textMuted} />
           </Pressable>
         </View>
-        
+
         <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 200, backgroundColor: 'transparent', zIndex: -1 }}>
-          <Animated.View style={{ 
-            position: 'absolute', bottom: -120, left: -70, width: 300, height: 300, 
+          <Animated.View style={{
+            position: 'absolute', bottom: -120, left: -70, width: 300, height: 300,
             backgroundColor: colors.info, opacity: 0.05, borderRadius: 140,
             transform: [{ translateY: waveTranslateY }, { rotate: spin1 }]
           }} />
-          <Animated.View style={{ 
-            position: 'absolute', bottom: -120, left: -60, width: 300, height: 300, 
+          <Animated.View style={{
+            position: 'absolute', bottom: -120, left: -60, width: 300, height: 300,
             backgroundColor: colors.info, opacity: 0.08, borderRadius: 130,
             transform: [{ translateY: waveTranslateY }, { rotate: spin2 }]
           }} />
         </View>
 
         {loading ? (
-           <ActivityIndicator size="small" color={colors.info} style={{ marginVertical: 20 }} />
+          <ActivityIndicator size="small" color={colors.info} style={{ marginVertical: 20 }} />
         ) : (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: Spacing.sm }}>
@@ -648,7 +1328,7 @@ const HydrationTracker = () => {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: colors.bg, width: '85%', borderRadius: Radius.xl, padding: Spacing.xl, ...Shadow.lg }}>
             <Text style={{ fontSize: Typography.lg, fontWeight: 'bold', color: colors.textPrimary, marginBottom: Spacing.md }}>Hydration Factors</Text>
-            
+
             {[
               { key: 'creatine', label: 'Taking Creatine', sub: '+750ml' },
               { key: 'salt', label: 'Salty Diet', sub: '+500ml' },
@@ -660,9 +1340,9 @@ const HydrationTracker = () => {
                   <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>{f.label}</Text>
                   <Text style={{ color: colors.info, fontSize: Typography.xs }}>{f.sub}</Text>
                 </View>
-                <Switch 
-                  value={factors[f.key]} 
-                  onValueChange={(val) => setFactors({...factors, [f.key]: val})}
+                <Switch
+                  value={factors[f.key]}
+                  onValueChange={(val) => setFactors({ ...factors, [f.key]: val })}
                   trackColor={{ true: colors.info }}
                 />
               </View>
@@ -707,8 +1387,8 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
     if (visible) {
       setStep('cart');
       Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
-    } else { 
-      slideY.setValue(700); 
+    } else {
+      slideY.setValue(700);
     }
   }, [visible]);
 
@@ -721,14 +1401,14 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
   };
 
   if (!items || items.length === 0) return null;
-  
+
   const subtotal = items.reduce((s, f) => s + f.price, 0);
   const deliveryFee = locType === 'gym' ? 0 : 50;
   const total = subtotal + deliveryFee;
 
   const paymentMethods = [
-    { id: 'chapa',    label: 'Chapa',    emoji: '💳' },
-    { id: 'cash',     label: 'Cash',     emoji: '💵' },
+    { id: 'chapa', label: 'Chapa', emoji: '💳' },
+    { id: 'cash', label: 'Cash', emoji: '💵' },
   ];
 
   return (
@@ -738,9 +1418,9 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
           <Pressable style={{ flex: 1 }}>
             <View style={st.handle} />
             <Text style={st.deliveryTitle}>
-              {step === 'cart' ? <><FontAwesome5 name="shopping-cart" size={20} /> {periodName} Order</> : 
-               step === 'location' ? <><FontAwesome5 name="map-marker-alt" size={20} /> Where to deliver?</> : 
-               step === 'payment' ? <><FontAwesome5 name="credit-card" size={20} /> Payment</> : <><FontAwesome5 name="biking" size={20} /> Live Tracking</>}
+              {step === 'cart' ? <><FontAwesome5 name="shopping-cart" size={20} /> {periodName} Order</> :
+                step === 'location' ? <><FontAwesome5 name="map-marker-alt" size={20} /> Where to deliver?</> :
+                  step === 'payment' ? <><FontAwesome5 name="credit-card" size={20} /> Payment</> : <><FontAwesome5 name="biking" size={20} /> Live Tracking</>}
             </Text>
 
             {step === 'cart' && (
@@ -775,29 +1455,29 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                 </View>
 
                 {locType === 'gym' ? (
-                  <HaiilCard style={{marginTop: Spacing.sm, borderColor: colors.black, borderWidth: 1}}>
-                    <Text style={{fontWeight: 'bold'}}>Iron Wolf Fitness (Free Delivery)</Text>
-                    <Text style={{color: colors.textMuted, marginTop: 4}}>Your meal will be waiting at the reception.</Text>
+                  <HaiilCard style={{ marginTop: Spacing.sm, borderColor: colors.black, borderWidth: 1 }}>
+                    <Text style={{ fontWeight: 'bold' }}>Iron Wolf Fitness (Free Delivery)</Text>
+                    <Text style={{ color: colors.textMuted, marginTop: 4 }}>Your meal will be waiting at the reception.</Text>
                   </HaiilCard>
                 ) : (
                   <>
-                  <View style={{ marginTop: Spacing.sm }}>
-                    <Text style={{ fontWeight: 'bold', fontSize: Typography.md, marginBottom: 8, color: colors.textSecondary }}>Delivery Details</Text>
-                    <TextInput 
-                      style={[st.addrInput, { textAlignVertical: 'top' }]} 
-                      value={address} 
-                      onChangeText={setAddress}
-                      placeholder="e.g. Bole Sub-city, Woreda 03, House No. 123, near XYZ building..." 
-                      placeholderTextColor={colors.textMuted} 
-                      multiline 
-                    />
-                    <Text style={{ color: colors.textMuted, fontSize: Typography.xs, marginTop: 8, fontStyle: 'italic' }}>
-                      Please provide accurate details (street name, building, floor, etc.) so our driver can easily find you.
-                    </Text>
-                  </View>
+                    <View style={{ marginTop: Spacing.sm }}>
+                      <Text style={{ fontWeight: 'bold', fontSize: Typography.md, marginBottom: 8, color: colors.textSecondary }}>Delivery Details</Text>
+                      <TextInput
+                        style={[st.addrInput, { textAlignVertical: 'top' }]}
+                        value={address}
+                        onChangeText={setAddress}
+                        placeholder="e.g. Bole Sub-city, Woreda 03, House No. 123, near XYZ building..."
+                        placeholderTextColor={colors.textMuted}
+                        multiline
+                      />
+                      <Text style={{ color: colors.textMuted, fontSize: Typography.xs, marginTop: 8, fontStyle: 'italic' }}>
+                        Please provide accurate details (street name, building, floor, etc.) so our driver can easily find you.
+                      </Text>
+                    </View>
                   </>
                 )}
-                
+
                 <Divider />
                 <View style={st.summaryRows}>
                   <View style={st.summaryRow}><Text style={st.summaryKey}>Subtotal</Text><Text style={st.summaryVal}>{subtotal} ETB</Text></View>
@@ -805,16 +1485,16 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                   <View style={st.summaryRow}><Text style={st.summaryKeyBold}>Total</Text><Text style={st.summaryKeyBold}>{total} ETB</Text></View>
                 </View>
 
-                <HaiilButton 
-                  title="Proceed to Payment →" 
+                <HaiilButton
+                  title="Proceed to Payment →"
                   onPress={() => {
                     if (locType === 'custom' && !address.trim()) {
                       alert('Please enter your custom delivery address to proceed.');
                       return;
                     }
                     setStep('payment');
-                  }} 
-                  style={{ marginTop: Spacing.xl, marginBottom: 40 }} 
+                  }}
+                  style={{ marginTop: Spacing.xl, marginBottom: 40 }}
                 />
               </ScrollView>
             )}
@@ -830,10 +1510,10 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                     </Pressable>
                   ))}
                 </View>
-                <HaiilButton 
-                  title={`Continue with ${paymentMethods.find(m => m.id === method)?.label} →`} 
-                  onPress={confirmOrder} 
-                  style={{ marginTop: Spacing.xl, marginBottom: 40 }} 
+                <HaiilButton
+                  title={`Continue with ${paymentMethods.find(m => m.id === method)?.label} →`}
+                  onPress={confirmOrder}
+                  style={{ marginTop: Spacing.xl, marginBottom: 40 }}
                 />
               </ScrollView>
             )}
@@ -861,7 +1541,94 @@ export const NutritionScreen = ({ navigation }) => {
   const [foodVisible, setFoodVisible] = useState(false);
   const [detailedFood, setDetailedFood] = useState(null);
   const [loadingFood, setLoadingFood] = useState(false);
-  
+
+  // Smart Swap State (Money • Nutrition • Time)
+  const [smartSwapVisible, setSmartSwapVisible] = useState(false);
+  const [smartSwapFood, setSmartSwapFood] = useState(null);
+  const [smartSwapMeal, setSmartSwapMeal] = useState(null);
+
+  const handleOpenSmartSwap = (foodItem, mealItem) => {
+    setSmartSwapFood(foodItem);
+    setSmartSwapMeal(mealItem);
+    setFoodVisible(false);
+    setSmartSwapVisible(true);
+  };
+
+  const handleSelectSwapAlternative = (candidate, targetFood, targetMeal) => {
+    if (!candidate || !targetFood || !targetMeal) return;
+
+    // Equal-Nutrition Proportional Scaling: strictly preserve target calories
+    const targetCalories = targetFood.calories && targetFood.calories > 0 ? targetFood.calories : candidate.calories;
+    const scale = targetCalories / candidate.calories;
+
+    const finalCalories = Math.round(targetCalories);
+    const finalProtein = Math.round(candidate.protein * scale * 10) / 10;
+    const finalCarbs = Math.round(candidate.carbs * scale * 10) / 10;
+    const finalFat = Math.round(candidate.fat * scale * 10) / 10;
+
+    const priceDiff = candidate.price - (targetFood.price || 50);
+    const savingsText = priceDiff < 0 ? `Saved ${Math.abs(priceDiff)} ETB` : (priceDiff === 0 ? 'Equal Cost' : `+${priceDiff} ETB`);
+
+    setMeals(prevMeals => prevMeals.map(m => {
+      if (m.period !== targetMeal.period) return m;
+      return {
+        ...m,
+        items: m.items.map(it => {
+          if (it.id !== targetFood.id) return it;
+          return {
+            ...it,
+            name: candidate.name,
+            calories: finalCalories,
+            protein: finalProtein,
+            carbs: finalCarbs,
+            fat: finalFat,
+            servingSize: candidate.portionName || it.servingSize,
+            price: candidate.price,
+            emoji: candidate.emoji,
+            totalTime: candidate.totalTime,
+            prepTime: candidate.prepTime,
+            cookTime: candidate.cookTime,
+            tags: ['Alternative Ethiopian Dish', candidate.category]
+          };
+        })
+      };
+    }));
+
+    setSmartSwapVisible(false);
+    showNotification(
+      'Dish Swapped!',
+      `Replaced with ${candidate.name} (${finalCalories} kcal) • 💰 ${savingsText} • ⚡ ${candidate.totalTime}m prep`,
+      'success'
+    );
+
+    // Persist swap to PostgreSQL database
+    try {
+      const selectedDayObj = days[activeDay]?.date || new Date();
+      fetchWithFailover('/api/algorithm/swap', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contact: userContact,
+          date: selectedDayObj,
+          mealPeriod: targetMeal.period,
+          oldFoodId: targetFood.id,
+          oldFoodName: targetFood.name,
+          newFood: {
+            id: candidate.id,
+            name: candidate.name,
+            calories: finalCalories,
+            protein: finalProtein,
+            carbs: finalCarbs,
+            fat: finalFat,
+            servingSize: candidate.portionName,
+            price: candidate.price,
+            vehicleType: candidate.vehicleType || 'none'
+          }
+        })
+      }).catch(err => console.warn('Could not persist swap:', err));
+    } catch (e) {}
+  };
+
   const [deliveryItems, setDeliveryItems] = useState([]);
   const [deliveryPeriod, setDeliveryPeriod] = useState('');
   const [deliveryVisible, setDeliveryVisible] = useState(false);
@@ -871,7 +1638,7 @@ export const NutritionScreen = ({ navigation }) => {
 
   const [dailyVisible, setDailyVisible] = useState(false);
   const [weeklyVisible, setWeeklyVisible] = useState(false);
-  
+
   const { startDelivery } = useDelivery();
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -907,61 +1674,200 @@ export const NutritionScreen = ({ navigation }) => {
 
   const processPlan = useCallback((data) => {
     if (data.success && data.plan && data.plan.items) {
-       const rawItems = data.plan.items;
-       
-       if (data.plan.totalCalories) {
-         setPlanTargets({
-           calories: Math.round(data.plan.totalCalories),
-           protein: Math.round(data.plan.totalProtein || 135),
-           carbs: Math.round(data.plan.totalCarbs || 340),
-           fat: Math.round(data.plan.totalFat || 65)
-         });
-       }
-       
-       const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
-       
-       const getLabel = (type) => {
-          if (type === 'snack_1') return 'Morning Snack';
-          if (type === 'snack_2') return 'Evening Snack';
-          if (type === 'snack') return 'Snacks';
-          return type.charAt(0).toUpperCase() + type.slice(1);
-       };
-       const emojis = { breakfast: '🍳', lunch: '🥗', dinner: '🥩', snack: '🥜', snack_1: '🍎', snack_2: '🥛', other: '🍽️' };
-       const getEmoji = (type) => emojis[type] || '🍽️';
+      const rawItems = data.plan.items;
 
-       const transformedMeals = uniqueMealTypes.map((type, i) => {
-         const periodItems = rawItems.filter(item => (item.mealType?.toLowerCase() || 'other') === type);
-         return {
-           id: `meal_gen_${i}`,
-           period: getLabel(type),
-           emoji: getEmoji(type),
-           time: '12:00', // Time is cosmetic for now
-           items: periodItems.map(item => ({
-             id: item.id,
-             foodId: item.foodId,
-             name: item.foodName,
-             calories: Math.round(item.calories),
-             protein: Math.round(item.protein),
-             carbs: Math.round(item.carbs),
-             fat: Math.round(item.fat),
-             servingSize: (item.portionName.toLowerCase() === '1 serving' || item.portionName.toLowerCase() === 'serving') 
-               ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}` 
-               : `${item.quantity}x ${item.portionName}`,
-             emoji: '🍲',
-             image: item.imageUrl,
-             tags: ['AI Plan'],
-             liked: null,
-             eaten: false,
-             deliverable: true,
-             price: getRealisticPrice(item.foodName, item.quantity, item.calories)
-           }))
-         };
-       });
+      if (data.plan.totalCalories) {
+        setPlanTargets({
+          calories: Math.round(data.plan.totalCalories),
+          protein: Math.round(data.plan.totalProtein || 135),
+          carbs: Math.round(data.plan.totalCarbs || 340),
+          fat: Math.round(data.plan.totalFat || 65)
+        });
+      }
 
-       setMeals(transformedMeals);
-       if (transformedMeals.length > 0) {
-         setActivePeriod(transformedMeals[0].period);
-       }
+      const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
+
+      const getLabel = (type) => {
+        if (type === 'snack_1') return 'Morning Snack';
+        if (type === 'snack_2') return 'Evening Snack';
+        if (type === 'snack') return 'Snacks';
+        return type.charAt(0).toUpperCase() + type.slice(1);
+      };
+      const emojis = { breakfast: '🍳', lunch: '🥗', dinner: '🥩', snack: '🥜', snack_1: '🍎', snack_2: '🥛', other: '🍽️' };
+      const getEmoji = (type) => emojis[type] || '🍽️';
+
+      const transformedMeals = uniqueMealTypes.map((type, i) => {
+        let periodItems = rawItems.filter(item => (item.mealType?.toLowerCase() || 'other') === type);
+
+        // 1. ETHIOPIAN CULTURAL BREAKFAST RULE:
+        // Enkulal Firfir and Ful are standardly prepared and served WITH 2 Dabo.
+        // Discard redundant standalone White Bread (Dabo) and fitfit items.
+        if (type === 'breakfast') {
+          const hasEggFirfirOrFul = periodItems.some(item => {
+            const fn = (item.foodName || '').toLowerCase();
+            return fn.includes('enkulal') || fn.includes('egg firfir') || fn.includes('scrambled') || fn.includes('ful');
+          });
+
+          if (hasEggFirfirOrFul) {
+            periodItems = periodItems.filter(item => {
+              const fn = (item.foodName || '').toLowerCase();
+              const isSeparateBread = fn.includes('bread') || (fn.includes('dabo') && !fn.includes('enkulal') && !fn.includes('egg') && !fn.includes('ful'));
+              const isSeparateFitfit = fn.includes('fitfit') && !fn.includes('chechebsa');
+              return !isSeparateBread && !isSeparateFitfit;
+            });
+
+            periodItems = periodItems.map(item => {
+              const fn = (item.foodName || '').toLowerCase();
+              if ((fn.includes('enkulal') || fn.includes('egg')) && (fn.includes('firfir') || fn.includes('scrambled') || !fn.includes('qiqil'))) {
+                return {
+                  ...item,
+                  foodName: 'Egg Firfir (Served with 2 Dabo)',
+                  portionName: '1 plate (with 2 Dabo)',
+                  calories: Math.max(item.calories, 540),
+                  protein: Math.max(item.protein, 25),
+                  carbs: Math.max(item.carbs, 64),
+                  fat: Math.max(item.fat, 21),
+                };
+              }
+              if (fn.includes('ful') || fn.includes('foul')) {
+                return {
+                  ...item,
+                  foodName: 'Fava Bean Breakfast (Served with 2 Dabo)',
+                  portionName: '1 bowl (with 2 Dabo)',
+                  calories: Math.max(item.calories, 480),
+                  protein: Math.max(item.protein, 20),
+                  carbs: Math.max(item.carbs, 68),
+                  fat: Math.max(item.fat, 14),
+                };
+              }
+              return item;
+            });
+          }
+        }
+
+
+        // 2. ETHIOPIAN CULTURAL LUNCH & DINNER RULE (NO INDEPENDENT INJERA):
+        // In Ethiopian dining culture, Injera is NEVER served or eaten as an independent food dish.
+        // It is the foundational platter on which stews (Wot) and greens (Gomen) are served.
+        // If an independent Injera item exists, absorb its calories/macros into the main stew
+        // and eliminate the standalone Injera food card.
+        if (type === 'lunch' || type === 'dinner') {
+          const isPlainInjera = (fn) => {
+            const l = (fn || '').toLowerCase().trim();
+            return (l === 'injera' || l.includes('plain injera') || l.includes('injera (teff)') || l.includes('staple traditional bread')) &&
+              !l.includes('fitfit') && !l.includes('firfir') && !l.includes('sauce');
+          };
+
+          const injeraIdx = periodItems.findIndex(it => isPlainInjera(it.foodName));
+          if (injeraIdx !== -1) {
+            const injeraItem = periodItems[injeraIdx];
+            let primaryStew = periodItems.find(it => {
+              const l = (it.foodName || '').toLowerCase();
+              return !isPlainInjera(it.foodName) &&
+                (l.includes('wot') || l.includes('wat') || l.includes('tibs') || l.includes('shiro') ||
+                  l.includes('misir') || l.includes('kik') || l.includes('bakela') || l.includes('stew') ||
+                  l.includes('chicken') || l.includes('meat') || l.includes('siga') || l.includes('doro'));
+            }) || periodItems.find(it => !isPlainInjera(it.foodName));
+
+            if (primaryStew) {
+              primaryStew.calories = Math.round(primaryStew.calories + injeraItem.calories);
+              primaryStew.protein = Math.round((primaryStew.protein + injeraItem.protein) * 10) / 10;
+              primaryStew.carbs = Math.round((primaryStew.carbs + injeraItem.carbs) * 10) / 10;
+              primaryStew.fat = Math.round((primaryStew.fat + injeraItem.fat) * 10) / 10;
+
+              const cleanName = primaryStew.foodName
+                .replace(/\s*\(Served with Injera\)/gi, '')
+                .replace(/\s*በእንጀራ/gi, '')
+                .trim();
+              primaryStew.foodName = `${cleanName} (Served with Injera)`;
+              primaryStew.portionName = `1 plate (with 2 Teff Injeras)`;
+
+              // Remove the independent Injera card!
+              periodItems.splice(injeraIdx, 1);
+            }
+          }
+        }
+
+        
+        // Clean out any lingering Amharic suffixes from database strings for a smooth English UI
+        periodItems = periodItems.map(item => {
+          let fn = item.foodName || '';
+          if (/[\u1200-\u137F]/.test(fn)) {
+            fn = fn
+              .replace(/[\u1200-\u137F]+/g, '')
+              .replace(/\s*-\s*-\s*/g, ' - ')
+              .replace(/\s*-\s*\(/g, ' (')
+              .replace(/\(\s*\)/g, '')
+              .replace(/\s+-\s*$/g, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
+          return { ...item, foodName: fn };
+        });
+
+        // 3. SMART MEAL ITEM DEDUPLICATION (ZERO DUPLICATE CARDS):
+        // If any meal has duplicated food items (e.g. double Kolo or double sides),
+        // merge their quantities into a single clean item so no duplicate cards appear.
+        const seenFoods = new Map();
+        const dedupedItems = [];
+
+        for (const item of periodItems) {
+          const lowerName = (item.foodName || '').toLowerCase().trim();
+          // Key on foodId or normalized food name
+          const key = item.foodId || lowerName.split(' - ')[0].trim();
+
+          if (seenFoods.has(key)) {
+            const existing = seenFoods.get(key);
+            // Merge quantities & macros into the first instance
+            existing.quantity = Math.round((existing.quantity + (item.quantity || 1)) * 10) / 10;
+            existing.calories = Math.round(existing.calories + (item.calories || 0));
+            existing.protein = Math.round((existing.protein + (item.protein || 0)) * 10) / 10;
+            existing.carbs = Math.round((existing.carbs + (item.carbs || 0)) * 10) / 10;
+            existing.fat = Math.round((existing.fat + (item.fat || 0)) * 10) / 10;
+            existing.portionName = `${existing.quantity}x servings`;
+            continue; // Suppress the duplicate card
+          }
+
+          // Clone to avoid mutating original
+          const cloned = { ...item };
+          seenFoods.set(key, cloned);
+          dedupedItems.push(cloned);
+        }
+        periodItems = dedupedItems;
+
+        return {
+          id: `meal_gen_${i}`,
+          period: getLabel(type),
+          emoji: getEmoji(type),
+          time: '12:00', // Time is cosmetic for now
+          items: periodItems.map(item => ({
+            id: item.id,
+            foodId: item.foodId,
+            name: item.foodName,
+            calories: Math.round(item.calories),
+            protein: Math.round(item.protein),
+            carbs: Math.round(item.carbs),
+            fat: Math.round(item.fat),
+            servingSize: (item.portionName && item.portionName.toLowerCase().includes('with 2 dabo'))
+              ? item.portionName
+              : ((item.portionName?.toLowerCase() === '1 serving' || item.portionName?.toLowerCase() === 'serving')
+                ? `${item.quantity} serving${item.quantity !== 1 ? 's' : ''}`
+                : `${item.quantity}x ${item.portionName}`),
+            emoji: '🍲',
+            image: item.imageUrl,
+            tags: ['AI Plan'],
+            liked: null,
+            eaten: false,
+            deliverable: true,
+            price: getRealisticPrice(item.foodName, item.quantity, item.calories)
+          }))
+        };
+      });
+
+      setMeals(transformedMeals);
+      if (transformedMeals.length > 0) {
+        setActivePeriod(transformedMeals[0].period);
+      }
     } else {
       console.log('[Nutrition] No meal plan available:', data?.message || 'Unknown reason');
       setMeals([]);
@@ -972,21 +1878,35 @@ export const NutritionScreen = ({ navigation }) => {
     setLoadingMeals(true);
     try {
       const contact = await AsyncStorage.getItem('@haiil_user_contact');
-      const baseUrl = process.env.EXPO_PUBLIC_API_URL || 'https://haiil-backend.onrender.com';
       const q = new URLSearchParams();
       if (contact) q.append('phone', contact);
       if (targetDate) q.append('date', targetDate);
 
-      const url = `${baseUrl}/nutrition/plan?${q.toString()}`;
-
       if (targetDate === todayStr) {
         const cached = await AsyncStorage.getItem('@haiil_nutrition_today');
         if (cached) {
-          processPlan(JSON.parse(cached));
+          try {
+            const parsed = JSON.parse(cached);
+            const items = parsed.plan?.items || [];
+            // Invalidate cache if it contains duplicate foods (e.g. double kolo) or invalid values
+            const foodNames = items.map(it => (it.foodName || '').toLowerCase());
+            const hasDuplicates = new Set(foodNames).size !== foodNames.length;
+            const hasOldSeparateBreadWithEgg = items.some(i => (i.foodName || '').toLowerCase().includes('bread')) &&
+              items.some(i => (i.foodName || '').toLowerCase().includes('firfir'));
+            const isInvalid = !parsed.plan || parsed.plan?.totalCalories > 3500 ||
+              items.some(i => (i.foodName || '').toLowerCase().includes('raw')) ||
+              hasDuplicates || hasOldSeparateBreadWithEgg;
+
+            if (!isInvalid) {
+              processPlan(parsed);
+            } else {
+              await AsyncStorage.removeItem('@haiil_nutrition_today');
+            }
+          } catch (e) { }
         }
       }
 
-      let res = await fetch(url);
+      let res = await fetchWithFailover(`/nutrition/plan?${q.toString()}`);
       let data = await res.json();
 
       if (data.success && !data.plan && targetDate === todayStr) {
@@ -998,7 +1918,7 @@ export const NutritionScreen = ({ navigation }) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(genBody)
           });
-          res = await fetch(url);
+          res = await fetchWithFailover(`/nutrition/plan?${q.toString()}`);
           data = await res.json();
         } catch (genErr) {
           console.warn('[Nutrition] Auto-generation failed:', genErr);
@@ -1034,7 +1954,7 @@ export const NutritionScreen = ({ navigation }) => {
       .then(res => res.json())
       .then(data => {
         const supps = data.filter(p => p.category && p.category.toLowerCase().includes('supplement'));
-        setSupplements(supps.length > 0 ? supps : data); 
+        setSupplements(supps.length > 0 ? supps : data);
       })
       .catch(err => console.log('Marketplace error in Nutrition:', err));
   }, []);
@@ -1043,25 +1963,56 @@ export const NutritionScreen = ({ navigation }) => {
     if (!foodToSwap || !mealObj) return;
     const lower = (foodToSwap.name || '').toLowerCase();
 
-    const stewAlternatives = [
-      { name: 'Shiro Wot - ሽሮ ወጥ', calories: 280, protein: 12, carbs: 32, fat: 10, price: 35, emoji: '🍲' },
-      { name: 'Red Lentil Stew - ምስር ወጥ (Misir Wot)', calories: 260, protein: 14, carbs: 36, fat: 6, price: 35, emoji: '🍲' },
-      { name: 'Yellow Split Pea Stew - ክክ አሊቻ (Kik Alicha)', calories: 290, protein: 13, carbs: 38, fat: 8, price: 30, emoji: '🍲' },
-      { name: 'Collard Greens Stew - ጎመን ወጥ (Gomen Wot)', calories: 95, protein: 4, carbs: 12, fat: 4, price: 30, emoji: '🥬' },
-      { name: 'Fava Bean Stew - ባቄላ ወጥ (Bakela Wot)', calories: 240, protein: 15, carbs: 30, fat: 6, price: 35, emoji: '🍲' },
-    ];
-    
-    const breakfastAlternatives = [
-      { name: 'Scrambled Eggs - እንቁላል ፍርፍር (Enkulal Firfir)', calories: 290, protein: 16, carbs: 8, fat: 22, price: 35, emoji: '🍳' },
-      { name: 'Fava Bean Breakfast - ፉል (Ful)', calories: 270, protein: 15, carbs: 38, fat: 6, price: 35, emoji: '🧆' },
-      { name: 'Teff Injera Fitfit - ፍትፍት / ፍርፍር', calories: 330, protein: 9, carbs: 55, fat: 7, price: 35, emoji: '🫓' },
-      { name: 'Cracked Wheat Porridge - ቂንጬ (Kinche)', calories: 310, protein: 10, carbs: 58, fat: 5, price: 30, emoji: '🥣' },
+    const isBreakfast = (mealObj.period || '').toLowerCase().includes('breakfast');
+    const isSide = lower.includes('gomen') || lower.includes('salata') || lower.includes('tikil') || lower.includes('cabbage') || (foodToSwap.calories < 120 && !isBreakfast);
+
+    // Check if selected date is a Fasting (Tsom) day (Wednesday=3, Friday=5)
+    const selectedDate = days[activeDay]?.date ? new Date(days[activeDay].date) : new Date();
+    const isFastingDay = selectedDate.getDay() === 3 || selectedDate.getDay() === 5;
+
+    let breakfastAlternatives = [
+      { name: 'Egg Firfir (Served with 2 Dabo)', calories: 540, protein: 25.5, carbs: 64, fat: 21, price: 55, emoji: '🍳', portionName: '1 plate (with 2 Dabo)' },
+      { name: 'Fava Bean Breakfast (Served with 2 Dabo)', calories: 480, protein: 20, carbs: 68, fat: 10, price: 50, emoji: '🧆', portionName: '1 bowl (with 2 Dabo)' },
+      { name: 'Teff Injera Fitfit', calories: 480, protein: 18, carbs: 75, fat: 12, price: 45, emoji: '🫓', portionName: '2 plates (300g)' },
+      { name: 'Cracked Wheat Porridge (Kinche)', calories: 480, protein: 16, carbs: 82, fat: 8, price: 40, emoji: '🥣', portionName: '2 bowls (350g)' },
+      { name: 'Chechebsa (Kita Firfir)', calories: 500, protein: 15, carbs: 78, fat: 16, price: 45, emoji: '🥞', portionName: '1 large plate' },
     ];
 
-    const isBreakfast = (mealObj.period || '').toLowerCase().includes('breakfast');
-    const pool = isBreakfast ? breakfastAlternatives : stewAlternatives;
+    if (isFastingDay) {
+      // Strictly exclude eggs and animal items on Fasting days
+      breakfastAlternatives = breakfastAlternatives.filter(b => !b.name.toLowerCase().includes('egg'));
+    }
+
+    const stewAlternativesWithInjera = [
+      { name: 'Shiro Wot (Served with Injera)', calories: 550, protein: 24, carbs: 84, fat: 13, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+      { name: 'Red Lentil Stew (Served with Injera)', calories: 520, protein: 28, carbs: 82, fat: 9, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+      { name: 'Yellow Split Pea Stew (Served with Injera)', calories: 530, protein: 27, carbs: 90, fat: 7, price: 50, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+      { name: 'Fava Bean Stew (Served with Injera)', calories: 480, protein: 25, carbs: 76, fat: 8, price: 55, emoji: '🍲', portionName: '1 plate (with 2 Injeras)' },
+    ];
+
+    const sideAlternatives = [
+      { name: 'Collard Greens Stew (Gomen Wot)', calories: 75, protein: 4, carbs: 10, fat: 2, price: 25, emoji: '🥬', portionName: '1 cup' },
+      { name: 'Fresh Ethiopian Salad (Timatim Salata)', calories: 50, protein: 2, carbs: 8, fat: 1, price: 25, emoji: '🥗', portionName: '1 bowl' },
+      { name: 'Cabbage & Carrot Stew (Tikil Gomen)', calories: 85, protein: 3, carbs: 12, fat: 3, price: 25, emoji: '🥬', portionName: '1 bowl' },
+      { name: 'Green Bean Stew (Fosoliya Wot)', calories: 75, protein: 3, carbs: 11, fat: 2, price: 25, emoji: '🍲', portionName: '1 ladle' },
+    ];
+
+    let pool = isBreakfast
+      ? breakfastAlternatives
+      : (isSide ? sideAlternatives : stewAlternativesWithInjera);
+
     const choices = pool.filter(c => !c.name.toLowerCase().includes(lower.split(' ')[0]));
     const pick = choices[Math.floor(Math.random() * choices.length)] || pool[0];
+
+    // EQUAL-NUTRITION SCALING:
+    // Strictly preserve targetCalories so swapping a dish NEVER decreases the user's daily budget!
+    const targetCalories = foodToSwap.calories && foodToSwap.calories > 0 ? foodToSwap.calories : pick.calories;
+    const scale = targetCalories / pick.calories;
+
+    const finalCalories = Math.round(targetCalories);
+    const finalProtein = Math.round(pick.protein * scale * 10) / 10;
+    const finalCarbs = Math.round(pick.carbs * scale * 10) / 10;
+    const finalFat = Math.round(pick.fat * scale * 10) / 10;
 
     setMeals(prevMeals => prevMeals.map(m => {
       if (m.period !== mealObj.period) return m;
@@ -1072,10 +2023,11 @@ export const NutritionScreen = ({ navigation }) => {
           return {
             ...it,
             name: pick.name,
-            calories: pick.calories,
-            protein: pick.protein,
-            carbs: pick.carbs,
-            fat: pick.fat,
+            calories: finalCalories,
+            protein: finalProtein,
+            carbs: finalCarbs,
+            fat: finalFat,
+            servingSize: pick.portionName || it.servingSize,
             price: pick.price,
             emoji: pick.emoji,
             tags: ['Alternative Ethiopian Dish']
@@ -1085,16 +2037,42 @@ export const NutritionScreen = ({ navigation }) => {
     }));
 
     setFoodVisible(false);
-    showNotification('Dish Swapped!', `Replaced with ${pick.name}`, 'success');
+    showNotification('Dish Swapped!', `Replaced with ${pick.name} (${finalCalories} kcal)`, 'success');
+
+    // Persist quick swap to PostgreSQL database
+    try {
+      const selectedDayObj = days[activeDay]?.date || new Date();
+      fetchWithFailover('/api/algorithm/swap', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contact: userContact,
+          date: selectedDayObj,
+          mealPeriod: mealObj.period,
+          oldFoodId: foodToSwap.id,
+          oldFoodName: foodToSwap.name,
+          newFood: {
+            name: pick.name,
+            calories: finalCalories,
+            protein: finalProtein,
+            carbs: finalCarbs,
+            fat: finalFat,
+            servingSize: pick.portionName,
+            price: pick.price,
+            vehicleType: pick.vehicleType || 'none'
+          }
+        })
+      }).catch(err => console.warn('Could not persist quick swap:', err));
+    } catch (e) {}
   };
 
-  const handleFoodPress = async (food, meal) => { 
-    setSelectedFood(food); 
-    setSelectedMeal(meal); 
+  const handleFoodPress = async (food, meal) => {
+    setSelectedFood(food);
+    setSelectedMeal(meal);
     setDetailedFood(null);
     setLoadingFood(true);
-    setFoodVisible(true); 
-    
+    setFoodVisible(true);
+
     try {
       const fetchId = food.foodId || food.id;
       const res = await fetchWithFailover(`/nutrition/foods/${fetchId}`);
@@ -1109,7 +2087,7 @@ export const NutritionScreen = ({ navigation }) => {
     }
   };
   const handleLike = async id => {
-    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: true }  : f) })));
+    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: true } : f) })));
     const meal = meals.find(m => m.items.some(f => f.id === id));
     if (meal) {
       const food = meal.items.find(f => f.id === id);
@@ -1120,7 +2098,7 @@ export const NutritionScreen = ({ navigation }) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ foodId: fetchId, action: 'like' })
         });
-      } catch(e) {}
+      } catch (e) { }
     }
   };
 
@@ -1136,7 +2114,7 @@ export const NutritionScreen = ({ navigation }) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ foodId: fetchId, action: 'dislike' })
         });
-      } catch(e) {}
+      } catch (e) { }
     }
   };
   const handleToggleEaten = id => {
@@ -1148,19 +2126,21 @@ export const NutritionScreen = ({ navigation }) => {
       }
     }
 
-    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => {
-      if (f.id === id) {
-        return { ...f, eaten: !f.eaten };
-      }
-      return f;
-    }) })));
+    setMeals(ms => ms.map(m => ({
+      ...m, items: m.items.map(f => {
+        if (f.id === id) {
+          return { ...f, eaten: !f.eaten };
+        }
+        return f;
+      })
+    })));
   };
-  
+
   // Single item order from Modal
-  const handleOrderSingle = food => { 
-    setDeliveryItems([food]); 
+  const handleOrderSingle = food => {
+    setDeliveryItems([food]);
     setDeliveryPeriod(food.name);
-    setDeliveryVisible(true); 
+    setDeliveryVisible(true);
   };
 
   // Full period meal order from Screen
@@ -1213,62 +2193,71 @@ export const NutritionScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
-      <FoodModal 
-          food={selectedFood} 
-          detailedFood={detailedFood}
-          loadingFood={loadingFood}
-          meal={selectedMeal} 
-          visible={foodVisible} 
-          onClose={() => { setFoodVisible(false); setDetailedFood(null); }} 
-          onLike={handleLike} 
-          onDislike={handleDislike}
-          onOrder={handleOrderSingle}
-          onSwap={handleSwapFood}
-        />
-        <DeliveryModal 
-          visible={deliveryVisible} 
-          items={deliveryItems} 
-          periodName={deliveryPeriod} 
-          onClose={() => setDeliveryVisible(false)} 
-          onCashCheckout={handleCashCheckout}
-          onChapaCheckout={handleChapaCheckout}
-        />
-        <ChapaPaymentSheet
-          visible={chapaVisible}
-          amount={pendingOrderData?.total}
-          description={`${pendingOrderData?.periodName} Order`}
-          details={[
-            { label: 'Items', value: pendingOrderData?.items?.length + ' items' },
-            { label: 'Delivery', value: pendingOrderData?.locType === 'gym' ? 'Gym Pickup' : 'Custom Address' }
-          ]}
-          type="nutrition"
-          onInitialize={async () => {
-            const contact = await AsyncStorage.getItem('@haiil_user_contact') || 'unknown';
-            const payload = {
-              contact,
-              items: pendingOrderData.items,
-              totalAmount: pendingOrderData.total - pendingOrderData.deliveryFee,
-              deliveryType: pendingOrderData.locType,
-              deliveryAddress: pendingOrderData.address,
-              gymName: 'Iron Wolf Fitness',
-              paymentMethod: 'chapa',
-            };
-            const res = await fetchWithFailover('/nutrition/orders', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-            if (!res.ok) throw new Error('Failed to create order');
-            const data = await res.json();
-            return { checkout_url: data.checkout_url, tx_ref: data.tx_ref };
-          }}
-          onVerified={() => {
-            setChapaVisible(false);
-            showNotification('Payment Successful', 'Your food is being prepared!', 'success');
-            startDelivery({ items: pendingOrderData.items, periodName: pendingOrderData.periodName });
-          }}
-          onClose={() => setChapaVisible(false)}
-        />
+      <FoodModal
+        food={selectedFood}
+        detailedFood={detailedFood}
+        loadingFood={loadingFood}
+        meal={selectedMeal}
+        visible={foodVisible}
+        onClose={() => { setFoodVisible(false); setDetailedFood(null); }}
+        onLike={handleLike}
+        onDislike={handleDislike}
+        onOrder={handleOrderSingle}
+        onSwap={handleSwapFood}
+        onOpenSwapModal={handleOpenSmartSwap}
+      />
+      <SmartSwapModal
+        visible={smartSwapVisible}
+        food={smartSwapFood}
+        meal={smartSwapMeal}
+        activeDate={days[activeDay]?.date}
+        onClose={() => setSmartSwapVisible(false)}
+        onSelectAlternative={handleSelectSwapAlternative}
+      />
+      <DeliveryModal
+        visible={deliveryVisible}
+        items={deliveryItems}
+        periodName={deliveryPeriod}
+        onClose={() => setDeliveryVisible(false)}
+        onCashCheckout={handleCashCheckout}
+        onChapaCheckout={handleChapaCheckout}
+      />
+      <ChapaPaymentSheet
+        visible={chapaVisible}
+        amount={pendingOrderData?.total}
+        description={`${pendingOrderData?.periodName} Order`}
+        details={[
+          { label: 'Items', value: pendingOrderData?.items?.length + ' items' },
+          { label: 'Delivery', value: pendingOrderData?.locType === 'gym' ? 'Gym Pickup' : 'Custom Address' }
+        ]}
+        type="nutrition"
+        onInitialize={async () => {
+          const contact = await AsyncStorage.getItem('@haiil_user_contact') || 'unknown';
+          const payload = {
+            contact,
+            items: pendingOrderData.items,
+            totalAmount: pendingOrderData.total - pendingOrderData.deliveryFee,
+            deliveryType: pendingOrderData.locType,
+            deliveryAddress: pendingOrderData.address,
+            gymName: 'Iron Wolf Fitness',
+            paymentMethod: 'chapa',
+          };
+          const res = await fetchWithFailover('/nutrition/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error('Failed to create order');
+          const data = await res.json();
+          return { checkout_url: data.checkout_url, tx_ref: data.tx_ref };
+        }}
+        onVerified={() => {
+          setChapaVisible(false);
+          showNotification('Payment Successful', 'Your food is being prepared!', 'success');
+          startDelivery({ items: pendingOrderData.items, periodName: pendingOrderData.periodName });
+        }}
+        onClose={() => setChapaVisible(false)}
+      />
       <DailyModal visible={dailyVisible} onClose={() => setDailyVisible(false)} />
       <WeeklyModal visible={weeklyVisible} onClose={() => setWeeklyVisible(false)} />
 
@@ -1293,9 +2282,9 @@ export const NutritionScreen = ({ navigation }) => {
         </View>
 
         {/* ── 7-Day Week Strip ──────────────────────────────────────────────── */}
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false} 
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8, paddingBottom: 14, paddingTop: 4 }}
           style={{ marginBottom: 10 }}
         >
@@ -1318,18 +2307,18 @@ export const NutritionScreen = ({ navigation }) => {
                   ...Shadow.sm
                 }}
               >
-                <Text style={{ 
-                  fontSize: Typography.xs, 
-                  fontWeight: '700', 
+                <Text style={{
+                  fontSize: Typography.xs,
+                  fontWeight: '700',
                   color: isSelected ? 'rgba(255,255,255,0.75)' : colors.textMuted,
-                  marginBottom: 2 
+                  marginBottom: 2
                 }}>
                   {d.dayName}
                 </Text>
-                <Text style={{ 
-                  fontSize: Typography.base, 
-                  fontWeight: '900', 
-                  color: isSelected ? colors.white : colors.black 
+                <Text style={{
+                  fontSize: Typography.base,
+                  fontWeight: '900',
+                  color: isSelected ? colors.white : colors.black
                 }}>
                   {d.dayNumber}
                 </Text>
@@ -1345,7 +2334,7 @@ export const NutritionScreen = ({ navigation }) => {
         <View style={{ backgroundColor: colors.black, borderRadius: Radius.xxl, padding: Spacing.xl, marginBottom: 40, overflow: 'hidden', ...Shadow.md }}>
           {/* Decorative element */}
           <View style={{ position: 'absolute', top: -50, right: -50, width: 150, height: 150, borderRadius: 75, backgroundColor: 'rgba(255,255,255,0.03)' }} />
-          
+
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.lg }}>
             <View>
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: Typography.xs, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4 }}>Daily Energy</Text>
@@ -1365,7 +2354,7 @@ export const NutritionScreen = ({ navigation }) => {
               <Text style={{ fontSize: 20 }}>⚡</Text>
             </View>
           </View>
-          
+
           {/* Progress Bar for Calories */}
           <View style={{ height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 4, marginBottom: Spacing.xl, overflow: 'hidden' }}>
             <Animated.View style={{ width: `${Math.min(((eatenTotals.cal > 0 ? eatenTotals.cal : totals.cal) / planTargets.calories) * 100, 100)}%`, height: '100%', backgroundColor: colors.white, borderRadius: 4 }} />
@@ -1422,13 +2411,13 @@ export const NutritionScreen = ({ navigation }) => {
         {/* Full Meal Order Action */}
         {activeMeal?.items.length > 0 && (
           <View style={{ marginTop: Spacing.xl, marginBottom: Spacing.xxl }}>
-            <HaiilButton 
-               title={`Order ${activeMeal.period} Meal • ${activeMeal.items.reduce((s,f)=>s+f.price,0)} ETB`}
-               onPress={() => handleOrderFullPeriod(activeMeal)}
-               icon={<Feather name="shopping-bag" size={18} color={colors.white} />}
+            <HaiilButton
+              title={`Order ${activeMeal.period} Meal • ${activeMeal.items.reduce((s, f) => s + f.price, 0)} ETB`}
+              onPress={() => handleOrderFullPeriod(activeMeal)}
+              icon={<Feather name="shopping-bag" size={18} color={colors.white} />}
             />
             {allItems.length > 0 && (
-              <Pressable 
+              <Pressable
                 onPress={() => {
                   setDeliveryItems(allItems);
                   setDeliveryPeriod('Full Day');
@@ -1437,7 +2426,7 @@ export const NutritionScreen = ({ navigation }) => {
                 style={{ alignSelf: 'center', marginTop: Spacing.md, padding: Spacing.sm }}
               >
                 <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, fontWeight: '600' }}>
-                  Or order all day for {allItems.reduce((s,f)=>s+f.price,0)} ETB
+                  Or order all day for {allItems.reduce((s, f) => s + f.price, 0)} ETB
                 </Text>
               </Pressable>
             )}
@@ -1457,49 +2446,50 @@ export const NutritionScreen = ({ navigation }) => {
             {supplements.length > 0 ? supplements.map(item => {
               const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : item.image;
               return (
-              <Pressable key={item.id} style={[st.marketCard, { padding: 0, overflow: 'hidden', width: 170, backgroundColor: colors.white }]} onPress={() => {
-                const url = item.id ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop` : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
-                Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
-              }}>
-                {/* Top Image Section */}
-                <View style={{ width: '100%', height: 160, backgroundColor: '#F8F9FA', alignItems: 'center', justifyContent: 'center' }}>
-                  {imgUrl ? (
-                    <Image source={{ uri: imgUrl }} resizeMode="contain" style={{ width: '85%', height: '85%' }} />
-                  ) : (
-                    <Text style={{ fontSize: 40 }}>{item.emoji || '💊'}</Text>
-                  )}
-                  {/* Favorite Button */}
-                  <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'white', borderRadius: 20, padding: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }}>
-                    <Feather name="heart" size={16} color={colors.textSecondary} />
-                  </View>
-                </View>
-
-                {/* Content Section */}
-                <View style={{ padding: Spacing.md }}>
-                  <Text style={{ fontSize: Typography.xs, color: colors.textMuted, textTransform: 'uppercase', fontWeight: Typography.bold, letterSpacing: 0.5, marginBottom: 4 }}>
-                    {item.category || 'Supplements'}
-                  </Text>
-                  <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black, marginBottom: 6, lineHeight: 18 }} numberOfLines={2}>
-                    {item.name}
-                  </Text>
-                  
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md }}>
-                    <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ 4.8</Text>
-                    <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · 120 sold</Text>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                      <Text style={{ fontSize: Typography.base, fontWeight: Typography.black_w, color: colors.black }}>{item.price ? item.price.toLocaleString() : '0'}</Text>
-                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginLeft: 2, fontWeight: Typography.semiBold }}>ETB</Text>
-                    </View>
-                    <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
-                      <Feather name="shopping-cart" size={14} color={colors.white} />
+                <Pressable key={item.id} style={[st.marketCard, { padding: 0, overflow: 'hidden', width: 170, backgroundColor: colors.white }]} onPress={() => {
+                  const url = item.id ? `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop` : `${process.env.EXPO_PUBLIC_MARKETPLACE_URL}/shop`;
+                  Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
+                }}>
+                  {/* Top Image Section */}
+                  <View style={{ width: '100%', height: 160, backgroundColor: '#F8F9FA', alignItems: 'center', justifyContent: 'center' }}>
+                    {imgUrl ? (
+                      <Image source={{ uri: imgUrl }} resizeMode="contain" style={{ width: '85%', height: '85%' }} />
+                    ) : (
+                      <Text style={{ fontSize: 40 }}>{item.emoji || '💊'}</Text>
+                    )}
+                    {/* Favorite Button */}
+                    <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'white', borderRadius: 20, padding: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }}>
+                      <Feather name="heart" size={16} color={colors.textSecondary} />
                     </View>
                   </View>
-                </View>
-              </Pressable>
-            )}) : (
+
+                  {/* Content Section */}
+                  <View style={{ padding: Spacing.md }}>
+                    <Text style={{ fontSize: Typography.xs, color: colors.textMuted, textTransform: 'uppercase', fontWeight: Typography.bold, letterSpacing: 0.5, marginBottom: 4 }}>
+                      {item.category || 'Supplements'}
+                    </Text>
+                    <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black, marginBottom: 6, lineHeight: 18 }} numberOfLines={2}>
+                      {item.name}
+                    </Text>
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md }}>
+                      <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ 4.8</Text>
+                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · 120 sold</Text>
+                    </View>
+
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                        <Text style={{ fontSize: Typography.base, fontWeight: Typography.black_w, color: colors.black }}>{item.price ? item.price.toLocaleString() : '0'}</Text>
+                        <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginLeft: 2, fontWeight: Typography.semiBold }}>ETB</Text>
+                      </View>
+                      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
+                        <Feather name="shopping-cart" size={14} color={colors.white} />
+                      </View>
+                    </View>
+                  </View>
+                </Pressable>
+              )
+            }) : (
               <Text style={{ color: colors.textMuted, fontSize: Typography.sm, marginTop: Spacing.sm }}>Loading supplements...</Text>
             )}
           </ScrollView>
@@ -1624,7 +2614,7 @@ const getStyles = (colors) => StyleSheet.create({
   tagActive: { backgroundColor: colors.black },
   tagText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary },
   tagTextActive: { color: colors.white },
-  
+
   marketCard: { width: 144, backgroundColor: colors.white, borderRadius: Radius.xl, padding: Spacing.md, marginRight: Spacing.sm, borderWidth: 1, borderColor: colors.border, ...Shadow.sm },
   marketEmoji: { fontSize: 32, marginBottom: 8 },
   marketName: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.black, marginBottom: 2 },

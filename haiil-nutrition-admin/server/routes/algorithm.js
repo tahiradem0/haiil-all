@@ -54,7 +54,15 @@ router.post('/test-user/:userId', async (req, res) => {
 // GET /api/algorithm/users -> list users for testing
 router.get('/users', async (req, res) => {
   try {
-    const r = await pool.query('SELECT u.user_id, u.name, u.email, u.gym_name, p.goal FROM users u JOIN user_health_profiles p ON u.user_id = p.user_id');
+    const r = await pool.query(`
+      SELECT u.user_id, u.name, u.email, u.phone, 
+             COALESCE(p.gym_name, 'Iron Wolf Fitness') as gym_name, 
+             COALESCE(p.goal, 'muscle_gain') as goal 
+      FROM app_users u 
+      LEFT JOIN user_profiles p ON u.user_id = p.user_id
+      ORDER BY u.created_at DESC
+      LIMIT 50
+    `);
     res.json(r.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -211,7 +219,7 @@ router.post('/assign-plan', async (req, res) => {
     let targetUserId = userId;
 
     if (!targetUserId && phone) {
-      const uRes = await client.query('SELECT user_id FROM users WHERE phone = $1 OR email = $1', [phone]);
+      const uRes = await client.query('SELECT user_id FROM app_users WHERE phone = $1 OR email = $1', [phone]);
       if (uRes.rows[0]) targetUserId = uRes.rows[0].user_id;
     }
 
@@ -266,6 +274,151 @@ router.post('/assign-plan', async (req, res) => {
     res.json({ success: true, message: 'Meal plan assigned to user successfully!', planId });
   } catch (err) {
     console.error('Error assigning plan:', err);
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+// PUT /api/algorithm/swap -> Persist a food swap directly to the PostgreSQL MealPlan & MealPlanItem
+router.put('/swap', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { userId, contact, date, mealPeriod, oldFoodId, oldFoodName, newFood } = req.body;
+    if (!newFood) {
+      return res.status(400).json({ error: 'newFood payload is required' });
+    }
+
+    let targetUserId = userId;
+    if (!targetUserId && contact) {
+      const uRes = await client.query('SELECT user_id FROM app_users WHERE email = $1 OR phone = $1', [contact]);
+      if (uRes.rows[0]) targetUserId = uRes.rows[0].user_id;
+    }
+
+    if (!targetUserId) {
+      return res.status(400).json({ error: 'User ID or Contact required' });
+    }
+
+    const planDate = date ? new Date(date) : new Date();
+    planDate.setUTCHours(0, 0, 0, 0);
+    const nextDay = new Date(planDate.getTime() + 86400000);
+
+    // Find the MealPlan
+    const planRes = await client.query(
+      `SELECT id FROM "MealPlan" WHERE "userId"::text = $1::text AND date >= $2 AND date < $3 LIMIT 1`,
+      [targetUserId, planDate, nextDay]
+    );
+
+    if (planRes.rows.length === 0) {
+      return res.status(404).json({ error: 'No meal plan found for this date and user' });
+    }
+
+    const planId = planRes.rows[0].id;
+    const cleanPeriod = (mealPeriod || 'breakfast').toLowerCase();
+
+    // Find the item to replace
+    let itemQuery = `
+      SELECT id FROM "MealPlanItem" 
+      WHERE "mealPlanId" = $1 AND LOWER("mealType") = $2
+    `;
+    const params = [planId, cleanPeriod];
+
+    if (oldFoodId) {
+      itemQuery += ` AND (id = $3 OR "foodId"::text = $3)`;
+      params.push(oldFoodId);
+    } else if (oldFoodName) {
+      itemQuery += ` AND LOWER("foodName") LIKE $3`;
+      params.push(`%${oldFoodName.toLowerCase().trim()}%`);
+    }
+
+    itemQuery += ` LIMIT 1`;
+    let itemRes = await client.query(itemQuery, params);
+
+    if (itemRes.rows.length === 0) {
+      const fallbackItemRes = await client.query(
+        `SELECT id FROM "MealPlanItem" WHERE "mealPlanId" = $1 AND LOWER("mealType") = $2 LIMIT 1`,
+        [planId, cleanPeriod]
+      );
+      if (fallbackItemRes.rows.length === 0) {
+        return res.status(404).json({ error: 'Meal item to swap not found' });
+      }
+      itemRes = fallbackItemRes;
+    }
+
+    const targetItemId = itemRes.rows[0].id;
+
+    // Resolve foodId for new food
+    let newFoodId = newFood.id || newFood.foodId;
+    if (!newFoodId || !newFoodId.includes('-')) {
+      const foodSearch = await client.query('SELECT food_id FROM foods WHERE LOWER(name) LIKE $1 LIMIT 1', [`%${(newFood.name || '').toLowerCase()}%`]);
+      newFoodId = foodSearch.rows[0]?.food_id || require('crypto').randomUUID();
+    }
+
+    // Update the MealPlanItem
+    await client.query(`
+      UPDATE "MealPlanItem"
+      SET "foodId" = $1::uuid,
+          "foodName" = $2,
+          calories = $3,
+          protein = $4,
+          carbs = $5,
+          fat = $6,
+          "portionName" = $7,
+          "vehicleType" = $8
+      WHERE id = $9
+    `, [
+      newFoodId,
+      newFood.name,
+      Math.round(newFood.calories || 0),
+      Math.round((newFood.protein || 0) * 10) / 10,
+      Math.round((newFood.carbs || 0) * 10) / 10,
+      Math.round((newFood.fat || 0) * 10) / 10,
+      newFood.servingSize || newFood.portionName || '1 plate (350g)',
+      newFood.vehicleType || 'none',
+      targetItemId
+    ]);
+
+    // Recalculate MealPlan totals
+    const totalsRes = await client.query(`
+      SELECT COALESCE(SUM(calories), 0) as total_cals,
+             COALESCE(SUM(protein), 0) as total_p,
+             COALESCE(SUM(carbs), 0) as total_c,
+             COALESCE(SUM(fat), 0) as total_f
+      FROM "MealPlanItem"
+      WHERE "mealPlanId" = $1
+    `, [planId]);
+
+    const totals = totalsRes.rows[0];
+    await client.query(`
+      UPDATE "MealPlan"
+      SET "totalCalories" = $1,
+          "totalProtein" = $2,
+          "totalCarbs" = $3,
+          "totalFat" = $4,
+          "updatedAt" = NOW()
+      WHERE id = $5
+    `, [
+      Math.round(parseFloat(totals.total_cals)),
+      Math.round(parseFloat(totals.total_p) * 10) / 10,
+      Math.round(parseFloat(totals.total_c) * 10) / 10,
+      Math.round(parseFloat(totals.total_f) * 10) / 10,
+      planId
+    ]);
+
+    res.json({
+      success: true,
+      message: 'Meal swapped and persisted successfully in PostgreSQL!',
+      planId,
+      updatedItemId: targetItemId,
+      dailyTotals: {
+        calories: Math.round(parseFloat(totals.total_cals)),
+        protein: Math.round(parseFloat(totals.total_p) * 10) / 10,
+        carbs: Math.round(parseFloat(totals.total_c) * 10) / 10,
+        fat: Math.round(parseFloat(totals.total_f) * 10) / 10
+      }
+    });
+  } catch (err) {
+    console.error('Error swapping meal:', err);
     res.status(500).json({ error: err.message });
   } finally {
     client.release();

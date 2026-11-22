@@ -105,8 +105,12 @@ export class FoodFilterService {
 
       // 7. Filter out raw cooking ingredients that are not ready-to-eat
       if (food.food_type === 'raw') {
-        const readyToEat = ['banana', 'apple', 'orange', 'avocado', 'peanut', 'kolo', 'milk', 'yogurt', 'ergo', 'kurt', 'kitfo', 'egg'];
+        const readyToEat = ['banana', 'apple', 'orange', 'avocado', 'peanut', 'kolo', 'milk', 'yogurt', 'ergo', 'kurt', 'kitfo'];
         if (!readyToEat.some(kw => lowerName.includes(kw))) return false;
+      }
+      // Strictly ban raw whole eggs
+      if (lowerName.includes('raw') && lowerName.includes('egg')) {
+        return false;
       }
 
       return true;

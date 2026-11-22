@@ -108,11 +108,13 @@ export default function FoodsPage() {
                                                         if (n.includes('dabo') || (n.includes('bread') && !n.includes('pudding'))) {
                                                             return <span className="badge badge-accent">🥖 Staple (Bread)</span>;
                                                         }
-                                                        if (['wot', 'wat', 'tibs', 'shiro', 'misir', 'kik', 'gomen', 'siga', 'doro', 'asa', 'bakela', 'kitfo', 'dulet'].some(kw => n.includes(kw))) {
-                                                            return <span className="badge badge-purple">🫓 with Injera</span>;
+                                                        // Both Injera and Bread pairings (versatile dishes)
+                                                        if (['ful', 'enkulal', 'firfir', 'fitfit', 'shiro', 'misir', 'kik', 'bakela', 'tibs'].some(kw => n.includes(kw))) {
+                                                            return <span className="badge badge-purple" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>🫓 Injera or 🥖 Bread</span>;
                                                         }
-                                                        if (['ful', 'enkulal', 'egg'].some(kw => n.includes(kw))) {
-                                                            return <span className="badge badge-warning">🥖 with Bread</span>;
+                                                        // Pure Injera stews & dishes
+                                                        if (['wot', 'wat', 'gomen', 'siga', 'doro', 'asa', 'kitfo', 'dulet'].some(kw => n.includes(kw))) {
+                                                            return <span className="badge badge-purple">🫓 with Injera</span>;
                                                         }
                                                         return <span style={{ color: 'var(--gray-400)', fontSize: '12px' }}>Standalone</span>;
                                                     })()}

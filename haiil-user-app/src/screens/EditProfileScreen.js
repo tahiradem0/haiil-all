@@ -62,14 +62,16 @@ const ProfileField = ({ label, value, onChangeText, icon, editable = true, keybo
 
 // ── EDIT PROFILE SCREEN ─────────────────────────────────────────────────────
 export const EditProfileScreen = ({ navigation, route }) => {
-  const { colors, userContact } = useGlobalContext();
+  const { colors, userContact, isAmharic, toggleAmharic } = useGlobalContext();
   const { t } = useTranslation();
   const { showNotification } = useNotification();
   const initialUser = route?.params?.user || {};
 
+  const initialRestrictions = initialUser.stats?.restrictions || initialUser.profile?.restrictions || ['Halal', 'Fasting (Tsom)'];
   const [name, setName] = useState(initialUser.name || '');
   const [email, setEmail] = useState(initialUser.email || '');
   const [phone] = useState(initialUser.phone || userContact || '');
+  const [restrictions, setRestrictions] = useState(initialRestrictions);
   const [profileImage, setProfileImage] = useState(null);
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
@@ -86,12 +88,32 @@ export const EditProfileScreen = ({ navigation, route }) => {
       Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 12, useNativeDriver: true }),
       Animated.spring(scaleAnim, { toValue: 1, tension: 60, friction: 12, useNativeDriver: true }),
     ]).start();
+
+    const contact = userContact || phone;
+    if (contact) {
+      fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data?.stats?.restrictions) {
+            setRestrictions(data.stats.restrictions);
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
+  const toggleRestriction = (tag) => {
+    setRestrictions(prev => {
+      const updated = prev.includes(tag) ? prev.filter(r => r !== tag) : [...prev, tag];
+      return updated;
+    });
+  };
+
   useEffect(() => {
-    const changed = name !== (initialUser.name || '') || email !== (initialUser.email || '') || profileImage !== null;
+    const isRestrictionsChanged = JSON.stringify([...restrictions].sort()) !== JSON.stringify([...initialRestrictions].sort());
+    const changed = name !== (initialUser.name || '') || email !== (initialUser.email || '') || profileImage !== null || isRestrictionsChanged;
     setHasChanges(changed);
-  }, [name, email, profileImage]);
+  }, [name, email, profileImage, restrictions]);
 
   const pickImage = async () => {
     // Pulse animation on press
@@ -127,7 +149,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
       const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email }),
+        body: JSON.stringify({ name, email, restrictions }),
       });
 
       if (res.ok) {
@@ -224,6 +246,162 @@ export const EditProfileScreen = ({ navigation, route }) => {
               editable={false}
               colors={colors}
             />
+          </View>
+        </View>
+
+        {/* App Language Selection */}
+        <View style={st.sectionContainer}>
+          <View style={st.sectionHeaderRow}>
+            <View style={[st.sectionIcon, { backgroundColor: colors.bgTertiary }]}>
+              <FontAwesome5 name="globe" size={14} color={colors.black} />
+            </View>
+            <Text style={[st.sectionTitle, { color: colors.black }]}>
+              {t('common.language', 'App Language')}
+            </Text>
+          </View>
+
+          <View style={[st.sectionCard, { backgroundColor: colors.white, borderColor: colors.border, padding: 6 }]}>
+            {/* English Option */}
+            <Pressable
+              onPress={() => {
+                if (isAmharic) {
+                  toggleAmharic(false);
+                  showNotification('Language Changed', 'App language set to English.', 'success');
+                }
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                borderRadius: Radius.md,
+                backgroundColor: !isAmharic ? (colors.bgSecondary || '#f3f4f6') : 'transparent'
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Text style={{ fontSize: 22 }}>🇺🇸</Text>
+                <View>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.black }}>English</Text>
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>Default Language</Text>
+                </View>
+              </View>
+              {!isAmharic && (
+                <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
+                  <Feather name="check" size={13} color={colors.white} />
+                </View>
+              )}
+            </Pressable>
+
+            <View style={[st.fieldDivider, { backgroundColor: colors.border }]} />
+
+            {/* Amharic Option */}
+            <Pressable
+              onPress={() => {
+                if (!isAmharic) {
+                  toggleAmharic(true);
+                  showNotification('ቋንቋ ተቀይሯል', 'የመተግበሪያ ቋንቋ ወደ አማርኛ ተቀይሯል።', 'success');
+                }
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 12,
+                paddingHorizontal: 14,
+                borderRadius: Radius.md,
+                backgroundColor: isAmharic ? (colors.bgSecondary || '#f3f4f6') : 'transparent'
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <Text style={{ fontSize: 22 }}>🇪🇹</Text>
+                <View>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.black }}>አማርኛ (Amharic)</Text>
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>የኢትዮጵያ ቋንቋ</Text>
+                </View>
+              </View>
+              {isAmharic && (
+                <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
+                  <Feather name="check" size={13} color={colors.white} />
+                </View>
+              )}
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Dietary & Fasting Preferences */}
+        <View style={st.sectionContainer}>
+          <View style={st.sectionHeaderRow}>
+            <View style={[st.sectionIcon, { backgroundColor: colors.bgTertiary }]}>
+              <FontAwesome5 name="utensils" size={14} color={colors.black} />
+            </View>
+            <Text style={[st.sectionTitle, { color: colors.black }]}>
+              {isAmharic ? 'የአመጋገብ እና የጾም ደንቦች' : 'Dietary & Fasting Rules'}
+            </Text>
+          </View>
+
+          <View style={[st.sectionCard, { backgroundColor: colors.white, borderColor: colors.border, padding: 6 }]}>
+            {[
+              {
+                id: 'Halal',
+                title: isAmharic ? 'ሀላል ምግብ (Halal)' : 'Halal Diet',
+                sub: isAmharic ? 'በእስልምና የተፈቀዱ ምግቦች ብቻ' : 'Permissible food only (No pork, 100% Halal meat)',
+                emoji: '🥩',
+              },
+              {
+                id: 'Fasting (Tsom)',
+                title: isAmharic ? 'የጾም ቀናት (ረቡዕ እና አርብ)' : 'Fasting / Tsom (Wed & Fri)',
+                sub: isAmharic ? 'በጾም ቀናት ከእንስሳት ተዋጽኦ ነፃ (100% እፅዋት)' : 'Plant-based on Wed & Fri (Zero egg, meat, or dairy)',
+                emoji: '⛪',
+              },
+              {
+                id: 'Vegan',
+                title: isAmharic ? 'ሁልጊዜ የጾም / ቪጋን' : 'Strict Vegetarian / Vegan',
+                sub: isAmharic ? 'በሁሉም ቀናት ከእንስሳት ተዋጽኦ ሙሉ በሙሉ ነፃ' : '100% plant-based on all 7 days of the week',
+                emoji: '🥗',
+              },
+            ].map((rule, idx, arr) => {
+              const isActive = restrictions.includes(rule.id);
+              return (
+                <React.Fragment key={rule.id}>
+                  <Pressable
+                    onPress={() => toggleRestriction(rule.id)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingVertical: 12,
+                      paddingHorizontal: 14,
+                      borderRadius: Radius.md,
+                      backgroundColor: isActive ? (colors.bgSecondary || '#f3f4f6') : 'transparent',
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 }}>
+                      <Text style={{ fontSize: 22 }}>{rule.emoji}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }}>{rule.title}</Text>
+                        <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>{rule.sub}</Text>
+                      </View>
+                    </View>
+                    <View
+                      style={{
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        backgroundColor: isActive ? colors.black : 'transparent',
+                        borderWidth: isActive ? 0 : 1.5,
+                        borderColor: colors.borderStrong || '#d1d5db',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {isActive && <Feather name="check" size={13} color={colors.white} />}
+                    </View>
+                  </Pressable>
+                  {idx < arr.length - 1 && <View style={[st.fieldDivider, { backgroundColor: colors.border }]} />}
+                </React.Fragment>
+              );
+            })}
           </View>
         </View>
 

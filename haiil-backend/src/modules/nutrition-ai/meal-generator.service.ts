@@ -160,7 +160,12 @@ export class MealGeneratorService {
     const firstItem = createItem(candidatePool[0], initialQty);
     mealItems.push(firstItem);
 
-    if (candidatePool.length > 1 && (firstItem.calories * initialQty) < (mealTarget.calories * 0.75)) {
+    // If breakfast contains Enkulal Firfir or Ful, it is already standardly served with 2 Dabo
+    const isBreakfast = (mealTarget.mealType || '').toLowerCase().includes('breakfast');
+    const firstLower = (candidatePool[0]?.name || '').toLowerCase();
+    const isCompleteBreakfast = isBreakfast && (firstLower.includes('enkulal') || firstLower.includes('egg firfir') || firstLower.includes('ful'));
+
+    if (candidatePool.length > 1 && !isCompleteBreakfast && (firstItem.calories * initialQty) < (mealTarget.calories * 0.75)) {
       mealItems.push(createItem(candidatePool[1], initialQty));
     }
 
@@ -270,6 +275,32 @@ export class MealGeneratorService {
     }
 
     // FINAL ETHIOPIAN STAPLE AUDIT & PAIRING ENFORCEMENT
+    // Absorb any standalone plain Injera item into the primary stew so Injera is NEVER an independent card
+    const injeraIdx = mealItems.findIndex(i => {
+      const n = (i.foodName || '').toLowerCase().trim();
+      return (n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir');
+    });
+    if (injeraIdx !== -1) {
+      const injeraItem = mealItems[injeraIdx];
+      const stewItem = mealItems.find((i, idx) => idx !== injeraIdx && (
+        i.foodName.toLowerCase().includes('wot') || i.foodName.toLowerCase().includes('wat') ||
+        i.foodName.toLowerCase().includes('tibs') || i.foodName.toLowerCase().includes('shiro') ||
+        i.foodName.toLowerCase().includes('misir') || i.foodName.toLowerCase().includes('kik') ||
+        i.foodName.toLowerCase().includes('bakela') || i.foodName.toLowerCase().includes('stew')
+      )) || mealItems.find((_, idx) => idx !== injeraIdx);
+
+      if (stewItem) {
+        stewItem.calories += (injeraItem.calories * injeraItem.quantity) / (stewItem.quantity || 1);
+        stewItem.protein += (injeraItem.protein * injeraItem.quantity) / (stewItem.quantity || 1);
+        stewItem.carbs += (injeraItem.carbs * injeraItem.quantity) / (stewItem.quantity || 1);
+        stewItem.fat += (injeraItem.fat * injeraItem.quantity) / (stewItem.quantity || 1);
+        const clean = stewItem.foodName.replace(/\s*\(Served with Injera\)/gi, '').replace(/\s*በእንጀራ/gi, '').trim();
+        stewItem.foodName = `${clean} (Served with Injera) - በእንጀራ`;
+        stewItem.portionName = '1 plate (with 2 Teff Injeras)';
+        mealItems.splice(injeraIdx, 1);
+      }
+    }
+
     const finalHasStew = mealItems.some(i => {
       const n = (i.foodName || '').toLowerCase();
       return n.includes('wot') || n.includes('wat') || n.includes('tibs') || 
@@ -288,18 +319,50 @@ export class MealGeneratorService {
       const injera = allFoods.find(f => (f.name || '').toLowerCase() === 'injera' || (f.name || '').toLowerCase().includes('injera'));
       if (injera) {
         const injeraQty = mealTarget.calories >= 800 ? 2.5 : (mealTarget.calories >= 500 ? 2.0 : 1.5);
-        mealItems.push(createItem(injera, injeraQty, undefined, true));
+        const stewItem = mealItems.find(i => {
+          const n = (i.foodName || '').toLowerCase();
+          return n.includes('wot') || n.includes('wat') || n.includes('tibs') || n.includes('shiro') || n.includes('misir') || n.includes('kik');
+        }) || mealItems[0];
+        if (stewItem) {
+          const injeraCals = (injera.calories_kcal || 120) * injeraQty;
+          const injeraP = (injera.protein_g || 4) * injeraQty;
+          const injeraC = (injera.carbs_g || 25) * injeraQty;
+          const injeraF = (injera.fat_g || 1) * injeraQty;
+          stewItem.calories += injeraCals / (stewItem.quantity || 1);
+          stewItem.protein += injeraP / (stewItem.quantity || 1);
+          stewItem.carbs += injeraC / (stewItem.quantity || 1);
+          stewItem.fat += injeraF / (stewItem.quantity || 1);
+          const clean = stewItem.foodName.replace(/\s*\(Served with Injera\)/gi, '').replace(/\s*በእንጀራ/gi, '').trim();
+          stewItem.foodName = `${clean} (Served with Injera) - በእንጀራ`;
+          stewItem.portionName = '1 plate (with 2 Teff Injeras)';
+        }
       }
     }
 
-    const finalHasEggOrFul = mealItems.some(i => {
+    const finalHasEggOrFulWithoutBread = mealItems.some(i => {
       const n = (i.foodName || '').toLowerCase();
-      return n.includes('ful') || n.includes('enkulal') || n.includes('egg');
+      return (n.includes('ful') || n.includes('enkulal') || n.includes('egg')) && !n.includes('with 2 dabo') && !n.includes('በዳቦ');
     });
-    if (finalHasEggOrFul && !finalHasBread && !finalHasInjera) {
-      const dabo = allFoods.find(f => (f.name || '').toLowerCase().includes('dabo') || (f.name || '').toLowerCase().includes('bread'));
-      if (dabo) {
-        mealItems.push(createItem(dabo, 1.0, undefined, true));
+    if (finalHasEggOrFulWithoutBread && !finalHasBread && !finalHasInjera) {
+      const eggOrFulItem = mealItems.find(i => {
+        const n = (i.foodName || '').toLowerCase();
+        return n.includes('ful') || n.includes('enkulal') || n.includes('egg');
+      });
+      if (eggOrFulItem) {
+        const dabo = allFoods.find(f => (f.name || '').toLowerCase().includes('dabo') || (f.name || '').toLowerCase().includes('bread'));
+        const daboCals = (dabo?.calories_kcal || 170) * 1.5;
+        const daboP = (dabo?.protein_g || 6) * 1.5;
+        const daboC = (dabo?.carbs_g || 36) * 1.5;
+        const daboF = (dabo?.fat_g || 1) * 1.5;
+        eggOrFulItem.calories += daboCals / (eggOrFulItem.quantity || 1);
+        eggOrFulItem.protein += daboP / (eggOrFulItem.quantity || 1);
+        eggOrFulItem.carbs += daboC / (eggOrFulItem.quantity || 1);
+        eggOrFulItem.fat += daboF / (eggOrFulItem.quantity || 1);
+        const isEgg = eggOrFulItem.foodName.toLowerCase().includes('enkulal') || eggOrFulItem.foodName.toLowerCase().includes('egg');
+        eggOrFulItem.foodName = isEgg
+          ? 'Egg Firfir (Served with 2 Dabo) - እንቁላል ፍርፍር በዳቦ'
+          : 'Fava Bean Breakfast (Served with 2 Dabo) - ፉል በዳቦ';
+        eggOrFulItem.portionName = isEgg ? '1 plate (with 2 Dabo)' : '1 bowl (with 2 Dabo)';
       }
     }
 

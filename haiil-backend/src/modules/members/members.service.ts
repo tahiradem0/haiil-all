@@ -1442,32 +1442,32 @@ export class MembersService {
     };
   }
 
-  // async updateHydrationFactors(contact: string, factors: string[]) {
-  //   const appUser = await this.prisma.app_users.findFirst({
-  //     where: { OR: [{ phone: contact }, { email: contact }] },
-  //   });
-  //
-  //   if (!appUser) {
-  //     throw new NotFoundException('User not found');
-  //   }
-  //
-  //   const upsertedProfile = await this.prisma.user_profiles.upsert({
-  //     where: { user_id: appUser.user_id },
-  //     update: {
-  //       // hydration_factors: factors,
-  //       updated_at: new Date()
-  //     },
-  //     create: {
-  //       user_id: appUser.user_id,
-  //       // hydration_factors: factors,
-  //     }
-  //   });
-  //
-  //   return {
-  //     message: 'Hydration factors updated successfully',
-  //     // hydration_factors: upsertedProfile.hydration_factors
-  //   };
-  // }
+  async updateHydrationFactors(contact: string, factors: string[]) {
+    const appUser = await this.prisma.app_users.findFirst({
+      where: { OR: [{ phone: contact }, { email: contact }] },
+    });
+
+    if (!appUser) {
+      throw new NotFoundException('User not found');
+    }
+
+    const upsertedProfile = await this.prisma.user_profiles.upsert({
+      where: { user_id: appUser.user_id },
+      update: {
+        hydration_factors: factors || [],
+        updated_at: new Date()
+      },
+      create: {
+        user_id: appUser.user_id,
+        hydration_factors: factors || [],
+      }
+    });
+
+    return {
+      message: 'Hydration factors updated successfully',
+      hydration_factors: upsertedProfile.hydration_factors
+    };
+  }
 
   async logHydration(contact: string, amount_ml: number) {
     const appUser = await this.prisma.app_users.findFirst({

@@ -770,6 +770,9 @@ model MealPlanItem {
   carbs       Float    @default(0)
   fat         Float    @default(0)
   imageUrl    String?
+  vehicleType String?  @default("none") @db.VarChar(50)
+
+  @@unique([mealPlanId, mealType, foodId])
 }
 
 model hydration_logs {
