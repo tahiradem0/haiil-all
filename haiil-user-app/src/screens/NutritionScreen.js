@@ -2239,13 +2239,28 @@ export const NutritionScreen = ({ navigation }) => {
     try {
       const fetchId = food.foodId || food.id;
       const res = await fetchWithFailover(`/nutrition/foods/${fetchId}`);
-      const data = await res.json();
-      if (data.success && data.food) {
-        setDetailedFood(data.food);
+      if (res && res.ok) {
+        const data = await res.json();
+        if (data.success && data.food) {
+          setDetailedFood(data.food);
+          return;
+        }
       }
     } catch (err) {
       console.log('Error fetching detailed food', err);
     } finally {
+      setDetailedFood(prev => prev || {
+        food_id: food.foodId || food.id,
+        name: food.name,
+        portion_name: food.servingSize || food.portionName,
+        calories_kcal: food.calories,
+        protein_g: food.protein,
+        carbs_g: food.carbs,
+        fat_g: food.fat,
+        image_url: food.image || food.imageUrl,
+        vehicle_type: food.vehicleType || 'none',
+        category_name: 'Meal Item'
+      });
       setLoadingFood(false);
     }
   };
