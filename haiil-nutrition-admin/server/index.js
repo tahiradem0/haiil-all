@@ -23,7 +23,7 @@ const allowedOrigins = [
 
 app.set('trust proxy', 1); // Trust Render's proxy
 app.use(cors({
-    origin: function(origin, callback) {
+    origin: function (origin, callback) {
         if (!origin || allowedOrigins.includes(origin)) {
             callback(null, true);
         } else {
@@ -145,7 +145,7 @@ app.get('/nutrition/swap-alternatives', (req, res, next) => {
 const handleEatenUpdate = async (req, res) => {
     try {
         const { itemId, foodId, mealPlanId, eaten = true, contact, date, foodName, mealType, calories, protein, carbs, fat } = req.body;
-        
+
         let targetUserId = null;
         if (contact) {
             const u = await pool.query('SELECT user_id FROM app_users WHERE phone = $1 OR email = $1', [contact]);
@@ -167,7 +167,7 @@ const handleEatenUpdate = async (req, res) => {
             await pool.query(
                 `UPDATE "MealPlanItem" SET "isEaten" = $1 ${planQuery} AND LOWER("foodName") LIKE $3`,
                 planParams
-            ).catch(() => {});
+            ).catch(() => { });
         }
 
         // 2. If marked as eaten and targetUserId exists, log to daily_nutrition_logs
@@ -282,7 +282,7 @@ app.get('/nutrition/foods/:id', async (req, res) => {
             if (nameRes.rows.length > 0) {
                 return res.json({ success: true, food: nameRes.rows[0] });
             }
-        } catch (nameErr) {}
+        } catch (nameErr) { }
 
         // 4. Fallback: Return a valid structured placeholder for known mock/temp IDs
         return res.json({
@@ -818,7 +818,7 @@ app.post('/nutrition/feedback', async (req, res) => {
     const client = await pool.connect();
     try {
         const { foodId, action, reaction, mealId, contact, userId, weekly_feedback } = req.body;
-        
+
         let targetUserId = userId;
         if (!targetUserId && contact) {
             const uRes = await client.query('SELECT user_id FROM app_users WHERE email = $1 OR phone = $1', [contact]);
@@ -874,7 +874,7 @@ app.post('/nutrition/generate', async (req, res) => {
     const client = await pool.connect();
     try {
         const { userId, contact, days = 7 } = req.body;
-        
+
         let targetUserId = userId;
         if (!targetUserId && contact) {
             const uRes = await client.query('SELECT user_id FROM app_users WHERE email = $1 OR phone = $1', [contact]);
@@ -964,9 +964,9 @@ app.get('/api/dashboard/analytics', requireAuth, async (req, res) => {
     const pool = require('./db');
     try {
         const [
-            foods, recipes, 
-            macroAverages, topProtein, 
-            topCalories, dataCompleteness, 
+            foods, recipes,
+            macroAverages, topProtein,
+            topCalories, dataCompleteness,
             cultures, categories
         ] = await Promise.all([
             pool.query('SELECT COUNT(*) FROM foods'),
@@ -1039,7 +1039,7 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
     console.log(`\n🚀 Haiil Nutrition Admin API running on http://localhost:${PORT}`);
     console.log(`📦 Upload directory: ${uploadsDir}\n`);
-    
+
     // Start automated scheduler
     startScheduler();
 });
