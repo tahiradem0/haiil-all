@@ -2496,8 +2496,8 @@ export const NutritionScreen = ({ navigation }) => {
             title="Haiil Store"
             action="See All"
             onAction={() => {
-              const baseUrl = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'http://localhost:3004';
-              Linking.openURL(`${baseUrl}/shop`).catch(err => console.error("Couldn't open marketplace", err));
+              const url = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'https://haiil.pro.et/marketplace';
+              Linking.openURL(url).catch(err => console.error("Couldn't open marketplace", err));
             }}
           />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.lg }}>
@@ -2505,8 +2505,7 @@ export const NutritionScreen = ({ navigation }) => {
               const imgUrl = (item.imageUrls && item.imageUrls.length > 0) ? item.imageUrls[0] : (item.image || item.imageUrl);
               return (
                 <Pressable key={item.id} style={[st.marketCard, { padding: 0, overflow: 'hidden', width: 170, backgroundColor: colors.white }]} onPress={() => {
-                  const baseUrl = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'http://localhost:3004';
-                  const url = item.id ? `${baseUrl}/shop/product/${item.id}` : `${baseUrl}/shop`;
+                  const url = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'https://haiil.pro.et/marketplace';
                   Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
                 }}>
                   {/* Top Image Section */}

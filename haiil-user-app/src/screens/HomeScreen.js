@@ -425,10 +425,7 @@ const MarketplaceWidget = () => {
   }, []);
 
   const openMarketplace = (productId) => {
-    const baseUrl = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'http://localhost:3004';
-    const url = productId
-      ? `${baseUrl}/shop/product/${productId}`
-      : `${baseUrl}/shop`;
+    const url = process.env.EXPO_PUBLIC_MARKETPLACE_URL || 'https://haiil.pro.et/marketplace';
     Linking.openURL(url).catch(err => console.error("Couldn't load page", err));
   };
 
