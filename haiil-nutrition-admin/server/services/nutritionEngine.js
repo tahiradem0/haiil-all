@@ -313,9 +313,13 @@ class NutritionEngine {
       // Circadian & Cultural Meal-Role Timing Boost
       if (lowerMealType === 'breakfast') {
         if (isFasting) {
-          if (['ful', 'kinche', 'chechebsa', 'firfir', 'fitfit', 'genfo', 'dabo'].some(kw => lower.includes(kw))) score += 40;
+          if (['ful', 'kinche', 'chechebsa', 'firfir', 'genfo'].some(kw => lower.includes(kw))) score += 40;
         } else {
-          if (['enkulal', 'egg', 'kinche', 'chechebsa', 'ful', 'dabo'].some(kw => lower.includes(kw))) score += 40;
+          if (['enkulal', 'egg', 'kinche', 'chechebsa', 'ful'].some(kw => lower.includes(kw))) score += 40;
+        }
+        // Plain bread/dabo or plain injera is a vehicle or side, never a primary standalone breakfast dish
+        if ((lower.includes('bread') || lower.includes('dabo')) && !lower.includes('enkulal') && !lower.includes('ful')) {
+          score -= 30;
         }
       } else if (lowerMealType === 'lunch') {
         if (['wot', 'wat', 'tibs', 'shiro', 'misir', 'kik', 'doro', 'siga'].some(kw => lower.includes(kw))) score += 25;
@@ -332,7 +336,13 @@ class NutritionEngine {
     }).sort((a, b) => b.score - a.score);
 
     // 3. Candidate pool
-    let proteinFoods = scored.filter(f => (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.20 || f.protein_g >= 10);
+    let proteinFoods = scored.filter(f => {
+      const lower = (f.name || '').toLowerCase();
+      if (lowerMealType === 'breakfast' && (lower.includes('bread') || lower.includes('dabo') || lower.includes('injera')) && !lower.includes('enkulal') && !lower.includes('egg')) {
+        return false;
+      }
+      return (f.protein_g / ((f.calories_kcal / 4) || 1)) > 0.20 || f.protein_g >= 10;
+    });
     let carbFoods = scored.filter(f => f.carbs_g >= 15 || f.name.toLowerCase().includes('injera') || f.name.toLowerCase().includes('rice'));
 
     // CULTURAL BREAKFAST RULE:

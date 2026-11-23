@@ -509,9 +509,9 @@ router.get('/swap-options', async (req, res) => {
 
     let restrictions = [];
     if (targetUserId) {
-      const pRes = await client.query('SELECT dietary_restrictions FROM user_profiles WHERE user_id = $1', [targetUserId]);
-      if (pRes.rows[0] && Array.isArray(pRes.rows[0].dietary_restrictions)) {
-        restrictions = pRes.rows[0].dietary_restrictions;
+      const pRes = await client.query('SELECT restrictions FROM user_profiles WHERE user_id = $1', [targetUserId]);
+      if (pRes.rows[0] && Array.isArray(pRes.rows[0].restrictions)) {
+        restrictions = pRes.rows[0].restrictions;
       }
     }
 

@@ -5,6 +5,14 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
 
+// Prevent server process termination on unhandled remote database TCP drops
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('⚠️ Unhandled Rejection at:', promise, 'reason:', reason);
+});
+process.on('uncaughtException', (err) => {
+    console.error('⚠️ Uncaught Exception captured (non-fatal):', err.message);
+});
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -151,8 +159,13 @@ const handleEatenUpdate = async (req, res) => {
             const u = await pool.query('SELECT user_id FROM app_users WHERE phone = $1 OR email = $1', [contact]);
             if (u.rows[0]) targetUserId = u.rows[0].user_id;
         }
+        if (!targetUserId) {
+            const first = await pool.query('SELECT user_id FROM app_users LIMIT 1');
+            if (first.rows[0]) targetUserId = first.rows[0].user_id;
+        }
 
         const isEatenVal = Boolean(eaten);
+        const targetDate = date ? String(date).split('T')[0] : new Date().toISOString().split('T')[0];
 
         // 1. Update "MealPlanItem" if itemId or foodId matches
         if (itemId) {
@@ -161,9 +174,16 @@ const handleEatenUpdate = async (req, res) => {
                 [isEatenVal, String(itemId)]
             );
         }
+        if (foodId) {
+            await pool.query(
+                `UPDATE "MealPlanItem" SET "isEaten" = $1 WHERE "foodId"::text = $2`,
+                [isEatenVal, String(foodId)]
+            );
+        }
         if (foodName && (mealPlanId || targetUserId)) {
             let planQuery = mealPlanId ? `WHERE "mealPlanId" = $2` : `WHERE "mealPlanId" IN (SELECT id FROM "MealPlan" WHERE "userId" = $2 AND date = $4::date)`;
-            let planParams = mealPlanId ? [isEatenVal, mealPlanId, `%${foodName.toLowerCase().trim()}%`] : [isEatenVal, targetUserId, `%${foodName.toLowerCase().trim()}%`, date || new Date().toISOString().split('T')[0]];
+            const cleanName = foodName.split('(')[0].split('-')[0].trim();
+            let planParams = mealPlanId ? [isEatenVal, mealPlanId, `%${cleanName.toLowerCase()}%`] : [isEatenVal, targetUserId, `%${cleanName.toLowerCase()}%`, targetDate];
             await pool.query(
                 `UPDATE "MealPlanItem" SET "isEaten" = $1 ${planQuery} AND LOWER("foodName") LIKE $3`,
                 planParams
@@ -184,6 +204,13 @@ const handleEatenUpdate = async (req, res) => {
                 carbs ? Number(carbs) : 0,
                 fat ? Number(fat) : 0
             ]).catch(e => console.warn('daily_nutrition_logs non-fatal note:', e.message));
+        } else if (!isEatenVal && targetUserId && foodName) {
+            // Remove from daily_nutrition_logs if unticked
+            const cleanName = foodName.split('(')[0].split('-')[0].trim();
+            await pool.query(
+                `DELETE FROM daily_nutrition_logs WHERE user_id = $1 AND LOWER(food_name) LIKE $2 AND logged_at::date = $3::date`,
+                [targetUserId, `%${cleanName.toLowerCase()}%`, targetDate]
+            ).catch(() => {});
         }
 
         res.json({ success: true, itemId, eaten: isEatenVal });

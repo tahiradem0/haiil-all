@@ -8,15 +8,20 @@ const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     ssl: process.env.DATABASE_URL && process.env.DATABASE_URL.includes('localhost')
         ? false
-        : { rejectUnauthorized: false }
+        : { rejectUnauthorized: false },
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000
 });
 
-pool.on('connect', () => {
-    console.log('✅ Connected to PostgreSQL');
+pool.on('connect', (client) => {
+    client.on('error', (err) => {
+        console.error('❌ PostgreSQL acquired/client error handled (non-fatal):', err.message);
+    });
 });
 
-pool.on('error', (err) => {
-    console.error('❌ PostgreSQL connection error:', err.message);
+pool.on('error', (err, client) => {
+    console.error('❌ PostgreSQL pool/idle client error handled (non-fatal):', err.message);
 });
 
 module.exports = pool;

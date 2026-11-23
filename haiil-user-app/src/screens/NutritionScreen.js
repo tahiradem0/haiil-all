@@ -2104,6 +2104,42 @@ export const NutritionScreen = ({ navigation }) => {
               }
               return item;
             });
+          } else {
+            // Standalone plain bread check: Nobody eats dry white bread alone as a meal!
+            const isLonePlainBread = periodItems.length > 0 && periodItems.every(item => {
+              const fn = (item.foodName || '').toLowerCase();
+              return fn.includes('bread') || fn.includes('dabo') || fn.includes('ambasha');
+            });
+
+            if (isLonePlainBread) {
+              if (shouldFast) {
+                // On fasting days: Porridge / Kinche with butter/oil
+                periodItems = [{
+                  id: periodItems[0].id || 'bf_kinche',
+                  foodId: periodItems[0].foodId,
+                  foodName: 'Cracked Wheat Porridge (Kinche / ቂንጬ)',
+                  portionName: '1 bowl (with butter/oil)',
+                  calories: 520,
+                  protein: 18,
+                  carbs: 85,
+                  fat: 10,
+                  quantity: 1
+                }];
+              } else {
+                // On regular days: Authentic Egg Firfir served with 2 Dabo
+                periodItems = [{
+                  id: periodItems[0].id || 'bf_egg_firfir',
+                  foodId: periodItems[0].foodId,
+                  foodName: 'Egg Firfir (Served with 2 Dabo)',
+                  portionName: '3 eggs Firfir (with 2 Dabo)',
+                  calories: 560,
+                  protein: 26,
+                  carbs: 65,
+                  fat: 22,
+                  quantity: 1
+                }];
+              }
+            }
           }
         }
 
@@ -2202,18 +2238,22 @@ export const NutritionScreen = ({ navigation }) => {
           period: getLabel(type),
           emoji: getEmoji(type),
           time: '12:00', // Time is cosmetic for now
-          items: periodItems.map(item => {
+          items: periodItems.map((item, idx) => {
+            const cleanFn = (item.foodName || '').split('(')[0].split('-')[0].trim();
+            const itemId = item.id || item.foodId || `${type}_item_${idx}`;
             const isEaten = Boolean(
               item.isEaten === true ||
               item.eaten === true ||
-              eatenSet.has(item.id) ||
+              (item.id && eatenSet.has(item.id)) ||
+              (itemId && eatenSet.has(itemId)) ||
               (item.foodId && eatenSet.has(item.foodId)) ||
               (item.foodName && eatenSet.has(item.foodName)) ||
-              (item.foodName && eatenSet.has(item.foodName.toLowerCase()))
+              (cleanFn && eatenSet.has(cleanFn)) ||
+              (cleanFn && eatenSet.has(cleanFn.toLowerCase()))
             );
 
             return {
-              id: item.id,
+              id: itemId,
               foodId: item.foodId,
               name: item.foodName,
               calories: Math.round(item.calories),
@@ -2531,70 +2571,100 @@ export const NutritionScreen = ({ navigation }) => {
     }
   };
   const handleToggleEaten = async (id) => {
-    let nextEatenState = false;
+    // 0. Synchronously find the target food and its new state from current meals state
     let targetFood = null;
     let targetMealObj = null;
+    let nextEatenState = false;
 
-    setMeals(ms => ms.map(m => {
-      const found = m.items.find(f => f.id === id);
+    for (const m of meals) {
+      const found = m.items?.find(f => f.id === id || f.foodId === id || f.name === id);
       if (found) {
-        nextEatenState = !found.eaten;
         targetFood = found;
         targetMealObj = m;
+        nextEatenState = !found.eaten;
+        break;
       }
+    }
+
+    if (!targetFood) return;
+
+    // 1. Update React state immediately
+    setMeals(prevMeals => prevMeals.map(m => {
+      if (m.period !== targetMealObj.period) return m;
       return {
-        ...m, items: m.items.map(f => {
-          if (f.id === id) {
-            return { ...f, eaten: !f.eaten };
+        ...m,
+        items: m.items.map(f => {
+          if (f.id === targetFood.id || (f.foodId && f.foodId === targetFood.foodId)) {
+            return { ...f, eaten: nextEatenState };
           }
           return f;
         })
       };
     }));
 
-    if (targetFood && nextEatenState) {
+    if (nextEatenState) {
       showNotification('Food Logged', `${targetFood.calories} kcal added.`, 'success');
     }
 
     const effectiveDateStr = selectedDate || todayStr;
 
-    // 1. Persist to AsyncStorage for instant local persistence across browser refreshes
+    // 2. Persist to AsyncStorage for instant local persistence across browser refreshes
     try {
       const key = `@haiil_eaten_${effectiveDateStr}`;
       const stored = await AsyncStorage.getItem(key);
       let list = stored ? JSON.parse(stored) : [];
-      const id1 = targetFood?.id || id;
-      const id2 = targetFood?.foodId;
-      const id3 = targetFood?.name;
+      const id1 = targetFood.id;
+      const id2 = targetFood.foodId;
+      const id3 = targetFood.name;
+      const cleanName = (targetFood.name || '').split('(')[0].split('-')[0].trim();
 
       if (nextEatenState) {
         if (id1 && !list.includes(id1)) list.push(id1);
         if (id2 && !list.includes(id2)) list.push(id2);
         if (id3 && !list.includes(id3)) list.push(id3);
+        if (cleanName && !list.includes(cleanName)) list.push(cleanName);
       } else {
-        list = list.filter(x => x !== id1 && x !== id2 && x !== id3);
+        list = list.filter(x => x !== id1 && x !== id2 && x !== id3 && x !== cleanName);
       }
       await AsyncStorage.setItem(key, JSON.stringify(list));
+
+      // Also update today's cached plan if on today's view
+      if (effectiveDateStr === todayStr) {
+        const cachedRaw = await AsyncStorage.getItem('@haiil_nutrition_today');
+        if (cachedRaw) {
+          const parsed = JSON.parse(cachedRaw);
+          if (parsed?.plan?.items) {
+            parsed.plan.items = parsed.plan.items.map(it => {
+              if (it.id === targetFood.id || it.foodId === targetFood.foodId || it.foodName === targetFood.name) {
+                return { ...it, isEaten: nextEatenState, eaten: nextEatenState };
+              }
+              return it;
+            });
+            await AsyncStorage.setItem('@haiil_nutrition_today', JSON.stringify(parsed));
+          }
+        }
+      }
     } catch (e) {
       console.warn('Could not save eaten state to storage:', e);
     }
 
-    // 2. Persist to Backend in PostgreSQL ("MealPlanItem"."isEaten" & daily_nutrition_logs)
+    // 3. Persist to Backend in PostgreSQL ("MealPlanItem"."isEaten" & daily_nutrition_logs)
     try {
+      const activeContact = userContact || await AsyncStorage.getItem('@haiil_user_contact') || '';
       await fetchWithFailover('/nutrition/plan/eaten', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          itemId: targetFood?.id || id,
-          foodId: targetFood?.foodId,
-          foodName: targetFood?.name,
-          mealType: targetMealObj?.period || 'meal',
-          calories: targetFood?.calories,
-          protein: targetFood?.protein,
-          carbs: targetFood?.carbs,
-          fat: targetFood?.fat,
+          itemId: targetFood.id,
+          foodId: targetFood.foodId,
+          foodName: targetFood.name,
+          mealType: targetMealObj.period || 'meal',
+          calories: targetFood.calories,
+          protein: targetFood.protein,
+          carbs: targetFood.carbs,
+          fat: targetFood.fat,
           eaten: nextEatenState,
-          contact: userContact,
+          contact: activeContact,
           date: effectiveDateStr
         })
       });
