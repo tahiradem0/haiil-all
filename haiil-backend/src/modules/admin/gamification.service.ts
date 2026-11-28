@@ -58,65 +58,97 @@ export class GamificationService {
     });
   }
 
-  // Fetch the next reward a user should aim for based on their current streak
-  // Used by the mobile app to display the correct target
+  // Fetch the next reward a user should aim for based on their live consecutive streak
+  // Unified across Smart Door attendance, Gym OS check-in, and Mobile workouts
   async getNextRewardForUser(userId: string) {
-    // Get the user's current streak and gym membership
-    const profile = await this.prisma.user_profiles.findUnique({
-      where: { user_id: userId }
-    });
-    const streak = profile?.streak || 0;
-
-    // Find all members linked to this user to determine their gym
     const member = await this.prisma.gymMember.findFirst({
-      where: { appUserId: userId, status: 'active' }
+      where: { appUserId: userId },
+      orderBy: { joinDate: 'desc' },
     });
     const gymId = member?.gymId || null;
 
-    // Find the closest active rule whose targetDays > current streak
-    // Rules can be global (no gymId) or gym-specific
-    const whereConditions: any = {
-      status: 'Active',
-      targetDays: { gt: streak }
-    };
-    
-    // If user is in a gym, show rules that are either global OR for their gym
-    if (gymId) {
-      whereConditions.OR = [
-        { gymId: null },
-        { gymId: gymId }
-      ];
-      delete whereConditions.status;
-      whereConditions.AND = [{ status: 'Active' }, { targetDays: { gt: streak } }];
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Addis_Ababa',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+    const todayIso = `${map.year}-${map.month}-${map.day}`;
+    const yestD = new Date(Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day)));
+    yestD.setUTCDate(yestD.getUTCDate() - 1);
+    const yestIso = yestD.toISOString().split('T')[0];
+
+    const dateRows: Array<{ d: string }> = await this.prisma.$queryRaw`
+      SELECT DISTINCT d FROM (
+        SELECT TO_CHAR((wl.logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS d
+        FROM workout_logs wl WHERE wl.user_id = ${userId}
+        UNION
+        SELECT TO_CHAR((gal.time AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS d
+        FROM "GymAttendanceLog" gal
+        JOIN "GymMember" gm ON gm.id = gal."memberId"
+        WHERE gm."appUserId"::text = ${userId} AND gal.status = 'Success'
+        UNION
+        SELECT TO_CHAR(al.attended_date, 'YYYY-MM-DD') AS d
+        FROM attendance_logs al WHERE al.user_id = ${userId}
+      ) combined
+      ORDER BY d DESC
+      LIMIT 90
+    `;
+    const dateSet = new Set(dateRows.map(r => r.d).filter(Boolean));
+    const sorted = Array.from(dateSet).sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+
+    let streak = 0;
+    if (sorted.length > 0 && sorted[0] >= yestIso) {
+      let cursor = sorted[0];
+      while (dateSet.has(cursor)) {
+        streak += 1;
+        const d = new Date(`${cursor}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() - 1);
+        cursor = d.toISOString().split('T')[0];
+      }
+    }
+
+    const profile = await this.prisma.user_profiles.findUnique({ where: { user_id: userId } });
+    if (profile && (profile.streak || 0) !== streak) {
+      await this.prisma.user_profiles.update({
+        where: { user_id: userId },
+        data: { streak },
+      }).catch(() => {});
     }
 
     const nextRule = await this.prisma.gamificationRule.findFirst({
-      where: gymId ? {
-        AND: [
-          { status: 'Active' },
-          { targetDays: { gte: streak } },
-          { OR: [{ gymId: null }, { gymId }] }
-        ]
-      } : {
-        status: 'Active',
-        targetDays: { gte: streak },
-        gymId: null
-      },
+      where: gymId
+        ? {
+            AND: [
+              { status: 'Active' },
+              { targetDays: { gte: streak } },
+              { OR: [{ gymId: null }, { gymId }] },
+            ],
+          }
+        : {
+            status: 'Active',
+            targetDays: { gte: streak },
+            gymId: null,
+          },
       orderBy: { targetDays: 'asc' },
-      include: { gym: { select: { gymName: true } } }
+      include: { gym: { select: { gymName: true } } },
     });
 
     return {
       currentStreak: streak,
-      nextRule: nextRule ? {
-        id: nextRule.id,
-        title: nextRule.title,
-        targetDays: nextRule.targetDays,
-        reward: nextRule.reward,
-        daysLeft: Math.max(0, nextRule.targetDays - streak),
-        progress: streak / nextRule.targetDays,
-        gymName: nextRule.gym?.gymName || null,
-      } : null
+      todayDate: todayIso,
+      nextRule: nextRule
+        ? {
+            id: nextRule.id,
+            title: nextRule.title,
+            targetDays: nextRule.targetDays,
+            reward: nextRule.reward,
+            daysLeft: Math.max(0, nextRule.targetDays - streak),
+            progress: streak / nextRule.targetDays,
+            gymName: nextRule.gym?.gymName || null,
+          }
+        : null,
     };
   }
 }

@@ -37,14 +37,33 @@ export class MembersService {
     return { synced: count };
   }
 
+  private getAddisDateStr(offsetDays = 0, baseDate = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Addis_Ababa',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(baseDate);
+    const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+    const d = new Date(Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day)));
+    d.setUTCDate(d.getUTCDate() + offsetDays);
+    return d.toISOString().split('T')[0];
+  }
+
   async generateQrPass(contact: string) {
+    const clean = String(contact || '').trim();
+    const altPhone = clean.startsWith('+251')
+      ? '0' + clean.slice(4)
+      : (clean.startsWith('0') ? '+251' + clean.slice(1) : clean);
+
     const appUser = await this.prisma.app_users.findFirst({
       where: {
         OR: [
-          { phone: contact },
-          { email: contact }
-        ]
-      }
+          { phone: clean },
+          { phone: altPhone },
+          { email: { equals: clean, mode: 'insensitive' } },
+        ],
+      },
     });
 
     if (!appUser) {
@@ -52,23 +71,28 @@ export class MembersService {
     }
 
     let member = await this.prisma.gymMember.findFirst({
-      where: { appUserId: appUser.user_id }
+      where: { appUserId: appUser.user_id },
+      include: { gym: true },
     });
 
-    // If not found by appUserId, try finding by phone/email and link it automatically!
+    // If not found by appUserId, try finding by phone/email and link it automatically
     if (!member) {
       member = await this.prisma.gymMember.findFirst({
         where: {
           OR: [
-            { phone: contact },
-            { email: contact }
-          ]
-        }
+            { phone: clean },
+            { phone: altPhone },
+            ...(appUser.phone ? [{ phone: appUser.phone }] : []),
+            ...(appUser.email ? [{ email: { equals: appUser.email, mode: 'insensitive' as const } }] : []),
+          ],
+        },
+        include: { gym: true },
       });
       if (member) {
-        await this.prisma.gymMember.update({
+        member = await this.prisma.gymMember.update({
           where: { id: member.id },
-          data: { appUserId: appUser.user_id }
+          data: { appUserId: appUser.user_id },
+          include: { gym: true },
         });
       }
     }
@@ -78,56 +102,90 @@ export class MembersService {
     }
 
     const crypto = require('crypto');
-    
-    // Set expiration to EXACTLY 23:59:59.999 tonight
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    const expiresAt = today.getTime();
-    
-    // Create a 10-character short token for easy QR scanning
-    const rawData = `${appUser.user_id}:${today.toISOString().split('T')[0]}`;
-    const token = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
-                        .update(rawData)
-                        .digest('hex')
-                        .substring(0, 10);
+    const dateStr = this.getAddisDateStr(0);
+    const expiresAt = Date.parse(`${dateStr}T23:59:59.999+03:00`);
+
+    // Exact 10-character HMAC-SHA256 token matching Smart Door ESP32 firmware
+    const rawData = `${appUser.user_id}:${dateStr}`;
+    const token = crypto
+      .createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+      .update(rawData)
+      .digest('hex')
+      .substring(0, 10);
+
+    const membershipActive =
+      member.status === 'active' &&
+      (!member.dueDate || this.getAddisDateStr(0, new Date(member.dueDate)) >= dateStr);
 
     return {
       success: true,
+      valid: membershipActive,
+      membershipActive,
       token,
       expiresAt,
-      gymName: "GYM", // Could fetch gym name if needed
+      dateKey: dateStr,
+      memberId: member.id,
+      gymId: member.gymId,
+      gymName: member.gym?.gymName || 'GYM',
+      memberName: member.name || appUser.name,
+      membershipType: member.plan || 'Premium',
+      status: member.status,
     };
   }
 
   async scanQrPass(qrToken: string, gymId: string) {
     const crypto = require('crypto');
     try {
-      const parts = qrToken.split('.');
-      if (parts.length !== 2) throw new BadRequestException('Invalid token format');
-      
-      const data = parts[0];
-      const signature = parts[1];
-      
-      const expectedSignature = crypto.createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026').update(data).digest('hex');
-      
-      if (signature !== expectedSignature) {
-        throw new BadRequestException('Invalid or forged token');
+      const cleanToken = String(qrToken || '').trim();
+      const dateStr = this.getAddisDateStr(0);
+      let member: any = null;
+
+      if (cleanToken.length === 10) {
+        const candidates = await this.prisma.gymMember.findMany({
+          where: { ...(gymId ? { gymId } : {}), appUserId: { not: null } },
+          include: { gym: true },
+        });
+        for (const cand of candidates) {
+          const expected = crypto
+            .createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+            .update(`${cand.appUserId}:${dateStr}`)
+            .digest('hex')
+            .substring(0, 10);
+          if (expected === cleanToken) {
+            member = cand;
+            break;
+          }
+        }
+        if (!member) throw new BadRequestException('Invalid or expired QR pass');
+      } else {
+        const parts = cleanToken.split('.');
+        if (parts.length !== 2) throw new BadRequestException('Invalid token format');
+
+        const data = parts[0];
+        const signature = parts[1];
+        const expectedSignature = crypto
+          .createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+          .update(data)
+          .digest('hex');
+
+        if (signature !== expectedSignature) {
+          throw new BadRequestException('Invalid or forged token');
+        }
+
+        const payload = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+        if (Date.now() > payload.expiresAt) {
+          throw new BadRequestException('Token has expired');
+        }
+        if (gymId && payload.gymId !== gymId) {
+          throw new BadRequestException('Token is not valid for this gym');
+        }
+
+        member = await this.prisma.gymMember.findFirst({
+          where: { appUserId: payload.userId, ...(gymId ? { gymId } : {}) },
+          include: { gym: true },
+        });
       }
-      
-      const payload = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
-      
-      if (Date.now() > payload.expiresAt) {
-        throw new BadRequestException('Token has expired');
-      }
-      
-      if (payload.gymId !== gymId) {
-        throw new BadRequestException('Token is not valid for this gym');
-      }
-      
-      const member = await this.prisma.gymMember.findFirst({
-        where: { appUserId: payload.userId, gymId: payload.gymId },
-      });
-      
+
       if (!member) {
         throw new NotFoundException('Membership not found');
       }
@@ -135,23 +193,22 @@ export class MembersService {
       await this.prisma.gymAttendanceLog.create({
         data: {
           memberId: member.id,
-          gymId: payload.gymId,
+          gymId: member.gymId,
           status: 'Success',
           method: 'QR Scan',
-        }
+        },
       });
-      
+
       if (member.appUserId) {
-        await this.updateUserStreak(member.appUserId, member.lastCheckIn, new Date());
+        await this.updateUserStreak(member.appUserId, member.lastCheckIn, new Date(), member.gymId);
       }
 
       await this.prisma.gymMember.update({
         where: { id: member.id },
-        data: { isCheckedIn: true, lastCheckIn: new Date() }
+        data: { isCheckedIn: true, lastCheckIn: new Date() },
       });
-      
-      return { success: true, message: 'Checked in successfully', memberName: member.name };
-      
+
+      return { success: true, message: 'Checked in successfully', memberName: member.name, gymName: member.gym?.gymName };
     } catch (e) {
       if (e instanceof BadRequestException || e instanceof NotFoundException) {
         throw e;
@@ -2157,94 +2214,98 @@ export class MembersService {
   }
 
   // ============================================================
-  // STREAK TRACKING HELPER
+  // STREAK TRACKING & GAMIFICATION REWARD HELPER (Addis Ababa TZ)
   // ============================================================
-  private async updateUserStreak(appUserId: string, lastCheckIn: Date | null, checkInDate: Date) {
+  private async updateUserStreak(appUserId: string, lastCheckIn: Date | null, checkInDate: Date, gymId?: string | null) {
     if (!appUserId) return;
 
-    const profile = await this.prisma.user_profiles.findUnique({
-      where: { user_id: appUserId }
-    });
-    
-    const today = new Date(checkInDate);
-    today.setHours(0,0,0,0);
-    
+    const todayStr = this.getAddisDateStr(0, checkInDate);
+    const yestStr = this.getAddisDateStr(-1, checkInDate);
+    const today = new Date(`${todayStr}T00:00:00.000Z`);
+
     const existing = await this.prisma.attendance_logs.findFirst({
-      where: { user_id: appUserId, attended_date: today }
-    });
-    
-    if (existing) {
-      // Already checked in today. No streak update.
-      return;
-    }
-    
-    await this.prisma.attendance_logs.create({
-      data: {
-        user_id: appUserId,
-        attended_date: today,
-        status: 'attended'
-      }
+      where: { user_id: appUserId, attended_date: today },
     });
 
-    if (!profile) return;
-
-    let newStreak = profile.streak || 0;
-    
-    if (lastCheckIn) {
-      const lastDate = new Date(lastCheckIn);
-      lastDate.setHours(0, 0, 0, 0);
-
-      const diffTime = today.getTime() - lastDate.getTime();
-      const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-
-      if (diffDays === 1) {
-        newStreak += 1;
-      } else if (diffDays > 1) {
-        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        let missedWorkoutDay = false;
-        
-        for (let i = 1; i < diffDays; i++) {
-          const missedDate = new Date(lastDate.getTime() + i * 24 * 60 * 60 * 1000);
-          const dayName = dayNames[missedDate.getDay()];
-          
-          let isRestDay = false;
-          
-          if (profile.rest_days && profile.rest_days.length > 0) {
-            isRestDay = profile.rest_days.includes(dayName);
-          } else if (profile.custom_split) {
-            const split = profile.custom_split as any;
-            const todaysExercises = split[dayName];
-            if (!todaysExercises || (Array.isArray(todaysExercises) && todaysExercises.includes('Rest'))) {
-              isRestDay = true;
-            }
-          } else {
-             isRestDay = false;
-          }
-
-          if (!isRestDay) {
-            missedWorkoutDay = true;
-            break;
-          }
-        }
-
-        if (missedWorkoutDay) {
-          newStreak = 1;
-        } else {
-          newStreak += 1;
-        }
-      } else {
-         newStreak = 1; // Fallback
-      }
-    } else {
-      newStreak = 1;
+    if (!existing) {
+      await this.prisma.attendance_logs.create({
+        data: {
+          user_id: appUserId,
+          attended_date: today,
+          status: 'attended',
+        },
+      });
     }
 
-    await this.prisma.user_profiles.update({
+    // Recompute live consecutive streak across GymAttendanceLog, workout_logs, and attendance_logs
+    const rows: Array<{ d: string }> = await this.prisma.$queryRaw`
+      SELECT DISTINCT d FROM (
+        SELECT TO_CHAR((wl.logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS d
+        FROM workout_logs wl WHERE wl.user_id = ${appUserId}
+        UNION
+        SELECT TO_CHAR((gal.time AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS d
+        FROM "GymAttendanceLog" gal
+        JOIN "GymMember" gm ON gm.id = gal."memberId"
+        WHERE gm."appUserId"::text = ${appUserId} AND gal.status = 'Success'
+        UNION
+        SELECT TO_CHAR(al.attended_date, 'YYYY-MM-DD') AS d
+        FROM attendance_logs al WHERE al.user_id = ${appUserId}
+      ) combined
+      ORDER BY d DESC
+      LIMIT 90
+    `;
+    const dateSet = new Set(rows.map(r => r.d).filter(Boolean));
+    dateSet.add(todayStr);
+
+    let newStreak = 0;
+    let cursor = dateSet.has(todayStr) ? todayStr : yestStr;
+    while (dateSet.has(cursor)) {
+      newStreak += 1;
+      const d = new Date(`${cursor}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - 1);
+      cursor = d.toISOString().split('T')[0];
+    }
+
+    await this.prisma.user_profiles.upsert({
       where: { user_id: appUserId },
-      data: {
+      update: {
         streak: newStreak,
-        total_workouts: { increment: 1 }
-      }
+        ...(!existing ? { total_workouts: { increment: 1 } } : {}),
+        updated_at: new Date(),
+      },
+      create: {
+        user_id: appUserId,
+        streak: newStreak,
+        total_workouts: 1,
+      },
     });
+
+    // Auto-issue eligible GamificationRule rewards into RewardLog for Gym OS
+    const member = !gymId
+      ? await this.prisma.gymMember.findFirst({ where: { appUserId } })
+      : null;
+    const effectiveGymId = gymId || member?.gymId || null;
+
+    const eligibleRules = await this.prisma.gamificationRule.findMany({
+      where: {
+        status: 'Active',
+        targetDays: { lte: newStreak },
+        ...(effectiveGymId ? { OR: [{ gymId: null }, { gymId: effectiveGymId }] } : { gymId: null }),
+      },
+    });
+    for (const rule of eligibleRules) {
+      const already = await this.prisma.rewardLog.findFirst({
+        where: { userId: appUserId, ruleId: rule.id },
+      });
+      if (!already) {
+        await this.prisma.rewardLog.create({
+          data: {
+            userId: appUserId,
+            gymId: effectiveGymId || rule.gymId || null,
+            ruleId: rule.id,
+          },
+        }).catch(() => {});
+      }
+    }
   }
 }

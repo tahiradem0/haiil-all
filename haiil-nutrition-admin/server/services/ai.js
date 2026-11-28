@@ -136,11 +136,18 @@ Output ONLY a raw JSON array of objects with the structure:
 `;
 
     try {
-        const response = await ai.models.generateContent({
+        const aiCall = ai.models.generateContent({
             model: 'gemini-2.5-flash',
             contents: prompt,
             config: { temperature: 0.3 }
         });
+
+        // Fast 2.5-second timeout to prevent connection starvation and client disconnects
+        const timeout = new Promise((_, reject) => 
+            setTimeout(() => reject(new Error('AI generation timed out (2.5s limit)')), 2500)
+        );
+
+        const response = await Promise.race([aiCall, timeout]);
 
         let text = response.text;
         if (text.startsWith('\`\`\`json')) text = text.replace(/^\`\`\`json\n/, '').replace(/\n\`\`\`$/, '');
@@ -148,7 +155,7 @@ Output ONLY a raw JSON array of objects with the structure:
         
         return JSON.parse(text);
     } catch (err) {
-        console.error("AI Review failed, falling back to math:", err.message);
+        console.warn("AI Review note (fallback to math):", err.message);
         return mathPlans; // Fallback to pure math if AI fails/rate limits
     }
 }

@@ -16,6 +16,11 @@ export class HardwareController {
     return this.hardwareService.logCheckIn(body.gymId, body.userId);
   }
 
+  @Post('door/validate-qr')
+  async validateQr(@Body() body: { gymId?: string; qrPayload?: string; token?: string }) {
+    return this.hardwareService.validateQr(body.gymId || '', body.qrPayload || body.token || '');
+  }
+
   @Get('door-status')
   getDoorStatus(@Query('gymId') gymId: string) {
     if (!gymId) return { status: 'LOCKED' };

@@ -19,7 +19,7 @@ router.put('/settings', async (req, res) => {
   try {
     const { runTime } = req.body;
     await pool.query(
-      "INSERT INTO system_settings (setting_key, setting_value) VALUES ('algorithm_run_time', $1) ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value", 
+      "INSERT INTO system_settings (setting_key, setting_value) VALUES ('algorithm_run_time', $1) ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value",
       [runTime]
     );
     // Restart scheduler with new time
@@ -30,15 +30,49 @@ router.put('/settings', async (req, res) => {
   }
 });
 
+// GET /api/algorithm/fasting-season -> Get global Ethiopian fasting season setting
+router.get('/fasting-season', async (req, res) => {
+  try {
+    const r = await pool.query("SELECT setting_value FROM system_settings WHERE setting_key = 'ethiopian_fasting_season'");
+    res.json({
+      season: r.rows[0]?.setting_value || 'weekly',
+      options: [
+        { id: 'weekly', label: 'Standard Weekly Fasting (ረቡዕና ዓርብ ጾም)', sub: 'Wednesday & Friday Vegan, other days regular' },
+        { id: 'hudadi', label: 'Great Lent (Hudadi / 55 Days Series Fasting)', sub: '55 Consecutive Days 100% Vegan (ዓቢይ ጾም)' },
+        { id: 'filseta', label: 'Filseta Fast (16 Days Series Fasting)', sub: '16 Days 100% Vegan in August (ፍልሰታ)' },
+        { id: 'nebiyat', label: 'Advent Fast (43 Days Series Fasting)', sub: '43 Days 100% Vegan (ጾመ ነቢያት)' },
+        { id: 'ramadan', label: 'Ramadan Muslim Fasting (ረመዳን)', sub: '2 Daily Meals: Suhoor (Fajr) & Iftar (Sunset)' },
+        { id: 'none', label: 'No Fasting Season (ዘመነ ፍስክ / Fasika)', sub: 'All proteins allowed daily across all days' }
+      ]
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/algorithm/fasting-season -> Update global Ethiopian fasting season
+router.put('/fasting-season', async (req, res) => {
+  try {
+    const { season } = req.body;
+    await pool.query(
+      "INSERT INTO system_settings (setting_key, setting_value) VALUES ('ethiopian_fasting_season', $1) ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value",
+      [season || 'weekly']
+    );
+    res.json({ success: true, season, message: `Ethiopian Fasting Season updated to: ${season}` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/algorithm/trigger-all -> Trigger algorithm for all users instantly
 router.post('/trigger-all', async (req, res) => {
-    try {
-        // Run asynchronously
-        scheduler.runNutritionEngine();
-        res.json({ message: 'Algorithm triggered for all users in the background.' });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
+  try {
+    // Run asynchronously
+    scheduler.runNutritionEngine();
+    res.json({ message: 'Algorithm triggered for all users in the background.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // POST /api/algorithm/test-user/:userId -> Test generating plan for specific user
@@ -559,7 +593,7 @@ router.get('/swap-options', async (req, res) => {
     if (isBreakfast) {
       candidateFoods = candidateFoods.filter(f => {
         const lower = f.name.toLowerCase();
-        return f.meal_type === 'breakfast' || f.meal_type === 'any' || 
+        return f.meal_type === 'breakfast' || f.meal_type === 'any' ||
           ['kinche', 'chechebsa', 'firfir', 'fitfit', 'ful', 'enkulal', 'egg', 'genfo', 'dabo', 'oat'].some(kw => lower.includes(kw));
       });
     } else {

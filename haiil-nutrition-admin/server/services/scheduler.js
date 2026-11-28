@@ -17,8 +17,8 @@ async function runNutritionEngine() {
 
     for (const row of usersRes.rows) {
       try {
-        // Generate 14 days of plans at once for each user
-        await NutritionEngine.generateMultiDayPlan(row.user_id, 14);
+        // Generate 14 days of plans at once for each user, preserving today's active checkmarks
+        await NutritionEngine.generateMultiDayPlan(row.user_id, 14, { skipExistingToday: true });
         successCount++;
       } catch (err) {
         // If it's a rate limit error, we should ideally break the loop and try again tomorrow.
