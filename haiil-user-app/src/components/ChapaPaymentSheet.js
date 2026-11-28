@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, Animated, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, Animated, ActivityIndicator, Image, Platform } from 'react-native';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Shadow, Spacing } from '../theme';
 import { HaiilButton } from './UIComponents';
+import { useSwipeToDismiss, SheetDragHandle } from './SwipeToDismiss';
 import { chapaService } from '../services/chapaService';
+import { useTranslation } from 'react-i18next';
 
 export const ChapaPaymentSheet = ({ 
   visible, 
@@ -15,6 +17,7 @@ export const ChapaPaymentSheet = ({
   onClose,
   type = 'bill' // 'bill', 'nutrition', 'market'
 }) => {
+  const { t } = useTranslation();
   const [step, setStep] = useState('review'); // review, processing, redirected, verifying, success, error
   const [errorMsg, setErrorMsg] = useState('');
   const [txRef, setTxRef] = useState(null);
@@ -55,13 +58,13 @@ export const ChapaPaymentSheet = ({
           }, 2000);
         },
         (err) => {
-          setErrorMsg('Payment verification timed out. Please check your bills or orders later.');
+          setErrorMsg(t('payments.timedOut'));
           setStep('error');
         }
       );
     } catch (err) {
       console.error(err);
-      setErrorMsg('Could not initialize payment. Please try again.');
+      setErrorMsg(t('payments.initFailed'));
       setStep('error');
     }
   };
@@ -73,12 +76,12 @@ export const ChapaPaymentSheet = ({
           <>
             <View style={styles.headerRow}>
               <View>
-                <Text style={styles.amountLabel}>Total Amount</Text>
-                <Text style={styles.amountValue}>{amount?.toLocaleString()} <Text style={styles.currency}>ETB</Text></Text>
+                <Text style={styles.amountLabel}>{t('payments.totalAmount')}</Text>
+                <Text style={styles.amountValue}>{amount?.toLocaleString()} <Text style={styles.currency}>{t('common.etb')}</Text></Text>
               </View>
               <View style={styles.chapaBadge}>
                 <Ionicons name="lock-closed" size={12} color={Colors.white} style={{marginRight: 4}} />
-                <Text style={styles.chapaBadgeText}>Secured by Chapa</Text>
+                <Text style={styles.chapaBadgeText}>{t('payments.securedByChapa')}</Text>
               </View>
             </View>
 
@@ -96,7 +99,7 @@ export const ChapaPaymentSheet = ({
             </View>
 
             <HaiilButton 
-              title="Pay with Chapa" 
+              title={t('payments.payWithChapa')} 
               onPress={handlePay} 
               style={styles.payBtn}
               textStyle={styles.payBtnText}
@@ -108,8 +111,8 @@ export const ChapaPaymentSheet = ({
         return (
           <View style={styles.centerState}>
             <ActivityIndicator size="large" color="#7C3AED" />
-            <Text style={styles.stateTitle}>Connecting to Chapa...</Text>
-            <Text style={styles.stateSub}>Please wait while we secure your session.</Text>
+            <Text style={styles.stateTitle}>{t('payments.connectingChapa')}</Text>
+            <Text style={styles.stateSub}>{t('payments.securingSession')}</Text>
           </View>
         );
 
@@ -119,12 +122,12 @@ export const ChapaPaymentSheet = ({
             <View style={styles.browserIconBox}>
               <Ionicons name="browsers-outline" size={40} color="#7C3AED" />
             </View>
-            <Text style={styles.stateTitle}>Complete in Browser</Text>
-            <Text style={styles.stateSub}>We've opened Chapa for you to securely complete your payment.</Text>
+            <Text style={styles.stateTitle}>{t('payments.completeInBrowser')}</Text>
+            <Text style={styles.stateSub}>{t('payments.chapaBrowserNote')}</Text>
             
             <View style={styles.verifyingBox}>
               <ActivityIndicator size="small" color="#7C3AED" />
-              <Text style={styles.verifyingText}>Waiting for confirmation...</Text>
+              <Text style={styles.verifyingText}>{t('payments.waitingConfirmation')}</Text>
             </View>
           </View>
         );
@@ -135,8 +138,8 @@ export const ChapaPaymentSheet = ({
             <View style={styles.successIconBox}>
               <Ionicons name="checkmark" size={50} color={Colors.white} />
             </View>
-            <Text style={styles.stateTitle}>Payment Successful!</Text>
-            <Text style={styles.stateSub}>Your transaction has been verified.</Text>
+            <Text style={styles.stateTitle}>{t('payments.paymentSuccessful')}</Text>
+            <Text style={styles.stateSub}>{t('payments.transactionVerified')}</Text>
           </View>
         );
 
@@ -146,29 +149,37 @@ export const ChapaPaymentSheet = ({
             <View style={styles.errorIconBox}>
               <Ionicons name="close" size={50} color={Colors.white} />
             </View>
-            <Text style={styles.stateTitle}>Payment Failed</Text>
+            <Text style={styles.stateTitle}>{t('payments.paymentFailed')}</Text>
             <Text style={styles.stateSub}>{errorMsg}</Text>
-            <HaiilButton title="Try Again" onPress={() => setStep('review')} style={{marginTop: 24, width: '100%'}} />
+            <HaiilButton title={t('payments.tryAgain')} onPress={() => setStep('review')} style={{marginTop: 24, width: '100%'}} />
           </View>
         );
     }
   };
+
+  const drag = useSwipeToDismiss(() => {
+    if (step === 'review' || step === 'error') onClose?.();
+  }, visible);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={step === 'review' || step === 'error' ? onClose : null} />
         
-        <Animated.View style={[styles.sheet, { transform: [{ translateY: slideY }] }]}>
-          <View style={styles.handle} />
-          
-          <View style={styles.topBar}>
-            <Text style={styles.sheetTitle}>Checkout</Text>
-            {(step === 'review' || step === 'error') && (
-              <Pressable onPress={onClose} style={styles.closeBtn}>
-                <Ionicons name="close" size={24} color={Colors.text} />
-              </Pressable>
-            )}
+        <Animated.View style={[styles.sheet, { transform: [{ translateY: slideY }, { translateY: drag.dragY }] }]}>
+          <View
+            {...(step === 'review' || step === 'error' ? drag.headerPanHandlers : {})}
+            style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}
+          >
+            <SheetDragHandle panHandlers={step === 'review' || step === 'error' ? drag.handlePanHandlers : undefined} barColor={Colors.border} />
+            <View style={styles.topBar}>
+              <Text style={styles.sheetTitle}>{t('payments.checkout')}</Text>
+              {(step === 'review' || step === 'error') && (
+                <Pressable onPress={onClose} style={styles.closeBtn}>
+                  <Ionicons name="close" size={24} color={Colors.text} />
+                </Pressable>
+              )}
+            </View>
           </View>
 
           <View style={styles.content}>

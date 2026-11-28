@@ -35,6 +35,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { EditProfileScreen } from './src/screens/EditProfileScreen';
 import { GroupProgramsScreen } from './src/screens/GroupProgramsScreen';
 import { MyProgramsScreen } from './src/screens/MyProgramsScreen';
+import { ProgramDetailScreen } from './src/screens/ProgramDetailScreen';
 
 const Tab = createMaterialTopTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -153,6 +154,7 @@ const MainStack = ({ onLogout }) => {
         </Stack.Screen>
         <Stack.Screen name="GroupPrograms" component={GroupProgramsScreen} />
         <Stack.Screen name="MyPrograms" component={MyProgramsScreen} />
+        <Stack.Screen name="ProgramDetail" component={ProgramDetailScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -207,7 +209,8 @@ export default function App() {
   };
   const handlePinSet = async (pin) => {
     try {
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/set-pin`, {
+      const { fetchWithFailover } = require('./src/utils/apiFailover');
+      const res = await fetchWithFailover('/members/set-pin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contact, pin })
@@ -221,7 +224,8 @@ export default function App() {
 
   const handleOnboarded = async (data) => {
     try {
-      const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/members/onboard`, {
+      const { fetchWithFailover } = require('./src/utils/apiFailover');
+      const res = await fetchWithFailover('/members/onboard', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contact, profile: data })
@@ -238,8 +242,8 @@ export default function App() {
   };
 
   const handleLogout = async () => {
-    try { 
-      await AsyncStorage.removeItem('@haiil_auth_state'); 
+    try {
+      await AsyncStorage.removeItem('@haiil_auth_state');
       // Do NOT clear contact, to allow PIN login
     } catch (e) { }
     setAppState('pinLogin');
@@ -253,17 +257,17 @@ export default function App() {
       case 'splash': return <SplashScreen onFinish={handleSplashDone} />;
       case 'auth': return <AuthScreen onOTPSent={handleOTPSent} />;
       case 'pinLogin': return (
-        <PinLoginScreen 
-          contact={contact} 
+        <PinLoginScreen
+          contact={contact}
           onLogin={() => {
             AsyncStorage.setItem('@haiil_auth_state', 'main');
             setAppState('main');
-          }} 
+          }}
           onSwitchAccount={async () => {
             await AsyncStorage.removeItem('@haiil_user_contact');
             setContact('');
             setAppState('auth');
-          }} 
+          }}
         />
       );
       case 'otp': return <OTPScreen contact={contact} onVerified={handleOTPVerified} />;

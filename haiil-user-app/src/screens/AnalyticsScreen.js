@@ -33,6 +33,7 @@ const NativeBarChart = ({ data, colors: chartColors, height = 100 }) => {
 // ─── Custom Pure Native Sharp Line Chart ────────────
 const NativeLineChart = ({ data, color, height = 180 }) => {
   const { colors } = useGlobalContext();
+  const { t: tr } = useTranslation();
   const st = getStyles(colors);
   const chartWidth = width - Spacing.xl * 4; // approx card width minus padding
   const max = Math.max(...data);
@@ -74,7 +75,7 @@ const NativeLineChart = ({ data, color, height = 180 }) => {
       
       {/* Dashed Average Line */}
       <View style={{ position: 'absolute', top: height * 0.55, left: 0, right: 0, borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed' }} />
-      <Text style={{ position: 'absolute', top: height * 0.55 - 14, left: 0, fontSize: 10, color: colors.textMuted, backgroundColor: colors.white, paddingHorizontal: 4 }}>Avg {((max+min)/2).toFixed(1)}</Text>
+      <Text style={{ position: 'absolute', top: height * 0.55 - 14, left: 0, fontSize: 10, color: colors.textMuted, backgroundColor: colors.white, paddingHorizontal: 4 }}>{tr('common.avg')} {((max+min)/2).toFixed(1)}</Text>
 
       {/* Connecting Sharp Lines */}
       {points.map((p, i) => {
@@ -98,14 +99,14 @@ const NativeLineChart = ({ data, color, height = 180 }) => {
       {/* Latest Value Tooltip */}
       <View style={{ position: 'absolute', left: points[points.length-2].x - 4, top: points[points.length-2].y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: color, borderWidth: 2, borderColor: colors.white }} />
       <View style={{ position: 'absolute', left: points[points.length-2].x - 30, top: points[points.length-2].y - 35, backgroundColor: colors.white, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, ...Shadow.sm }}>
-        <Text style={{ fontSize: 11, fontWeight: Typography.bold, color: colors.black }}>{data[data.length-2].toFixed(1)}kg</Text>
+        <Text style={{ fontSize: 11, fontWeight: Typography.bold, color: colors.black }}>{data[data.length-2].toFixed(1)}{tr('common.kg')}</Text>
       </View>
 
       {/* X-Axis Labels */}
       <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between' }}>
-        {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'].map((m, i) => (
-          <View key={m} style={m === 'May' ? { backgroundColor: '#E0F2FE', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 } : { paddingHorizontal: 12, paddingVertical: 4 }}>
-            <Text style={{ fontSize: 11, color: m === 'May' ? '#0284C7' : colors.textMuted, fontWeight: Typography.semiBold }}>{m}</Text>
+        {['jan', 'feb', 'mar', 'apr', 'may', 'jun'].map((mk) => (
+          <View key={mk} style={mk === 'may' ? { backgroundColor: '#E0F2FE', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 } : { paddingHorizontal: 12, paddingVertical: 4 }}>
+            <Text style={{ fontSize: 11, color: mk === 'may' ? '#0284C7' : colors.textMuted, fontWeight: Typography.semiBold }}>{tr(`analytics.${mk}`)}</Text>
           </View>
         ))}
       </View>
@@ -201,8 +202,8 @@ export const AnalyticsScreen = ({ navigation }) => {
           
           <AnalyticsCard 
             title={t('analytics.weightStats')}
-            primaryStat="78.4 kg"
-            secondaryStat="76.2 kg"
+            primaryStat={`78.4 ${t('common.kg')}`}
+            secondaryStat={`76.2 ${t('common.kg')}`}
             trend="1.2%"
             trendUp={true}
             colors={['#8B5CF6', '#3B82F6']}
@@ -210,9 +211,9 @@ export const AnalyticsScreen = ({ navigation }) => {
             lineColor="#3B82F6"
             chartData={[75, 75.8, 76, 75.2, 74.5, 75.8, 76.2, 77.1, 78, 77.4, 78.4, 78.4]}
             rows={[
-              { label: t('analytics.startWeight'), val: '75.0 kg' },
-              { label: t('analytics.currentTarget'), val: '80.0 kg' },
-              { label: t('analytics.muscleMassEst'), val: '38.2 kg' }
+              { label: t('analytics.startWeight'), val: `75.0 ${t('common.kg')}` },
+              { label: t('analytics.currentTarget'), val: `80.0 ${t('common.kg')}` },
+              { label: t('analytics.muscleMassEst'), val: `38.2 ${t('common.kg')}` }
             ]}
           />
 
@@ -225,39 +226,39 @@ export const AnalyticsScreen = ({ navigation }) => {
             colors={['#10B981', '#34D399']}
             chartData={[18, 17.5, 17, 16.2, 15.8, 15.0, 14.8, 14.5, 14.2, 14.2, 14.2, 14.2]}
             rows={[
-              { label: t('analytics.fatMass'), val: '11.1 kg' },
+              { label: t('analytics.fatMass'), val: `11.1 ${t('common.kg')}` },
               { label: t('analytics.visceralFat'), val: '6' },
-              { label: t('analytics.boneMass'), val: '3.1 kg' }
+              { label: t('analytics.boneMass'), val: `3.1 ${t('common.kg')}` }
             ]}
           />
 
           <AnalyticsCard 
             title={t('analytics.nutritionHydration')}
-            primaryStat="3,200 kcal"
-            secondaryStat="2,800 kcal"
+            primaryStat={`3,200 ${t('common.kcal')}`}
+            secondaryStat={`2,800 ${t('common.kcal')}`}
             trend="14.2%"
             trendUp={true}
             colors={['#F59E0B', '#EF4444']}
             chartData={[2500, 2600, 2800, 3100, 2900, 3200, 3200, 3150, 3200, 3100, 3200, 3200]}
             rows={[
-              { label: t('analytics.avgProtein'), val: '185g' },
-              { label: t('analytics.hydration'), val: '3.5L / day' },
-              { label: t('analytics.caloricSurplus'), val: '+400 kcal' }
+              { label: t('analytics.avgProtein'), val: `185${t('common.gram')}` },
+              { label: t('analytics.hydration'), val: t('analytics.hydrationSample') },
+              { label: t('analytics.caloricSurplus'), val: `+400 ${t('common.kcal')}` }
             ]}
           />
 
           <AnalyticsCard 
             title={t('analytics.strengthProgression')}
-            primaryStat="12,400 kg"
-            secondaryStat="9,800 kg"
+            primaryStat={`12,400 ${t('common.kg')}`}
+            secondaryStat={`9,800 ${t('common.kg')}`}
             trend="26.5%"
             trendUp={true}
             colors={['#EC4899', '#8B5CF6']}
             chartData={[5000, 6000, 6200, 7500, 8000, 9000, 10500, 11000, 11500, 12000, 12400, 12400]}
             rows={[
-              { label: t('analytics.maxSquat'), val: '140 kg' },
-              { label: t('analytics.maxDeadlift'), val: '180 kg' },
-              { label: t('analytics.maxBench'), val: '105 kg' }
+              { label: t('analytics.maxSquat'), val: `140 ${t('common.kg')}` },
+              { label: t('analytics.maxDeadlift'), val: `180 ${t('common.kg')}` },
+              { label: t('analytics.maxBench'), val: `105 ${t('common.kg')}` }
             ]}
           />
 

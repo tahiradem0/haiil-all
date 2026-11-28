@@ -11,12 +11,12 @@ export const HaiilButton = ({
 }) => {
   const { colors } = useGlobalContext();
   const variants = {
-    primary:   { bg: colors.black,       text: colors.white,         border: 'transparent' },
-    secondary: { bg: colors.white,       text: colors.black,         border: colors.border },
-    outline:   { bg: colors.white,       text: colors.black,         border: colors.black },
-    ghost:     { bg: 'transparent',      text: colors.textTertiary,  border: 'transparent' },
-    danger:    { bg: colors.danger,      text: colors.white,         border: 'transparent' },
-    dark:      { bg: colors.charcoal,    text: colors.white,         border: 'transparent' },
+    primary: { bg: colors.black, text: colors.white, border: 'transparent' },
+    secondary: { bg: colors.white, text: colors.black, border: colors.border },
+    outline: { bg: colors.white, text: colors.black, border: colors.black },
+    ghost: { bg: 'transparent', text: colors.textTertiary, border: 'transparent' },
+    danger: { bg: colors.danger, text: colors.white, border: 'transparent' },
+    dark: { bg: colors.charcoal, text: colors.white, border: 'transparent' },
   };
   const sizes = {
     sm: { py: 10, px: 16, fs: Typography.sm, h: 40 },
@@ -30,22 +30,22 @@ export const HaiilButton = ({
       <TouchableOpacity
         onPress={onPress}
         disabled={disabled || loading}
-        activeOpacity={0.75}
-        style={[styles.btn, Shadow.sm, {
+        activeOpacity={0.8}
+        style={[styles.btn, {
           width: '100%',
-          backgroundColor: disabled ? '#CCCCCC' : v.bg,
+          backgroundColor: disabled ? '#D1D5DB' : (variant === 'primary' ? '#111318' : v.bg),
           height: s.h,
           paddingHorizontal: s.px,
           borderColor: v.border,
-          borderWidth: v.border !== 'transparent' ? 1.5 : 0,
+          borderWidth: v.border !== 'transparent' ? 1 : 0,
         }]}
       >
         {loading
           ? <ActivityIndicator color={v.text} size="small" />
           : <View style={styles.btnContent}>
-              {icon && <View style={{ marginRight: 8 }}>{icon}</View>}
-              <Text style={[styles.btnText, { color: disabled ? '#888888' : v.text, fontSize: s.fs }]}>{title}</Text>
-            </View>
+            {icon && <View style={{ marginRight: 8 }}>{icon}</View>}
+            <Text style={[styles.btnText, { color: disabled ? '#6B7280' : v.text, fontSize: s.fs }]}>{title}</Text>
+          </View>
         }
       </TouchableOpacity>
     </Animated.View>
@@ -61,9 +61,9 @@ export const HaiilCard = ({ children, style, onPress, padding = Spacing.lg }) =>
     <Animated.View style={{ transform: [{ scale }] }}>
       <Pressable
         onPress={onPress}
-        onPressIn={() => spring(0.98)}
+        onPressIn={() => spring(0.985)}
         onPressOut={() => spring(1)}
-        style={[styles.card, Shadow.md, { padding, backgroundColor: colors.white, borderColor: colors.border }, style]}
+        style={[styles.card, { padding, backgroundColor: colors.white, borderColor: colors.border }, style]}
       >
         {children}
       </Pressable>
@@ -82,10 +82,10 @@ export const PinDot = ({ filled }) => {
 // ─── Tag Chip ────────────────────────────────────────────────────────────────
 export const Tag = ({ label, bg, color }) => {
   const { colors } = useGlobalContext();
-  const bgColor = bg || colors.bgTertiary;
+  const bgColor = bg || colors.bgSecondary;
   const textColor = color || colors.textSecondary;
   return (
-    <View style={[styles.tag, { backgroundColor: bgColor }]}>
+    <View style={[styles.tag, { backgroundColor: bgColor, borderWidth: 1, borderColor: colors.border }]}>
       <Text style={[styles.tagText, { color: textColor }]}>{label}</Text>
     </View>
   );
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   btnText: { fontWeight: Typography.semiBold, letterSpacing: -0.2 },
   card: {
     backgroundColor: Colors.white,
-    borderRadius: Radius.xl,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: Colors.border,
     marginBottom: Spacing.sm,
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: Colors.black, marginHorizontal: 10,
   },
   pinDotFilled: { backgroundColor: Colors.black },
-  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full, marginRight: 6, marginBottom: 4 },
+  tag: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: Radius.full, marginRight: 6, marginBottom: 4 },
   tagText: { fontSize: Typography.xs, fontWeight: Typography.semiBold },
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: Spacing.md, marginTop: Spacing.md },
   sectionTitle: { fontSize: Typography.xl, fontWeight: Typography.bold, color: Colors.black, letterSpacing: -0.5 },
@@ -190,8 +190,8 @@ export const SmoothCollapsible = ({ expanded, children }) => {
 
   return (
     <Animated.View style={{ height: contentHeight > 0 ? animatedHeight : (expanded ? undefined : 0), overflow: 'hidden' }}>
-      <View 
-        style={{ position: contentHeight > 0 ? 'absolute' : 'relative', top: 0, left: 0, right: 0 }} 
+      <View
+        style={{ position: contentHeight > 0 ? 'absolute' : 'relative', top: 0, left: 0, right: 0 }}
         onLayout={(e) => {
           const h = e.nativeEvent.layout.height;
           if (h > 0 && h !== contentHeight) setContentHeight(h);

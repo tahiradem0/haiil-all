@@ -7,6 +7,11 @@ const SERVERS = [
   'https://haiil-backend-2.onrender.com'  // Backup Cloud Server
 ];
 
+export const getActiveApiBase = () => {
+  const isLocalWeb = typeof window !== 'undefined' && window.location && window.location.hostname === 'localhost';
+  return isLocalWeb ? SERVERS[0] : SERVERS[0];
+};
+
 export const fetchWithFailover = async (endpoint, options = {}) => {
   let activeIndex = 0;
   const isLocalWeb = typeof window !== 'undefined' && window.location && window.location.hostname === 'localhost';
@@ -47,5 +52,7 @@ export const fetchWithFailover = async (endpoint, options = {}) => {
     return last404Response;
   }
   
-  throw new Error('All backend servers are unreachable or suspended.');
+  const offlineErr = new Error('All backend servers are unreachable or suspended.');
+  offlineErr.isOffline = true;
+  throw offlineErr;
 };

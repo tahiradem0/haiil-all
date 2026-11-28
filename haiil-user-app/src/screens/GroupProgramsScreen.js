@@ -6,9 +6,11 @@ import { useGlobalContext } from '../context/GlobalContext';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { fetchWithFailover } from '../utils/apiFailover';
 import { HaiilCard } from '../components/UIComponents';
+import { useTranslation } from 'react-i18next';
 
 export const GroupProgramsScreen = ({ navigation }) => {
   const { colors, userContact } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   
   const [programs, setPrograms] = useState([]);
@@ -50,24 +52,24 @@ export const GroupProgramsScreen = ({ navigation }) => {
         <Pressable onPress={() => navigation.goBack()} style={st.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.black} />
         </Pressable>
-        <Text style={st.headerTitle}>Classes & Programs</Text>
+        <Text style={st.headerTitle}>{t('programs.title')}</Text>
         <View style={{ width: 24 }} />
       </View>
       
       <ScrollView contentContainerStyle={st.scroll}>
         <View style={st.tabBar}>
           <View style={st.tabActive}>
-            <Text style={st.tabTextActive}>Explore</Text>
+            <Text style={st.tabTextActive}>{t('programs.explore')}</Text>
           </View>
           <Pressable style={st.tabInactive} onPress={() => navigation.navigate('MyPrograms')}>
-            <Text style={st.tabTextInactive}>My Schedule</Text>
+            <Text style={st.tabTextInactive}>{t('programs.mySchedule')}</Text>
           </Pressable>
         </View>
 
         {loading ? (
           <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
         ) : programs.length === 0 ? (
-          <Text style={{ textAlign: 'center', marginTop: 40, color: colors.textMuted }}>No programs available at your gym.</Text>
+          <Text style={{ textAlign: 'center', marginTop: 40, color: colors.textMuted }}>{t('programs.noPrograms')}</Text>
         ) : (
           programs.map(prog => {
             const schedule = typeof prog.schedule === 'string' ? JSON.parse(prog.schedule) : prog.schedule;
@@ -81,7 +83,7 @@ export const GroupProgramsScreen = ({ navigation }) => {
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: Spacing.sm }}>
                     <View style={st.badgeRow}>
                       <View style={st.badge}><Text style={st.badgeText}>{prog.type.replace('_', ' ').toUpperCase()}</Text></View>
-                      {prog.isPremium && <View style={[st.badge, { backgroundColor: '#FFD700' }]}><Text style={[st.badgeText, { color: '#000' }]}>PREMIUM</Text></View>}
+                      {prog.isPremium && <View style={[st.badge, { backgroundColor: '#FFD700' }]}><Text style={[st.badgeText, { color: '#000' }]}>{t('programs.premium')}</Text></View>}
                     </View>
                     <Text style={st.difficulty}>{prog.difficulty.toUpperCase()}</Text>
                   </View>
@@ -91,7 +93,7 @@ export const GroupProgramsScreen = ({ navigation }) => {
                   <View style={st.infoRow}>
                     <Ionicons name="time-outline" size={16} color={colors.textMuted} />
                     <Text style={st.infoText}>
-                      {schedule?.days?.join(', ')} • {schedule?.startTime} - {schedule?.endTime}
+                      {(schedule?.days || []).map(d => t(`common.days.${d}`, { defaultValue: t(`common.daysShort.${d}`, { defaultValue: d }) })).join(', ')} • {schedule?.startTime} - {schedule?.endTime}
                     </Text>
                   </View>
                   
@@ -104,7 +106,7 @@ export const GroupProgramsScreen = ({ navigation }) => {
                           <Text style={{ fontSize: 12, fontWeight: 'bold' }}>{prog.trainer.name.slice(0, 2).toUpperCase()}</Text>
                         )}
                       </View>
-                      <Text style={st.trainerName}>with {prog.trainer.name}</Text>
+                      <Text style={st.trainerName}>{t('programs.withInstructor')} {prog.trainer.name}</Text>
                     </View>
                   )}
                 </View>

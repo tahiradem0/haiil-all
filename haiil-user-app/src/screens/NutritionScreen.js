@@ -1,59 +1,63 @@
 import { fetchWithFailover } from '../utils/apiFailover';
+import { isNetworkError, enqueueOfflineMutation } from '../utils/offlineSync';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable,
-  Animated, Modal, TextInput, Platform, Image, Linking, Switch, ActivityIndicator
+  Animated, Modal, TextInput, Platform, Image, Linking, Switch, ActivityIndicator, AppState
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
 import { HaiilButton, HaiilCard, SectionHeader, Tag, Divider } from '../components/UIComponents';
 import { FontAwesome5, Feather, Ionicons } from '@expo/vector-icons';
 import { useNotification } from '../components/NotificationProvider';
+import { useSwipeToDismiss, SheetDragHandle } from '../components/SwipeToDismiss';
 import { useDelivery } from '../components/DeliveryProvider';
 import { ChapaPaymentSheet } from '../components/ChapaPaymentSheet';
 import { chapaService } from '../services/chapaService';
 import { useTranslation } from 'react-i18next';
 
 // ── Ethiopian Cultural Pairing Helper ──────────────────────────────────────
-const getEthiopianVehicle = (food) => {
+const getEthiopianVehicle = (food, t = (k) => k) => {
   if (!food) return null;
   const vType = (typeof food === 'object' && (food.vehicleType || food.vehicle_type))
     ? (food.vehicleType || food.vehicle_type).toLowerCase()
     : null;
-  if (vType === 'injera') return { type: 'complete', label: 'Served with Injera', vehicle: 'Injera' };
-  if (vType === 'dabo_2' || vType === 'dabo') return { type: 'complete', label: 'Served with 2 Dabo', vehicle: '2 Dabo' };
-  if (vType === 'side') return { type: 'side', label: 'Vegetable Side', vehicle: 'Injera' };
-  if (vType === 'staple') return { type: 'staple', label: 'Teff Injera', vehicle: 'Injera' };
+  const v = (type) => t(`nutrition.${type}`);
+  if (vType === 'injera') return { type: 'complete', label: v('servedWithInjera'), vehicle: v('teffInjera') };
+  if (vType === 'dabo_2' || vType === 'dabo') return { type: 'complete', label: v('servedWith2Dabo'), vehicle: v('daboBread') };
+  if (vType === 'side') return { type: 'side', label: v('vegSide'), vehicle: v('teffInjera') };
+  if (vType === 'staple') return { type: 'staple', label: v('teffInjera'), vehicle: v('teffInjera') };
 
   const foodName = typeof food === 'string' ? food : (food.name || '');
   const n = foodName.toLowerCase().trim();
 
   // 1. Complete dishes served with Injera (Injera already combined as standard vehicle)
   if (n.includes('with injera') || n.includes('በእንጀራ')) {
-    return { type: 'complete', label: 'Served with Injera', vehicle: 'Injera' };
+    return { type: 'complete', label: v('servedWithInjera'), vehicle: v('teffInjera') };
   }
 
   // 2. Complete dishes standardly served with 2 Dabo
   if (n.includes('with 2 dabo') || n.includes('በዳቦ') || (n.includes('enkulal') && n.includes('firfir')) || (n.includes('egg') && n.includes('firfir'))) {
-    return { type: 'complete', label: 'Served with 2 Dabo', vehicle: '2 Dabo' };
+    return { type: 'complete', label: v('servedWith2Dabo'), vehicle: v('daboBread') };
   }
   if (n.includes('ful') && (n.includes('breakfast') || n.includes('dabo') || n.includes('ፉል'))) {
-    return { type: 'complete', label: '🥖 Served with 2 Dabo', vehicle: '2 Dabo' };
+    return { type: 'complete', label: v('servedWith2DaboEmoji'), vehicle: v('daboBread') };
   }
 
   // 3. Side vegetable dishes (Gomen, Salata, Tikil Gomen, Fosoliya)
   if (n.includes('gomen') || n.includes('salata') || n.includes('tikil') || n.includes('fosoliya')) {
-    return { type: 'side', label: 'Vegetable Side', vehicle: 'Injera' };
+    return { type: 'side', label: v('vegSide'), vehicle: v('teffInjera') };
   }
 
   // 4. If it's the staple bread/vehicle itself
   if ((n === 'injera' || n.includes('plain injera') || n.includes('injera (teff)')) && !n.includes('fitfit') && !n.includes('firfir') && !n.includes('sauce')) {
-    return { type: 'staple', label: 'Teff Injera', vehicle: 'Injera' };
+    return { type: 'staple', label: v('teffInjera'), vehicle: v('teffInjera') };
   }
   if (n.includes('dabo') || (n.includes('bread') && !n.includes('pudding'))) {
-    return { type: 'staple', label: 'Dabo Bread', vehicle: 'Dabo' };
+    return { type: 'staple', label: v('daboBread'), vehicle: v('daboBread') };
   }
 
   // 5. Traditional stews and meats: served standardly with Injera
@@ -62,22 +66,83 @@ const getEthiopianVehicle = (food) => {
     n.includes('siga') || n.includes('doro') || n.includes('asa') || n.includes('dinich') ||
     n.includes('kitfo') || n.includes('dulet') || n.includes('ayib');
   if (isStewOrMeat) {
-    return { type: 'complete', label: '🫓 Served with Injera', vehicle: 'Injera' };
+    return { type: 'complete', label: v('servedWithInjeraEmoji'), vehicle: v('teffInjera') };
   }
 
   return null;
 };
 
+// ── Traditional Ethiopian Treatments & Remedies Identifier ─────────────────
+const isTraditionalTreatment = (foodOrName) => {
+  if (!foodOrName) return false;
+  const name = typeof foodOrName === 'string' ? foodOrName : (foodOrName.name || foodOrName.foodName || '');
+  const id = typeof foodOrName === 'object' ? String(foodOrName.foodId || foodOrName.id || '') : '';
+  const lower = name.toLowerCase();
+
+  if (id.startsWith('remedy-') || id.includes('remedy')) return true;
+  if (foodOrName.isRemedy || foodOrName.isTreatment) return true;
+
+  const treatmentKeywords = [
+    'soother', 'immunity soup', 'digestive comfort', 'recovery porridge',
+    'healing remedy', 'stomach soother', 'ginger & pure honey', 'garlic shiro broth',
+    'flaxseed drink', 'telba muk', 'tikur azmud', 'black cumin infusion',
+    'bula recovery', 'lemon-honey water', 'የተልባ ሙቅ', 'የዝንጅብልና ማር',
+    'የነጭ ሽንኩርት ሽሮ', 'የጥቁር አዝሙድ', 'የቡላ ሙቅ', 'የሎሚ ውሀ'
+  ];
+
+  return treatmentKeywords.some(kw => lower.includes(kw));
+};
+
+const getRemedyBenefit = (food, isAmharic) => {
+  const name = typeof food === 'string' ? food : (food?.name || food?.foodName || '');
+  const lower = name.toLowerCase();
+
+  if (lower.includes('stomach') || lower.includes('flaxseed') || lower.includes('telba') || lower.includes('ተልባ')) {
+    return isAmharic
+      ? 'የጨጓራና አንጀት ግድግዳን የሚጠብቅ ተፈጥሯዊ ሽፋን (Gastro-Protective)'
+      : 'Gastro-Protective: Coats & calms sensitive stomach lining';
+  }
+  if (lower.includes('cold') || lower.includes('flu') || lower.includes('ginger') || lower.includes('ዝንጅብል')) {
+    return isAmharic
+      ? 'ጉሮሮን የሚያክም፣ የአፍንጫና ሳምባ መተንፈሻን የሚያጸዳ'
+      : 'Antimicrobial: Clears sinuses & soothes throat passages';
+  }
+  if (lower.includes('garlic') || lower.includes('shiro broth') || lower.includes('ሽንኩርት')) {
+    return isAmharic
+      ? 'የበሽታ መከላከያ አቅምን የሚያጎለብት የነጭ ሽንኩርት መረቅ'
+      : 'Potent Allicin: Decongestant broth & immune support';
+  }
+  if (lower.includes('cumin') || lower.includes('azmud') || lower.includes('አዝሙድ')) {
+    return isAmharic
+      ? 'ለሆድ ቁርጠትና ማቅለሽለሽ ፈውስ የሚሰጥ'
+      : 'Carminative: Relieves cramping, gas & nausea';
+  }
+  if (lower.includes('fever') || lower.includes('electrolyte') || lower.includes('lemon') || lower.includes('ሎሚ')) {
+    return isAmharic
+      ? 'ፈጣን የሰውነት ፈሳሽና ኤሌክትሮላይት ማስተካከያ'
+      : 'Hydration: Rapid electrolyte & cellular rehydration';
+  }
+  if (lower.includes('bula') || lower.includes('fatigue') || lower.includes('ቡላ')) {
+    return isAmharic
+      ? 'ቀላልና ፈጣን የሰውነት ጉልበት ማገገሚያ'
+      : 'Vitality: Rapid strength recovery without digestive strain';
+  }
+  return isAmharic
+    ? 'ባህላዊ የተፈጥሮ የፈውስ መጠጥ'
+    : 'Traditional Therapeutic Remedy • Drink Warm';
+};
+
 // ── Daily Modal ────────────────────────────────────────────────────────────
-const DailyModal = ({ visible, onClose }) => {
-  const { colors, isAmharic } = useGlobalContext();
+const DailyModal = ({ visible, onClose, onSaved }) => {
+  const { colors, isAmharic, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
-  const { showNotification } = useNotification();
-  const [form, setForm] = useState({ budget: '', meals: '', sickness: [] });
+  const { showNotification, showOfflineAlert } = useNotification();
+  const [form, setForm] = useState({ budget: 'medium', meals: '3', fasting: 'weekly', sickness: [] });
+  const [submitting, setSubmitting] = useState(false);
   const [sicknessList, setSicknessList] = useState([
-    { id: 'Fever', name: 'Fever', amharic: 'ትኩሳት' },
     { id: 'Cold', name: 'Cold / Flu', amharic: 'ጉንፋን' },
+    { id: 'Fever', name: 'Fever', amharic: 'ትኩሳት' },
     { id: 'Stomach ache', name: 'Stomach ache', amharic: 'የሆድ ህመም' },
     { id: 'Headache', name: 'Headache', amharic: 'ራስ ምታት' },
     { id: 'Nausea', name: 'Nausea', amharic: 'ማቅለሽለሽ' },
@@ -91,16 +156,45 @@ const DailyModal = ({ visible, onClose }) => {
   useEffect(() => {
     if (visible) {
       Animated.spring(slideY, { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }).start();
+      (async () => {
+        try {
+          const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+          if (contact) {
+            const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`);
+            if (res.ok) {
+              const data = await res.json();
+              const stats = data.stats || {};
+              const restr = stats.restrictions || [];
+              let fastMode = 'weekly';
+              if (restr.some(r => String(r).toLowerCase().includes('series') || String(r).toLowerCase().includes('hudadi') || String(r).toLowerCase().includes('55'))) {
+                fastMode = 'series';
+              } else if (restr.some(r => String(r).toLowerCase().includes('ramadan'))) {
+                fastMode = 'ramadan';
+              } else if (restr.some(r => String(r).toLowerCase().includes('none') || String(r).toLowerCase().includes('no_fasting') || String(r).toLowerCase().includes('fasika'))) {
+                fastMode = 'none';
+              }
+
+              setForm({
+                budget: stats.dailyBudget || 'medium',
+                meals: stats.mealsTodayOverride ? String(stats.mealsTodayOverride) : '3',
+                fasting: fastMode,
+                sickness: Array.isArray(stats.currentSickness) ? stats.currentSickness : []
+              });
+            }
+          }
+        } catch (e) { }
+      })();
+
       fetchWithFailover('/nutrition/sickness-options')
         .then(res => res.json())
         .then(data => {
           if (Array.isArray(data) && data.length > 0) setSicknessList(data);
         })
-        .catch(() => {});
+        .catch(() => { });
     } else {
       slideY.setValue(600);
     }
-  }, [visible]);
+  }, [visible, userContact]);
 
   const sicknessOptions = sicknessList.filter(item => {
     const q = search.toLowerCase();
@@ -113,144 +207,376 @@ const DailyModal = ({ visible, onClose }) => {
     ...f, sickness: f.sickness.includes(val) ? f.sickness.filter(x => x !== val) : [...f.sickness, val]
   }));
 
+  // Traditional Ethiopian Healing Remedies Preview
+  const activeRemedies = useMemo(() => {
+    const list = [];
+    const sLower = form.sickness.map(s => String(s).toLowerCase());
+    if (sLower.some(s => s.includes('cold') || s.includes('flu'))) {
+      list.push({ title: isAmharic ? 'የዝንጅብልና ማር ሻይ ከሎሚ ጋር' : 'Hot Ginger-Honey-Lemon Tea', desc: isAmharic ? 'ጉሮሮን የሚያክም፣ የአፍንጫና ሳምባ መተንፈሻን የሚያጸዳ' : 'Antimicrobial: Soothes throat & clears bronchial airways' });
+      list.push({ title: isAmharic ? 'የነጭ ሽንኩርት ሽሮ መረቅ' : 'Garlic Shiro Broth (Immunity Soup)', desc: isAmharic ? 'የበሽታ መከላከያ አቅምን የሚያጎለብት' : 'Potent allicin: Clears sinuses & provides warmth' });
+    }
+    if (sLower.some(s => s.includes('stomach') || s.includes('nausea') || s.includes('ache'))) {
+      list.push({ title: isAmharic ? 'የተልባ ሙቅ / ውሀ' : 'Warm Flaxseed Drink (Telba Muk)', desc: isAmharic ? 'የጨጓራና አንጀት ግድግዳን የሚጠብቅ' : 'Gastro-protective: Natural mucilage coats & calms stomach' });
+      list.push({ title: isAmharic ? 'የጥቁር አዝሙድ ሻይ' : 'Black Cumin Infusion (Tikur Azmud)', desc: isAmharic ? 'ለሆድ ቁርጠትና ማቅለሽለሽ' : 'Carminative: Relieves cramping & nausea' });
+    }
+    if (sLower.some(s => s.includes('fever'))) {
+      list.push({ title: isAmharic ? 'የሎሚ ውሀ ከማር ጋር' : 'Electrolyte Lemon-Honey Water', desc: isAmharic ? 'ፈጣን የሰውነት ፈሳሽ ማስተካከያ' : 'Rapid cellular rehydration during fever' });
+    }
+    if (sLower.some(s => s.includes('fatigue'))) {
+      list.push({ title: isAmharic ? 'የቡላ ገንፎ/ሙቅ ከማር ጋር' : 'Bula Recovery Porridge (የቡላ ሙቅ)', desc: isAmharic ? 'ቀላልና ፈጣን የሰውነት ጉልበት ማገገሚያ' : 'Ethiopian superfood: Rapid energy without digestive fatigue' });
+    }
+    if (sLower.some(s => s.includes('appetite'))) {
+      list.push({ title: isAmharic ? 'የምግብ ፍላጎት ማስተካከያ ገብቷል' : 'Appetite Adaptation Active', desc: isAmharic ? 'ከባድ ምግቦች በ20% ቀንሰው ገንቢ ፈሳሾች ተተክተዋል' : 'Meal bulk reduced by 20%, replaced with gentle nourishing broths' });
+    }
+    return list;
+  }, [form.sickness, isAmharic]);
+
+  const dailyDrag = useSwipeToDismiss(onClose, visible);
+
   if (!visible) return null;
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
-      <Pressable style={st.overlay} onPress={onClose}>
-        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 40, maxHeight: '90%' }]}>
-          <Pressable>
-            <View style={st.handle} />
-            <Text style={st.sheetTitle}>{t('nutrition.dailySetup')}</Text>
-            <ScrollView showsVerticalScrollIndicator={false}>
+      <View style={[st.overlay, { width: '100%', height: '100%' }]}>
+        {/* Backdrop Pressable: clicking outside the sheet dismisses */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-              <Text style={st.editLabel}>{isAmharic ? 'የዕለት የምግብ በጀት' : 'Daily Nutrition Budget'}</Text>
-              <View style={{ gap: Spacing.sm, marginBottom: Spacing.lg }}>
-                {[
-                  {
-                    id: 'low',
-                    title: isAmharic ? 'ዝቅተኛ ዋጋ (Economy)' : 'Low Budget (Economy)',
-                    range: '250 - 300 ETB / day',
-                    sub: isAmharic ? 'ተመጣጣኝ ዋጋ ያላቸው ምግቦች፡ ሽሮ፣ ምስር፣ እንቁላል፣ ቂንጬ፣ ፉል ከዳቦ/እንጀራ ጋር' : 'Affordable staples: Shiro, Misir, Eggs, Kinche, Ful with Injera/Dabo',
-                    emoji: '🪙'
-                  },
-                  {
-                    id: 'medium',
-                    title: isAmharic ? 'መካከለኛ ዋጋ (Balanced)' : 'Mid-Range (Balanced)',
-                    range: '400 - 800 ETB / day',
-                    sub: isAmharic ? 'የተመጣጠነ ዕለታዊ ምግብ፡ ሥጋ ወጥ፣ ዶሮ፣ ዓሳ፣ አትክልት፣ እርጎ' : 'Balanced daily meals: Mixed stews, Siga Wot, Chicken, Fish, Veggies',
-                    emoji: '⚖️'
-                  },
-                  {
-                    id: 'high',
-                    title: isAmharic ? 'የቅንጦት (Luxury / Premium)' : 'Luxury / Premium',
-                    range: '> 1,000 ETB / day',
-                    sub: isAmharic ? 'ከፍተኛ የፕሮቲን ምንጮች፡ ጥብስ፣ ክትፎ፣ ዶሮ ወጥ፣ ልዩ ምግቦች' : 'High-protein & specialty dining: Beef Tibs, Kitfo, Doro Wat, Steak',
-                    emoji: '👑'
-                  }
-                ].map(b => {
-                  const isSelected = form.budget === b.id;
-                  return (
-                    <Pressable
-                      key={b.id}
-                      onPress={() => setForm(f => ({ ...f, budget: b.id }))}
-                      style={{
-                        padding: Spacing.md,
-                        borderRadius: Radius.lg,
-                        borderWidth: 1.5,
-                        borderColor: isSelected ? colors.black : colors.border,
-                        backgroundColor: isSelected ? (colors.bgSecondary || '#F3F4F6') : colors.white,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12
-                      }}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-                        <Text style={{ fontSize: 24 }}>{b.emoji}</Text>
-                        <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                            <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>{b.title}</Text>
-                            <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: isSelected ? colors.primary || '#10B981' : colors.textMuted }}>{b.range}</Text>
-                          </View>
-                          <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>{b.sub}</Text>
+        <Animated.View style={[st.sheet, {
+          transform: [{ translateY: slideY }, { translateY: dailyDrag.dragY }],
+          height: '88%',
+          maxHeight: '88%',
+          paddingTop: 0,
+          paddingBottom: 0,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          zIndex: 2
+        }]}>
+          {/* ── Fixed Sheet Header (Hold & Drag Down to Close) ── */}
+          <View
+            {...dailyDrag.headerPanHandlers}
+            style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}
+          >
+            <SheetDragHandle panHandlers={dailyDrag.handlePanHandlers} barColor={colors.border} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md }}>
+              <Text style={st.sheetTitle}>{t('nutrition.dailySetup')}</Text>
+              <Pressable
+                onPress={onClose}
+                hitSlop={12}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: colors.bgSecondary || '#f3f4f6',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Feather name="x" size={18} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* ── Scrollable Body ── */}
+          <ScrollView
+            style={{ flex: 1, minHeight: 0 }}
+            contentContainerStyle={{ paddingBottom: Spacing.xl }}
+            showsVerticalScrollIndicator={true}
+            nestedScrollEnabled={true}
+            keyboardShouldPersistTaps="handled"
+          >
+
+            {/* 1. Daily Nutrition Budget */}
+            <Text style={st.editLabel}>{isAmharic ? 'የዕለት የምግብ በጀት' : 'Daily Nutrition Budget'}</Text>
+            <View style={{ gap: Spacing.sm, marginBottom: Spacing.lg }}>
+              {[
+                {
+                  id: 'low',
+                  title: isAmharic ? 'ዝቅተኛ ዋጋ (Economy)' : 'Low Budget (Economy)',
+                  range: isAmharic ? '250 - 300 ብር / ቀን' : '250 - 300 ETB / day',
+                  sub: isAmharic ? 'ተመጣጣኝ ዋጋ ያላቸው ምግቦች፡ ሽሮ፣ ምስር፣ እንቁላል፣ ቂንጬ፣ ፉል ከዳቦ/እንጀራ ጋር' : 'Affordable staples: Shiro, Misir, Eggs, Kinche, Ful with Injera/Dabo',
+                  emoji: '🪙'
+                },
+                {
+                  id: 'medium',
+                  title: isAmharic ? 'መካከለኛ ዋጋ (Balanced)' : 'Mid-Range (Balanced)',
+                  range: isAmharic ? '400 - 800 ብር / ቀን' : '400 - 800 ETB / day',
+                  sub: isAmharic ? 'የተመጣጠነ ዕለታዊ ምግብ፡ ሥጋ ወጥ፣ ዶሮ፣ ዓሳ፣ አትክልት፣ እርጎ' : 'Balanced daily meals: Mixed stews, Siga Wot, Chicken, Fish, Veggies',
+                  emoji: '⚖️'
+                },
+                {
+                  id: 'high',
+                  title: isAmharic ? 'የቅንጦት (Luxury / Premium)' : 'Luxury / Premium',
+                  range: isAmharic ? '> 1,000 ብር / ቀን' : '> 1,000 ETB / day',
+                  sub: isAmharic ? 'ከፍተኛ የፕሮቲን ምንጮች፡ ጥብስ፣ ክትፎ፣ ዶሮ ወጥ፣ ልዩ ምግቦች' : 'High-protein & specialty dining: Beef Tibs, Kitfo, Doro Wat, Steak',
+                  emoji: '👑'
+                }
+              ].map(b => {
+                const isSelected = form.budget === b.id;
+                return (
+                  <Pressable
+                    key={b.id}
+                    onPress={() => setForm(f => ({ ...f, budget: b.id }))}
+                    style={{
+                      padding: Spacing.md,
+                      borderRadius: Radius.lg,
+                      borderWidth: 1.5,
+                      borderColor: isSelected ? colors.black : colors.border,
+                      backgroundColor: isSelected ? (colors.bgSecondary || '#F3F4F6') : colors.white,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+                      <Text style={{ fontSize: 24 }}>{b.emoji}</Text>
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>{b.title}</Text>
+                          <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: isSelected ? colors.primary || '#10B981' : colors.textMuted }}>{b.range}</Text>
                         </View>
+                        <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>{b.sub}</Text>
                       </View>
-                      <View style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        borderWidth: isSelected ? 0 : 1.5,
-                        borderColor: colors.borderStrong || '#9CA3AF',
-                        backgroundColor: isSelected ? colors.black : 'transparent',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}>
-                        {isSelected && <Feather name="check" size={12} color={colors.white} />}
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <Text style={st.editLabel}>{t('nutrition.mealsOverride')}</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
-                {['2', '3', '4', '5', '6'].map(opt => (
-                  <Pressable key={opt} style={[st.radio, form.meals === opt && st.radioActive, { marginRight: Spacing.sm }]} onPress={() => setForm(f => ({ ...f, meals: opt }))}>
-                    <Text style={[st.radioText, form.meals === opt && st.radioTextActive]}>{opt}</Text>
+                    </View>
+                    <View style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: 10,
+                      borderWidth: isSelected ? 0 : 1.5,
+                      borderColor: colors.borderStrong || '#9CA3AF',
+                      backgroundColor: isSelected ? colors.black : 'transparent',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}>
+                      {isSelected && <Feather name="check" size={12} color={colors.white} />}
+                    </View>
                   </Pressable>
+                );
+              })}
+            </View>
+
+            {/* 2. Ethiopian Fasting Mode & Seasons */}
+            <Text style={st.editLabel}>{isAmharic ? 'የጾም ሁኔታ (Ethiopian Fasting Mode)' : 'Ethiopian Fasting Mode & Season'}</Text>
+            <View style={{ gap: Spacing.sm, marginBottom: Spacing.lg }}>
+              {[
+                {
+                  id: 'weekly',
+                  title: isAmharic ? 'ረቡዕና ዓርብ ጾም (Weekly Fasting)' : 'Weekly Fasting (Wed & Fri)',
+                  sub: isAmharic ? 'ረቡዕ እና ዓርብ 100% የጾም ምግብ (ሽሮ፣ ምስር፣ አትክልት)፤ ሌሎች ቀናት መደበኛ' : 'Wed & Fri strictly vegan; other days regular animal proteins allowed',
+                  badge: isAmharic ? '🕊️ ሳምንታዊ' : '🕊️ Weekly'
+                },
+                {
+                  id: 'series',
+                  title: isAmharic ? 'ተከታታይ ጾም (Hudadi / 55-Day Lent / Filseta)' : 'Series Fasting (Hudadi / 55-Day Lent)',
+                  sub: isAmharic ? 'ለ55 ቀናት ወይም ለፍልሰታ ሙሉ ሳምንት 100% የጾም ምግብ (ስጋና ወተት አይካተትም)' : 'Full consecutive series fasting: 100% vegan daily, no animal products',
+                  badge: isAmharic ? '✝️ 55 ቀናት' : '✝️ 55 Days'
+                },
+                {
+                  id: 'ramadan',
+                  title: isAmharic ? 'ረመዳን ጾም (Ramadan Fasting - 2 Meals)' : 'Ramadan Fasting (Suhoor & Iftar)',
+                  sub: isAmharic ? '2 ዕለታዊ ምግቦች፡ ሱሁር (ከንጋት በፊት) እና ኢፍጣር (ከፀሐይ መጥለቅ በኋላ በተምርና ሾርባ)' : '2 daily meals: Pre-dawn Suhoor & Sunset Iftar with dates and soup',
+                  badge: isAmharic ? '🌙 ረመዳን' : '🌙 Ramadan'
+                },
+                {
+                  id: 'none',
+                  title: isAmharic ? 'ዘመነ ፍስክ (No Fasting)' : 'No Fasting Season (Fasika / Off-Season)',
+                  sub: isAmharic ? 'ምንም ጾም የለም፡ በሁሉም ቀናት ስጋ፣ እንቁላል፣ ወተትና አሳ ይፈቀዳል' : 'Zero fasting days: Full protein, eggs, dairy and meat accessible all week',
+                  badge: isAmharic ? '🥩 መደበኛ' : '🥩 Regular'
+                }
+              ].map(fm => {
+                const isSelected = form.fasting === fm.id;
+                return (
+                  <Pressable
+                    key={fm.id}
+                    onPress={() => setForm(f => ({
+                      ...f,
+                      fasting: fm.id,
+                      meals: fm.id === 'ramadan' ? '2' : f.meals
+                    }))}
+                    style={{
+                      padding: Spacing.md,
+                      borderRadius: Radius.lg,
+                      borderWidth: 1.5,
+                      borderColor: isSelected ? colors.black : colors.border,
+                      backgroundColor: isSelected ? (colors.bgSecondary || '#F3F4F6') : colors.white,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12
+                    }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>{fm.title}</Text>
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: isSelected ? colors.primary || '#10B981' : colors.textMuted }}>{fm.badge}</Text>
+                      </View>
+                      <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>{fm.sub}</Text>
+                    </View>
+                    <View style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: 10,
+                      borderWidth: isSelected ? 0 : 1.5,
+                      borderColor: colors.borderStrong || '#9CA3AF',
+                      backgroundColor: isSelected ? colors.black : 'transparent',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}>
+                      {isSelected && <Feather name="check" size={12} color={colors.white} />}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* 3. Meals Today Override (1, 2, 3, 4, 5, 6 Meals) */}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Text style={st.editLabel}>{t('nutrition.mealsOverride')}</Text>
+              <Text style={{ fontSize: 11, color: colors.textMuted, fontWeight: '600' }}>
+                {form.meals === '1' ? t('nutrition.omad') :
+                  form.meals === '2' ? (form.fasting === 'ramadan' ? t('nutrition.suhoorIftar') : t('nutrition.lunchDinner')) :
+                    form.meals === '3' ? t('nutrition.breakfastLunchDinner') :
+                      form.meals === '4' ? t('nutrition.threeMealsOneSnack') :
+                        form.meals === '5' ? t('nutrition.threeMealsTwoSnacks') : t('nutrition.sixMealsAthlete')}
+              </Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
+              {['1', '2', '3', '4', '5', '6'].map(opt => (
+                <Pressable key={opt} style={[st.radio, form.meals === opt && st.radioActive, { marginRight: Spacing.sm }]} onPress={() => setForm(f => ({ ...f, meals: opt }))}>
+                  <Text style={[st.radioText, form.meals === opt && st.radioTextActive]}>
+                    {opt} {opt === '1' ? t('nutrition.mealSingular') : t('nutrition.mealPlural')}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            {/* 4. Current Sickness & Traditional Remedies */}
+            <Text style={st.editLabel}>{t('nutrition.currentSickness')}</Text>
+            <TextInput style={st.editInput} placeholder={t('nutrition.searchSicknessPlaceholder')} value={search} onChangeText={setSearch} placeholderTextColor={colors.textMuted} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.md }}>
+              {sicknessOptions.map(opt => {
+                const optId = opt.id || opt.name || opt;
+                const optLabel = isAmharic && opt.amharic ? opt.amharic : (opt.name || optId);
+                const selected = form.sickness.includes(optId);
+                return (
+                  <Pressable key={optId} style={[st.tag, selected && st.tagActive]} onPress={() => toggleSickness(optId)}>
+                    <Text style={[st.tagText, selected && st.tagTextActive]}>{optLabel}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Traditional Ethiopian Healing Remedies Live Preview Card */}
+            {activeRemedies.length > 0 && (
+              <View style={{
+                backgroundColor: '#ECFDF5',
+                borderColor: '#10B981',
+                borderWidth: 1.5,
+                borderRadius: Radius.lg,
+                padding: Spacing.md,
+                marginBottom: Spacing.lg
+              }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                  <Text style={{ fontSize: 18 }}>🍵</Text>
+                  <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: '#065F46', textTransform: 'uppercase', letterSpacing: 1 }}>
+                    {isAmharic ? 'የባህላዊ የቤት ውስጥ ህክምናና ምግብ ምክረ-ሐሳብ' : 'Ethiopian Healing Remedies Active'}
+                  </Text>
+                </View>
+                {activeRemedies.map((rem, ri) => (
+                  <View key={ri} style={{ marginBottom: 6 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#047857' }}>• {rem.title}</Text>
+                    <Text style={{ fontSize: 11, color: '#065F46', marginLeft: 12 }}>{rem.desc}</Text>
+                  </View>
                 ))}
-              </ScrollView>
-
-              <Text style={st.editLabel}>{t('nutrition.currentSickness')}</Text>
-              <TextInput style={st.editInput} placeholder="Search..." value={search} onChangeText={setSearch} placeholderTextColor={colors.textMuted} />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.xl }}>
-                {sicknessOptions.map(opt => {
-                  const optId = opt.id || opt.name || opt;
-                  const optLabel = isAmharic && opt.amharic ? opt.amharic : (opt.name || optId);
-                  const selected = form.sickness.includes(optId);
-                  return (
-                    <Pressable key={optId} style={[st.tag, selected && st.tagActive]} onPress={() => toggleSickness(optId)}>
-                      <Text style={[st.tagText, selected && st.tagTextActive]}>{optLabel}</Text>
-                    </Pressable>
-                  );
-                })}
+                <Text style={{ fontSize: 10, color: '#047857', marginTop: 4, fontStyle: 'italic' }}>
+                  * {isAmharic ? 'ዕለታዊ የምግብ ዝግጅቱ እነዚህን ባህላዊ ፈዋሽ ምግቦች በራስ-ሰር ያካትታል።' : 'Saving will automatically integrate these natural remedies into your daily schedule.'}
+                </Text>
               </View>
+            )}
 
-              <HaiilButton title={t('nutrition.saveDailySetup')} onPress={async () => {
+          </ScrollView>
+
+          {/* ── Fixed Sticky Footer (Always Visible Save Action) ── */}
+          <View style={{
+            paddingTop: Spacing.md,
+            paddingBottom: 24,
+            borderTopWidth: 1,
+            borderColor: colors.border,
+            backgroundColor: colors.white
+          }}>
+            <HaiilButton
+              title={submitting ? (isAmharic ? 'እየተስተካከለ ነው...' : 'Regenerating Meal Plan...') : t('nutrition.saveDailySetup')}
+              disabled={submitting}
+              onPress={async () => {
+                setSubmitting(true);
                 try {
-                  const AsyncStorage = require('@react-native-async-storage/async-storage').default;
-                  const contact = await AsyncStorage.getItem('@haiil_user_contact');
+                  const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
                   if (!contact) return;
-                  await fetchWithFailover(`/members/mobile-profile/${contact}`, {
+
+                  // Compute updated restrictions based on selected fasting mode
+                  let updatedRestrictions = ['Halal'];
+                  if (form.fasting === 'series') {
+                    updatedRestrictions.push('series_fasting', 'Fasting (Tsom)');
+                  } else if (form.fasting === 'ramadan') {
+                    updatedRestrictions.push('ramadan');
+                  } else if (form.fasting === 'none') {
+                    updatedRestrictions.push('no_fasting');
+                  } else {
+                    updatedRestrictions.push('Fasting (Tsom)'); // weekly
+                  }
+
+                  // 1. Persist updated setup to profile in PostgreSQL
+                  await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                       daily_budget: form.budget,
-                      meals_today_override: form.meals ? parseInt(form.meals) : undefined,
-                      current_sickness: form.sickness
+                      meals_today_override: form.meals ? parseInt(form.meals) : 3,
+                      current_sickness: form.sickness,
+                      restrictions: updatedRestrictions
                     })
                   });
-                  await fetchWithFailover('/nutrition/feedback', {
+
+                  // 2. Immediately trigger the Nutrition Engine to regenerate the plan!
+                  await fetchWithFailover('/nutrition/generate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      contact,
-                      action: 'daily_sickness_update',
-                      reaction: form.sickness.join(', ')
-                    })
-                  }).catch(() => {});
-                  showNotification('Daily Setup Saved', 'Your adjustments have been recorded.', 'success');
+                    body: JSON.stringify({ contact, days: 7 })
+                  }).catch(e => console.warn('Regeneration trigger note:', e.message));
+
+                  // 3. Invalidate today's caches so fresh nutrition & adapted workout load immediately
+                  await AsyncStorage.removeItem('@haiil_nutrition_today');
+                  await AsyncStorage.removeItem('@haiil_workout_today');
+                  await AsyncStorage.removeItem('@haiil_workout_today');
+
+                  showNotification(
+                    t('nutrition.dailySetupSaved'),
+                    t('nutrition.dailySetupSavedMsg'),
+                    'success'
+                  );
+
+                  if (onSaved) onSaved();
                   onClose();
                 } catch (e) {
-                  console.error('Failed to save daily setup', e);
-                  showNotification('Error', 'Failed to save daily setup', 'error');
+                  if (isNetworkError(e)) {
+                    showOfflineAlert({
+                      title: t('common.connectionRequired'),
+                      message: t('nutrition.dailySetupOfflineMsg'),
+                      actionLabel: t('common.tryAgain'),
+                    });
+                  } else {
+                    console.error('Failed to save daily setup', e);
+                    showNotification(t('common.error'), t('nutrition.dailySetupError'), 'error');
+                  }
+                } finally {
+                  setSubmitting(false);
                 }
-              }} />
-            </ScrollView>
-          </Pressable>
+              }}
+            />
+          </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };
@@ -260,7 +586,7 @@ const WeeklyModal = ({ visible, onClose, onRestrictionsUpdated }) => {
   const { colors, isAmharic, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
-  const { showNotification } = useNotification();
+  const { showNotification, showOfflineAlert } = useNotification();
   const [form, setForm] = useState({ hungry: '', portion: '', lowEnergy: '', discomfort: '' });
   const [restrictions, setRestrictions] = useState(['Halal', 'Fasting (Tsom)']);
   const [submitting, setSubmitting] = useState(false);
@@ -297,160 +623,233 @@ const WeeklyModal = ({ visible, onClose, onRestrictionsUpdated }) => {
     });
   };
 
+  const weeklyDrag = useSwipeToDismiss(onClose, visible);
+
   if (!visible) return null;
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
-      <Pressable style={st.overlay} onPress={onClose}>
-        <Animated.View style={[st.sheet, { transform: [{ translateY: slideY }], paddingBottom: 40, maxHeight: '90%' }]}>
-          <Pressable>
-            <View style={st.handle} />
-            <Text style={st.sheetTitle}>{isAmharic ? 'ሳምንታዊ ግምገማ' : (t('nutrition.weeklyReflection') || 'Weekly Reflection')}</Text>
-            <ScrollView showsVerticalScrollIndicator={false}>
+      <View style={[st.overlay, { width: '100%', height: '100%' }]}>
+        {/* Backdrop Pressable: clicking outside the sheet dismisses */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-              <Text style={st.editLabel}>{t('nutrition.wereYouHungry') || 'Were you often hungry?'}</Text>
-              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
-                {['Yes', 'No'].map(opt => (
-                  <Pressable key={opt} style={[st.radio, form.hungry === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, hungry: opt }))}>
-                    <Text style={[st.radioText, form.hungry === opt && st.radioTextActive]}>{opt}</Text>
-                  </Pressable>
-                ))}
-              </View>
+        <Animated.View style={[st.sheet, {
+          transform: [{ translateY: slideY }, { translateY: weeklyDrag.dragY }],
+          height: '88%',
+          maxHeight: '88%',
+          paddingTop: 0,
+          paddingBottom: 0,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          zIndex: 2
+        }]}>
+          {/* ── Fixed Sheet Header ── */}
+          <View
+            {...weeklyDrag.headerPanHandlers}
+            style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}
+          >
+            <SheetDragHandle panHandlers={weeklyDrag.handlePanHandlers} barColor={colors.border} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md }}>
+              <Text style={[st.sheetTitle, { marginBottom: 0 }]}>
+                {isAmharic ? 'ሳምንታዊ ግምገማ' : (t('nutrition.weeklyReflection') || 'Weekly Reflection')}
+              </Text>
+              <Pressable
+                onPress={onClose}
+                hitSlop={12}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: colors.bgSecondary || '#f3f4f6',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Feather name="x" size={18} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
 
-              <Text style={st.editLabel}>{t('nutrition.portionSizes') || 'Portion Sizes'}</Text>
-              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
-                {['Too Small', 'Perfect', 'Too Large'].map(opt => (
-                  <Pressable key={opt} style={[st.radio, form.portion === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, portion: opt }))}>
-                    <Text style={[st.radioText, form.portion === opt && st.radioTextActive]}>{opt}</Text>
-                  </Pressable>
-                ))}
-              </View>
+          {/* ── Scrollable Body ── */}
+          <ScrollView
+            style={{ flex: 1, minHeight: 0 }}
+            contentContainerStyle={{ paddingBottom: Spacing.xl }}
+            showsVerticalScrollIndicator={true}
+            nestedScrollEnabled={true}
+            keyboardShouldPersistTaps="handled"
+          >
 
-              <Text style={st.editLabel}>{t('nutrition.lowEnergy') || 'Any low energy periods?'}</Text>
-              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
-                {['Yes', 'No'].map(opt => (
-                  <Pressable key={opt} style={[st.radio, form.lowEnergy === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, lowEnergy: opt }))}>
-                    <Text style={[st.radioText, form.lowEnergy === opt && st.radioTextActive]}>{opt}</Text>
-                  </Pressable>
-                ))}
-              </View>
+            <Text style={st.editLabel}>{t('nutrition.wereYouHungry')}</Text>
+            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+              {['Yes', 'No'].map(opt => (
+                <Pressable key={opt} style={[st.radio, form.hungry === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, hungry: opt }))}>
+                  <Text style={[st.radioText, form.hungry === opt && st.radioTextActive]}>{t(`nutrition.feedbackQ.yesNo.${opt}`, { defaultValue: opt })}</Text>
+                </Pressable>
+              ))}
+            </View>
 
-              <Text style={st.editLabel}>{t('nutrition.discomfort') || 'Digestive discomfort?'}</Text>
-              <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.lg }}>
-                {['Yes', 'No'].map(opt => (
-                  <Pressable key={opt} style={[st.radio, form.discomfort === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, discomfort: opt }))}>
-                    <Text style={[st.radioText, form.discomfort === opt && st.radioTextActive]}>{opt}</Text>
-                  </Pressable>
-                ))}
-              </View>
+            <Text style={st.editLabel}>{t('nutrition.portionSizes')}</Text>
+            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+              {['Too Small', 'Perfect', 'Too Large'].map(opt => (
+                <Pressable key={opt} style={[st.radio, form.portion === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, portion: opt }))}>
+                  <Text style={[st.radioText, form.portion === opt && st.radioTextActive]}>{t(`nutrition.feedbackQ.portions.${opt}`, { defaultValue: opt })}</Text>
+                </Pressable>
+              ))}
+            </View>
 
-              {/* Dietary & Fasting Rules Section */}
-              <View style={{ marginTop: Spacing.md, marginBottom: Spacing.lg }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.sm }}>
-                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bgTertiary || '#f3f4f6', alignItems: 'center', justifyContent: 'center' }}>
-                    <FontAwesome5 name="utensils" size={13} color={colors.black} />
-                  </View>
-                  <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>
-                    {isAmharic ? 'የአመጋገብ እና የጾም ደንቦች' : 'Dietary & Fasting Rules'}
-                  </Text>
+            <Text style={st.editLabel}>{t('nutrition.lowEnergy')}</Text>
+            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.md }}>
+              {['Yes', 'No'].map(opt => (
+                <Pressable key={opt} style={[st.radio, form.lowEnergy === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, lowEnergy: opt }))}>
+                  <Text style={[st.radioText, form.lowEnergy === opt && st.radioTextActive]}>{t(`nutrition.feedbackQ.yesNo.${opt}`, { defaultValue: opt })}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Text style={st.editLabel}>{t('nutrition.discomfort')}</Text>
+            <View style={{ flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.lg }}>
+              {['Yes', 'No'].map(opt => (
+                <Pressable key={opt} style={[st.radio, form.discomfort === opt && st.radioActive]} onPress={() => setForm(f => ({ ...f, discomfort: opt }))}>
+                  <Text style={[st.radioText, form.discomfort === opt && st.radioTextActive]}>{t(`nutrition.feedbackQ.yesNo.${opt}`, { defaultValue: opt })}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* Dietary & Fasting Rules Section */}
+            <View style={{ marginTop: Spacing.md, marginBottom: Spacing.lg }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.sm }}>
+                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.bgTertiary || '#f3f4f6', alignItems: 'center', justifyContent: 'center' }}>
+                  <FontAwesome5 name="utensils" size={13} color={colors.black} />
                 </View>
+                <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>
+                  {isAmharic ? 'የአመጋገብ እና የጾም ደንቦች' : 'Dietary & Fasting Rules'}
+                </Text>
+              </View>
 
-                <View style={{ backgroundColor: colors.white, borderRadius: Radius.lg, borderWidth: 1, borderColor: colors.border, padding: 6 }}>
-                  {[
-                    {
-                      id: 'Halal',
-                      title: isAmharic ? 'ሀላል ምግብ (Halal)' : 'Halal Diet',
-                      sub: isAmharic ? 'በእስልምና የተፈቀዱ ምግቦች ብቻ' : 'Permissible food only (No pork, 100% Halal meat)',
-                      emoji: '🥩',
-                    },
-                    {
-                      id: 'Fasting (Tsom)',
-                      title: isAmharic ? 'የጾም ቀናት (ረቡዕ እና አርብ)' : 'Fasting / Tsom (Wed & Fri)',
-                      sub: isAmharic ? 'በጾም ቀናት ከእንስሳት ተዋጽኦ ነፃ (100% እፅዋት)' : 'Plant-based on Wed & Fri (Zero egg, meat, or dairy)',
-                      emoji: '⛪',
-                    },
-                    {
-                      id: 'Vegan',
-                      title: isAmharic ? 'ሁልጊዜ የጾም / ቪጋን' : 'Strict Vegetarian / Vegan',
-                      sub: isAmharic ? 'በሁሉም ቀናት ከእንስሳት ተዋጽኦ ሙሉ በሙሉ ነፃ' : '100% plant-based on all 7 days of the week',
-                      emoji: '🥗',
-                    },
-                  ].map((rule, idx, arr) => {
-                    const isActive = (Array.isArray(restrictions) ? restrictions : []).includes(rule.id);
-                    return (
-                      <React.Fragment key={rule.id}>
-                        <Pressable
-                          onPress={() => toggleRestriction(rule.id)}
+              <View style={{ backgroundColor: colors.white, borderRadius: Radius.lg, borderWidth: 1, borderColor: colors.border, padding: 6 }}>
+                {[
+                  {
+                    id: 'Halal',
+                    title: isAmharic ? 'ሀላል ምግብ (Halal)' : 'Halal Diet',
+                    sub: isAmharic ? 'በእስልምና የተፈቀዱ ምግቦች ብቻ' : 'Permissible food only (No pork, 100% Halal meat)',
+                    emoji: '🥩',
+                  },
+                  {
+                    id: 'Fasting (Tsom)',
+                    title: isAmharic ? 'የጾም ቀናት (ረቡዕ እና አርብ)' : 'Fasting / Tsom (Wed & Fri)',
+                    sub: isAmharic ? 'በጾም ቀናት ከእንስሳት ተዋጽኦ ነፃ (100% እፅዋት)' : 'Plant-based on Wed & Fri (Zero egg, meat, or dairy)',
+                    emoji: '⛪',
+                  },
+                  {
+                    id: 'Vegan',
+                    title: isAmharic ? 'ሁልጊዜ የጾም / ቪጋን' : 'Strict Vegetarian / Vegan',
+                    sub: isAmharic ? 'በሁሉም ቀናት ከእንስሳት ተዋጽኦ ሙሉ በሙሉ ነፃ' : '100% plant-based on all 7 days of the week',
+                    emoji: '🥗',
+                  },
+                ].map((rule, idx, arr) => {
+                  const isActive = (Array.isArray(restrictions) ? restrictions : []).includes(rule.id);
+                  return (
+                    <React.Fragment key={rule.id}>
+                      <Pressable
+                        onPress={() => toggleRestriction(rule.id)}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingVertical: 12,
+                          paddingHorizontal: 12,
+                          borderRadius: Radius.md,
+                          backgroundColor: isActive ? (colors.bgSecondary || '#f3f4f6') : 'transparent',
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 }}>
+                          <Text style={{ fontSize: 22 }}>{rule.emoji}</Text>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }}>{rule.title}</Text>
+                            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>{rule.sub}</Text>
+                          </View>
+                        </View>
+                        <View
                           style={{
-                            flexDirection: 'row',
+                            width: 22,
+                            height: 22,
+                            borderRadius: 11,
+                            backgroundColor: isActive ? colors.black : 'transparent',
+                            borderWidth: isActive ? 0 : 1.5,
+                            borderColor: colors.borderStrong || '#d1d5db',
                             alignItems: 'center',
-                            justifyContent: 'space-between',
-                            paddingVertical: 12,
-                            paddingHorizontal: 12,
-                            borderRadius: Radius.md,
-                            backgroundColor: isActive ? (colors.bgSecondary || '#f3f4f6') : 'transparent',
+                            justifyContent: 'center',
                           }}
                         >
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingRight: 8 }}>
-                            <Text style={{ fontSize: 22 }}>{rule.emoji}</Text>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }}>{rule.title}</Text>
-                              <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>{rule.sub}</Text>
-                            </View>
-                          </View>
-                          <View
-                            style={{
-                              width: 22,
-                              height: 22,
-                              borderRadius: 11,
-                              backgroundColor: isActive ? colors.black : 'transparent',
-                              borderWidth: isActive ? 0 : 1.5,
-                              borderColor: colors.borderStrong || '#d1d5db',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            {isActive && <Feather name="check" size={13} color={colors.white} />}
-                          </View>
-                        </Pressable>
-                        {idx < arr.length - 1 && <View style={{ height: 1, backgroundColor: colors.border, marginHorizontal: 8 }} />}
-                      </React.Fragment>
-                    );
-                  })}
-                </View>
+                          {isActive && <Feather name="check" size={13} color={colors.white} />}
+                        </View>
+                      </Pressable>
+                      {idx < arr.length - 1 && <View style={{ height: 1, backgroundColor: colors.border, marginHorizontal: 8 }} />}
+                    </React.Fragment>
+                  );
+                })}
               </View>
+            </View>
+          </ScrollView>
 
-              <HaiilButton
-                title={submitting ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Saving...') : (t('nutrition.submitWeeklyFeedback') || 'Submit Feedback')}
-                disabled={submitting}
-                onPress={async () => {
-                  setSubmitting(true);
-                  try {
-                    const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
-                    if (!contact) return;
-                    await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
-                      method: 'PUT',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        weekly_feedback: form,
-                        restrictions: restrictions
-                      })
+          {/* ── Fixed Bottom Footer Action (Always Visible & Never Cut Off) ── */}
+          <View style={{
+            paddingTop: Spacing.sm,
+            paddingBottom: Platform.OS === 'ios' ? 28 : Spacing.md,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: colors.white
+          }}>
+            <HaiilButton
+              title={submitting ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Saving...') : (t('nutrition.submitWeeklyFeedback') || 'Submit Feedback')}
+              disabled={submitting}
+              onPress={async () => {
+                setSubmitting(true);
+                try {
+                  const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+                  if (!contact) return;
+                  await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      weekly_feedback: form,
+                      restrictions: restrictions
+                    })
+                  });
+
+                  // Automatically regenerate the weekly plan according to updated restrictions
+                  await fetchWithFailover('/nutrition/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contact, days: 7 })
+                  }).catch(() => { });
+
+                  await AsyncStorage.removeItem('@haiil_nutrition_today');
+                  await AsyncStorage.removeItem('@haiil_workout_today');
+
+                  showNotification(t('nutrition.weeklyReflectionSaved'), t('nutrition.weeklyReflectionSavedMsg'), 'success');
+                  if (onRestrictionsUpdated) onRestrictionsUpdated(restrictions);
+                  onClose();
+                } catch (e) {
+                  if (isNetworkError(e)) {
+                    showOfflineAlert({
+                      title: t('common.connectionRequired'),
+                      message: t('nutrition.weeklyReflectionOfflineMsg'),
+                      actionLabel: t('common.tryAgain'),
                     });
-                    showNotification('Weekly Reflection Saved', 'Dietary rules and feedback updated successfully.', 'success');
-                    if (onRestrictionsUpdated) onRestrictionsUpdated(restrictions);
-                    onClose();
-                  } catch (e) {
+                  } else {
                     console.error('Failed to submit weekly feedback', e);
-                    showNotification('Error', 'Failed to submit weekly feedback', 'error');
-                  } finally {
-                    setSubmitting(false);
+                    showNotification(t('common.error'), t('nutrition.weeklyReflectionError'), 'error');
                   }
-                }}
-              />
-            </ScrollView>
-          </Pressable>
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+            />
+          </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };
@@ -473,25 +872,31 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
     else slideY.setValue(400);
   }, [visible]);
 
+  const foodDrag = useSwipeToDismiss(onClose, visible);
+
   if (!food) return null;
 
   const displayName = isAmharic
     ? food.name
     : (food.name || '')
-        .replace(/[\u1200-\u137F]+/g, '')
-        .replace(/\s*-\s*-\s*/g, ' - ')
-        .replace(/\s*-\s*$/, '')
-        .replace(/\(\s*\)/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
+      .replace(/[\u1200-\u137F]+/g, '')
+      .replace(/\s*-\s*-\s*/g, ' - ')
+      .replace(/\s*-\s*$/, '')
+      .replace(/\(\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
-      <Pressable style={st.overlay} onPress={onClose}>
-        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }], maxHeight: '90%' }]}>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.xl }}>
-            <Pressable>
-              <View style={st.handle} />
-              <View style={st.foodVisual}>
+      <View style={[st.overlay, { width: '100%', height: '100%' }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }, { translateY: foodDrag.dragY }], paddingTop: 0, maxHeight: '90%', overflow: 'hidden', zIndex: 2 }]}>
+          <SheetDragHandle panHandlers={foodDrag.handlePanHandlers} barColor={colors.border} />
+          <ScrollView showsVerticalScrollIndicator={true} contentContainerStyle={{ paddingBottom: Spacing.xl }}>
+            <View>
+              <View
+                {...foodDrag.headerPanHandlers}
+                style={[st.foodVisual, Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : null]}
+              >
                 {food.image ? (
                   <Image source={{ uri: food.image }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
                 ) : (
@@ -500,24 +905,49 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
               </View>
               <View style={{ padding: Spacing.xl }}>
                 <Text style={st.foodName}>{displayName}</Text>
-                <Text style={st.foodPeriod}>{meal?.emoji} {meal?.period}</Text>
+                <Text style={st.foodPeriod}>{meal?.emoji} {meal?.period ? t(`nutrition.periods.${meal.period}`, { defaultValue: meal.period }) : ''}</Text>
 
                 {/* Macro grid */}
                 <View style={st.macroGrid}>
-                  {[[trans('nutrition.calories', 'Calories'), food.calories, 'kcal'],
-                  [trans('nutrition.protein', 'Protein'), food.protein, 'g'],
-                  [trans('nutrition.carbs', 'Carbs'), food.carbs, 'g'],
-                  [trans('nutrition.fat', 'Fat'), food.fat, 'g']].map(([k, v, u]) => (
+                  {[[t('home.calories'), food.calories, t('common.kcal')],
+                  [t('nutrition.protein'), food.protein, t('common.gram')],
+                  [t('nutrition.carbs'), food.carbs, t('common.gram')],
+                  [t('nutrition.fat'), food.fat, t('common.gram')]].map(([k, v, u]) => (
                     <View key={k} style={st.macroCard}>
                       <Text style={st.macroVal}>{v}<Text style={st.macroUnit}>{u}</Text></Text>
                       <Text style={st.macroKey}>{k}</Text>
                     </View>
                   ))}
                 </View>
-                <Text style={st.serving}>{trans('nutrition.servingSize', 'Serving size:')} <Text style={{ fontWeight: 'bold', color: colors.black }}>{food.servingSize}</Text></Text>
+                <Text style={st.serving}>{trans('nutrition.servingSize', isAmharic ? 'የምግብ መጠን:' : 'Serving size:')} <Text style={{ fontWeight: 'bold', color: colors.black }}>{food.servingSize}</Text></Text>
 
-                {(() => {
-                  const v = getEthiopianVehicle(food.name);
+                {isTraditionalTreatment(food) ? (
+                  <View style={{
+                    backgroundColor: '#ecfdf5',
+                    borderColor: '#10b981',
+                    borderWidth: 1.5,
+                    borderRadius: 14,
+                    paddingVertical: 12,
+                    paddingHorizontal: 14,
+                    marginVertical: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12
+                  }}>
+                    <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#d1fae5', alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ fontSize: 24 }}>🌿</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#065f46' }}>
+                        {isAmharic ? 'የተፈጥሮ ፈውስ • ባህላዊ ህክምና' : 'Traditional Ethiopian Treatment'}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: '#047857', marginTop: 2, lineHeight: 16 }}>
+                        {getRemedyBenefit(food, isAmharic)}
+                      </Text>
+                    </View>
+                  </View>
+                ) : (() => {
+                  const v = getEthiopianVehicle(food.name, t);
                   if (!v) return null;
                   const isStaple = v.type === 'staple';
                   return (
@@ -533,17 +963,17 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                       alignItems: 'center',
                       gap: 10
                     }}>
-                      <Text style={{ fontSize: 22 }}>{isStaple ? '🫓' : (v.type === 'complete' ? '🥖' : (v.type === 'paired_both' ? '🫓🥖' : (v.vehicle === 'Injera' ? '🫓' : '🥖')))}</Text>
+                      <Text style={{ fontSize: 22 }}>{isStaple ? '🫓' : (v.type === 'complete' ? '🥖' : (v.type === 'paired_both' ? '🫓🥖' : '🫓'))}</Text>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 13, fontWeight: '700', color: isStaple ? '#065f46' : (v.type === 'complete' ? '#6d28d9' : '#92400e') }}>
-                          {isStaple ? `${v.label} (Base)` : (v.type === 'complete' ? `Complete Meal: ${v.label}` : `Traditional Vehicle: ${v.label}`)}
+                          {isStaple ? t('nutrition.baseLabel', { label: v.label }) : (v.type === 'complete' ? t('nutrition.completeMealPrefix', { label: v.label }) : t('nutrition.tradVehiclePrefix', { label: v.label }))}
                         </Text>
                         <Text style={{ fontSize: 11, color: isStaple ? '#047857' : (v.type === 'complete' ? '#5b21b6' : '#b45309'), marginTop: 2 }}>
                           {isStaple
-                            ? 'The foundational staple bread used to scoop and enjoy stews and sides in Ethiopian meals.'
+                            ? t('nutrition.stapleDesc')
                             : (v.type === 'complete'
-                              ? 'In Ethiopian culinary culture, this complete breakfast is standardly prepared and served with 2 fresh loaves of Dabo (bread).'
-                              : `In Ethiopian culinary culture, this dish is traditionally scooped and eaten with ${v.vehicle}.`)}
+                              ? t('nutrition.completeBreakfastDesc')
+                              : t('nutrition.tradVehicleDesc', { vehicle: v.vehicle }))}
                         </Text>
                       </View>
                     </View>
@@ -555,7 +985,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                 {/* Detailed Food Loading State */}
                 {loadingFood && (
                   <View style={{ paddingVertical: Spacing.xl, alignItems: 'center' }}>
-                    <Text style={{ color: colors.textMuted, fontSize: Typography.sm }}>Loading recipe details...</Text>
+                    <Text style={{ color: colors.textMuted, fontSize: Typography.sm }}>{t('nutrition.loadingRecipe')}</Text>
                   </View>
                 )}
 
@@ -573,7 +1003,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                         {/* Ingredients */}
                         {detailedFood.recipe.ingredients && detailedFood.recipe.ingredients.length > 0 && (
                           <View style={{ marginBottom: Spacing.lg }}>
-                            <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Ingredients</Text>
+                            <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>{t('nutrition.ingredients')}</Text>
                             <View style={{ backgroundColor: 'rgba(0,0,0,0.03)', borderRadius: Radius.lg, padding: Spacing.md }}>
                               {detailedFood.recipe.ingredients.map((ing, i) => (
                                 <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: i < detailedFood.recipe.ingredients.length - 1 ? 1 : 0, borderBottomColor: 'rgba(0,0,0,0.05)' }}>
@@ -588,7 +1018,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                         {/* Preparation Steps */}
                         {detailedFood.recipe.steps && detailedFood.recipe.steps.length > 0 && (
                           <View style={{ marginBottom: Spacing.lg }}>
-                            <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>How to Prepare</Text>
+                            <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>{t('nutrition.howToPrepare')}</Text>
                             <View style={{ gap: Spacing.sm }}>
                               {detailedFood.recipe.steps.map((step, i) => (
                                 <View key={i} style={{ flexDirection: 'row', gap: Spacing.sm, backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2 }}>
@@ -598,7 +1028,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                                   <View style={{ flex: 1 }}>
                                     <Text style={{ color: colors.textSecondary, fontSize: Typography.sm, lineHeight: 20 }}>{step.instruction}</Text>
                                     {step.duration_minutes > 0 && (
-                                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 4 }}>⏱ {step.duration_minutes} min</Text>
+                                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '600', marginTop: 4 }}>⏱ {step.duration_minutes} {t('common.min')}</Text>
                                     )}
                                   </View>
                                 </View>
@@ -612,7 +1042,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                     {/* Pairings */}
                     {detailedFood.pairings && detailedFood.pairings.length > 0 && (
                       <View style={{ marginBottom: Spacing.lg, marginTop: Spacing.sm }}>
-                        <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>Pairs well with</Text>
+                        <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.black, marginBottom: Spacing.sm }}>{t('nutrition.pairsWellWith')}</Text>
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm }}>
                           {detailedFood.pairings.map((pair, i) => (
                             <View key={i} style={{ alignItems: 'center', backgroundColor: colors.white, padding: Spacing.md, borderRadius: Radius.lg, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 8, elevation: 2, width: 100 }}>
@@ -645,93 +1075,123 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                   </View>
                 </View>
 
-                {/* Smart Swap Trigger considering Money, Nutrition & Time */}
-                {onOpenSwapModal ? (
-                  <View style={{ marginTop: Spacing.sm, marginBottom: 4, gap: 8 }}>
-                    <Pressable
-                      onPress={() => { onOpenSwapModal(food, meal); }}
-                      style={{
-                        paddingVertical: 12,
-                        paddingHorizontal: 14,
-                        borderRadius: Radius.lg,
-                        borderWidth: 1.5,
-                        borderColor: '#8b5cf6',
-                        backgroundColor: '#f5f3ff',
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between'
-                      }}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-                        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#ede9fe', alignItems: 'center', justifyContent: 'center' }}>
-                          <Text style={{ fontSize: 18 }}>🔄</Text>
+                {/* Smart Swap Trigger / Fixed Treatment Notice */}
+                {isTraditionalTreatment(food) ? (
+                  <View style={{
+                    marginTop: Spacing.sm,
+                    marginBottom: 4,
+                    padding: 14,
+                    borderRadius: Radius.lg,
+                    backgroundColor: '#f0fdf4',
+                    borderWidth: 1.5,
+                    borderColor: '#86efac'
+                  }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <Feather name="shield" size={16} color="#059669" />
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: '#065f46' }}>
+                        {isAmharic ? 'ይህ ባህላዊ ፈውስ አይቀየርም (Fixed Remedy)' : 'Fixed Therapeutic Treatment'}
+                      </Text>
+                    </View>
+                    <Text style={{ fontSize: 12, color: '#047857', lineHeight: 17 }}>
+                      {isAmharic
+                        ? 'ይህ የተፈጥሮ ባህላዊ መጠጥ ለህመም ማገገሚያ እቅድዎ የተመደበ በመሆኑ በሌላ ምግብ አይቀየርም።'
+                        : 'This therapeutic natural drink is tailored specifically for your active recovery and cannot be swapped with other foods.'}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, backgroundColor: '#ffffff', padding: 8, borderRadius: Radius.md, borderWidth: 1, borderColor: '#a7f3d0' }}>
+                      <Text style={{ fontSize: 13 }}>🍵</Text>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#065f46' }}>
+                        {isAmharic ? 'ምክር፡ ከምግብ 20-30 ደቂቃ በፊት ለብ አድርገው ይጠጡ' : 'Tip: Sip warm 20–30 mins before your meal'}
+                      </Text>
+                    </View>
+                  </View>
+                ) : (
+                  onOpenSwapModal ? (
+                    <View style={{ marginTop: Spacing.sm, marginBottom: 4, gap: 8 }}>
+                      <Pressable
+                        onPress={() => { onOpenSwapModal(food, meal); }}
+                        style={{
+                          paddingVertical: 12,
+                          paddingHorizontal: 14,
+                          borderRadius: Radius.lg,
+                          borderWidth: 1.5,
+                          borderColor: '#8b5cf6',
+                          backgroundColor: '#f5f3ff',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between'
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#ede9fe', alignItems: 'center', justifyContent: 'center' }}>
+                            <Text style={{ fontSize: 18 }}>🔄</Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: Typography.sm, fontWeight: '800', color: '#5b21b6' }}>
+                              {t('nutrition.compareAlternatives')}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: '#7c3aed', marginTop: 1 }}>
+                              {t('nutrition.evaluateByMetrics')}
+                            </Text>
+                          </View>
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: Typography.sm, fontWeight: '800', color: '#5b21b6' }}>
-                            Compare Ethiopian Alternatives
-                          </Text>
-                          <Text style={{ fontSize: 11, color: '#7c3aed', marginTop: 1 }}>
-                            Evaluate by Money (ETB) • Nutrition • Prep Time
-                          </Text>
-                        </View>
-                      </View>
-                      <Feather name="chevron-right" size={18} color="#7c3aed" />
-                    </Pressable>
+                        <Feather name="chevron-right" size={18} color="#7c3aed" />
+                      </Pressable>
 
-                    {onSwap && (
+                      {onSwap && (
+                        <Pressable
+                          onPress={() => onSwap(food, meal)}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            paddingVertical: 9,
+                            borderRadius: Radius.md,
+                            backgroundColor: colors.bgSecondary
+                          }}
+                        >
+                          <Text style={{ fontSize: 12 }}>⚡</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary }}>
+                            {t('nutrition.quickAutoSwap')}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  ) : (
+                    onSwap && (
                       <Pressable
                         onPress={() => onSwap(food, meal)}
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: 6,
-                          paddingVertical: 9,
-                          borderRadius: Radius.md,
-                          backgroundColor: colors.bgSecondary
+                          gap: 8,
+                          paddingVertical: 12,
+                          borderRadius: Radius.lg,
+                          borderWidth: 1,
+                          borderColor: colors.borderStrong || '#d1d5db',
+                          backgroundColor: colors.bgSecondary,
+                          marginTop: Spacing.sm,
+                          marginBottom: 4
                         }}
                       >
-                        <Text style={{ fontSize: 12 }}>⚡</Text>
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary }}>
-                          Quick Auto-Swap (Balanced)
+                        <Text style={{ fontSize: 16 }}>🔄</Text>
+                        <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>
+                          {t('nutrition.swapEthiopianAlt')}
                         </Text>
                       </Pressable>
-                    )}
-                  </View>
-                ) : (
-                  onSwap && (
-                    <Pressable
-                      onPress={() => onSwap(food, meal)}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                        paddingVertical: 12,
-                        borderRadius: Radius.lg,
-                        borderWidth: 1,
-                        borderColor: colors.borderStrong || '#d1d5db',
-                        backgroundColor: colors.bgSecondary,
-                        marginTop: Spacing.sm,
-                        marginBottom: 4
-                      }}
-                    >
-                      <Text style={{ fontSize: 16 }}>🔄</Text>
-                      <Text style={{ fontSize: Typography.sm, fontWeight: '700', color: colors.black }}>
-                        Swap with Ethiopian Alternative
-                      </Text>
-                    </Pressable>
+                    )
                   )
                 )}
 
                 {food.deliverable && (
-                  <HaiilButton title={`${trans('nutrition.orderMeal', 'Order this Meal')}  —  ${food.price} ETB`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
+                  <HaiilButton title={`${t('nutrition.orderMeal')}  —  ${food.price} ${t('common.etb')}`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
                 )}
               </View>
-            </Pressable>
+            </View>
           </ScrollView>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };
@@ -989,6 +1449,7 @@ const ETHIOPIAN_SMART_SWAP_CATALOG = {
 
 const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlternative }) => {
   const { colors, isAmharic } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const slideY = useRef(new Animated.Value(500)).current;
   const [activeTab, setActiveTab] = useState('all'); // all | budget | speed | protein
@@ -1000,6 +1461,8 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
       slideY.setValue(500);
     }
   }, [visible]);
+
+  const swapDrag = useSwipeToDismiss(onClose, visible);
 
   if (!food || !meal) return null;
 
@@ -1019,8 +1482,8 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
   const lowerName = (food.name || '').toLowerCase();
   const isSide = lowerName.includes('gomen') || lowerName.includes('salata') || lowerName.includes('tikil') || lowerName.includes('fosoliya') || (food.calories < 120 && !isBreakfast);
 
-  const rawPool = isBreakfast 
-    ? ETHIOPIAN_SMART_SWAP_CATALOG.breakfast 
+  const rawPool = isBreakfast
+    ? ETHIOPIAN_SMART_SWAP_CATALOG.breakfast
     : (isSide ? ETHIOPIAN_SMART_SWAP_CATALOG.side : ETHIOPIAN_SMART_SWAP_CATALOG.stew);
 
   const targetCalories = food.calories && food.calories > 0 ? food.calories : 480;
@@ -1052,28 +1515,34 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
-      <Pressable style={st.overlay} onPress={onClose}>
-        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }], maxHeight: '90%' }]}>
-          <Pressable>
-            {/* Top Handle */}
-            <View style={st.handle} />
+      <View style={[st.overlay, { width: '100%', height: '100%' }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={[st.foodSheet, { transform: [{ translateY: slideY }, { translateY: swapDrag.dragY }], paddingTop: 0, maxHeight: '90%', zIndex: 2 }]}>
+          <View>
+            <View
+              {...swapDrag.headerPanHandlers}
+              style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}
+            >
+              {/* Top Handle */}
+              <SheetDragHandle panHandlers={swapDrag.handlePanHandlers} barColor={colors.border} />
 
-            {/* Clean Modal Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingTop: 4 }}>
-              <View>
-                <Text style={{ fontSize: Typography.lg, fontWeight: '800', color: colors.black }}>
-                  {isAmharic ? 'ምግብ ቀይር' : 'Swap Dish'}
-                </Text>
-                <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 1 }}>
-                  {isAmharic ? 'በገንዘብ፣ በጊዜ እና በንጥረ-ምግብ ያወዳድሩ' : 'Compare by Money, Time & Nutrition'}
-                </Text>
+              {/* Clean Modal Header */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingTop: 4 }}>
+                <View>
+                  <Text style={{ fontSize: Typography.lg, fontWeight: '800', color: colors.black }}>
+                    {t('nutrition.swapDishTitle')}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 1 }}>
+                    {t('nutrition.swapDishSub')}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Feather name="x" size={16} color={colors.textSecondary} />
+                </Pressable>
               </View>
-              <Pressable
-                onPress={onClose}
-                style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Feather name="x" size={16} color={colors.textSecondary} />
-              </Pressable>
             </View>
 
             {/* Compact Current Target Pill */}
@@ -1091,14 +1560,14 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
             }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, paddingRight: 8 }}>
                 <Text style={{ fontSize: 11, fontWeight: '600', color: '#6b7280' }}>
-                  {isAmharic ? 'የሚቀየረው:' : 'Replacing:'}
+                  {t('nutrition.replacingLabel')}
                 </Text>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827' }} numberOfLines={1}>
                   {isAmharic ? food.name : (food.name || '').replace(/[\u1200-\u137F]+/g, '').replace(/\s*-\s*$/, '').trim()}
                 </Text>
               </View>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>
-                {targetCalories} kcal • {targetPrice} ETB
+                {targetCalories} {t('common.kcal')} • {targetPrice} {t('common.etb')}
               </Text>
             </View>
 
@@ -1110,10 +1579,10 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
               style={{ marginVertical: 8 }}
             >
               {[
-                { id: 'all', label: isAmharic ? '🌟 ሁሉም' : '🌟 All' },
-                { id: 'budget', label: isAmharic ? '💰 ዝቅተኛ ዋጋ' : '💰 Lowest Price' },
-                { id: 'speed', label: isAmharic ? '⚡ ፈጣን' : '⚡ Fastest' },
-                { id: 'protein', label: isAmharic ? '💪 ከፍተኛ ፕሮቲን' : '💪 Most Protein' }
+                { id: 'all', label: t('nutrition.allFilter') },
+                { id: 'budget', label: t('nutrition.lowestPriceFilter') },
+                { id: 'speed', label: t('nutrition.fastestFilter') },
+                { id: 'protein', label: t('nutrition.mostProteinFilter') }
               ].map(tab => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -1136,11 +1605,11 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                 );
               })}
             </ScrollView>
-          </Pressable>
+          </View>
 
           {/* Alternative Cards List */}
           <ScrollView
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator={true}
             contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: 36, paddingTop: 4 }}
           >
             {sortedAlternatives.map((cand) => {
@@ -1152,15 +1621,15 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
               const isCheaper = priceDelta < 0;
               const isSamePrice = priceDelta === 0;
               const priceDeltaLabel = isCheaper
-                ? `Save ${Math.abs(priceDelta)} ETB`
-                : (isSamePrice ? 'Equal price' : `+${priceDelta} ETB`);
+                ? t('nutrition.saveAmtEtb', { amt: Math.abs(priceDelta) })
+                : (isSamePrice ? t('nutrition.equalPrice') : `+${priceDelta} ${t('common.etb')}`);
 
               const timeDelta = cand.totalTime - targetTime;
               const isFaster = timeDelta < 0;
               const isSameTime = timeDelta === 0;
               const timeDeltaLabel = isFaster
-                ? `${Math.abs(timeDelta)}m faster`
-                : (isSameTime ? 'Same time' : `+${timeDelta}m`);
+                ? t('nutrition.minFaster', { min: Math.abs(timeDelta) })
+                : (isSameTime ? t('nutrition.sameTime') : `+${timeDelta}${t('nutrition.minShort')}`);
 
               const vehicleClean = cand.vehicle.replace(/^(🥖|🫓|🥬|🥄)s*/, '');
 
@@ -1219,10 +1688,10 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                       borderColor: isCheaper ? '#a7f3d0' : '#f3f4f6'
                     }}>
                       <Text style={{ fontSize: 9, fontWeight: '700', color: '#6b7280', textTransform: 'uppercase' }}>
-                        💰 Money
+                        {t('nutrition.moneyCol')}
                       </Text>
                       <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 1 }}>
-                        {cand.price} ETB
+                        {cand.price} {t('common.etb')}
                       </Text>
                       <Text style={{
                         fontSize: 9,
@@ -1246,10 +1715,10 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                       borderColor: isFaster ? '#bfdbfe' : '#f3f4f6'
                     }}>
                       <Text style={{ fontSize: 9, fontWeight: '700', color: '#6b7280', textTransform: 'uppercase' }}>
-                        ⚡ Time
+                        {t('nutrition.timeCol')}
                       </Text>
                       <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 1 }}>
-                        {cand.totalTime} min
+                        {cand.totalTime} {t('common.min')}
                       </Text>
                       <Text style={{
                         fontSize: 9,
@@ -1273,13 +1742,13 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                       borderColor: '#ede9fe'
                     }}>
                       <Text style={{ fontSize: 9, fontWeight: '700', color: '#6b7280', textTransform: 'uppercase' }}>
-                        🎯 Energy
+                        {t('nutrition.energyCol')}
                       </Text>
                       <Text style={{ fontSize: 13, fontWeight: '800', color: '#111827', marginTop: 1 }}>
-                        {scaledCalories} kcal
+                        {scaledCalories} {t('common.kcal')}
                       </Text>
                       <Text style={{ fontSize: 9, fontWeight: '700', color: '#7c3aed', marginTop: 1 }}>
-                        {Math.round(scaledProtein)}g protein
+                        {Math.round(scaledProtein)}{t('nutrition.proteinUnitG')}
                       </Text>
                     </View>
                   </View>
@@ -1295,7 +1764,7 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                     gap: 6
                   }}>
                     <Text style={{ fontSize: 12, fontWeight: '700', color: colors.white }}>
-                      {isAmharic ? 'ለዚህ ምግብ ቀይር' : 'Swap to this Dish'}
+                      {t('nutrition.swapToThisDish')}
                     </Text>
                     <Feather name="arrow-right" size={13} color={colors.white} />
                   </View>
@@ -1304,27 +1773,132 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
             })}
           </ScrollView>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };
 
 const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
   const { colors, isAmharic } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const scale = useRef(new Animated.Value(1)).current;
   const spring = (v) => Animated.spring(scale, { toValue: v, tension: 300, friction: 20, useNativeDriver: true }).start();
-  const vehicle = getEthiopianVehicle(food.name);
+  const vehicle = getEthiopianVehicle(food.name, t);
+  const isTreatment = isTraditionalTreatment(food);
 
   const displayName = isAmharic
     ? food.name
     : (food.name || '')
-        .replace(/[\u1200-\u137F]+/g, '')
-        .replace(/\s*-\s*-\s*/g, ' - ')
-        .replace(/\s*-\s*$/, '')
-        .replace(/\(\s*\)/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
+      .replace(/[\u1200-\u137F]+/g, '')
+      .replace(/\s*-\s*-\s*/g, ' - ')
+      .replace(/\s*-\s*$/, '')
+      .replace(/\(\s*\)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  // Dedicated Treatment / Remedy Card UI on the Meal List
+  if (isTreatment) {
+    const remedyBenefit = getRemedyBenefit(food, isAmharic);
+    return (
+      <Animated.View style={{ transform: [{ scale }], marginBottom: Spacing.sm }}>
+        <Pressable
+          style={{
+            backgroundColor: '#f0fdf4',
+            borderRadius: Radius.xl,
+            borderWidth: 1.5,
+            borderColor: '#10b981',
+            padding: Spacing.md,
+            shadowColor: '#10b981',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.1,
+            shadowRadius: 8,
+            elevation: 2
+          }}
+          onPress={() => onPress(food, meal)}
+          onPressIn={() => spring(0.98)}
+          onPressOut={() => spring(1)}
+        >
+          {/* Top badge row */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              backgroundColor: '#dcfce7',
+              paddingHorizontal: 10,
+              paddingVertical: 3,
+              borderRadius: Radius.full
+            }}>
+              <Text style={{ fontSize: 12 }}>🌿</Text>
+              <Text style={{ fontSize: 10, fontWeight: '800', color: '#047857', letterSpacing: 0.3 }}>
+                {isAmharic ? 'የተፈጥሮ ፈውስ • ባህላዊ ህክምና' : 'TRADITIONAL TREATMENT'}
+              </Text>
+            </View>
+            <View style={{
+              backgroundColor: '#e0f2fe',
+              paddingHorizontal: 8,
+              paddingVertical: 2,
+              borderRadius: Radius.full
+            }}>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: '#0369a1' }}>
+                {isAmharic ? 'ሙቅ ሆኖ የሚወሰድ' : 'Drink Warm'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Main content row */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
+            <View style={{
+              width: 50,
+              height: 50,
+              borderRadius: 25,
+              backgroundColor: '#dcfce7',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 1.5,
+              borderColor: '#86efac'
+            }}>
+              <Text style={{ fontSize: 26 }}>🍵</Text>
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: Typography.md, fontWeight: '800', color: '#064e3b' }} numberOfLines={1}>
+                {displayName}
+              </Text>
+              <Text style={{ fontSize: 11, color: '#047857', fontWeight: '500', marginTop: 2, lineHeight: 15 }} numberOfLines={2}>
+                {remedyBenefit}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>
+                  {food.calories} {t('common.kcal')}
+                </Text>
+                <Text style={{ color: '#a7f3d0', fontSize: 10 }}>•</Text>
+                <Text style={{ fontSize: 11, fontWeight: '600', color: '#047857' }}>
+                  {food.servingSize || t('nutrition.portionDefault')}
+                </Text>
+                <Text style={{ color: '#a7f3d0', fontSize: 10 }}>•</Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#065f46' }}>
+                  {food.price} {t('common.etb')}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              style={{ padding: 6 }}
+              onPress={() => onToggleEaten(food.id)}
+            >
+              <Feather
+                name={food.eaten ? 'check-circle' : 'circle'}
+                size={26}
+                color={food.eaten ? '#059669' : '#9ca3af'}
+              />
+            </Pressable>
+          </View>
+        </Pressable>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
@@ -1340,7 +1914,7 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
         <View style={{ flex: 1 }}>
           <Text style={st.foodCardName}>{displayName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-            <Text style={st.foodCardCal}>{food.calories} kcal</Text>
+            <Text style={st.foodCardCal}>{food.calories} {t('common.kcal')}</Text>
             <Text style={{ color: colors.borderStrong, fontSize: 10 }}>•</Text>
             <Text style={st.foodMacroChip}>P {food.protein}  C {food.carbs}  F {food.fat}</Text>
           </View>
@@ -1367,8 +1941,10 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
 };
 
 // ── Hydration Tracker ─────────────────────────────────────────────────────
-const HydrationTracker = () => {
+const HydrationTracker = ({ dayKey }) => {
   const { colors, userContact } = useGlobalContext();
+  const { t } = useTranslation();
+  const isFocused = useIsFocused();
   const st = getStyles(colors);
 
   const [glasses, setGlasses] = useState(0);
@@ -1397,24 +1973,32 @@ const HydrationTracker = () => {
 
   const fetchHydrationData = async () => {
     try {
-      // 1. Check local storage first for offline / instant factor retention
-      const localCached = await AsyncStorage.getItem('@haiil_hydration_factors');
+      // 1. Check local storage first for offline / instant retention
+      const activeContact = userContact || await AsyncStorage.getItem('@haiil_user_contact') || 'default';
+      const hydCacheKey = `@haiil_hydration_ml_${activeContact}_${dayKey || 'today'}`;
+      const [localCached, localMlRaw] = await Promise.all([
+        AsyncStorage.getItem('@haiil_hydration_factors'),
+        AsyncStorage.getItem(hydCacheKey),
+      ]);
       let localFactors = localCached ? JSON.parse(localCached) : null;
+      const localMl = parseInt(localMlRaw || '0', 10) || 0;
 
       let weight = 70;
       let hFactors = localFactors || [];
-      let currentMl = 0;
+      let currentMl = localMl;
 
-      if (userContact) {
+      if (activeContact && activeContact !== 'default') {
         try {
-          const res = await fetchWithFailover(`/members/mobile-profile/${userContact}`);
+          const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(activeContact)}`);
           if (res.ok) {
             const data = await res.json();
             weight = data.stats?.weight || 70;
             if (!localFactors && data.stats?.hydrationFactors) {
               hFactors = data.stats.hydrationFactors;
             }
-            currentMl = data.stats?.todayHydrationMl || 0;
+            const serverMl = data.stats?.todayHydrationMl || 0;
+            currentMl = Math.max(serverMl, localMl);
+            await AsyncStorage.setItem(hydCacheKey, String(currentMl)).catch(() => { });
           }
         } catch (netErr) { }
       }
@@ -1445,8 +2029,10 @@ const HydrationTracker = () => {
   };
 
   useEffect(() => {
-    fetchHydrationData();
-  }, [userContact]);
+    if (isFocused) {
+      fetchHydrationData();
+    }
+  }, [userContact, dayKey, isFocused]);
 
   useEffect(() => {
     Animated.spring(fillAnim, { toValue: target > 0 ? (glasses / target) : 0, tension: 60, friction: 10, useNativeDriver: false }).start();
@@ -1481,17 +2067,32 @@ const HydrationTracker = () => {
 
   const add = async () => {
     if (glasses >= target) return;
-    setGlasses(g => g + 1); // Optimistic UI update
+    const nextGlasses = glasses + 1;
+    setGlasses(nextGlasses); // Optimistic UI update
+    const activeContact = userContact || await AsyncStorage.getItem('@haiil_user_contact') || 'default';
+    const hydCacheKey = `@haiil_hydration_ml_${activeContact}_${dayKey || 'today'}`;
+    await AsyncStorage.setItem(hydCacheKey, String(nextGlasses * 250)).catch(() => { });
 
     try {
-      await fetchWithFailover(`/members/hydration/log/${userContact}`, {
+      const res = await fetchWithFailover(`/members/hydration/log/${encodeURIComponent(activeContact)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount_ml: 250 })
       });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
     } catch (err) {
-      console.warn('Failed to log hydration', err);
-      setGlasses(g => g - 1); // Revert on failure
+      if (isNetworkError(err)) {
+        await enqueueOfflineMutation({
+          type: 'hydration_log',
+          payload: { contact: activeContact, amount_ml: 250 },
+        });
+      } else {
+        console.warn('Failed to log hydration', err);
+        setGlasses(g => Math.max(0, g - 1)); // Revert on server error
+        await AsyncStorage.setItem(hydCacheKey, String(Math.max(0, nextGlasses - 1) * 250)).catch(() => { });
+      }
     }
   };
 
@@ -1506,7 +2107,7 @@ const HydrationTracker = () => {
         onPress={add}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm }}>
-          <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1 }}>Hydration</Text>
+          <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 1 }}>{t('nutrition.hydration')}</Text>
           <Pressable onPress={() => setSettingsVisible(true)} hitSlop={15}>
             <Feather name="settings" size={16} color={colors.textMuted} />
           </Pressable>
@@ -1536,8 +2137,8 @@ const HydrationTracker = () => {
             <View style={{ height: 6, backgroundColor: colors.bgSecondary, borderRadius: 3, overflow: 'hidden', marginBottom: Spacing.md }}>
               <Animated.View style={{ width: fillH, height: '100%', backgroundColor: colors.info, borderRadius: 3 }} />
             </View>
-            <Text style={{ fontSize: Typography.xs, color: colors.textMuted, fontWeight: '600' }}>{glasses * 250}ml consumed</Text>
-            <Text style={{ fontSize: Typography.xs, color: colors.info, fontWeight: '700', marginTop: 4 }}>+ Tap to log</Text>
+            <Text style={{ fontSize: Typography.xs, color: colors.textMuted, fontWeight: '600' }}>{glasses * 250} {t('nutrition.mlConsumed')}</Text>
+            <Text style={{ fontSize: Typography.xs, color: colors.info, fontWeight: '700', marginTop: 4 }}>{t('nutrition.tapToLog')}</Text>
           </>
         )}
       </Pressable>
@@ -1545,13 +2146,13 @@ const HydrationTracker = () => {
       <Modal transparent visible={settingsVisible} animationType="fade">
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
           <View style={{ backgroundColor: colors.bg, width: '85%', borderRadius: Radius.xl, padding: Spacing.xl, ...Shadow.lg }}>
-            <Text style={{ fontSize: Typography.lg, fontWeight: 'bold', color: colors.textPrimary, marginBottom: Spacing.md }}>Hydration Factors</Text>
+            <Text style={{ fontSize: Typography.lg, fontWeight: 'bold', color: colors.textPrimary, marginBottom: Spacing.md }}>{t('nutrition.hydrationFactors')}</Text>
 
             {[
-              { key: 'creatine', label: 'Taking Creatine', sub: '+750ml' },
-              { key: 'salt', label: 'Salty Diet', sub: '+500ml' },
-              { key: 'hot', label: 'Hot Climate', sub: '+500ml' },
-              { key: 'active', label: 'High Activity / Sweat', sub: '+500ml' },
+              { key: 'creatine', label: t('nutrition.creatine'), sub: '+750ml' },
+              { key: 'salt', label: t('nutrition.salty'), sub: '+500ml' },
+              { key: 'hot', label: t('nutrition.hotClimate'), sub: '+500ml' },
+              { key: 'active', label: t('nutrition.highActivity'), sub: '+500ml' },
             ].map(f => (
               <View key={f.key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: Spacing.sm }}>
                 <View>
@@ -1567,8 +2168,8 @@ const HydrationTracker = () => {
             ))}
 
             <View style={{ flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.xl }}>
-              <HaiilButton title="Cancel" variant="outline" onPress={() => setSettingsVisible(false)} style={{ flex: 1 }} />
-              <HaiilButton title="Save" loading={saving} onPress={saveFactors} style={{ flex: 1 }} />
+              <HaiilButton title={t('common.cancel')} variant="outline" onPress={() => setSettingsVisible(false)} style={{ flex: 1 }} />
+              <HaiilButton title={t('common.save')} loading={saving} onPress={saveFactors} style={{ flex: 1 }} />
             </View>
           </View>
         </View>
@@ -1579,14 +2180,15 @@ const HydrationTracker = () => {
 
 const RecoveryWidget = () => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   return (
     <View style={{ backgroundColor: colors.charcoal, borderRadius: Radius.xxl, padding: Spacing.lg, flex: 1, overflow: 'hidden', justifyContent: 'space-between' }}>
-      <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: Spacing.sm }}>Recovery</Text>
+      <Text style={{ fontSize: Typography.xs, fontWeight: '800', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: Spacing.sm }}>{t('nutrition.recovery')}</Text>
       <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.1)', padding: 10, borderRadius: 14, marginBottom: Spacing.sm }}>
         <Feather name="moon" size={20} color={colors.white} />
       </View>
-      <Text style={{ fontSize: Typography.sm, color: colors.white, fontWeight: '600', lineHeight: 20 }}>Target 8 hrs sleep for optimal synthesis.</Text>
+      <Text style={{ fontSize: Typography.sm, color: colors.white, fontWeight: '600', lineHeight: 20 }}>{t('nutrition.targetSleep')}</Text>
     </View>
   );
 };
@@ -1594,6 +2196,7 @@ const RecoveryWidget = () => {
 // ── Delivery Modal ─────────────────────────────────────────────────────────
 const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, onChapaCheckout }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const st = getStyles(colors);
   const [step, setStep] = useState('cart'); // cart | location | payment
   const [locType, setLocType] = useState('gym'); // gym | custom
@@ -1618,6 +2221,8 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
     }
   };
 
+  const deliveryDrag = useSwipeToDismiss(onClose, visible);
+
   if (!items || items.length === 0) return null;
 
   const subtotal = items.reduce((s, f) => s + f.price, 0);
@@ -1625,21 +2230,27 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
   const total = subtotal + deliveryFee;
 
   const paymentMethods = [
-    { id: 'chapa', label: 'Chapa', emoji: '💳' },
-    { id: 'cash', label: 'Cash', emoji: '💵' },
+    { id: 'chapa', label: t('nutrition.chapaPayMethod'), emoji: '💳' },
+    { id: 'cash', label: t('nutrition.cashPayMethod'), emoji: '💵' },
   ];
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
-      <Pressable style={st.overlay} onPress={onClose}>
-        <Animated.View style={[st.deliverySheet, { transform: [{ translateY: slideY }] }]}>
-          <Pressable style={{ flex: 1 }}>
-            <View style={st.handle} />
-            <Text style={st.deliveryTitle}>
-              {step === 'cart' ? <><FontAwesome5 name="shopping-cart" size={20} /> {periodName} Order</> :
-                step === 'location' ? <><FontAwesome5 name="map-marker-alt" size={20} /> Where to deliver?</> :
-                  step === 'payment' ? <><FontAwesome5 name="credit-card" size={20} /> Payment</> : <><FontAwesome5 name="biking" size={20} /> Live Tracking</>}
-            </Text>
+      <View style={[st.overlay, { width: '100%', height: '100%' }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={[st.deliverySheet, { paddingTop: 0, transform: [{ translateY: slideY }, { translateY: deliveryDrag.dragY }], zIndex: 2 }]}>
+          <View style={{ flex: 1 }}>
+            <View
+              {...deliveryDrag.headerPanHandlers}
+              style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}
+            >
+              <SheetDragHandle panHandlers={deliveryDrag.handlePanHandlers} barColor={colors.border} />
+              <Text style={st.deliveryTitle}>
+                {step === 'cart' ? <><FontAwesome5 name="shopping-cart" size={20} /> {t(`nutrition.periods.${periodName}`, { defaultValue: periodName })} {t('nutrition.orderSuffix')}</> :
+                  step === 'location' ? <><FontAwesome5 name="map-marker-alt" size={20} /> {t('nutrition.deliverWhereStep')}</> :
+                    step === 'payment' ? <><FontAwesome5 name="credit-card" size={20} /> {t('nutrition.paymentStep')}</> : <><FontAwesome5 name="biking" size={20} /> {t('nutrition.liveTrackingStep')}</>}
+              </Text>
+            </View>
 
             {step === 'cart' && (
               <ScrollView showsVerticalScrollIndicator={false}>
@@ -1648,16 +2259,16 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                     <View style={st.deliveryItemImg}><Text style={{ fontSize: 36 }}>{food.emoji}</Text></View>
                     <View style={{ flex: 1 }}>
                       <Text style={st.deliveryItemName}>{food.name}</Text>
-                      <Text style={st.deliveryItemSub}>{food.calories} kcal</Text>
+                      <Text style={st.deliveryItemSub}>{food.calories} {t('common.kcal')}</Text>
                     </View>
-                    <Text style={st.deliveryItemPrice}>{food.price} ETB</Text>
+                    <Text style={st.deliveryItemPrice}>{food.price} {t('common.etb')}</Text>
                   </View>
                 ))}
                 <Divider />
                 <View style={st.summaryRows}>
-                  <View style={st.summaryRow}><Text style={st.summaryKey}>Subtotal</Text><Text style={st.summaryVal}>{subtotal} ETB</Text></View>
+                  <View style={st.summaryRow}><Text style={st.summaryKey}>{t('nutrition.subtotal')}</Text><Text style={st.summaryVal}>{subtotal} {t('common.etb')}</Text></View>
                 </View>
-                <HaiilButton title="Choose Delivery Location →" onPress={() => setStep('location')} style={{ marginTop: Spacing.lg, marginBottom: 40 }} />
+                <HaiilButton title={t('nutrition.chooseDeliveryLocation')} onPress={() => setStep('location')} style={{ marginTop: Spacing.lg, marginBottom: 40 }} />
               </ScrollView>
             )}
 
@@ -1665,32 +2276,32 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
               <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={st.locTabs}>
                   <Pressable style={[st.locTab, locType === 'gym' && st.locTabActive]} onPress={() => setLocType('gym')}>
-                    <Text style={[st.locTabText, locType === 'gym' && st.locTabTextActive]}><FontAwesome5 name="dumbbell" size={14} /> To Gym</Text>
+                    <Text style={[st.locTabText, locType === 'gym' && st.locTabTextActive]}><FontAwesome5 name="dumbbell" size={14} /> {t('nutrition.toGym')}</Text>
                   </Pressable>
                   <Pressable style={[st.locTab, locType === 'custom' && st.locTabActive]} onPress={() => setLocType('custom')}>
-                    <Text style={[st.locTabText, locType === 'custom' && st.locTabTextActive]}><FontAwesome5 name="map-marker-alt" size={14} /> Custom</Text>
+                    <Text style={[st.locTabText, locType === 'custom' && st.locTabTextActive]}><FontAwesome5 name="map-marker-alt" size={14} /> {t('nutrition.customLocation')}</Text>
                   </Pressable>
                 </View>
 
                 {locType === 'gym' ? (
                   <HaiilCard style={{ marginTop: Spacing.sm, borderColor: colors.black, borderWidth: 1 }}>
-                    <Text style={{ fontWeight: 'bold' }}>Iron Wolf Fitness (Free Delivery)</Text>
-                    <Text style={{ color: colors.textMuted, marginTop: 4 }}>Your meal will be waiting at the reception.</Text>
+                    <Text style={{ fontWeight: 'bold' }}>{t('nutrition.gymFreeDelivery')}</Text>
+                    <Text style={{ color: colors.textMuted, marginTop: 4 }}>{t('nutrition.gymReceptionNote')}</Text>
                   </HaiilCard>
                 ) : (
                   <>
                     <View style={{ marginTop: Spacing.sm }}>
-                      <Text style={{ fontWeight: 'bold', fontSize: Typography.md, marginBottom: 8, color: colors.textSecondary }}>Delivery Details</Text>
+                      <Text style={{ fontWeight: 'bold', fontSize: Typography.md, marginBottom: 8, color: colors.textSecondary }}>{t('nutrition.deliveryDetails')}</Text>
                       <TextInput
                         style={[st.addrInput, { textAlignVertical: 'top' }]}
                         value={address}
                         onChangeText={setAddress}
-                        placeholder="e.g. Bole Sub-city, Woreda 03, House No. 123, near XYZ building..."
+                        placeholder={t('nutrition.addressPlaceholder')}
                         placeholderTextColor={colors.textMuted}
                         multiline
                       />
                       <Text style={{ color: colors.textMuted, fontSize: Typography.xs, marginTop: 8, fontStyle: 'italic' }}>
-                        Please provide accurate details (street name, building, floor, etc.) so our driver can easily find you.
+                        {t('nutrition.deliveryHint')}
                       </Text>
                     </View>
                   </>
@@ -1698,16 +2309,16 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
 
                 <Divider />
                 <View style={st.summaryRows}>
-                  <View style={st.summaryRow}><Text style={st.summaryKey}>Subtotal</Text><Text style={st.summaryVal}>{subtotal} ETB</Text></View>
-                  <View style={st.summaryRow}><Text style={st.summaryKey}>Delivery Fee</Text><Text style={st.summaryVal}>{deliveryFee} ETB</Text></View>
-                  <View style={st.summaryRow}><Text style={st.summaryKeyBold}>Total</Text><Text style={st.summaryKeyBold}>{total} ETB</Text></View>
+                  <View style={st.summaryRow}><Text style={st.summaryKey}>{t('nutrition.subtotal')}</Text><Text style={st.summaryVal}>{subtotal} {t('common.etb')}</Text></View>
+                  <View style={st.summaryRow}><Text style={st.summaryKey}>{t('nutrition.deliveryFee')}</Text><Text style={st.summaryVal}>{deliveryFee} {t('common.etb')}</Text></View>
+                  <View style={st.summaryRow}><Text style={st.summaryKeyBold}>{t('nutrition.total')}</Text><Text style={st.summaryKeyBold}>{total} {t('common.etb')}</Text></View>
                 </View>
 
                 <HaiilButton
-                  title="Proceed to Payment →"
+                  title={t('nutrition.proceedPayment')}
                   onPress={() => {
                     if (locType === 'custom' && !address.trim()) {
-                      alert('Please enter your custom delivery address to proceed.');
+                      alert(t('nutrition.enterAddressAlert'));
                       return;
                     }
                     setStep('payment');
@@ -1719,7 +2330,7 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
 
             {step === 'payment' && (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={st.payAmount}>{total} ETB</Text>
+                <Text style={st.payAmount}>{total} {t('common.etb')}</Text>
                 <View style={st.methodGrid}>
                   {paymentMethods.map(m => (
                     <Pressable key={m.id} style={[st.methodCard, method === m.id && st.methodActive]} onPress={() => setMethod(m.id)}>
@@ -1729,26 +2340,26 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                   ))}
                 </View>
                 <HaiilButton
-                  title={`Continue with ${paymentMethods.find(m => m.id === method)?.label} →`}
+                  title={t('nutrition.continueWith', { method: paymentMethods.find(m => m.id === method)?.label })}
                   onPress={confirmOrder}
                   style={{ marginTop: Spacing.xl, marginBottom: 40 }}
                 />
               </ScrollView>
             )}
 
-          </Pressable>
+          </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };
 
 // ── NUTRITION SCREEN ──────────────────────────────────────────────────────
 export const NutritionScreen = ({ navigation }) => {
-  const { colors, userContact } = useGlobalContext();
+  const { colors, isAmharic, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
-  const { showNotification } = useNotification();
+  const { showNotification, showOfflineAlert } = useNotification();
   const [meals, setMeals] = useState([]);
   const [loadingMeals, setLoadingMeals] = useState(true);
   const [planTargets, setPlanTargets] = useState({ calories: 2500, protein: 135, carbs: 340, fat: 65 });
@@ -1766,13 +2377,21 @@ export const NutritionScreen = ({ navigation }) => {
   const [smartSwapMeal, setSmartSwapMeal] = useState(null);
 
   const handleOpenSmartSwap = (foodItem, mealItem) => {
+    if (isTraditionalTreatment(foodItem)) {
+      showNotification(
+        t('nutrition.remedyCannotSwapTitle'),
+        t('nutrition.remedyCannotSwapMsg'),
+        'info'
+      );
+      return;
+    }
     setSmartSwapFood(foodItem);
     setSmartSwapMeal(mealItem);
     setFoodVisible(false);
     setSmartSwapVisible(true);
   };
 
-  const handleSelectSwapAlternative = (candidate, targetFood, targetMeal) => {
+  const handleSelectSwapAlternative = async (candidate, targetFood, targetMeal) => {
     if (!candidate || !targetFood || !targetMeal) return;
 
     // Equal-Nutrition Proportional Scaling: strictly preserve target calories
@@ -1785,7 +2404,9 @@ export const NutritionScreen = ({ navigation }) => {
     const finalFat = Math.round(candidate.fat * scale * 10) / 10;
 
     const priceDiff = candidate.price - (targetFood.price || 50);
-    const savingsText = priceDiff < 0 ? `Saved ${Math.abs(priceDiff)} ETB` : (priceDiff === 0 ? 'Equal Cost' : `+${priceDiff} ETB`);
+    const savingsText = priceDiff < 0
+      ? t('nutrition.savedEtb', { amt: Math.abs(priceDiff) })
+      : (priceDiff === 0 ? t('nutrition.equalCost') : `+${priceDiff} ${t('common.etb')}`);
 
     setMeals(prevMeals => prevMeals.map(m => {
       if (m.period !== targetMeal.period) return m;
@@ -1806,7 +2427,7 @@ export const NutritionScreen = ({ navigation }) => {
             totalTime: candidate.totalTime,
             prepTime: candidate.prepTime,
             cookTime: candidate.cookTime,
-            tags: ['Alternative Ethiopian Dish', candidate.category]
+            tags: [t('nutrition.altTag'), candidate.category]
           };
         })
       };
@@ -1814,37 +2435,45 @@ export const NutritionScreen = ({ navigation }) => {
 
     setSmartSwapVisible(false);
     showNotification(
-      'Dish Swapped!',
-      `Replaced with ${candidate.name} (${finalCalories} kcal) • 💰 ${savingsText} • ⚡ ${candidate.totalTime}m prep`,
+      t('nutrition.dishSwapped'),
+      t('nutrition.swappedDetail', { name: candidate.name, cal: finalCalories, savings: savingsText, time: candidate.totalTime }),
       'success'
     );
 
     // Persist swap to PostgreSQL database
+    const selectedDayObj = selectedDate ? new Date(selectedDate) : new Date();
+    const swapPayload = {
+      contact: userContact || '',
+      date: selectedDayObj,
+      mealPeriod: targetMeal.period,
+      oldFoodId: targetFood.id,
+      oldFoodName: targetFood.name,
+      newFood: {
+        id: candidate.id,
+        name: candidate.name,
+        calories: finalCalories,
+        protein: finalProtein,
+        carbs: finalCarbs,
+        fat: finalFat,
+        servingSize: candidate.portionName,
+        price: candidate.price,
+        vehicleType: candidate.vehicleType || 'none'
+      }
+    };
     try {
-      const selectedDayObj = selectedDate ? new Date(selectedDate) : new Date();
-      fetchWithFailover('/api/algorithm/swap', {
+      const res = await fetchWithFailover('/api/algorithm/swap', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contact: userContact,
-          date: selectedDayObj,
-          mealPeriod: targetMeal.period,
-          oldFoodId: targetFood.id,
-          oldFoodName: targetFood.name,
-          newFood: {
-            id: candidate.id,
-            name: candidate.name,
-            calories: finalCalories,
-            protein: finalProtein,
-            carbs: finalCarbs,
-            fat: finalFat,
-            servingSize: candidate.portionName,
-            price: candidate.price,
-            vehicleType: candidate.vehicleType || 'none'
-          }
-        })
-      }).catch(err => console.warn('Could not persist swap:', err));
-    } catch (e) {}
+        body: JSON.stringify(swapPayload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        await enqueueOfflineMutation({ type: 'nutrition_swap', payload: swapPayload });
+      } else {
+        console.warn('Could not persist swap:', err);
+      }
+    }
   };
 
   const [deliveryItems, setDeliveryItems] = useState([]);
@@ -1860,31 +2489,55 @@ export const NutritionScreen = ({ navigation }) => {
   const { startDelivery } = useDelivery();
   const opacity = useRef(new Animated.Value(0)).current;
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
-  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const isNutritionFocused = useIsFocused();
+  const getLocalDateStr = useCallback(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, []);
+  const [todayStr, setTodayStr] = useState(() => getLocalDateStr());
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateStr());
   const [userRestrictions, setUserRestrictions] = useState(['Halal', 'Fasting (Tsom)']);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const contact = await AsyncStorage.getItem('@haiil_user_contact') || userContact;
-        if (contact) {
-          const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`);
-          if (res.ok) {
-            const data = await res.json();
-            const raw = data.stats?.restrictions || data.profile?.restrictions;
-            if (Array.isArray(raw)) {
-              setUserRestrictions(raw);
-            }
+  const refreshRestrictions = useCallback(async () => {
+    try {
+      const contact = await AsyncStorage.getItem('@haiil_user_contact') || userContact;
+      if (contact) {
+        const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`);
+        if (res.ok) {
+          const data = await res.json();
+          const raw = data.stats?.restrictions || data.profile?.restrictions;
+          if (Array.isArray(raw)) {
+            setUserRestrictions(raw);
           }
         }
-      } catch (e) {}
-    })();
+      }
+    } catch (e) { }
   }, [userContact]);
+
+  useEffect(() => {
+    refreshRestrictions();
+  }, [refreshRestrictions]);
+
+  const checkDayRollover = useCallback(() => {
+    const current = getLocalDateStr();
+    if (current !== todayStr) {
+      const prevToday = todayStr;
+      AsyncStorage.removeItem('@haiil_nutrition_today').catch(() => { });
+      setMeals([]);
+      setTodayStr(current);
+      setSelectedDate(prev => (prev === prevToday ? current : prev));
+      refreshRestrictions();
+      return true;
+    }
+    return false;
+  }, [getLocalDateStr, todayStr, refreshRestrictions]);
 
   const weekDays = useMemo(() => {
     const days = [];
-    const base = new Date();
+    const parts = String(todayStr).split('-');
+    const base = parts.length === 3
+      ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10))
+      : new Date();
     for (let i = 0; i < 7; i++) {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
@@ -1892,12 +2545,12 @@ export const NutritionScreen = ({ navigation }) => {
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const dayNum = String(d.getDate()).padStart(2, '0');
       const dateStr = `${y}-${m}-${dayNum}`;
-      const dayName = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
+      const dayKey = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
       const dayNumber = d.getDate();
-      days.push({ dateStr, dayName, dayNumber });
+      days.push({ dateStr, dayName: dayKey, dayNumber });
     }
     return days;
-  }, []);
+  }, [todayStr]);
 
   const getEthiopianPortionDisplay = (name, quantity, rawPortion) => {
     const n = (name || '').toLowerCase().trim();
@@ -1926,9 +2579,9 @@ export const NutritionScreen = ({ navigation }) => {
       if (q <= 1) return '1 Dabo (Bread)';
       return `${Math.round(q)} Dabo (Bread)`;
     }
-    const isStew = n.includes('wot') || n.includes('wat') || n.includes('shiro') || 
-                   n.includes('misir') || n.includes('kik') || n.includes('gomen') || 
-                   n.includes('dinich') || n.includes('kikil');
+    const isStew = n.includes('wot') || n.includes('wat') || n.includes('shiro') ||
+      n.includes('misir') || n.includes('kik') || n.includes('gomen') ||
+      n.includes('dinich') || n.includes('kikil');
     if (isStew) {
       if (q <= 1) return '1 big spoon (ladle / ጭልፋ)';
       if (q <= 1.5) return '1.5 big spoons (ladles / ጭልፋ)';
@@ -1968,19 +2621,35 @@ export const NutritionScreen = ({ navigation }) => {
   const getRealisticPrice = (name, quantity, calories) => {
     const lower = (name || '').toLowerCase();
     const q = quantity || 1;
-    if (lower.includes('injera') && !lower.includes('firfir') && !lower.includes('fitfit')) return Math.round(25 * q);
-    if (lower.includes('egg firfir') || lower.includes('enkulal firfir')) return Math.round(120 * q);
-    if (lower.includes('egg') || lower.includes('enkulal')) return Math.round(20 * (q * 2));
-    if (lower.includes('dabo') || lower.includes('bread')) return Math.round(15 * q);
-    if (lower.includes('shiro')) return Math.round(105 * q);
-    if (lower.includes('misir') || lower.includes('kik')) return Math.round(115 * q);
-    if (lower.includes('ful') || lower.includes('bakela')) return Math.round(110 * q);
-    if (lower.includes('kinche') || lower.includes('genfo')) return Math.round(75 * q);
-    if (lower.includes('chechebsa')) return Math.round(140 * q);
-    if (lower.includes('siga wot') || lower.includes('key wot') || lower.includes('doro wot')) return Math.round(240 * q);
-    if (lower.includes('tibs')) return Math.round(300 * q);
+
+    // Traditional Ethiopian Healing Remedies & Warm Drinks (Flat affordable rate)
+    if (isTraditionalTreatment(name) || lower.includes('remedy') || lower.includes('tea') || lower.includes('shay') || lower.includes('broth') || lower.includes('muk') || lower.includes('soother') || lower.includes('ሙቅ') || lower.includes('infusion')) return Math.round(20 * q);
+
+    // 1. SPECIFIC DISHES FIRST (Before generic vehicles like Injera or Dabo)
     if (lower.includes('kitfo') || lower.includes('kurt')) return Math.round(430 * q);
-    return Math.round(Math.max(50, (calories / 250) * 45 * q));
+    if (lower.includes('doro wot') || lower.includes('doro wat')) return Math.round(350 * q);
+    if (lower.includes('tibs')) return Math.round(300 * q);
+    if (lower.includes('siga wot') || lower.includes('key wot') || lower.includes('alicha wot')) return Math.round(250 * q);
+    if (lower.includes('egg firfir') || lower.includes('enkulal firfir')) return Math.round(95 * q);
+    if (lower.includes('chechebsa')) return Math.round(110 * q);
+    if (lower.includes('firfir') || lower.includes('fitfit')) return Math.round(75 * q);
+    if (lower.includes('ful') || lower.includes('bakela')) return Math.round(85 * q);
+    if (lower.includes('shiro')) return Math.round(85 * q);
+    if (lower.includes('misir') || lower.includes('kik')) return Math.round(75 * q);
+    if (lower.includes('kinche') || lower.includes('genfo')) return Math.round(70 * q);
+    if (lower.includes('gomen') || lower.includes('tikil') || lower.includes('fosoliya') || lower.includes('dinich')) return Math.round(70 * q);
+    if (lower.includes('egg') || lower.includes('enkulal')) return Math.round(20 * (q * 2));
+    if (lower.includes('fish') || lower.includes('asa')) return Math.round(200 * q);
+    if (lower.includes('kolo') || lower.includes('nifro')) return Math.round(25 * q);
+    if (lower.includes('banana') || lower.includes('orange') || lower.includes('apple') || lower.includes('pom') || lower.includes('birtukan') || lower.includes('muz')) return Math.round(25 * q);
+    if (lower.includes('ergo') || lower.includes('yogurt') || lower.includes('beso') || lower.includes('telba')) return Math.round(25 * q);
+
+    // 2. GENERIC VEHICLES (Only if standalone, not part of a dish)
+    if (lower.includes('injera')) return Math.round(25 * q);
+    if (lower.includes('dabo') || lower.includes('bread') || lower.includes('ambasha')) return Math.round(15 * q);
+
+    // 3. Fallback realistic proportional calculation
+    return Math.round(Math.max(45, (calories / 250) * 40 * q));
   };
 
   const processPlan = useCallback(async (data, targetDate = null) => {
@@ -1996,7 +2665,7 @@ export const NutritionScreen = ({ navigation }) => {
           const parsed = JSON.parse(storedEaten);
           if (Array.isArray(parsed)) eatenSet = new Set(parsed);
         }
-      } catch (e) {}
+      } catch (e) { }
 
       if (data.plan.totalCalories) {
         setPlanTargets({
@@ -2008,14 +2677,25 @@ export const NutritionScreen = ({ navigation }) => {
       }
 
       const uniqueMealTypes = [...new Set(rawItems.map(item => item.mealType?.toLowerCase() || 'other'))];
+      const MEAL_ORDER = ['breakfast', 'snack_1', 'morning_snack', 'suhoor', 'lunch', 'snack', 'snack_2', 'afternoon_snack', 'iftar', 'dinner', 'snack_3', 'late_snack', 'remedy', 'other'];
+      uniqueMealTypes.sort((a, b) => {
+        const ia = MEAL_ORDER.indexOf(a);
+        const ib = MEAL_ORDER.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
 
       const getLabel = (type) => {
-        if (type === 'snack_1') return 'Morning Snack';
-        if (type === 'snack_2') return 'Evening Snack';
-        if (type === 'snack') return 'Snacks';
+        if (type === 'snack_1') return isAmharic ? 'የረፋድ መክሰስ' : 'Morning Snack';
+        if (type === 'snack_2') return isAmharic ? 'የከሰዓት መክሰስ' : 'Evening Snack';
+        if (type === 'snack') return isAmharic ? 'መክሰስ' : 'Snacks';
+        if (type === 'breakfast') return isAmharic ? 'ቁርስ' : 'Breakfast';
+        if (type === 'lunch') return isAmharic ? 'ምሳ' : 'Lunch';
+        if (type === 'dinner') return isAmharic ? 'እራት' : 'Dinner';
+        if (type === 'suhoor') return isAmharic ? 'ሱሁር' : 'Suhoor';
+        if (type === 'iftar') return isAmharic ? 'ኢፍጣር' : 'Iftar';
         return type.charAt(0).toUpperCase() + type.slice(1);
       };
-      const emojis = { breakfast: '🍳', lunch: '🥗', dinner: '🥩', snack: '🥜', snack_1: '🍎', snack_2: '🥛', other: '🍽️' };
+      const emojis = { breakfast: '🍳', lunch: '🥗', dinner: '🥩', snack: '🥜', snack_1: '🍎', snack_2: '🥛', suhoor: '🌙', iftar: '🍲', other: '🍽️' };
       const getEmoji = (type) => emojis[type] || '🍽️';
 
       const transformedMeals = uniqueMealTypes.map((type, i) => {
@@ -2105,39 +2785,54 @@ export const NutritionScreen = ({ navigation }) => {
               return item;
             });
           } else {
-            // Standalone plain bread check: Nobody eats dry white bread alone as a meal!
-            const isLonePlainBread = periodItems.length > 0 && periodItems.every(item => {
+            // Standalone plain bread check: In Ethiopia, nobody eats dry white bread alone as a meal!
+            const mainFoodItems = periodItems.filter(item => {
+              const fn = (item.foodName || '').toLowerCase();
+              return !fn.includes('tea') && !fn.includes('shay') && !fn.includes('coffee') && !fn.includes('buna') && !fn.includes('remedy') && !fn.includes('broth');
+            });
+            const hasOnlyBreadAsMain = mainFoodItems.length > 0 && mainFoodItems.every(item => {
               const fn = (item.foodName || '').toLowerCase();
               return fn.includes('bread') || fn.includes('dabo') || fn.includes('ambasha');
             });
 
-            if (isLonePlainBread) {
+            if (hasOnlyBreadAsMain) {
+              const otherItems = periodItems.filter(item => {
+                const fn = (item.foodName || '').toLowerCase();
+                return !fn.includes('bread') && !fn.includes('dabo') && !fn.includes('ambasha');
+              });
+
               if (shouldFast) {
                 // On fasting days: Porridge / Kinche with butter/oil
-                periodItems = [{
-                  id: periodItems[0].id || 'bf_kinche',
-                  foodId: periodItems[0].foodId,
-                  foodName: 'Cracked Wheat Porridge (Kinche / ቂንጬ)',
-                  portionName: '1 bowl (with butter/oil)',
-                  calories: 520,
-                  protein: 18,
-                  carbs: 85,
-                  fat: 10,
-                  quantity: 1
-                }];
+                periodItems = [
+                  {
+                    id: periodItems[0]?.id || 'bf_kinche',
+                    foodId: periodItems[0]?.foodId,
+                    foodName: 'Cracked Wheat Porridge (Kinche / ቂንጬ)',
+                    portionName: '1 bowl (with butter/oil)',
+                    calories: 520,
+                    protein: 18,
+                    carbs: 85,
+                    fat: 10,
+                    quantity: 1
+                  },
+                  ...otherItems
+                ];
               } else {
                 // On regular days: Authentic Egg Firfir served with 2 Dabo
-                periodItems = [{
-                  id: periodItems[0].id || 'bf_egg_firfir',
-                  foodId: periodItems[0].foodId,
-                  foodName: 'Egg Firfir (Served with 2 Dabo)',
-                  portionName: '3 eggs Firfir (with 2 Dabo)',
-                  calories: 560,
-                  protein: 26,
-                  carbs: 65,
-                  fat: 22,
-                  quantity: 1
-                }];
+                periodItems = [
+                  {
+                    id: periodItems[0]?.id || 'bf_egg_firfir',
+                    foodId: periodItems[0]?.foodId,
+                    foodName: 'Egg Firfir (Served with 2 Dabo)',
+                    portionName: '3 eggs Firfir (with 2 Dabo)',
+                    calories: 560,
+                    protein: 26,
+                    carbs: 65,
+                    fat: 22,
+                    quantity: 1
+                  },
+                  ...otherItems
+                ];
               }
             }
           }
@@ -2186,22 +2881,24 @@ export const NutritionScreen = ({ navigation }) => {
           }
         }
 
-        
-        // Clean out any lingering Amharic suffixes from database strings for a smooth English UI
-        periodItems = periodItems.map(item => {
-          let fn = item.foodName || '';
-          if (/[\u1200-\u137F]/.test(fn)) {
-            fn = fn
-              .replace(/[\u1200-\u137F]+/g, '')
-              .replace(/\s*-\s*-\s*/g, ' - ')
-              .replace(/\s*-\s*\(/g, ' (')
-              .replace(/\(\s*\)/g, '')
-              .replace(/\s+-\s*$/g, '')
-              .replace(/\s+/g, ' ')
-              .trim();
-          }
-          return { ...item, foodName: fn };
-        });
+
+        // Clean out Amharic suffixes from database strings only in English UI
+        if (!isAmharic) {
+          periodItems = periodItems.map(item => {
+            let fn = item.foodName || '';
+            if (/[\u1200-\u137F]/.test(fn)) {
+              fn = fn
+                .replace(/[\u1200-\u137F]+/g, '')
+                .replace(/\s*-\s*-\s*/g, ' - ')
+                .replace(/\s*-\s*\(/g, ' (')
+                .replace(/\(\s*\)/g, '')
+                .replace(/\s+-\s*$/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            }
+            return { ...item, foodName: fn };
+          });
+        }
 
         // 3. SMART MEAL ITEM DEDUPLICATION (ZERO DUPLICATE CARDS):
         // If any meal has duplicated food items (e.g. double Kolo or double sides),
@@ -2252,6 +2949,8 @@ export const NutritionScreen = ({ navigation }) => {
               (cleanFn && eatenSet.has(cleanFn.toLowerCase()))
             );
 
+            const isTreatmentItem = isTraditionalTreatment(item.foodName) || (item.foodId && String(item.foodId).includes('remedy'));
+
             return {
               id: itemId,
               foodId: item.foodId,
@@ -2261,9 +2960,10 @@ export const NutritionScreen = ({ navigation }) => {
               carbs: Math.round(item.carbs),
               fat: Math.round(item.fat),
               servingSize: getEthiopianPortionDisplay(item.foodName, item.quantity, item.portionName),
-              emoji: '🍲',
+              emoji: isTreatmentItem ? '🍵' : '🍲',
               image: item.imageUrl,
-              tags: ['AI Plan'],
+              tags: isTreatmentItem ? ['Traditional Remedy', 'Prescribed Treatment'] : ['AI Plan'],
+              isRemedy: isTreatmentItem,
               liked: null,
               eaten: isEaten,
               deliverable: true,
@@ -2281,28 +2981,33 @@ export const NutritionScreen = ({ navigation }) => {
       console.log('[Nutrition] No meal plan available:', data?.message || 'Unknown reason');
       setMeals([]);
     }
-  }, []);
+  }, [isAmharic]);
 
   const loadPlanForDate = useCallback(async (targetDate) => {
     setLoadingMeals(true);
+    let hasLocalFallback = false;
     try {
       const contact = await AsyncStorage.getItem('@haiil_user_contact');
+      const effectiveDate = targetDate || todayStr;
+      const dateCacheKey = `@haiil_nutrition_plan_${contact || 'default'}_${effectiveDate}`;
       const q = new URLSearchParams();
       if (contact) q.append('phone', contact);
       if (targetDate) q.append('date', targetDate);
 
-      if (targetDate === todayStr) {
+      let usedValidTodayCache = false;
+      if (effectiveDate === todayStr) {
         const cached = await AsyncStorage.getItem('@haiil_nutrition_today');
         if (cached) {
           try {
             const parsed = JSON.parse(cached);
+            const cachedDate = parsed?.plan?.date ? String(parsed.plan.date).split('T')[0] : '';
             const items = parsed.plan?.items || [];
-            // Invalidate cache if it contains duplicate foods (e.g. double kolo) or invalid values
+            // Invalidate cache if it's from a previous day or contains duplicate/invalid values
             const foodNames = items.map(it => (it.foodName || '').toLowerCase());
             const hasDuplicates = new Set(foodNames).size !== foodNames.length;
             const hasOldSeparateBreadWithEgg = items.some(i => (i.foodName || '').toLowerCase().includes('bread')) &&
               items.some(i => (i.foodName || '').toLowerCase().includes('firfir'));
-            const dateParts = String(targetDate || todayStr).split('-');
+            const dateParts = String(effectiveDate).split('-');
             let isTargetFasting = false;
             if (dateParts.length === 3) {
               const d = new Date(parseInt(dateParts[0], 10), parseInt(dateParts[1], 10) - 1, parseInt(dateParts[2], 10));
@@ -2310,26 +3015,44 @@ export const NutritionScreen = ({ navigation }) => {
             }
             const hasEggOnFastingDay = isTargetFasting && items.some(i => (i.foodName || '').toLowerCase().includes('egg') || (i.foodName || '').toLowerCase().includes('enkulal'));
 
-            const isInvalid = !parsed.plan || parsed.plan?.totalCalories > 3500 ||
+            const isInvalid = !parsed.plan || cachedDate !== todayStr || parsed.plan?.totalCalories > 3500 ||
               items.some(i => (i.foodName || '').toLowerCase().includes('raw')) ||
               hasDuplicates || hasOldSeparateBreadWithEgg || hasEggOnFastingDay;
 
             if (!isInvalid) {
+              usedValidTodayCache = true;
+              hasLocalFallback = true;
               await processPlan(parsed, targetDate);
             } else {
               await AsyncStorage.removeItem('@haiil_nutrition_today');
             }
           } catch (e) { }
         }
+      } else {
+        const cachedDay = await AsyncStorage.getItem(dateCacheKey);
+        if (cachedDay) {
+          try {
+            const parsedDay = JSON.parse(cachedDay);
+            if (parsedDay?.plan?.items?.length > 0) {
+              usedValidTodayCache = true;
+              hasLocalFallback = true;
+              await processPlan(parsedDay, targetDate);
+            }
+          } catch (e) { }
+        }
+      }
+
+      if (!usedValidTodayCache) {
+        setMeals([]);
       }
 
       let res = await fetchWithFailover(`/nutrition/plan?${q.toString()}`);
       let data = await res.json();
 
-      if (data.success && !data.plan && targetDate === todayStr) {
+      if (data.success && !data.plan && effectiveDate === todayStr) {
         console.log('[Nutrition] No plan found, triggering generation...');
         try {
-          const genBody = contact ? { phone: contact } : {};
+          const genBody = contact ? { contact, phone: contact } : {};
           await fetchWithFailover('/nutrition/generate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -2338,18 +3061,53 @@ export const NutritionScreen = ({ navigation }) => {
           res = await fetchWithFailover(`/nutrition/plan?${q.toString()}`);
           data = await res.json();
         } catch (genErr) {
-          console.warn('[Nutrition] Auto-generation failed:', genErr);
+          if (isNetworkError(genErr) && !hasLocalFallback) {
+            showOfflineAlert({
+              title: t('common.connectionRequired'),
+              message: t('nutrition.generateOfflineMsg'),
+              actionLabel: t('common.retry'),
+              onRetry: () => loadPlanForDate(targetDate),
+            });
+          } else {
+            console.warn('[Nutrition] Auto-generation failed:', genErr);
+          }
         }
       }
 
       if (data.success && data.plan) {
-        if (targetDate === todayStr) {
-          await AsyncStorage.setItem('@haiil_nutrition_today', JSON.stringify(data));
+        try {
+          const qRaw = await AsyncStorage.getItem('@haiil_offline_sync_queue');
+          const pending = qRaw ? JSON.parse(qRaw) : [];
+          if (Array.isArray(pending) && Array.isArray(data.plan.items)) {
+            const eatenPending = pending.filter(q => q?.type === 'nutrition_eaten' && q?.payload?.date === effectiveDate);
+            if (eatenPending.length > 0) {
+              data.plan.items = data.plan.items.map(it => {
+                const match = eatenPending.find(ep =>
+                  (ep.payload?.itemId && ep.payload.itemId === it.id) ||
+                  (ep.payload?.foodName && ep.payload.foodName === it.foodName)
+                );
+                return match ? { ...it, isEaten: Boolean(match.payload.eaten), eaten: Boolean(match.payload.eaten) } : it;
+              });
+            }
+          }
+        } catch { }
+        await AsyncStorage.setItem(dateCacheKey, JSON.stringify(data)).catch(() => { });
+        if (effectiveDate === todayStr) {
+          await AsyncStorage.setItem('@haiil_nutrition_today', JSON.stringify(data)).catch(() => { });
         }
         await processPlan(data, targetDate);
       }
     } catch (err) {
-      console.error('Failed to load AI meal plan', err);
+      if (isNetworkError(err) && !hasLocalFallback) {
+        showOfflineAlert({
+          title: t('common.connectionRequired'),
+          message: t('nutrition.downloadOfflineMsg'),
+          actionLabel: t('common.retry'),
+          onRetry: () => loadPlanForDate(targetDate),
+        });
+      } else {
+        console.error('Failed to load AI meal plan', err);
+      }
     } finally {
       setLoadingMeals(false);
     }
@@ -2358,6 +3116,44 @@ export const NutritionScreen = ({ navigation }) => {
   useEffect(() => {
     loadPlanForDate(selectedDate);
   }, [selectedDate, loadPlanForDate]);
+
+  useEffect(() => {
+    if (isNutritionFocused) {
+      if (!checkDayRollover()) {
+        refreshRestrictions();
+        loadPlanForDate(selectedDate);
+      }
+    }
+  }, [isNutritionFocused]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      checkDayRollover();
+    }, 60000);
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const onVis = () => {
+        if (document.visibilityState === 'visible') {
+          checkDayRollover();
+        }
+      };
+      document.addEventListener('visibilitychange', onVis);
+      return () => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onVis);
+      };
+    }
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        checkDayRollover();
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      sub?.remove?.();
+    };
+  }, [checkDayRollover]);
 
   useEffect(() => {
     Animated.timing(opacity, {
@@ -2378,6 +3174,7 @@ export const NutritionScreen = ({ navigation }) => {
 
   const handleSwapFood = async (foodToSwap, mealObj) => {
     if (!foodToSwap || !mealObj) return;
+    if (isTraditionalTreatment(foodToSwap)) return; // Traditional treatments/remedies cannot be swapped
     const lower = (foodToSwap.name || '').toLowerCase();
 
     const isBreakfast = (mealObj.period || '').toLowerCase().includes('breakfast');
@@ -2467,41 +3264,49 @@ export const NutritionScreen = ({ navigation }) => {
             servingSize: pick.portionName || it.servingSize,
             price: pick.price,
             emoji: pick.emoji || '🍲',
-            tags: ['Alternative Ethiopian Dish']
+            tags: [t('nutrition.altTag')]
           };
         })
       };
     }));
 
     setFoodVisible(false);
-    showNotification('Dish Swapped!', `Replaced with ${pick.name} (${finalCalories} kcal)`, 'success');
+    showNotification(t('nutrition.dishSwapped'), t('nutrition.swappedQuickDetail', { name: pick.name, cal: finalCalories }), 'success');
 
     // Persist quick swap to PostgreSQL database with exact date string
+    const targetDateStr = selectedDate || new Date().toISOString().split('T')[0];
+    const quickSwapPayload = {
+      contact: userContact || '',
+      date: targetDateStr,
+      mealPeriod: mealObj.period,
+      oldFoodId: foodToSwap.id,
+      oldFoodName: foodToSwap.name,
+      newFood: {
+        foodId: pick.food_id || foodToSwap.foodId || foodToSwap.id,
+        name: pick.name,
+        calories: finalCalories,
+        protein: finalProtein,
+        carbs: finalCarbs,
+        fat: finalFat,
+        servingSize: pick.portionName,
+        price: pick.price,
+        vehicleType: pick.vehicleType || 'none'
+      }
+    };
     try {
-      const targetDateStr = selectedDate || new Date().toISOString().split('T')[0];
-      fetchWithFailover('/api/algorithm/swap', {
+      const res = await fetchWithFailover('/api/algorithm/swap', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contact: userContact,
-          date: targetDateStr,
-          mealPeriod: mealObj.period,
-          oldFoodId: foodToSwap.id,
-          oldFoodName: foodToSwap.name,
-          newFood: {
-            foodId: pick.food_id || foodToSwap.foodId || foodToSwap.id,
-            name: pick.name,
-            calories: finalCalories,
-            protein: finalProtein,
-            carbs: finalCarbs,
-            fat: finalFat,
-            servingSize: pick.portionName,
-            price: pick.price,
-            vehicleType: pick.vehicleType || 'none'
-          }
-        })
-      }).catch(err => console.warn('Could not persist quick swap:', err));
-    } catch (e) {}
+        body: JSON.stringify(quickSwapPayload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        await enqueueOfflineMutation({ type: 'nutrition_swap', payload: quickSwapPayload });
+      } else {
+        console.warn('Could not persist quick swap:', err);
+      }
+    }
   };
 
   const handleFoodPress = async (food, meal) => {
@@ -2603,7 +3408,7 @@ export const NutritionScreen = ({ navigation }) => {
     }));
 
     if (nextEatenState) {
-      showNotification('Food Logged', `${targetFood.calories} kcal added.`, 'success');
+      showNotification(t('nutrition.foodLogged'), t('nutrition.kcalAdded', { calories: targetFood.calories }), 'success');
     }
 
     const effectiveDateStr = selectedDate || todayStr;
@@ -2649,27 +3454,48 @@ export const NutritionScreen = ({ navigation }) => {
     }
 
     // 3. Persist to Backend in PostgreSQL ("MealPlanItem"."isEaten" & daily_nutrition_logs)
+    const activeContact = userContact || await AsyncStorage.getItem('@haiil_user_contact') || '';
+    const eatenPayload = {
+      itemId: targetFood.id,
+      foodId: targetFood.foodId,
+      foodName: targetFood.name,
+      mealType: targetMealObj.period || 'meal',
+      calories: targetFood.calories,
+      protein: targetFood.protein,
+      carbs: targetFood.carbs,
+      fat: targetFood.fat,
+      eaten: nextEatenState,
+      contact: activeContact,
+      date: effectiveDateStr
+    };
     try {
-      const activeContact = userContact || await AsyncStorage.getItem('@haiil_user_contact') || '';
-      await fetchWithFailover('/nutrition/plan/eaten', {
+      const dateCacheKey = `@haiil_nutrition_plan_${activeContact || 'default'}_${effectiveDateStr}`;
+      for (const ck of [dateCacheKey, ...(effectiveDateStr === todayStr ? ['@haiil_nutrition_today'] : [])]) {
+        const rawPlan = await AsyncStorage.getItem(ck);
+        if (rawPlan) {
+          const p = JSON.parse(rawPlan);
+          if (p?.plan?.items) {
+            p.plan.items = p.plan.items.map(it => (it.id === targetFood.id || it.foodName === targetFood.name)
+              ? { ...it, isEaten: nextEatenState, eaten: nextEatenState }
+              : it);
+            await AsyncStorage.setItem(ck, JSON.stringify(p));
+          }
+        }
+      }
+    } catch (cErr) { }
+    try {
+      const res = await fetchWithFailover('/nutrition/plan/eaten', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          itemId: targetFood.id,
-          foodId: targetFood.foodId,
-          foodName: targetFood.name,
-          mealType: targetMealObj.period || 'meal',
-          calories: targetFood.calories,
-          protein: targetFood.protein,
-          carbs: targetFood.carbs,
-          fat: targetFood.fat,
-          eaten: nextEatenState,
-          contact: activeContact,
-          date: effectiveDateStr
-        })
+        body: JSON.stringify(eatenPayload)
       });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
     } catch (e) {
-      console.warn('Could not persist eaten to backend:', e);
+      if (isNetworkError(e)) {
+        await enqueueOfflineMutation({ type: 'nutrition_eaten', payload: eatenPayload });
+      } else {
+        console.warn('Could not persist eaten to backend:', e);
+      }
     }
   };
 
@@ -2718,7 +3544,8 @@ export const NutritionScreen = ({ navigation }) => {
   const isToday = selectedDate === todayStr;
   const isFuture = selectedDate > todayStr;
   const activeDayObj = weekDays.find(d => d.dateStr === selectedDate);
-  const dayName = activeDayObj ? activeDayObj.dayName : 'Day';
+  const rawDayName = activeDayObj ? activeDayObj.dayName : 'Today';
+  const dayName = rawDayName === 'Today' ? t('home.today') : t(`common.daysShort.${rawDayName}`, { defaultValue: rawDayName });
 
   const progressPercent = targetCalories > 0
     ? Math.min(Math.round((consumedCalories / targetCalories) * 100), 100)
@@ -2749,10 +3576,19 @@ export const NutritionScreen = ({ navigation }) => {
       if (res.ok) {
         setDeliveryVisible(false);
         startDelivery({ items: deliveryItems, periodName: deliveryPeriod });
-        showNotification('Order Confirmed', 'Pay with cash upon delivery.', 'success');
+        showNotification(t('nutrition.orderConfirmTitle'), t('nutrition.orderConfirmCashMsg'), 'success');
       }
     } catch (err) {
-      console.error('Cash checkout error', err);
+      if (isNetworkError(err)) {
+        showOfflineAlert({
+          title: t('common.connectionRequired'),
+          message: t('nutrition.orderOfflineMsg'),
+          actionLabel: t('common.retry'),
+          onRetry: () => handleCashCheckout(total, address, locType),
+        });
+      } else {
+        console.error('Cash checkout error', err);
+      }
     }
   };
 
@@ -2796,10 +3632,10 @@ export const NutritionScreen = ({ navigation }) => {
       <ChapaPaymentSheet
         visible={chapaVisible}
         amount={pendingOrderData?.total}
-        description={`${pendingOrderData?.periodName} Order`}
+        description={`${t(`nutrition.periods.${pendingOrderData?.periodName}`, { defaultValue: pendingOrderData?.periodName })} ${t('nutrition.orderSuffix')}`}
         details={[
-          { label: 'Items', value: pendingOrderData?.items?.length + ' items' },
-          { label: 'Delivery', value: pendingOrderData?.locType === 'gym' ? 'Gym Pickup' : 'Custom Address' }
+          { label: t('nutrition.itemsLabel'), value: t('common.itemsCount', { count: pendingOrderData?.items?.length || 0 }) },
+          { label: t('nutrition.deliveryLabel'), value: pendingOrderData?.locType === 'gym' ? t('nutrition.gymPickup') : t('nutrition.customAddress') }
         ]}
         type="nutrition"
         onInitialize={async () => {
@@ -2824,12 +3660,18 @@ export const NutritionScreen = ({ navigation }) => {
         }}
         onVerified={() => {
           setChapaVisible(false);
-          showNotification('Payment Successful', 'Your food is being prepared!', 'success');
+          showNotification(t('nutrition.orderPaymentSuccess'), t('nutrition.preparingFoodMsg'), 'success');
           startDelivery({ items: pendingOrderData.items, periodName: pendingOrderData.periodName });
         }}
         onClose={() => setChapaVisible(false)}
       />
-      <DailyModal visible={dailyVisible} onClose={() => setDailyVisible(false)} />
+      <DailyModal
+        visible={dailyVisible}
+        onClose={() => setDailyVisible(false)}
+        onSaved={() => {
+          loadPlanForDate(selectedDate);
+        }}
+      />
       <WeeklyModal
         visible={weeklyVisible}
         onClose={() => setWeeklyVisible(false)}
@@ -2848,11 +3690,11 @@ export const NutritionScreen = ({ navigation }) => {
             <Text style={st.screenSub}>
               {isToday
                 ? (consumedCalories > 0
-                    ? `${consumedCalories} kcal consumed of ${targetCalories} kcal goal`
-                    : `${targetCalories} kcal planned for today`)
+                  ? t('nutrition.consumedGoalSub', { consumed: consumedCalories, target: targetCalories })
+                  : t('nutrition.plannedTodaySub', { target: targetCalories }))
                 : isFuture
-                  ? `${targetCalories} kcal planned for ${dayName}`
-                  : `${consumedCalories} kcal logged for ${dayName} (${targetCalories} kcal goal)`}
+                  ? t('nutrition.plannedFutureSub', { target: targetCalories, day: dayName })
+                  : t('nutrition.loggedPastSub', { consumed: consumedCalories, day: dayName, target: targetCalories })}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
@@ -2874,6 +3716,7 @@ export const NutritionScreen = ({ navigation }) => {
         >
           {weekDays.map(d => {
             const isSelected = selectedDate === d.dateStr;
+            const localizedDayLabel = d.dayName === 'Today' ? t('home.today') : t(`common.daysShort.${d.dayName}`, { defaultValue: d.dayName });
             return (
               <Pressable
                 key={d.dateStr}
@@ -2897,7 +3740,7 @@ export const NutritionScreen = ({ navigation }) => {
                   color: isSelected ? 'rgba(255,255,255,0.75)' : colors.textMuted,
                   marginBottom: 2
                 }}>
-                  {d.dayName}
+                  {localizedDayLabel}
                 </Text>
                 <Text style={{
                   fontSize: Typography.base,
@@ -2922,26 +3765,26 @@ export const NutritionScreen = ({ navigation }) => {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: Spacing.lg }}>
             <View>
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: Typography.xs, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 4 }}>
-                Daily Energy{isFuture ? ` • ${dayName}` : ''}
+                {t('nutrition.dailyEnergy')}{isFuture ? ` • ${dayName}` : ''}
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
                 <Text style={{ fontSize: 52, fontWeight: '900', color: colors.white, letterSpacing: -2 }}>
                   {consumedCalories}
                 </Text>
                 <Text style={{ fontSize: Typography.md, color: 'rgba(255,255,255,0.6)', marginLeft: 4, fontWeight: '700' }}>
-                  / {targetCalories} kcal
+                  / {targetCalories} {t('common.kcal')}
                 </Text>
               </View>
               <Text style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 2, fontWeight: '600' }}>
                 {consumedCalories > 0
                   ? (remainingCalories === 0
-                      ? `${consumedCalories} kcal consumed • Daily goal reached! 🎉`
-                      : `${consumedCalories} kcal consumed • ${remainingCalories} kcal remaining`)
+                    ? t('nutrition.goalReachCheers', { consumed: consumedCalories })
+                    : t('nutrition.kcalConsumedRemaining', { consumed: consumedCalories, remaining: remainingCalories }))
                   : (isFuture
-                      ? `Planned for ${dayName}: ${targetCalories} kcal • 0 kcal logged so far`
-                      : (isToday
-                          ? `0 kcal consumed so far • ${targetCalories} kcal remaining`
-                          : `0 kcal logged for ${dayName} • ${targetCalories} kcal planned`))}
+                    ? t('nutrition.plannedForDay0', { day: dayName, target: targetCalories })
+                    : (isToday
+                      ? t('nutrition.consumedSoFar0', { target: targetCalories })
+                      : t('nutrition.loggedForDay0', { day: dayName, target: targetCalories })))}
               </Text>
             </View>
             <View style={{ backgroundColor: 'rgba(255,255,255,0.1)', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
@@ -2957,9 +3800,9 @@ export const NutritionScreen = ({ navigation }) => {
           {/* Macros Grid */}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.sm }}>
             {[
-              ['Protein', consumedProtein, 'g', targetProtein],
-              ['Carbs', consumedCarbs, 'g', targetCarbs],
-              ['Fat', consumedFat, 'g', targetFat]
+              [t('nutrition.protein'), consumedProtein, t('common.gram'), targetProtein],
+              [t('nutrition.carbs'), consumedCarbs, t('common.gram'), targetCarbs],
+              [t('nutrition.fat'), consumedFat, t('common.gram'), targetFat]
             ].map(([k, v, u, target]) => {
               const macroPercent = target > 0 ? Math.min(Math.round((v / target) * 100), 100) : 0;
               return (
@@ -2973,7 +3816,7 @@ export const NutritionScreen = ({ navigation }) => {
                   <View style={{ height: 4, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 2, overflow: 'hidden' }}>
                     <Animated.View style={{ width: `${macroPercent}%`, height: '100%', backgroundColor: colors.white, borderRadius: 2 }} />
                   </View>
-                  <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 4, fontWeight: '600' }}>Goal: {target}{u}</Text>
+                  <Text style={{ fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 4, fontWeight: '600' }}>{t('nutrition.goalColon')} {target}{u}</Text>
                 </View>
               );
             })}
@@ -2993,7 +3836,7 @@ export const NutritionScreen = ({ navigation }) => {
                 onPress={() => setActivePeriod(m.period)}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Feather name={iconName} size={16} color={activePeriod === m.period ? colors.black : colors.textMuted} />
-                  <Text style={[st.tabText, activePeriod === m.period && st.tabTextActive]}>{m.period}</Text>
+                  <Text style={[st.tabText, activePeriod === m.period && st.tabTextActive]}>{t(`nutrition.periods.${m.period}`, { defaultValue: m.period })}</Text>
                 </View>
               </Pressable>
             );
@@ -3009,7 +3852,7 @@ export const NutritionScreen = ({ navigation }) => {
         {activeMeal?.items.length > 0 && (
           <View style={{ marginTop: Spacing.xl, marginBottom: Spacing.xxl }}>
             <HaiilButton
-              title={`Order ${activeMeal.period} Meal • ${activeMeal.items.reduce((s, f) => s + f.price, 0)} ETB`}
+              title={t('nutrition.orderPeriodMeal', { period: t(`nutrition.periods.${activeMeal.period}`, { defaultValue: activeMeal.period }), price: activeMeal.items.reduce((s, f) => s + f.price, 0) })}
               onPress={() => handleOrderFullPeriod(activeMeal)}
               icon={<Feather name="shopping-bag" size={18} color={colors.white} />}
             />
@@ -3023,7 +3866,7 @@ export const NutritionScreen = ({ navigation }) => {
                 style={{ alignSelf: 'center', marginTop: Spacing.md, padding: Spacing.sm }}
               >
                 <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, fontWeight: '600' }}>
-                  Or order all day for {allItems.reduce((s, f) => s + f.price, 0)} ETB
+                  {t('nutrition.orderAllDayFor', { price: allItems.reduce((s, f) => s + f.price, 0) })}
                 </Text>
               </Pressable>
             )}
@@ -3032,15 +3875,15 @@ export const NutritionScreen = ({ navigation }) => {
 
         {/* Wellness Dashboard Bento Grid */}
         <View style={{ flexDirection: 'row', gap: Spacing.md, marginTop: Spacing.md }}>
-          <HydrationTracker />
+          <HydrationTracker dayKey={todayStr} />
           <RecoveryWidget />
         </View>
 
         {/* Marketplace Strip */}
         <View style={{ marginTop: Spacing.xl }}>
           <SectionHeader
-            title="Haiil Store"
-            action="See All"
+            title={t('nutrition.haiilStore')}
+            action={t('common.seeAll')}
             onAction={() => {
               Linking.openURL('https://haiil.pro.et/marketplace').catch(err => console.error("Couldn't open marketplace", err));
             }}
@@ -3060,7 +3903,7 @@ export const NutritionScreen = ({ navigation }) => {
                       <Text style={{ fontSize: 40 }}>{item.emoji || '💊'}</Text>
                     )}
                     {/* Favorite Button */}
-                    <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'white', borderRadius: 20, padding: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 }}>
+                    <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'white', borderRadius: 12, padding: 6, borderWidth: 1, borderColor: colors.border }}>
                       <Feather name="heart" size={16} color={colors.textSecondary} />
                     </View>
                   </View>
@@ -3068,7 +3911,7 @@ export const NutritionScreen = ({ navigation }) => {
                   {/* Content Section */}
                   <View style={{ padding: Spacing.md }}>
                     <Text style={{ fontSize: Typography.xs, color: colors.textMuted, textTransform: 'uppercase', fontWeight: Typography.bold, letterSpacing: 0.5, marginBottom: 4 }}>
-                      {item.category || 'Supplements'}
+                      {item.category || t('nutrition.supplementsDefault')}
                     </Text>
                     <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black, marginBottom: 6, lineHeight: 18 }} numberOfLines={2}>
                       {item.name || item.title}
@@ -3076,13 +3919,13 @@ export const NutritionScreen = ({ navigation }) => {
 
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md }}>
                       <Text style={{ fontSize: Typography.xs, color: '#FFB703', fontWeight: Typography.bold }}>★ {item.rating || '4.8'}</Text>
-                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · {item.sold || item.soldCount || 120} sold</Text>
+                      <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}> · {item.sold || item.soldCount || 120} {t('nutrition.sold')}</Text>
                     </View>
 
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
                         <Text style={{ fontSize: Typography.base, fontWeight: Typography.black_w, color: colors.black }}>{item.price ? item.price.toLocaleString() : '0'}</Text>
-                        <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginLeft: 2, fontWeight: Typography.semiBold }}>ETB</Text>
+                        <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginLeft: 2, fontWeight: Typography.semiBold }}>{t('common.etb')}</Text>
                       </View>
                       <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' }}>
                         <Feather name="shopping-cart" size={14} color={colors.white} />
@@ -3092,7 +3935,7 @@ export const NutritionScreen = ({ navigation }) => {
                 </Pressable>
               );
             }) : (
-              <Text style={{ color: colors.textMuted, fontSize: Typography.sm, marginTop: Spacing.sm }}>Loading supplements...</Text>
+              <Text style={{ color: colors.textMuted, fontSize: Typography.sm, marginTop: Spacing.sm }}>{t('nutrition.loadingSupplements')}</Text>
             )}
           </ScrollView>
         </View>
@@ -3122,7 +3965,7 @@ const getStyles = (colors) => StyleSheet.create({
   tabTextActive: { color: colors.black },
 
   foodCard: { flexDirection: 'row', paddingVertical: Spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, alignItems: 'center' },
-  foodCardImg: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md },
+  foodCardImg: { width: 44, height: 44, borderRadius: 12, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md },
   foodCardName: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black, marginBottom: 2 },
   foodCardCal: { fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black },
   foodCardMacros: { flexDirection: 'row', gap: 6 },
@@ -3137,7 +3980,7 @@ const getStyles = (colors) => StyleSheet.create({
   foodName: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5, marginBottom: 4 },
   foodPeriod: { fontSize: Typography.sm, color: colors.textMuted, marginBottom: Spacing.lg },
   macroGrid: { flexDirection: 'row', gap: Spacing.sm, marginBottom: Spacing.sm },
-  macroCard: { flex: 1, alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.sm },
+  macroCard: { flex: 1, alignItems: 'center', backgroundColor: colors.bgSecondary, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: Spacing.sm },
   macroVal: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.black },
   macroUnit: { fontSize: Typography.xs, color: colors.textMuted },
   macroKey: { fontSize: Typography.xs, color: colors.textMuted, marginTop: 2 },
@@ -3203,21 +4046,21 @@ const getStyles = (colors) => StyleSheet.create({
   // Rest rec
   restRecTitle: { fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black, marginBottom: Spacing.sm },
   restRecText: { fontSize: Typography.sm, color: colors.textTertiary, lineHeight: 20 },
-  topActionBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, ...Shadow.sm },
-  sheet: { backgroundColor: colors.white, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, minHeight: '50%', ...Shadow.xl },
+  topActionBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+  sheet: { backgroundColor: colors.white, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, minHeight: '50%' },
   sheetTitle: { fontSize: Typography.xxl, fontWeight: Typography.bold, color: colors.black, letterSpacing: -0.5, marginBottom: Spacing.lg },
   editLabel: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary, marginBottom: 6 },
-  editInput: { backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.md, fontSize: Typography.base, color: colors.black, borderWidth: 1.5, borderColor: colors.border },
-  radio: { flex: 1, padding: Spacing.sm, borderRadius: Radius.lg, backgroundColor: colors.white, alignItems: 'center', borderWidth: 1.5, borderColor: colors.border },
-  radioActive: { backgroundColor: colors.black },
+  editInput: { backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.md, fontSize: Typography.base, color: colors.black, borderWidth: 1, borderColor: colors.border },
+  radio: { flex: 1, padding: Spacing.sm, borderRadius: Radius.lg, backgroundColor: colors.white, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
+  radioActive: { backgroundColor: '#111318', borderColor: '#111318' },
   radioText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary },
   radioTextActive: { color: colors.white },
-  tag: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: Radius.full, backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.border },
-  tagActive: { backgroundColor: colors.black },
+  tag: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: Radius.full, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border },
+  tagActive: { backgroundColor: '#111318', borderColor: '#111318' },
   tagText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary },
   tagTextActive: { color: colors.white },
 
-  marketCard: { width: 144, backgroundColor: colors.white, borderRadius: Radius.xl, padding: Spacing.md, marginRight: Spacing.sm, borderWidth: 1, borderColor: colors.border, ...Shadow.sm },
+  marketCard: { width: 144, backgroundColor: colors.white, borderRadius: 22, padding: Spacing.md, marginRight: Spacing.sm, borderWidth: 1, borderColor: colors.border },
   marketEmoji: { fontSize: 32, marginBottom: 8 },
   marketName: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.black, marginBottom: 2 },
   marketCat: { fontSize: Typography.xs, color: colors.textMuted, marginBottom: 8 },

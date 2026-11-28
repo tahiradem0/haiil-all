@@ -4,6 +4,7 @@ import Body from 'react-native-body-highlighter';
 
 const MUSCLE_DICTIONARY = {
   'chest': ['chest'],
+  'upper chest': ['chest'],
   'back': ['upper-back', 'lower-back', 'trapezius'],
   'shoulders': ['deltoids'],
   'biceps': ['biceps'],
@@ -16,17 +17,27 @@ const MUSCLE_DICTIONARY = {
   'hamstrings': ['hamstring'],
   'calves': ['calves'],
   'glutes': ['gluteal'],
-  'forearms': ['forearm']
+  'forearms': ['forearm'],
+  'cardio': ['quadriceps', 'calves', 'abs'],
+  'full body': ['chest', 'upper-back', 'quadriceps', 'abs', 'deltoids'],
+  'boxing & combat': ['deltoids', 'chest', 'abs', 'upper-back'],
+  'yoga & mobility': ['upper-back', 'lower-back', 'hamstring', 'abs'],
+  'mobility': ['upper-back', 'lower-back', 'hamstring'],
+  'recovery': ['abs', 'upper-back']
 };
 
-export const MuscleMap = ({ size = 160, muscles = [], side = 'front' }) => {
+export const MuscleMap = ({ size = 160, muscles = [], side = 'front', gender = 'male' }) => {
   // Map generic muscle names to specific slugs
+  const seen = new Set();
   const data = [];
   muscles.forEach(m => {
-    const key = m.toLowerCase();
+    const key = String(m || '').toLowerCase();
     const slugs = MUSCLE_DICTIONARY[key] || [key];
     slugs.forEach(slug => {
-      data.push({ slug, intensity: 1 });
+      if (!seen.has(slug)) {
+        seen.add(slug);
+        data.push({ slug, intensity: 1 });
+      }
     });
   });
 
@@ -36,7 +47,7 @@ export const MuscleMap = ({ size = 160, muscles = [], side = 'front' }) => {
     <View style={[styles.container, { width: size, height: size * 1.4 }]}>
       <Body
         data={data}
-        gender="male"
+        gender={String(gender).toLowerCase().startsWith('f') ? 'female' : 'male'}
         side={side}
         scale={scale}
         colors={['#ff4b4b']}

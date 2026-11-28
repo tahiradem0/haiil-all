@@ -1,7 +1,6 @@
 import { fetchWithFailover } from '../utils/apiFailover';
 import { Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-const SERVER_URL = process.env.EXPO_PUBLIC_API_URL;
 
 const CHAPA_PENDING_KEY = '@haiil_pending_chapa';
 
@@ -11,7 +10,7 @@ export const chapaService = {
    */
   initBillPayment: async (billId, userId) => {
     try {
-      const response = await fetch(`${SERVER_URL}/members/bills/${billId}/pay-chapa`, {
+      const response = await fetchWithFailover(`/members/bills/${billId}/pay-chapa`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, returnUrl: 'haiiluserapp://' })
@@ -30,7 +29,7 @@ export const chapaService = {
    */
   initOrderPayment: async (orderId) => {
     try {
-      const response = await fetch(`${SERVER_URL}/nutrition/orders/${orderId}/pay-chapa`, {
+      const response = await fetchWithFailover(`/nutrition/orders/${orderId}/pay-chapa`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ returnUrl: 'haiiluserapp://' })
@@ -60,16 +59,16 @@ export const chapaService = {
    */
   verifyPayment: async (txRef, type) => {
     try {
-      let url = '';
+      let endpoint = '';
       if (type === 'bill') {
-        url = `${SERVER_URL}/members/chapa-verify/${txRef}`;
+        endpoint = `/members/chapa-verify/${txRef}`;
       } else if (type === 'nutrition') {
-        url = `${SERVER_URL}/nutrition/orders/chapa-verify/${txRef}`;
+        endpoint = `/nutrition/orders/chapa-verify/${txRef}`;
       } else {
-        url = `${SERVER_URL}/market/chapa-verify/${txRef}`;
+        endpoint = `/market/chapa-verify/${txRef}`;
       }
 
-      const res = await fetch(url);
+      const res = await fetchWithFailover(endpoint);
       if (!res.ok) {
         throw new Error('Verification failed');
       }

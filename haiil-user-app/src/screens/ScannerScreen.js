@@ -57,7 +57,7 @@ export const ScannerScreen = ({ navigation }) => {
         <View style={st.cameraPlaceholder}>
           <ScannerOverlay scanning={scanning} scanLineAnim={scanLineAnim} navigation={navigation} />
           <Text style={st.httpWarning}>
-            * Camera feed requires HTTPS. Showing mock feed instead.
+            {t('scanner.mockNote')}
           </Text>
         </View>
       )}
@@ -70,35 +70,35 @@ export const ScannerScreen = ({ navigation }) => {
           <View style={st.resultHeader}>
             <Text style={st.foodEmoji}>🥑</Text>
             <View style={{ flex: 1 }}>
-              <Text style={st.foodName}>Avocado Toast with Egg</Text>
-              <Text style={st.foodMatch}>98% {t('calorieTracker.matchConfidence') || 'Match Confidence'}</Text>
+              <Text style={st.foodName}>{t('scanner.sampleDish')}</Text>
+              <Text style={st.foodMatch}>98% {t('calorieTracker.matchConfidence')}</Text>
             </View>
           </View>
 
           <View style={st.macroRow}>
             <View style={st.macroBox}>
               <Text style={st.macroVal}>320</Text>
-              <Text style={st.macroLabel}>KCAL</Text>
+              <Text style={st.macroLabel}>{t('scanner.kcalUpper')}</Text>
             </View>
             <View style={st.macroDiv} />
             <View style={st.macroBox}>
-              <Text style={st.macroVal}>18g</Text>
-              <Text style={st.macroLabel}>PROTEIN</Text>
+              <Text style={st.macroVal}>18{t('common.gram')}</Text>
+              <Text style={st.macroLabel}>{t('scanner.proteinUpper')}</Text>
             </View>
             <View style={st.macroDiv} />
             <View style={st.macroBox}>
-              <Text style={st.macroVal}>24g</Text>
-              <Text style={st.macroLabel}>CARBS</Text>
+              <Text style={st.macroVal}>24{t('common.gram')}</Text>
+              <Text style={st.macroLabel}>{t('scanner.carbsUpper')}</Text>
             </View>
             <View style={st.macroDiv} />
             <View style={st.macroBox}>
-              <Text style={st.macroVal}>14g</Text>
-              <Text style={st.macroLabel}>FAT</Text>
+              <Text style={st.macroVal}>14{t('common.gram')}</Text>
+              <Text style={st.macroLabel}>{t('scanner.fatUpper')}</Text>
             </View>
           </View>
 
-          <HaiilButton title={t('calorieTracker.logToNutrition') || "Log to Nutrition ✓"} onPress={handleLogFood} style={{ marginTop: Spacing.xl }} />
-          <HaiilButton title={t('calorieTracker.rescan') || "Rescan"} onPress={() => setScanning(true)} variant="secondary" style={{ marginTop: Spacing.md }} />
+          <HaiilButton title={t('calorieTracker.logToNutrition')} onPress={handleLogFood} style={{ marginTop: Spacing.xl }} />
+          <HaiilButton title={t('calorieTracker.rescan')} onPress={() => setScanning(true)} variant="secondary" style={{ marginTop: Spacing.md }} />
         </Animated.View>
       )}
     </View>

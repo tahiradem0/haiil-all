@@ -14,6 +14,7 @@ const { width, height } = Dimensions.get('window');
 
 // ── Splash ────────────────────────────────────────────────────────────────
 export const SplashScreen = ({ onFinish }) => {
+  const { t } = useTranslation();
   const opacity = useRef(new Animated.Value(0)).current;
   const scale   = useRef(new Animated.Value(0.8)).current;
 
@@ -32,8 +33,8 @@ export const SplashScreen = ({ onFinish }) => {
     <Animated.View style={[s.splash, { opacity }]}>
       <Animated.View style={{ alignItems: 'center', transform: [{ scale }] }}>
         <HaiilLogo size={88} style={{ marginBottom: Spacing.md }} />
-        <Text style={s.splashBrand}>Haiil</Text>
-        <Text style={s.splashTag}>Your Fitness Partner</Text>
+        <Text style={s.splashBrand}>{t('onboarding.brandName')}</Text>
+        <Text style={s.splashTag}>{t('onboarding.splashTag')}</Text>
       </Animated.View>
     </Animated.View>
   );
@@ -66,13 +67,13 @@ export const AuthScreen = ({ onOTPSent }) => {
     })
     .then(async res => {
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to send OTP');
+      if (!res.ok) throw new Error(data.message || t('onboarding.otpSendError'));
       setLoading(false);
       onOTPSent(contact);
     })
     .catch(err => {
       setLoading(false);
-      alert(err.message || 'Error communicating with server');
+      alert(err.message || t('onboarding.serverError'));
     });
   };
 
@@ -147,7 +148,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
           body: JSON.stringify({ phone: contact, code })
         })
         .then(res => {
-          if (!res.ok) throw new Error('Verification failed');
+          if (!res.ok) throw new Error(t('otp.verificationFailed'));
           return res.json();
         })
         .then(data => {
@@ -156,7 +157,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
         })
         .catch(err => {
           setLoading(false);
-          alert('Invalid or expired verification code');
+          alert(t('otp.invalidCode'));
         });
       }
       return;
@@ -180,7 +181,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
         body: JSON.stringify({ phone: contact, code })
       })
       .then(res => {
-        if (!res.ok) throw new Error('Verification failed');
+        if (!res.ok) throw new Error(t('otp.verificationFailed'));
         return res.json();
       })
       .then(data => {
@@ -189,7 +190,7 @@ export const OTPScreen = ({ contact, onVerified }) => {
       })
       .catch(err => {
         setLoading(false);
-        alert('Invalid or expired verification code');
+        alert(t('otp.invalidCode'));
       });
     }
   };
@@ -209,13 +210,13 @@ export const OTPScreen = ({ contact, onVerified }) => {
     })
     .then(async res => {
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to resend OTP');
+      if (!res.ok) throw new Error(data.message || t('otp.resendFailed'));
       setLoading(false);
-      alert('Verification code has been resent!');
+      alert(t('otp.resentSuccess'));
     })
     .catch(err => {
       setLoading(false);
-      alert(err.message || 'Error resending code');
+      alert(err.message || t('otp.resendError'));
     });
   };
 
@@ -363,7 +364,7 @@ export const PinLoginScreen = ({ contact, onLogin, onSwitchAccount }) => {
       <Text style={[s.note, { marginTop: Spacing.md, opacity: verifying ? 0.5 : 0 }]}></Text>
       
       <Pressable onPress={onSwitchAccount} style={{ marginTop: Spacing.xl, padding: 10 }}>
-        <Text style={{ color: Colors.primary, fontWeight: Typography.bold }}>Not you? Switch account</Text>
+        <Text style={{ color: Colors.primary, fontWeight: Typography.bold }}>{t('onboarding.switchAccount')}</Text>
       </Pressable>
     </View>
   );
@@ -391,47 +392,54 @@ export const OnboardingScreen = ({ onComplete }) => {
     disliked_foods: ['Broccoli', 'Tomato', 'Onion', 'Mushroom', 'Fish', 'Chicken', 'Beef', 'Pork'],
   };
 
+  const multiLabelMap = {
+    allergies: t('onboarding.allergies'),
+    religious_restrictions: t('onboarding.religiousRestrictions'),
+    health_conditions: t('onboarding.healthConditions'),
+    disliked_foods: t('onboarding.dislikedFoods'),
+  };
+
   const steps = [
     {
       id: 'A',
-      title: 'Basic Body Information',
-      sub: 'Calibrates your AI workout and nutrition plan.',
+      title: t('onboarding.basicBody'),
+      sub: t('onboarding.basicBodySub'),
       fields: [
-        { key: 'age', placeholder: 'Age (13-100)', keyboard: 'numeric' },
-        { key: 'sex', label: 'Sex', options: [{id:'male', label:'Male'}, {id:'female', label:'Female'}] },
-        { key: 'height_cm', placeholder: 'Height (cm) 100-250', keyboard: 'numeric' },
-        { key: 'weight_kg', placeholder: 'Weight (kg) 30-250', keyboard: 'numeric' },
-        { key: 'waist_cm', placeholder: 'Waist (cm)', keyboard: 'numeric' },
-        { key: 'neck_cm', placeholder: 'Neck (cm)', keyboard: 'numeric' },
+        { key: 'age', placeholder: t('onboarding.agePlaceholder'), keyboard: 'numeric' },
+        { key: 'sex', label: t('onboarding.sex'), options: [{id:'male', label: t('onboarding.male')}, {id:'female', label: t('onboarding.female')}] },
+        { key: 'height_cm', placeholder: t('onboarding.heightPlaceholder'), keyboard: 'numeric' },
+        { key: 'weight_kg', placeholder: t('onboarding.weightPlaceholder'), keyboard: 'numeric' },
+        { key: 'waist_cm', placeholder: t('onboarding.waistPlaceholder'), keyboard: 'numeric' },
+        { key: 'neck_cm', placeholder: t('onboarding.neckPlaceholder'), keyboard: 'numeric' },
       ],
-      dynamicFields: (data) => (data.sex === 'female' ? [{ key: 'hip_cm', placeholder: 'Hip (cm) Optional', keyboard: 'numeric' }] : [])
+      dynamicFields: (data) => (data.sex === 'female' ? [{ key: 'hip_cm', placeholder: t('onboarding.hipPlaceholder'), keyboard: 'numeric' }] : [])
     },
     {
       id: 'B',
-      title: 'Goal & Structure',
-      sub: 'How should we build your plan?',
+      title: t('onboarding.goalStructure'),
+      sub: t('onboarding.goalStructureSub'),
       fields: [
-        { key: 'goal', label: 'Goal', options: [{id:'fat_loss',label:'Fat Loss'}, {id:'muscle_gain',label:'Muscle Gain'}, {id:'maintain',label:'Maintain'}, {id:'performance',label:'Performance'}, {id:'health_improvement',label:'Health Improvement'}] },
-        { key: 'meals_per_day_default', label: 'Meals Per Day', options: [{id:'2',label:'2'}, {id:'3',label:'3'}, {id:'4',label:'4'}, {id:'5',label:'5'}, {id:'6',label:'6'}] },
-        { key: 'food_culture', label: 'Food Culture', options: [{id:'ethiopian',label:'Ethiopian'}, {id:'global',label:'Global'}, {id:'mixed',label:'Mixed'}] },
+        { key: 'goal', label: t('onboarding.goal'), options: [{id:'fat_loss',label:t('onboarding.fatLoss')}, {id:'muscle_gain',label:t('onboarding.muscleGain')}, {id:'maintain',label:t('onboarding.maintain')}, {id:'performance',label:t('onboarding.performance')}, {id:'health_improvement',label:t('onboarding.healthImprovement')}] },
+        { key: 'meals_per_day_default', label: t('onboarding.mealsPerDay'), options: [{id:'2',label:'2'}, {id:'3',label:'3'}, {id:'4',label:'4'}, {id:'5',label:'5'}, {id:'6',label:'6'}] },
+        { key: 'food_culture', label: t('onboarding.foodCulture'), options: [{id:'ethiopian',label:t('onboarding.ethiopian')}, {id:'global',label:t('onboarding.global')}, {id:'mixed',label:t('onboarding.mixed')}] },
       ]
     },
     {
       id: 'C',
-      title: 'Medical & Restrictions',
-      sub: 'Optional but recommended for safety.',
+      title: t('onboarding.medicalRestrictions'),
+      sub: t('onboarding.medicalRestrictionsSub'),
       multiSelects: [
-        { key: 'allergies', label: 'Allergies' },
-        { key: 'religious_restrictions', label: 'Religious Restrictions' },
-        { key: 'health_conditions', label: 'Health Conditions' }
+        { key: 'allergies', label: t('onboarding.allergies') },
+        { key: 'religious_restrictions', label: t('onboarding.religiousRestrictions') },
+        { key: 'health_conditions', label: t('onboarding.healthConditions') }
       ]
     },
     {
       id: 'D',
-      title: 'Food Exclusions',
-      sub: 'Foods you absolutely dislike.',
+      title: t('onboarding.foodExclusions'),
+      sub: t('onboarding.foodExclusionsSub'),
       multiSelects: [
-        { key: 'disliked_foods', label: 'Disliked Foods' }
+        { key: 'disliked_foods', label: t('onboarding.dislikedFoods') }
       ]
     }
   ];
@@ -462,19 +470,22 @@ export const OnboardingScreen = ({ onComplete }) => {
   if (!cur) return null;
 
   if (activeMulti) {
-    const list = OPTIONS[activeMulti].filter(x => x.toLowerCase().includes(searchText.toLowerCase()));
+    const list = OPTIONS[activeMulti].filter(x => {
+      const lbl = t(`onboarding.options.${x}`, { defaultValue: x });
+      return x.toLowerCase().includes(searchText.toLowerCase()) || lbl.toLowerCase().includes(searchText.toLowerCase());
+    });
     return (
       <View style={s.screen}>
         <View style={s.container}>
           <Pressable onPress={() => { setActiveMulti(null); setSearchText(''); }} style={{ marginBottom: Spacing.xl }}>
-            <Text style={{ fontSize: Typography.lg, color: Colors.textMuted }}>← Back</Text>
+            <Text style={{ fontSize: Typography.lg, color: Colors.textMuted }}>← {t('common.back')}</Text>
           </Pressable>
-          <Text style={s.title}>Select {activeMulti.replace('_', ' ')}</Text>
+          <Text style={s.title}>{t('onboarding.selectPrefix')} {multiLabelMap[activeMulti] || activeMulti.replace('_', ' ')}</Text>
           <TextInput
             style={s.input}
             value={searchText}
             onChangeText={setSearchText}
-            placeholder="Search..."
+            placeholder={t('common.search')}
             placeholderTextColor={Colors.textMuted}
             autoFocus
           />
@@ -483,7 +494,7 @@ export const OnboardingScreen = ({ onComplete }) => {
               const selected = data[activeMulti].includes(opt);
               return (
                 <Pressable key={opt} style={[s.optionCard, selected && s.optionActive, { marginBottom: Spacing.sm }]} onPress={() => toggleMultiSelect(activeMulti, opt)}>
-                  <Text style={[s.optionText, selected && s.optionTextActive]}>{opt}</Text>
+                  <Text style={[s.optionText, selected && s.optionTextActive]}>{t(`onboarding.options.${opt}`, { defaultValue: opt })}</Text>
                 </Pressable>
               );
             })}
@@ -500,7 +511,7 @@ export const OnboardingScreen = ({ onComplete }) => {
       </View>
       <Animated.View style={[s.container, { transform: [{ translateX: slideX }], flex: 1 }]}>
         <ScrollView showsVerticalScrollIndicator={false}>
-          <Text style={s.stepLabel}>Section {cur.id} - {step + 1} of {steps.length}</Text>
+          <Text style={s.stepLabel}>{t('onboarding.section')} {cur.id} - {step + 1} {t('onboarding.of')} {steps.length}</Text>
           <Text style={s.title}>{cur.title}</Text>
           <Text style={s.sub}>{cur.sub}</Text>
           
@@ -537,7 +548,7 @@ export const OnboardingScreen = ({ onComplete }) => {
           {cur.multiSelects && cur.multiSelects.map(m => (
             <Pressable key={m.key} style={[s.input, { marginTop: Spacing.lg, justifyContent: 'center' }]} onPress={() => setActiveMulti(m.key)}>
               <Text style={{ color: data[m.key].length ? Colors.black : Colors.textMuted }}>
-                {data[m.key].length ? `${data[m.key].length} ${m.label} selected` : `Search & Select ${m.label}`}
+                {data[m.key].length ? `${data[m.key].length} ${m.label} ${t('onboarding.selected')}` : `${t('onboarding.searchSelect')} ${m.label}`}
               </Text>
             </Pressable>
           ))}

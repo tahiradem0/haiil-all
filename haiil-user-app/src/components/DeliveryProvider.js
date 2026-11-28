@@ -1,15 +1,18 @@
 import { fetchWithFailover } from '../utils/apiFailover';
 import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Animated, Pressable, Modal, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Animated, Pressable, Modal, Dimensions, Platform } from 'react-native';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Shadow, Spacing } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HaiilButton } from './UIComponents';
+import { useSwipeToDismiss, SheetDragHandle } from './SwipeToDismiss';
+import { useTranslation } from 'react-i18next';
 
 const DeliveryContext = createContext();
 const { width, height } = Dimensions.get('window');
 
 export const DeliveryProvider = ({ children }) => {
+  const { t } = useTranslation();
   const [activeDelivery, setActiveDelivery] = useState(null);
   const [progress, setProgress] = useState(0); // 0 to 100
   const [modalVisible, setModalVisible] = useState(false);
@@ -19,6 +22,7 @@ export const DeliveryProvider = ({ children }) => {
   // because this might mount outside the main navigator. We'll use absolute bottom positioning.
 
   const fabY = useRef(new Animated.Value(200)).current;
+  const sheetDrag = useSwipeToDismiss(() => setModalVisible(false), modalVisible);
 
   useEffect(() => {
     if (activeDelivery) {
@@ -91,12 +95,12 @@ export const DeliveryProvider = ({ children }) => {
   };
 
   const getStatusText = () => {
-    if (!activeDelivery) return 'No active delivery';
-    if (activeDelivery.status === 'pending') return 'Confirming Order...';
-    if (activeDelivery.status === 'preparing') return 'Preparing at Kitchen...';
-    if (activeDelivery.status === 'delivering') return 'Out for Delivery...';
-    if (activeDelivery.status === 'delivered') return 'Delivered!';
-    return 'Processing...';
+    if (!activeDelivery) return t('delivery.noActiveDelivery');
+    if (activeDelivery.status === 'pending') return t('delivery.confirmingOrder');
+    if (activeDelivery.status === 'preparing') return t('delivery.preparingKitchen');
+    if (activeDelivery.status === 'delivering') return t('delivery.outForDelivery');
+    if (activeDelivery.status === 'delivered') return t('delivery.delivered');
+    return t('delivery.processing');
   };
 
   return (
@@ -111,7 +115,7 @@ export const DeliveryProvider = ({ children }) => {
               <FontAwesome5 name={progress >= 80 ? "home" : (progress >= 40 ? "truck" : "utensils")} size={12} color={Colors.white} />
             </View>
             <View style={styles.fabTextWrap}>
-              <Text style={styles.fabTitle}>{Math.max(0, Math.round(30 - (progress / 100) * 30))} min</Text>
+              <Text style={styles.fabTitle}>{t('delivery.etaMin', { min: Math.max(0, Math.round(30 - (progress / 100) * 30)) })}</Text>
             </View>
             <Pressable onPress={cancelDelivery} style={styles.fabClose}>
               <Ionicons name="close" size={14} color={Colors.white} />
@@ -126,13 +130,19 @@ export const DeliveryProvider = ({ children }) => {
       {/* Delivery Tracking Modal */}
       <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalBg}>
-          <View style={styles.sheet}>
-            <View style={styles.handle} />
-            <View style={styles.header}>
-              <Text style={styles.title}>Live Tracking</Text>
-              <Pressable onPress={() => setModalVisible(false)}>
-                <Ionicons name="close-circle" size={28} color={Colors.border} />
-              </Pressable>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setModalVisible(false)} />
+          <Animated.View style={[styles.sheet, { paddingTop: 0, transform: [{ translateY: sheetDrag.dragY }] }]}>
+            <View
+              {...sheetDrag.headerPanHandlers}
+              style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}
+            >
+              <SheetDragHandle panHandlers={sheetDrag.handlePanHandlers} barColor={Colors.border} />
+              <View style={styles.header}>
+                <Text style={styles.title}>{t('delivery.liveTracking')}</Text>
+                <Pressable onPress={() => setModalVisible(false)}>
+                  <Ionicons name="close-circle" size={28} color={Colors.border} />
+                </Pressable>
+              </View>
             </View>
 
             {/* Simulated Map */}
@@ -161,19 +171,23 @@ export const DeliveryProvider = ({ children }) => {
             <Text style={styles.statusLabel}>{getStatusText()}</Text>
 
             <View style={styles.steps}>
-              {['Kitchen', 'On the way', 'Delivered'].map((step, idx) => {
+              {[
+                { key: 'kitchen', label: t('delivery.kitchenStep') },
+                { key: 'way', label: t('delivery.onTheWayStep') },
+                { key: 'done', label: t('delivery.deliveredStep') },
+              ].map((step, idx) => {
                 const isActive = (idx === 0 && progress >= 0) || (idx === 1 && progress >= 40) || (idx === 2 && progress >= 100);
                 return (
-                  <View key={step} style={styles.stepBox}>
+                  <View key={step.key} style={styles.stepBox}>
                     <View style={[styles.stepDot, isActive && styles.stepDotActive]} />
-                    <Text style={[styles.stepText, isActive && styles.stepTextActive]}>{step}</Text>
+                    <Text style={[styles.stepText, isActive && styles.stepTextActive]}>{step.label}</Text>
                   </View>
                 );
               })}
             </View>
 
-            <HaiilButton title="Hide Map" variant="secondary" onPress={() => setModalVisible(false)} />
-          </View>
+            <HaiilButton title={t('delivery.hideMap')} variant="secondary" onPress={() => setModalVisible(false)} />
+          </Animated.View>
         </View>
       </Modal>
 

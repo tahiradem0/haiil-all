@@ -22,15 +22,15 @@ export const CalorieTrackerScreen = ({ navigation }) => {
   const remainingCal = totalCal - consumedCal;
 
   const macros = [
-    { name: t('calorieTracker.protein'), consumed: 110, goal: 160, color: '#FF5E5E', unit: 'g' },
-    { name: t('calorieTracker.carbs'),   consumed: 140, goal: 200, color: '#3A86FF', unit: 'g' },
-    { name: t('calorieTracker.fat'),     consumed: 45,  goal: 70,  color: '#FFB703', unit: 'g' },
+    { name: t('calorieTracker.protein'), consumed: 110, goal: 160, color: '#FF5E5E', unit: t('common.gram') },
+    { name: t('calorieTracker.carbs'),   consumed: 140, goal: 200, color: '#3A86FF', unit: t('common.gram') },
+    { name: t('calorieTracker.fat'),     consumed: 45,  goal: 70,  color: '#FFB703', unit: t('common.gram') },
   ];
 
   const loggedFoods = [
-    { id: 1, name: 'Grilled Chicken Bowl', cal: 520, time: '12:30 PM', emoji: '🥗' },
-    { id: 2, name: 'Greek Yogurt', cal: 180, time: '09:15 AM', emoji: '🥣' },
-    { id: 3, name: 'Oatmeal & Berries', cal: 340, time: '07:00 AM', emoji: '🍓' },
+    { id: 1, name: t('calorieTracker.grilledChickenBowl'), cal: 520, time: '12:30 PM', emoji: '🥗' },
+    { id: 2, name: t('calorieTracker.greekYogurt'), cal: 180, time: '09:15 AM', emoji: '🥣' },
+    { id: 3, name: t('calorieTracker.oatmealBerries'), cal: 340, time: '07:00 AM', emoji: '🍓' },
   ];
 
   return (
@@ -49,7 +49,7 @@ export const CalorieTrackerScreen = ({ navigation }) => {
         contentContainerStyle={st.scroll}
       >
         <HaiilCard style={st.heroCard}>
-          <Text style={st.heroDate}>{t('calorieTracker.today')}, Oct 24</Text>
+          <Text style={st.heroDate}>{t('calorieTracker.today')}, {t('calorieTracker.sampleDate')}</Text>
           <View style={st.calRow}>
             <View style={st.calBlock}>
               <Text style={st.calLabel}>{t('calorieTracker.consumed')}</Text>
@@ -97,7 +97,7 @@ export const CalorieTrackerScreen = ({ navigation }) => {
                 <Text style={st.logName}>{item.name}</Text>
                 <Text style={st.logTime}>{item.time}</Text>
               </View>
-              <Text style={st.logCal}>{item.cal} kcal</Text>
+              <Text style={st.logCal}>{item.cal} {t('common.kcal')}</Text>
             </View>
           ))}
         </View>

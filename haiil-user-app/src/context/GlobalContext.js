@@ -33,11 +33,22 @@ export const GlobalProvider = ({ children }) => {
       try {
         const dark = await AsyncStorage.getItem('@settings_dark_mode');
         const amharic = await AsyncStorage.getItem('@settings_amharic');
+        const storedLang = await AsyncStorage.getItem('settings.lang');
         const muted = await AsyncStorage.getItem('@settings_muted');
         const contact = await AsyncStorage.getItem('@haiil_user_contact');
-        
+
         if (dark !== null) setIsDarkMode(dark === 'true');
-        if (amharic !== null) setIsAmharic(amharic === 'true');
+        const useAmharic = amharic !== null ? amharic === 'true' : (storedLang === 'am');
+        if (amharic !== null || storedLang !== null) {
+          setIsAmharic(useAmharic);
+          const targetLang = useAmharic ? 'am' : 'en';
+          await AsyncStorage.setItem('settings.lang', targetLang);
+          if (i18n.language !== targetLang) {
+            await i18n.changeLanguage(targetLang);
+          }
+        } else if (i18n.language === 'am') {
+          setIsAmharic(true);
+        }
         if (muted !== null) setIsMuted(muted === 'true');
         if (contact !== null) setUserContact(contact);
       } catch (e) {
@@ -47,6 +58,11 @@ export const GlobalProvider = ({ children }) => {
       }
     };
     loadSettings();
+    const onLangChanged = (lng) => setIsAmharic(lng === 'am');
+    i18n.on('languageChanged', onLangChanged);
+    return () => {
+      i18n.off('languageChanged', onLangChanged);
+    };
   }, []);
 
   const toggleDarkMode = async (value) => {
@@ -55,9 +71,12 @@ export const GlobalProvider = ({ children }) => {
   };
 
   const toggleAmharic = async (value) => {
-    setIsAmharic(value);
-    await AsyncStorage.setItem('@settings_amharic', String(value));
-    i18n.changeLanguage(value ? 'am' : 'en');
+    const boolVal = Boolean(value);
+    const targetLang = boolVal ? 'am' : 'en';
+    setIsAmharic(boolVal);
+    await AsyncStorage.setItem('@settings_amharic', String(boolVal));
+    await AsyncStorage.setItem('settings.lang', targetLang);
+    await i18n.changeLanguage(targetLang);
   };
 
   const toggleMute = async (value) => {

@@ -1,45 +1,47 @@
-import { fetchWithFailover } from '../utils/apiFailover';
+import { fetchWithFailover, getActiveApiBase } from '../utils/apiFailover';
+import { isNetworkError, enqueueOfflineMutation } from '../utils/offlineSync';
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Animated, Modal, Image as RNImage, Platform, ActivityIndicator, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Animated, Modal, Image as RNImage, Platform, ActivityIndicator, PanResponder, Easing, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { useGlobalContext } from '../context/GlobalContext';
 import { HaiilButton, HaiilCard, SectionHeader, Tag } from '../components/UIComponents';
 import { useNotification } from '../components/NotificationProvider';
+import { useSwipeToDismiss, SheetDragHandle } from '../components/SwipeToDismiss';
 import { MuscleMap } from '../components/MuscleMap';
-import { Feather, FontAwesome5 } from '@expo/vector-icons';
+import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import { useTranslation } from 'react-i18next';
 import { Video, ResizeMode } from 'expo-av';
+import { useIsFocused } from '@react-navigation/native';
 
 const API_KEY = process.env.EXPO_PUBLIC_RAPID_API_KEY || '';
 const API_HOST = 'exercisedb.p.rapidapi.com';
 
-// ── Adaptive Rest Timer ──────────────────────────────────────────────────
+// ── Adaptive Rest Timer (Obsidian Studio Recovery) ───────────────────────
 const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
-  const st = getStyles(colors);
+  const useNative = Platform.OS !== 'web';
   const { showNotification } = useNotification();
   const adapted = intensity === 'hard' ? baseSeconds + 30 : intensity === 'easy' ? Math.max(30, baseSeconds - 15) : baseSeconds;
   const [remaining, setRemaining] = useState(adapted);
   const progress = useRef(new Animated.Value(1)).current;
-  const bounce   = useRef(new Animated.Value(1)).current;
+  const bounce = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     Animated.timing(progress, { toValue: 0, duration: adapted * 1000, useNativeDriver: false }).start();
-    
+
     const interval = setInterval(() => {
       setRemaining(r => {
         if (r <= 1) {
           clearInterval(interval);
-          // Trigger the beautiful in-app toast instead of native push
-          showNotification('Rest Complete! ⏱️', 'Time to get back to the workout.');
+          showNotification(t('workout.restComplete'), t('workout.backToWorkout'));
           Animated.sequence([
-            Animated.spring(bounce, { toValue: 1.15, tension: 200, friction: 5, useNativeDriver: true }),
-            Animated.spring(bounce, { toValue: 1,    tension: 200, friction: 5, useNativeDriver: true }),
-          ]).start(() => setTimeout(onComplete, 400));
+            Animated.spring(bounce, { toValue: 1.12, tension: 200, friction: 6, useNativeDriver: useNative }),
+            Animated.spring(bounce, { toValue: 1, tension: 200, friction: 6, useNativeDriver: useNative }),
+          ]).start(() => setTimeout(onComplete, 350));
           return 0;
         }
         return r - 1;
@@ -49,19 +51,68 @@ const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
   }, []);
 
   const barW = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
-  const adaptLabel = intensity === 'hard' ? '⬆ +30s (Intense set)' : intensity === 'easy' ? '⬇ −15s (Easy set)' : 'Standard rest';
+  const adaptMeta = intensity === 'hard'
+    ? { label: t('workout.recoveryBoost'), color: '#FBBF24', bg: 'rgba(245, 158, 11, 0.16)' }
+    : intensity === 'easy'
+      ? { label: t('workout.fastTurnaround'), color: '#34D399', bg: 'rgba(16, 185, 129, 0.16)' }
+      : { label: t('workout.optimalRest'), color: '#94A3B8', bg: 'rgba(255,255,255,0.1)' };
 
   return (
-    <View style={st.restWrap}>
-      <Text style={st.restHeading}>{t('workout.restTime')}</Text>
-      <Text style={st.restAdapt}>{adaptLabel}</Text>
-      <Animated.Text style={[st.restCount, { transform: [{ scale: bounce }] }]}>{remaining}</Animated.Text>
-      <Text style={st.restSecs}>{t('workout.seconds')}</Text>
-      <View style={st.restBar}>
-        <Animated.View style={[st.restFill, { width: barW }]} />
+    <View style={{ flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.xl }}>
+      <View
+        style={{
+          width: '100%',
+          backgroundColor: '#111318',
+          borderRadius: 28,
+          padding: 28,
+          alignItems: 'center',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.08)',
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: adaptMeta.bg, paddingHorizontal: 12, paddingVertical: 5, borderRadius: Radius.full, marginBottom: 14 }}>
+          <Feather name="clock" size={11} color={adaptMeta.color} />
+          <Text style={{ fontSize: 10, fontWeight: '800', color: adaptMeta.color, letterSpacing: 1, textTransform: 'uppercase' }}>
+            {adaptMeta.label}
+          </Text>
+        </View>
+
+        <Text style={{ fontSize: 12, fontWeight: '700', color: 'rgba(255,255,255,0.55)', letterSpacing: 1.5, textTransform: 'uppercase' }}>
+          {t('workout.restTime')}
+        </Text>
+
+        <Animated.Text style={{ fontSize: 84, fontWeight: '900', color: '#FFFFFF', letterSpacing: -4, lineHeight: 92, fontVariant: ['tabular-nums'], marginVertical: 8, transform: [{ scale: bounce }] }}>
+          {String(remaining).padStart(2, '0')}
+        </Animated.Text>
+
+        <Text style={{ fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.45)', letterSpacing: 1.4, textTransform: 'uppercase', marginBottom: 22 }}>
+          {t('workout.seconds')}
+        </Text>
+
+        <View style={{ width: '100%', height: 6, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: Radius.full, overflow: 'hidden' }}>
+          <Animated.View style={{ height: '100%', backgroundColor: '#10B981', borderRadius: Radius.full, width: barW }} />
+        </View>
       </View>
-      <Pressable style={st.skipBtn} onPress={onComplete}>
-        <Text style={st.skipText}>{t('workout.skipRest')}</Text>
+
+      <Pressable
+        onPress={onComplete}
+        style={({ pressed }) => ({
+          marginTop: 20,
+          paddingHorizontal: 26,
+          height: 48,
+          borderRadius: Radius.full,
+          backgroundColor: colors.white,
+          borderWidth: 1,
+          borderColor: colors.border,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          opacity: pressed ? 0.85 : 1,
+        })}
+      >
+        <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black }}>{t('workout.skipRest')}</Text>
+        <Feather name="skip-forward" size={14} color={colors.black} />
       </Pressable>
     </View>
   );
@@ -75,17 +126,21 @@ const useExerciseGif = (gifUrl) => {
 
   useEffect(() => {
     let isMounted = true;
+    setGifFailed(false);
+    setLoading(true);
+    setLocalUri(null);
+
     const setupGif = async () => {
       if (!gifUrl) {
         if (isMounted) { setGifFailed(true); setLoading(false); }
         return;
       }
 
-      // Check if it's a RapidAPI ExerciseDB URL
+      // Check if it's a RapidAPI ExerciseDB URL (e.g. https://v2.exercisedb.io/image/0025)
       const isExerciseDb = gifUrl.includes('exercisedb.io/image/');
-      const match = isExerciseDb ? gifUrl.match(/image\/(\d+)/) : null;
+      const match = isExerciseDb ? gifUrl.match(/image\/([0-9a-zA-Z_-]+)/) : null;
 
-      // If it's NOT an ExerciseDB URL (e.g., Cloudinary admin media), just use it directly
+      // Non-ExerciseDB URLs (e.g., Cloudinary video/image or direct proxy URL) load directly
       if (!isExerciseDb) {
         if (isMounted) {
           setLocalUri(gifUrl);
@@ -94,18 +149,17 @@ const useExerciseGif = (gifUrl) => {
         return;
       }
 
-      // Handle ExerciseDB proxy download
       if (!match) {
         if (isMounted) { setGifFailed(true); setLoading(false); }
         return;
       }
 
-      const imageEndpoint = `https://${API_HOST}/image?exerciseId=${match[1]}&resolution=180&ext=.gif`;
-      const downloadUrl = `${imageEndpoint}&rapidapi-key=${API_KEY}`;
+      // Route through Haiil backend disk-cached GIF proxy (fast, CORS-safe, never exposes API keys)
+      const proxyUrl = `${getActiveApiBase()}/workout-ai/gif/${match[1]}`;
 
       if (Platform.OS === 'web') {
         if (isMounted) {
-          setLocalUri(downloadUrl);
+          setLocalUri(proxyUrl);
           setLoading(false);
         }
         return;
@@ -117,11 +171,17 @@ const useExerciseGif = (gifUrl) => {
         if (info.exists) {
           if (isMounted) { setLocalUri(fileUri); setLoading(false); }
         } else {
-          const result = await FileSystem.downloadAsync(downloadUrl, fileUri);
+          const result = await FileSystem.downloadAsync(proxyUrl, fileUri);
           if (result.status === 200 && isMounted) {
             setLocalUri(fileUri); setLoading(false);
           } else {
-            if (isMounted) { setGifFailed(true); setLoading(false); }
+            const fallbackUrl = `https://${API_HOST}/image?exerciseId=${match[1]}&resolution=180&ext=.gif&rapidapi-key=${API_KEY}`;
+            const fbRes = await FileSystem.downloadAsync(fallbackUrl, fileUri);
+            if (fbRes.status === 200 && isMounted) {
+              setLocalUri(fileUri); setLoading(false);
+            } else if (isMounted) {
+              setGifFailed(true); setLoading(false);
+            }
           }
         }
       } catch (e) {
@@ -140,7 +200,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
   const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
-  
+
   const isVideo = exercise.mediaType === 'video';
   const isCustom = exercise.gifUrl && !exercise.gifUrl.includes('exercisedb');
 
@@ -173,7 +233,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   }
 
   return (
-    <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', shadowColor: colors.black, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 }}>
+    <View style={{ width: size, height: size, borderRadius: 14, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' }}>
       {loading && exercise.gifUrl && !gifFailed ? (
         <ActivityIndicator size="small" color={colors.textMuted} />
       ) : (
@@ -183,22 +243,84 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   );
 };
 
-// ── Exercise Media Large (For Modal) ───────────────────────────────────────
+// ── Exercise Media Large (Full-Frame Studio GIF Showcase) ──────────────────
 const ExerciseMediaLarge = ({ exercise }) => {
   const { colors } = useGlobalContext();
+  const { t } = useTranslation();
   const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
   const isVideo = exercise.mediaType === 'video';
   const isCustom = exercise.gifUrl && !exercise.gifUrl.includes('exercisedb');
 
-  if (localUri && !gifFailed) {
-    if (isCustom) {
-      return (
-        <View style={{ width: '100%', aspectRatio: 1.1, marginBottom: Spacing.xl, backgroundColor: '#000000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-          {loading && <ActivityIndicator size="large" color={colors.white} style={{ position: 'absolute' }} />}
+  return (
+    <View
+      style={{
+        width: '100%',
+        height: 244,
+        borderRadius: 22,
+        backgroundColor: isCustom ? '#0D1017' : '#FFFFFF',
+        borderWidth: 1,
+        borderColor: isCustom ? 'rgba(255,255,255,0.12)' : colors.border,
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+        position: 'relative',
+      }}
+    >
+      {/* Top-Left Studio Live Badge */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 12,
+          left: 12,
+          zIndex: 3,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          backgroundColor: '#111318',
+          paddingHorizontal: 10,
+          paddingVertical: 5,
+          borderRadius: Radius.full,
+        }}
+      >
+        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' }} />
+        <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFFFFF', letterSpacing: 1, textTransform: 'uppercase' }}>
+          {t('workout.formGuide')}
+        </Text>
+      </View>
+
+      {/* Bottom-Right Muscle Capsule */}
+      {!!exercise.muscleGroup && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            bottom: 12,
+            right: 12,
+            zIndex: 3,
+            backgroundColor: isCustom ? 'rgba(255,255,255,0.16)' : colors.bgSecondary,
+            borderWidth: 1,
+            borderColor: isCustom ? 'rgba(255,255,255,0.2)' : colors.border,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: Radius.full,
+          }}
+        >
+          <Text style={{ fontSize: 10, fontWeight: '700', color: isCustom ? '#FFFFFF' : colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            {t(`workout.muscles.${exercise.muscleGroup}`, { defaultValue: exercise.muscleGroup })}
+          </Text>
+        </View>
+      )}
+
+      {localUri && !gifFailed ? (
+        <>
+          {loading && (
+            <ActivityIndicator size="large" color={isCustom ? '#FFFFFF' : colors.black} style={{ position: 'absolute', zIndex: 2 }} />
+          )}
           {isVideo ? (
             <Video
               source={{ uri: localUri }}
-              style={{ width: '100%', height: '100%' }}
+              style={{ width: '92%', height: '92%' }}
               resizeMode={ResizeMode.CONTAIN}
               shouldPlay
               isLooping
@@ -209,29 +331,19 @@ const ExerciseMediaLarge = ({ exercise }) => {
           ) : (
             <RNImage
               source={{ uri: localUri }}
-              style={{ width: '100%', height: '100%' }}
+              style={{ width: '94%', height: '94%' }}
               resizeMode="contain"
               onLoad={() => setLoading(false)}
               onError={() => { setGifFailed(true); setLoading(false); }}
             />
           )}
-        </View>
-      );
-    } else {
-      return (
-        <View style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.xl }}>
-          <ExerciseThumbnail exercise={exercise} size={110} />
-        </View>
-      );
-    }
-  }
-
-  return (
-    <View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 24 }}>
-      {loading && exercise.gifUrl && !gifFailed ? (
-        <ActivityIndicator size="small" color={colors.textMuted} />
+        </>
+      ) : loading && exercise.gifUrl && !gifFailed ? (
+        <ActivityIndicator size="large" color={isCustom ? '#FFFFFF' : colors.textMuted} />
       ) : (
-        <Text style={{ fontSize: 45 }}>{exercise.emoji || '🏋️'}</Text>
+        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 64 }}>{exercise.emoji || '🏋️'}</Text>
+        </View>
       )}
     </View>
   );
@@ -249,16 +361,54 @@ const ExerciseVisual = ({ exercise, active }) => {
     if (active && !exercise.gifUrl) {
       Animated.loop(Animated.sequence([
         Animated.timing(bounce, { toValue: -10, duration: 480, useNativeDriver: true }),
-        Animated.timing(bounce, { toValue: 0,   duration: 480, useNativeDriver: true }),
+        Animated.timing(bounce, { toValue: 0, duration: 480, useNativeDriver: true }),
       ])).start();
     } else {
       bounce.stopAnimation(); bounce.setValue(0);
     }
   }, [active]);
 
+  const studioStageStyle = {
+    width: '100%',
+    height: 214,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    marginBottom: Spacing.md,
+  };
+
+  const renderMusclePill = () => (
+    <View style={{
+      position: 'absolute',
+      bottom: 10,
+      right: 10,
+      backgroundColor: colors.bgSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: Radius.full,
+    }}>
+      <Text style={{
+        fontSize: 10,
+        fontWeight: '700',
+        letterSpacing: 0.7,
+        textTransform: 'uppercase',
+        color: '#111318',
+      }}>
+        {exercise.muscleGroup}
+      </Text>
+    </View>
+  );
+
   if (localUri && !gifFailed) {
     return (
-      <View style={st.gifContainer}>
+      <View style={studioStageStyle}>
         {loading && (
           <View style={st.gifLoading}>
             <ActivityIndicator size="small" color={colors.textMuted} />
@@ -266,44 +416,74 @@ const ExerciseVisual = ({ exercise, active }) => {
         )}
         <RNImage
           source={{ uri: localUri }}
-          style={st.gifImage}
+          style={{ width: '92%', height: '92%' }}
           resizeMode="contain"
           onLoad={() => setLoading(false)}
-          onError={(e) => { 
+          onError={(e) => {
             console.warn('GIF load error:', e.nativeEvent.error || 'Unknown error');
-            setGifFailed(true); 
-            setLoading(false); 
+            setGifFailed(true);
+            setLoading(false);
           }}
         />
         {!loading && (
-          <View style={st.gifBadge}>
-            <Text style={st.gifBadgeText}>{exercise.muscleGroup}</Text>
-          </View>
+          <>
+            <View style={{
+              position: 'absolute',
+              top: 10,
+              left: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              backgroundColor: '#111318',
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+              borderRadius: Radius.full,
+            }}>
+              <View style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: active ? '#10B981' : '#FBBF24',
+              }} />
+              <Text style={{
+                fontSize: 9,
+                fontWeight: '800',
+                letterSpacing: 0.9,
+                color: colors.white,
+              }}>
+                {active ? t('workout.liveForm') : t('workout.ready')}
+              </Text>
+            </View>
+            {renderMusclePill()}
+          </>
         )}
       </View>
     );
   }
 
   if (exercise.gifUrl && loading && !gifFailed) {
-     return (
-      <View style={st.gifContainer}>
-          <View style={st.gifLoading}>
-            <ActivityIndicator size="small" color={colors.textMuted} />
-            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 8 }}>{t('workout.downloading')}</Text>
-          </View>
+    return (
+      <View style={studioStageStyle}>
+        <View style={st.gifLoading}>
+          <ActivityIndicator size="small" color={colors.textMuted} />
+          <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 8 }}>{t('workout.downloading')}</Text>
+        </View>
       </View>
-     );
+    );
   }
 
   return (
-    <Animated.View style={[st.exVisual, { transform: [{ translateY: bounce }] }]}>
-      <Text style={st.exEmoji}>{exercise.emoji}</Text>
-    </Animated.View>
+    <View style={studioStageStyle}>
+      <Animated.View style={[st.exVisual, { marginBottom: 0, transform: [{ translateY: bounce }] }]}>
+        <Text style={st.exEmoji}>{exercise.emoji}</Text>
+      </Animated.View>
+      {renderMusclePill()}
+    </View>
   );
 };
 
 // ── Exercise Player ──────────────────────────────────────────────────────
-const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise, onAlternative, isLast }) => {
+const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise, onAlternative, onAdjustWeight, isLast }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
@@ -314,6 +494,12 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
   const [elapsed, setElapsed] = useState(0);
   const [showAlts, setShowAlts] = useState(false);
   const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let int;
@@ -341,11 +527,11 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
   };
 
   const afterRest = () => {
-    if (setNum < totalSets) { 
-      onNextSet(); 
+    if (setNum < totalSets) {
+      onNextSet();
       setCountdown(5);
       setCountdownPaused(false);
-      setPhase('countdown'); 
+      setPhase('countdown');
     }
     else { setPhase('done'); }
   };
@@ -360,10 +546,32 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
 
   if (phase === 'done') {
     return (
-      <View style={[st.playerContainer, { justifyContent: 'center', alignItems: 'center' }]}>
-        <Text style={{ fontSize: 72, marginBottom: Spacing.md }}>✅</Text>
-        <Text style={st.doneTitle}>{exercise.name}</Text>
-        <Text style={st.doneSub}>{t('workout.allSetsComplete', { count: totalSets })}</Text>
+      <View style={[st.playerContainer, { justifyContent: 'center', alignItems: 'center', paddingBottom: 120 }]}>
+        <View style={{
+          width: 80,
+          height: 80,
+          borderRadius: 40,
+          backgroundColor: '#111318',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: Spacing.md,
+          borderWidth: 3,
+          borderColor: '#10B981',
+        }}>
+          <Feather name="check" size={34} color="#10B981" />
+        </View>
+        <Text style={{
+          fontSize: 10,
+          fontWeight: '800',
+          letterSpacing: 1.6,
+          textTransform: 'uppercase',
+          color: '#10B981',
+          marginBottom: 6,
+        }}>
+          {t('workout.exerciseComplete')}
+        </Text>
+        <Text style={[st.doneTitle, { textAlign: 'center' }]}>{exercise.name}</Text>
+        <Text style={[st.doneSub, { textAlign: 'center' }]}>{t('workout.allSetsComplete', { count: totalSets })}</Text>
         <HaiilButton
           title={isLast ? t('workout.finishWorkout') : t('workout.nextExercise')}
           onPress={onNextExercise}
@@ -373,93 +581,442 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
     );
   }
 
+  const hasKgWeight = /\d+(?:\.\d+)?\s*kg/i.test(String(exercise.weight || '')) && onAdjustWeight;
+  const elapsedMins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+  const elapsedSecs = String(elapsed % 60).padStart(2, '0');
+
   return (
-    <ScrollView style={{ flex: 1, width: '100%' }} contentContainerStyle={st.playerContainer} showsVerticalScrollIndicator={false}>
-      {/* Set Progress */}
-      <View style={st.setProgress}>
-        <Text style={st.setLabel}>{t('workout.set')} {setNum} / {totalSets}</Text>
-        <View style={st.setDots}>
-          {Array.from({ length: totalSets }).map((_, i) => (
-            <View key={i} style={[st.setDot, i < setNum && st.setDotFilled]} />
-          ))}
+    <ScrollView
+      style={{ flex: 1, width: '100%' }}
+      contentContainerStyle={[st.playerContainer, { flexGrow: 0, paddingTop: 10, paddingBottom: 118 }]}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Segmented Set Header */}
+      <View style={{
+        width: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+      }}>
+        <Text style={{
+          fontSize: 11,
+          fontWeight: '800',
+          letterSpacing: 1.4,
+          textTransform: 'uppercase',
+          color: colors.textMuted,
+        }}>
+          {t('workout.set')} {setNum} / {totalSets}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          {Array.from({ length: totalSets }).map((_, i) => {
+            const isCompleted = i + 1 < setNum;
+            const isCurrent = i + 1 === setNum;
+            return (
+              <View
+                key={i}
+                style={{
+                  width: isCurrent ? 28 : 16,
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor: isCompleted ? '#10B981' : isCurrent ? '#111318' : colors.border,
+                }}
+              />
+            );
+          })}
         </View>
       </View>
 
-      {/* Visual */}
+      {/* Studio Visual Frame */}
       <ExerciseVisual exercise={exercise} active={phase === 'active'} />
 
-      <Text style={st.exName}>{exercise.name}</Text>
-      <Text style={st.exMuscle}>{exercise.muscleGroup}</Text>
+      {/* Title & Subtitle */}
+      <Text style={{
+        fontSize: 21,
+        fontWeight: '800',
+        color: '#111318',
+        letterSpacing: -0.5,
+        textAlign: 'center',
+      }}>
+        {exercise.name}
+      </Text>
+      <Text style={{
+        fontSize: 12,
+        fontWeight: '600',
+        color: colors.textMuted,
+        marginTop: 2,
+        marginBottom: 12,
+        textAlign: 'center',
+      }}>
+        {(() => {
+          const mg = t(`workout.muscles.${exercise.muscleGroup}`, { defaultValue: exercise.muscleGroup });
+          return exercise.equipment ? `${mg} · ${exercise.equipment}` : mg;
+        })()}
+      </Text>
 
-      {/* Metrics */}
-      <View style={st.metricsRow}>
-        {[[t('workout.reps'), exercise.reps], [t('workout.weight'), exercise.weight], [t('workout.rest'), `${exercise.restSeconds}s`]].map(([k, v]) => (
-          <View key={k} style={st.metric}>
-            <Text style={st.metricVal} numberOfLines={1} adjustsFontSizeToFit>{v}</Text>
-            <Text style={st.metricKey}>{k}</Text>
+      {/* 3-Cell Hairline Telemetry Card + Dedicated Load Adjuster */}
+      {(() => {
+        const rawWeight = String(exercise.weight || '');
+        const splitMatch = rawWeight.match(/^(\d+(?:\.\d+)?\s*kg)\s*\(([^)]+)\)$/i);
+        const weightPrimary = splitMatch ? splitMatch[1] : rawWeight;
+        const weightCaption = splitMatch
+          ? `${t('workout.weight')} · ${splitMatch[2]}`
+          : t('workout.weight');
+        const stepPills = [
+          { delta: -2.5, label: t('workout.stepKg'), icon: 'minus', dark: false },
+          { delta: 2.5, label: t('workout.stepKg'), icon: 'plus', dark: true },
+        ];
+        return (
+          <View style={{
+            width: '100%',
+            backgroundColor: colors.white,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 18,
+            overflow: 'hidden',
+            marginBottom: 12,
+          }}>
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingVertical: 12,
+              paddingHorizontal: 8,
+            }}>
+              <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }}>
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: '#111318',
+                  fontVariant: ['tabular-nums'],
+                }} numberOfLines={1} adjustsFontSizeToFit>
+                  {exercise.reps}
+                </Text>
+                <Text style={{
+                  fontSize: 10,
+                  fontWeight: '700',
+                  color: colors.textMuted,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.9,
+                  marginTop: 3,
+                }} numberOfLines={1}>
+                  {t('workout.reps')}
+                </Text>
+              </View>
+
+              <View style={{ width: 1, height: 30, backgroundColor: colors.border }} />
+
+              <View style={{ flex: 1.25, alignItems: 'center', paddingHorizontal: 6 }}>
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: '#111318',
+                  fontVariant: ['tabular-nums'],
+                }} numberOfLines={1} adjustsFontSizeToFit>
+                  {weightPrimary}
+                </Text>
+                <Text style={{
+                  fontSize: 10,
+                  fontWeight: '700',
+                  color: colors.textMuted,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.7,
+                  marginTop: 3,
+                  textAlign: 'center',
+                }} numberOfLines={1} adjustsFontSizeToFit>
+                  {weightCaption}
+                </Text>
+              </View>
+
+              <View style={{ width: 1, height: 30, backgroundColor: colors.border }} />
+
+              <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }}>
+                <Text style={{
+                  fontSize: 16,
+                  fontWeight: '800',
+                  color: '#111318',
+                  fontVariant: ['tabular-nums'],
+                }} numberOfLines={1} adjustsFontSizeToFit>
+                  {`${exercise.restSeconds}s`}
+                </Text>
+                <Text style={{
+                  fontSize: 10,
+                  fontWeight: '700',
+                  color: colors.textMuted,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.9,
+                  marginTop: 3,
+                }} numberOfLines={1}>
+                  {t('workout.rest')}
+                </Text>
+              </View>
+            </View>
+
+            {hasKgWeight && (
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: colors.bgSecondary,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+              }}>
+                <Text style={{
+                  fontSize: 10,
+                  fontWeight: '800',
+                  letterSpacing: 1,
+                  textTransform: 'uppercase',
+                  color: colors.textMuted,
+                }}>
+                  {t('workout.adjustLoad')}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {stepPills.map((pill) => (
+                    <Pressable
+                      key={pill.icon}
+                      onPress={() => onAdjustWeight(pill.delta)}
+                      style={({ pressed }) => ({
+                        height: 28,
+                        paddingHorizontal: 10,
+                        borderRadius: Radius.full,
+                        backgroundColor: pill.dark ? '#111318' : colors.white,
+                        borderWidth: pill.dark ? 0 : 1,
+                        borderColor: colors.border,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 4,
+                        transform: [{ scale: pressed ? 0.94 : 1 }],
+                      })}
+                    >
+                      <Feather name={pill.icon} size={11} color={pill.dark ? colors.white : '#111318'} />
+                      <Text style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color: pill.dark ? colors.white : '#111318',
+                        fontVariant: ['tabular-nums'],
+                      }}>
+                        {pill.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
           </View>
-        ))}
+        );
+      })()}
+
+      {/* Obsidian Focus Timer & Form Cue Deck */}
+      <View style={{
+        width: '100%',
+        backgroundColor: '#111318',
+        borderRadius: 20,
+        paddingHorizontal: 16,
+        paddingVertical: 13,
+        marginBottom: 14,
+      }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <View style={{
+                width: 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: phase === 'countdown' ? '#FBBF24' : '#10B981',
+              }} />
+              <Text style={{
+                fontSize: 10,
+                fontWeight: '800',
+                letterSpacing: 1.5,
+                textTransform: 'uppercase',
+                color: phase === 'countdown' ? '#FBBF24' : '#10B981',
+              }}>
+                {phase === 'countdown' ? t('workout.getReady') : t('workout.setInProgress')}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {phase === 'countdown'
+                ? [5, 4, 3, 2, 1].map((step) => (
+                  <View
+                    key={step}
+                    style={{
+                      flex: 1,
+                      height: 4,
+                      borderRadius: 2,
+                      backgroundColor: countdown <= step ? '#FBBF24' : 'rgba(255,255,255,0.14)',
+                    }}
+                  />
+                ))
+                : (
+                  <View style={{
+                    width: '100%',
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: 'rgba(16,185,129,0.28)',
+                    overflow: 'hidden',
+                  }}>
+                    <View style={{
+                      width: `${Math.min(100, Math.max(15, (elapsed % 60) * (100 / 60)))}%`,
+                      height: '100%',
+                      borderRadius: 2,
+                      backgroundColor: '#10B981',
+                    }} />
+                  </View>
+                )}
+            </View>
+          </View>
+
+          <View style={{ alignItems: 'flex-end' }}>
+            {phase === 'countdown' ? (
+              <Text style={{
+                fontSize: 34,
+                fontWeight: '900',
+                color: '#FBBF24',
+                letterSpacing: -1,
+                lineHeight: 38,
+                fontVariant: ['tabular-nums'],
+              }}>
+                {String(countdown).padStart(2, '0')}
+              </Text>
+            ) : (
+              <Text style={{
+                fontSize: 28,
+                fontWeight: '900',
+                color: colors.white,
+                letterSpacing: -0.5,
+                lineHeight: 34,
+                fontVariant: ['tabular-nums'],
+              }}>
+                {elapsedMins}:{elapsedSecs}
+              </Text>
+            )}
+          </View>
+        </View>
+
+        {Boolean(exercise.description) && (
+          <>
+            <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.10)', marginVertical: 10 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+              <Feather name="info" size={13} color="rgba(255,255,255,0.48)" style={{ marginTop: 2 }} />
+              <Text style={{
+                flex: 1,
+                fontSize: 12,
+                lineHeight: 17,
+                color: 'rgba(255,255,255,0.78)',
+                fontWeight: '500',
+              }} numberOfLines={3}>
+                {exercise.description}
+              </Text>
+            </View>
+          </>
+        )}
       </View>
 
-      {/* Elapsed / Countdown */}
-      {phase === 'countdown' && (
-        <View style={{ alignItems: 'center', marginVertical: Spacing.md }}>
-           <Text style={{ fontSize: 64, fontWeight: '900', color: colors.black, letterSpacing: -2, lineHeight: 70 }}>{countdown}</Text>
-           <Text style={{ fontSize: Typography.sm, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 4, fontWeight: '700' }}>{t('workout.getReady')}</Text>
-        </View>
-      )}
-      {phase === 'active' && (
-        <Text style={st.elapsedText}>{elapsed}s</Text>
-      )}
-
-      <Text style={st.exDesc} numberOfLines={3}>{exercise.description}</Text>
-
-      {/* Alternatives */}
+      {/* Alternatives Drawer */}
       {showAlts && (exercise.alternatives || []).length > 0 && (
-        <View style={st.altSheet}>
-          <Text style={st.altTitle}>{t('workout.alternatives')}</Text>
-          {(exercise.alternatives || []).map(a => (
-            <Pressable key={a.id} style={st.altRow} onPress={() => { setShowAlts(false); onAlternative(a); }}>
-              <ExerciseThumbnail exercise={a} size={48} />
-              <View style={{ flex: 1, paddingHorizontal: Spacing.md }}>
-                <Text style={st.altName}>{a.name}</Text>
-                <Text style={st.altEquip}>{a.equipment}</Text>
+        <View style={{
+          width: '100%',
+          backgroundColor: colors.white,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 18,
+          padding: 14,
+          marginBottom: 14,
+        }}>
+          <Text style={[st.altTitle, { marginBottom: 8 }]}>{t('workout.alternatives')}</Text>
+          {(exercise.alternatives || []).map((a, idx, arr) => (
+            <Pressable
+              key={a.id}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 8,
+                borderBottomWidth: idx < arr.length - 1 ? 1 : 0,
+                borderBottomColor: colors.border,
+              }}
+              onPress={() => { setShowAlts(false); onAlternative(a); }}
+            >
+              <ExerciseThumbnail exercise={a} size={46} />
+              <View style={{ flex: 1, paddingHorizontal: 12 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#111318' }}>{a.name}</Text>
+                <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>{a.equipment}</Text>
               </View>
-              <View style={{ backgroundColor: 'rgba(0,0,0,0.05)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full }}>
-                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.black, textTransform: 'uppercase' }}>{t('workout.switch')}</Text>
+              <View style={{
+                backgroundColor: '#111318',
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: Radius.full,
+              }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.white, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                  {t('workout.switch')}
+                </Text>
               </View>
             </Pressable>
           ))}
         </View>
       )}
 
-      {/* Buttons */}
-      <View style={st.playerBtns}>
+      {/* Flat Executive Controls Dock */}
+      <View style={{
+        width: '100%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginTop: 2,
+      }}>
         <AltExerciseButton onPress={() => setShowAlts(!showAlts)} />
-        
+
         <View style={{ flex: 1 }}>
           {phase === 'countdown' && (
-            <Pressable 
-              onPress={() => setCountdownPaused(!countdownPaused)} 
-              style={({ pressed }) => [
-                { 
-                  flex: 1, height: 56, borderRadius: Radius.full, 
-                  backgroundColor: countdownPaused ? colors.black : colors.white, 
-                  alignItems: 'center', justifyContent: 'center', 
-                  flexDirection: 'row', gap: 8,
-                  shadowColor: colors.black, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2,
-                  transform: [{ scale: pressed ? 0.96 : 1 }]
-                }
-              ]}
+            <Pressable
+              onPress={() => setCountdownPaused(!countdownPaused)}
+              style={({ pressed }) => ({
+                height: 52,
+                borderRadius: Radius.full,
+                backgroundColor: countdownPaused ? '#10B981' : '#111318',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 8,
+                transform: [{ scale: pressed ? 0.97 : 1 }],
+              })}
             >
-              <Feather name={countdownPaused ? 'play' : 'pause'} size={18} color={countdownPaused ? colors.white : colors.black} />
-              <Text style={{ fontSize: Typography.md, fontWeight: '700', color: countdownPaused ? colors.white : colors.black }}>
+              <Feather name={countdownPaused ? 'play' : 'pause'} size={16} color={colors.white} />
+              <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.white }}>
                 {countdownPaused ? t('workout.resume') : t('workout.pause')}
               </Text>
             </Pressable>
           )}
           {phase === 'active' && (
-            <HaiilButton title={t('workout.finishSet')} onPress={finishSet} variant="secondary" />
+            <Pressable
+              onPress={finishSet}
+              style={({ pressed }) => ({
+                height: 52,
+                borderRadius: Radius.full,
+                backgroundColor: '#111318',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 9,
+                transform: [{ scale: pressed ? 0.97 : 1 }],
+              })}
+            >
+              <View style={{
+                width: 22,
+                height: 22,
+                borderRadius: 11,
+                backgroundColor: '#10B981',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+                <Feather name="check" size={13} color={colors.white} />
+              </View>
+              <Text style={{ fontSize: Typography.md, fontWeight: '700', color: colors.white }}>
+                {t('workout.finishSet')}
+              </Text>
+            </Pressable>
           )}
         </View>
       </View>
@@ -467,61 +1024,284 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
   );
 };
 
-// ── Exercise Details Modal ───────────────────────────────────────────────
+// ── Exercise Details Modal (Crystal-Clear GIF Studio Sheet) ───────────────
 const ExerciseModal = ({ exercise, visible, onClose }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
-  const st = getStyles(colors);
-  if (!exercise) return null;
+  const useNative = Platform.OS !== 'web';
+  const [rendered, setRendered] = useState(visible);
+  const [previewAlt, setPreviewAlt] = useState(null);
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const sheetProgress = useRef(new Animated.Value(0)).current;
+  const isClosingRef = useRef(false);
+
+  useEffect(() => {
+    setPreviewAlt(null);
+  }, [exercise?.id, visible]);
+
+  useEffect(() => {
+    if (visible && exercise) {
+      isClosingRef.current = false;
+      backdropOpacity.setValue(0);
+      sheetProgress.setValue(0);
+      setRendered(true);
+
+      let r1 = 0;
+      let r2 = 0;
+      r1 = requestAnimationFrame(() => {
+        r2 = requestAnimationFrame(() => {
+          Animated.parallel([
+            Animated.timing(backdropOpacity, {
+              toValue: 1,
+              duration: 280,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: useNative,
+            }),
+            Animated.timing(sheetProgress, {
+              toValue: 1,
+              duration: 380,
+              easing: Easing.bezier(0.16, 1, 0.36, 1),
+              useNativeDriver: useNative,
+            }),
+          ]).start();
+        });
+      });
+      return () => {
+        if (r1) cancelAnimationFrame(r1);
+        if (r2) cancelAnimationFrame(r2);
+      };
+    } else if (rendered && !isClosingRef.current) {
+      animateOut();
+    }
+  }, [visible, exercise]);
+
+  const animateOut = (afterClose) => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+      Animated.timing(sheetProgress, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: useNative,
+      }),
+    ]).start(() => {
+      setRendered(false);
+      isClosingRef.current = false;
+      if (afterClose) afterClose();
+    });
+  };
+
+  const drag = useSwipeToDismiss(() => animateOut(onClose), rendered);
+
+  if (!rendered || !exercise) return null;
+
+  const activeEx = previewAlt
+    ? {
+      ...exercise,
+      ...previewAlt,
+      muscleGroup: previewAlt.muscleGroup || exercise.muscleGroup,
+      description: previewAlt.description || `Alternative movement targeting ${exercise.muscleGroup} using ${previewAlt.equipment || 'gym equipment'}.`,
+    }
+    : exercise;
+
+  const metricCells = [
+    { label: t('workout.sets'), val: String(activeEx.sets || '-') },
+    { label: t('workout.reps'), val: String(activeEx.reps || '-') },
+    { label: 'Load', val: String(activeEx.weight || 'Auto').replace(' (each hand)', '/ea') },
+    { label: t('workout.rest'), val: `${activeEx.restSeconds || 60}s` },
+  ];
+
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      <View style={st.modalOverlay}>
-        <View style={st.modalContent}>
-          <Pressable style={st.modalClose} onPress={onClose}><Text style={{fontSize: 18, color: 'white', fontWeight: 'bold'}}>✕</Text></Pressable>
-          
-          <View style={st.modalHeader}>
-            <ExerciseMediaLarge exercise={exercise} />
-            <View style={{ paddingHorizontal: Spacing.xl, alignItems: 'center', width: '100%' }}>
-              <Text style={st.modalTitle}>{exercise.name}</Text>
-              <Text style={st.modalSubtitle}>{exercise.muscleGroup} • {exercise.equipment}</Text>
+    <Modal visible={rendered} animationType="none" transparent onRequestClose={() => animateOut(onClose)}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', width: '100%', height: '100%' }}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: 'rgba(12, 14, 18, 0.48)',
+              opacity: backdropOpacity,
+              ...(Platform.OS === 'web' ? { backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)' } : {}),
+            },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => animateOut(onClose)} />
+        </Animated.View>
+
+        <Animated.View
+          style={{
+            backgroundColor: colors.white,
+            height: '88%',
+            maxHeight: '88%',
+            width: '100%',
+            maxWidth: 480,
+            alignSelf: 'center',
+            borderTopLeftRadius: 30,
+            borderTopRightRadius: 30,
+            display: 'flex',
+            flexDirection: 'column',
+            zIndex: 2,
+            overflow: 'hidden',
+            opacity: sheetProgress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.95, 1] }),
+            transform: [
+              { translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [120, 0] }) },
+              { translateY: drag.dragY },
+            ],
+          }}
+        >
+          {/* Sleek Modal Header (Hold & Drag Down to Close) */}
+          <View
+            {...drag.headerPanHandlers}
+            style={[
+              { paddingTop: 0, paddingHorizontal: Spacing.xl, paddingBottom: 12, borderBottomWidth: 1, borderColor: colors.border },
+              Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : null,
+            ]}
+          >
+            <SheetDragHandle panHandlers={drag.handlePanHandlers} barColor={colors.border} barWidth={38} style={{ paddingBottom: 10 }} />
+
+            {previewAlt && (
+              <Pressable
+                onPress={() => setPreviewAlt(null)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: colors.bgSecondary, paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full, borderWidth: 1, borderColor: colors.border, marginBottom: 8 }}
+              >
+                <Feather name="arrow-left" size={12} color={colors.black} />
+                <Text style={{ fontSize: 11, fontWeight: '700', color: colors.black }}>{t('workout.backTo')} {exercise.name}</Text>
+              </Pressable>
+            )}
+
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 22, fontWeight: '800', color: colors.black, letterSpacing: -0.6 }} numberOfLines={2}>
+                  {activeEx.name}
+                </Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted, marginTop: 3, textTransform: 'capitalize' }}>
+                  {t(`workout.muscles.${activeEx.muscleGroup}`, { defaultValue: activeEx.muscleGroup })} · {activeEx.equipment || t('workout.bodyweight')}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => animateOut(onClose)}
+                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Feather name="x" size={16} color={colors.black} />
+              </Pressable>
             </View>
           </View>
-          
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom: 40, paddingHorizontal: Spacing.xl}}>
-            <View style={st.modalMetrics}>
-              <View style={st.modalMetric}>
-                <Text style={st.modalMetricVal}>{exercise.sets}</Text>
-                <Text style={st.modalMetricKey}>{t('workout.sets')}</Text>
+
+          <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Spacing.xl, paddingTop: 14, paddingBottom: 34 }}>
+            {/* Giant Clear Form Guide GIF Stage */}
+            <ExerciseMediaLarge exercise={activeEx} />
+
+            {/* 4-Cell Prescription Bar */}
+            <View
+              style={{
+                flexDirection: 'row',
+                backgroundColor: colors.bgSecondary,
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingVertical: 12,
+                marginTop: 14,
+                marginBottom: 14,
+              }}
+            >
+              {metricCells.map((cell, idx) => (
+                <View
+                  key={cell.label}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    paddingHorizontal: 4,
+                    borderRightWidth: idx < metricCells.length - 1 ? 1 : 0,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.black, fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
+                    {cell.val}
+                  </Text>
+                  <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.9, marginTop: 3 }}>
+                    {cell.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Execution Cues */}
+            <View style={{ backgroundColor: colors.bgSecondary, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 14, marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <Feather name="book-open" size={12} color={colors.black} />
+                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+                  {t('workout.howToPerform')}
+                </Text>
               </View>
-              <View style={st.modalMetric}>
-                <Text style={st.modalMetricVal}>{exercise.reps}</Text>
-                <Text style={st.modalMetricKey}>{t('workout.reps')}</Text>
+              <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 20 }}>
+                {activeEx.description}
+              </Text>
+            </View>
+
+            {/* Target Muscle Callout */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.white, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 12, marginBottom: 16 }}>
+              <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: '#ECFDF5', alignItems: 'center', justifyContent: 'center' }}>
+                <Feather name="crosshair" size={14} color="#059669" />
               </View>
-              <View style={st.modalMetric}>
-                <Text style={st.modalMetricVal}>{exercise.restSeconds}s</Text>
-                <Text style={st.modalMetricKey}>{t('workout.rest')}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.1, textTransform: 'uppercase' }}>
+                  {t('workout.targetMuscle')}
+                </Text>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.black, marginTop: 1 }}>
+                  {t('workout.developsStrength', { muscle: t(`workout.muscles.${activeEx.muscleGroup}`, { defaultValue: activeEx.muscleGroup }) })}
+                </Text>
               </View>
             </View>
 
-            <Text style={st.modalSectionTitle}>{t('workout.howToPerform')}</Text>
-            <Text style={st.modalDesc}>{exercise.description}</Text>
-
-            <Text style={st.modalSectionTitle}>{t('workout.targetMuscle')}</Text>
-            <Text style={st.modalDesc}>Used for developing strength and size in the {exercise.muscleGroup}.</Text>
-
+            {/* Interactive Alternative GIF Swaps */}
             {exercise.alternatives && exercise.alternatives.length > 0 && (
-              <>
-                <Text style={st.modalSectionTitle}>{t('workout.recommendations')}</Text>
-                {exercise.alternatives.map((alt, i) => (
-                  <View key={i} style={st.modalAltRow}>
-                    <Text style={st.modalAltName}>{alt.name}</Text>
-                    <Text style={st.modalAltEq}>{alt.equipment}</Text>
-                  </View>
-                ))}
-              </>
+              <View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+                    {t('workout.recommendations')}
+                  </Text>
+                  <Text style={{ fontSize: 10, fontWeight: '600', color: colors.textMuted }}>{t('workout.tapPreviewGif')}</Text>
+                </View>
+                {exercise.alternatives.map((alt, i) => {
+                  const isPreviewing = previewAlt?.name === alt.name;
+                  return (
+                    <Pressable
+                      key={alt.id || i}
+                      onPress={() => setPreviewAlt(isPreviewing ? null : alt)}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 12,
+                        padding: 10,
+                        marginBottom: 8,
+                        borderRadius: 16,
+                        backgroundColor: isPreviewing ? colors.bgSecondary : colors.white,
+                        borderWidth: 1,
+                        borderColor: isPreviewing ? colors.black : colors.border,
+                        opacity: pressed ? 0.85 : 1,
+                      })}
+                    >
+                      <View style={{ borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgSecondary }}>
+                        <ExerciseThumbnail exercise={alt} size={46} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }} numberOfLines={1}>{alt.name}</Text>
+                        <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>{alt.equipment}</Text>
+                      </View>
+                      <Feather name={isPreviewing ? 'check-circle' : 'chevron-right'} size={15} color={isPreviewing ? '#059669' : colors.textMuted} />
+                    </Pressable>
+                  );
+                })}
+              </View>
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -545,240 +1325,2296 @@ const AltExerciseButton = ({ onPress }) => {
   };
 
   return (
-    <Pressable 
+    <Pressable
       onPressIn={() => Animated.spring(scaleAnim, { toValue: 0.88, tension: 300, friction: 15, useNativeDriver: true }).start()}
       onPressOut={() => Animated.spring(scaleAnim, { toValue: 1, tension: 300, friction: 15, useNativeDriver: true }).start()}
       onPress={handlePress}
     >
-      <Animated.View style={{ 
-        height: 56, paddingHorizontal: Spacing.lg, backgroundColor: colors.black, borderRadius: Radius.full, 
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+      <Animated.View style={{
+        height: 52, paddingHorizontal: 16, backgroundColor: colors.white, borderRadius: Radius.full,
+        borderWidth: 1, borderColor: colors.border,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
         transform: [{ scale: scaleAnim }],
-        shadowColor: colors.black, shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4
       }}>
         <Animated.View style={{ transform: [{ rotate: spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-          <Feather name="refresh-cw" size={14} color={colors.white} />
+          <Feather name="refresh-cw" size={14} color="#111318" />
         </Animated.View>
-        <Text style={{ color: colors.white, fontSize: 10, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' }}>{t('common.alternative')}</Text>
+        <Text style={{ color: '#111318', fontSize: 11, fontWeight: '800', letterSpacing: 0.7, textTransform: 'uppercase' }}>{t('common.alternative')}</Text>
       </Animated.View>
     </Pressable>
   );
 };
 
 
-// ── Animated Start Button ──────────────────────────────────────────────────
-const AnimatedStartButton = ({ onStart }) => {
+const USE_NATIVE_DRIVER = Platform.OS !== 'web';
+const stripLeadingIcons = (str) => String(str || '').replace(/^[^A-Za-z0-9+(]+/, '').trim();
+
+// ── Animated Start / Continue / Review History Button ────────────────────────
+const AnimatedStartButton = ({
+  onStart,
+  onOpenHistory,
+  hasStarted = false,
+  completedToday = false,
+  currentStep = 1,
+  totalSteps = 1,
+}) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
-  const st = getStyles(colors);
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const arrowAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(arrowAnim, { toValue: 6, duration: 600, useNativeDriver: true }),
-        Animated.timing(arrowAnim, { toValue: 0, duration: 600, useNativeDriver: true })
-      ])
-    ).start();
-  }, []);
+  const isReviewMode = completedToday && !hasStarted;
 
   const handlePressIn = () => {
-    Animated.spring(scaleAnim, { toValue: 0.96, tension: 300, friction: 20, useNativeDriver: true }).start();
+    Animated.timing(scaleAnim, {
+      toValue: 0.975,
+      duration: 120,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
   };
 
   const handlePressOut = () => {
-    Animated.spring(scaleAnim, { toValue: 1, tension: 300, friction: 20, useNativeDriver: true }).start();
+    Animated.timing(scaleAnim, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
   };
 
+  const labelText = isReviewMode
+    ? t('workout.reviewHistory', { defaultValue: 'Review Exercise History' })
+    : hasStarted
+      ? t('workout.continueExercise', { defaultValue: 'Continue Exercise' })
+      : t('workout.beginWorkout');
+
+  const rightIconName = isReviewMode ? 'clock' : hasStarted ? 'play' : 'arrow-right';
+
   return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }], marginTop: Spacing.lg, marginBottom: Spacing.xl, width: '100%', zIndex: 100 }}>
-      <Pressable 
-        style={{ 
-          height: 64, backgroundColor: colors.black, borderRadius: Radius.full, 
-          flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-          shadowColor: colors.black, shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6
-        }}
+    <Animated.View style={{ transform: [{ scale: scaleAnim }], marginTop: Spacing.lg, marginBottom: Spacing.xl, width: '100%' }}>
+      <Pressable
+        style={({ pressed }) => ({
+          height: 58,
+          backgroundColor: '#111318',
+          borderRadius: Radius.full,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 10,
+          opacity: pressed ? 0.92 : 1,
+          ...(Platform.OS === 'web' ? { transition: 'opacity 160ms ease' } : {}),
+        })}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        onPress={onStart}
+        onPress={isReviewMode ? (onOpenHistory || onStart) : onStart}
       >
-        <Text style={{ color: colors.white, fontSize: 15, fontWeight: '900', letterSpacing: 2, textTransform: 'uppercase', marginRight: 8 }}>{t('workout.beginWorkout')}</Text>
-        <Animated.View style={{ transform: [{ translateX: arrowAnim }] }}>
-          <Feather name="arrow-right" size={20} color={colors.white} />
-        </Animated.View>
+        {isReviewMode ? (
+          <View style={{
+            width: 22,
+            height: 22,
+            borderRadius: 11,
+            backgroundColor: 'rgba(16, 185, 129, 0.2)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+            <Feather name="check" size={12} color="#34D399" />
+          </View>
+        ) : hasStarted ? (
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981' }} />
+        ) : null}
+
+        <Text style={{ color: colors.white, fontSize: 13, fontWeight: '800', letterSpacing: isReviewMode ? 1.2 : 1.5, textTransform: 'uppercase' }}>
+          {labelText}
+        </Text>
+
+        {hasStarted && totalSteps > 1 && (
+          <View style={{
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderRadius: Radius.full,
+            backgroundColor: 'rgba(16, 185, 129, 0.18)',
+          }}>
+            <Text style={{
+              fontSize: 10,
+              fontWeight: '800',
+              color: '#34D399',
+              fontVariant: ['tabular-nums'],
+            }}>
+              {currentStep}/{totalSteps}
+            </Text>
+          </View>
+        )}
+
+        <View style={{
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          backgroundColor: (isReviewMode || hasStarted) ? '#10B981' : 'rgba(255,255,255,0.14)',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+          <Feather name={rightIconName} size={13} color={colors.white} />
+        </View>
       </Pressable>
     </Animated.View>
   );
 };
 
 
-// ── Workout Overview ─────────────────────────────────────────────────────
-const WorkoutOverview = ({ workout, onStart }) => {
-  const { colors } = useGlobalContext();
+// ── Training Profile & Archetype Personalization Modal ────────────────────
+const ARCHETYPE_OPTIONS = [
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'boxer', label: 'Boxer / Combat' },
+  { id: 'yoga', label: 'Yoga & Flow' },
+  { id: 'aerobic', label: 'Aerobic' },
+  { id: 'athlete', label: 'Athlete' },
+  { id: 'trainer', label: 'Pro Trainer' },
+  { id: 'bodybuilding', label: 'Strength & Mass' },
+  { id: 'senior_wellness', label: 'Joint Longevity' }
+];
+
+const ENV_OPTIONS = [
+  { id: 'gym', label: 'Full Gym' },
+  { id: 'dumbbells_only', label: 'Dumbbells' },
+  { id: 'home', label: 'Home' }
+];
+
+const DURATION_OPTIONS = [
+  { id: 'short', label: '25m Express' },
+  { id: 'standard', label: '45m Standard' },
+  { id: 'extended', label: '60m Extended' }
+];
+
+const ENERGY_OPTIONS = [
+  { id: 'low', label: 'Low (-15%)' },
+  { id: 'normal', label: 'Normal' },
+  { id: 'peak', label: 'Peak (+Set)' }
+];
+
+const INJURY_OPTIONS = ['Knee Pain', 'Back Pain', 'Shoulder Pain', 'Hypertension'];
+
+const WorkoutPersonalizeModal = ({ visible, memberProfile, onClose, onSaved }) => {
+  const { colors, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
-  const [selectedEx, setSelectedEx] = useState(null);
-  const opacity = useRef(new Animated.Value(0)).current;
-  const slideY  = useRef(new Animated.Value(24)).current;
+  const { showNotification } = useNotification();
+  const [rendered, setRendered] = useState(visible);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({
+    training_style: 'balanced',
+    workout_environment: 'gym',
+    session_duration_pref: 'standard',
+    readiness_energy: 'normal',
+    fitness_level: 5,
+    injuries: []
+  });
+
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const sheetProgress = useRef(new Animated.Value(0)).current;
+  const isClosingRef = useRef(false);
 
   useEffect(() => {
+    if (visible && memberProfile) {
+      setForm({
+        training_style: memberProfile.trainingStyle || 'balanced',
+        workout_environment: memberProfile.environment || 'gym',
+        session_duration_pref: memberProfile.sessionDuration || 'standard',
+        readiness_energy: memberProfile.readinessEnergy || 'normal',
+        fitness_level: memberProfile.fitnessLevel || 5,
+        injuries: Array.isArray(memberProfile.injuries) ? memberProfile.injuries : []
+      });
+    }
+  }, [visible, memberProfile]);
+
+  useEffect(() => {
+    if (visible) {
+      isClosingRef.current = false;
+      backdropOpacity.setValue(0);
+      sheetProgress.setValue(0);
+      setRendered(true);
+
+      let r1 = 0;
+      let r2 = 0;
+      r1 = requestAnimationFrame(() => {
+        r2 = requestAnimationFrame(() => {
+          Animated.parallel([
+            Animated.timing(backdropOpacity, {
+              toValue: 1,
+              duration: 280,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+            Animated.timing(sheetProgress, {
+              toValue: 1,
+              duration: 380,
+              easing: Easing.bezier(0.16, 1, 0.36, 1),
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+          ]).start();
+        });
+      });
+      return () => {
+        if (r1) cancelAnimationFrame(r1);
+        if (r2) cancelAnimationFrame(r2);
+      };
+    } else if (rendered && !isClosingRef.current) {
+      animateOut();
+    }
+  }, [visible]);
+
+  const animateOut = (afterClose) => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
     Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: true }),
-      Animated.spring(slideY,  { toValue: 0, tension: 80, friction: 14, useNativeDriver: true }),
-    ]).start();
-  }, []);
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(sheetProgress, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start(() => {
+      setRendered(false);
+      isClosingRef.current = false;
+      if (afterClose) afterClose();
+    });
+  };
+
+  const handleClose = () => animateOut(() => onClose && onClose());
+  const setupDrag = useSwipeToDismiss(handleClose, rendered);
+
+  const toggleInjury = (inj) => {
+    setForm(f => ({
+      ...f,
+      injuries: f.injuries.includes(inj) ? f.injuries.filter(x => x !== inj) : [...f.injuries, inj]
+    }));
+  };
+
+  if (!rendered) return null;
+
+  const chipStyle = (active) => ({
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: Radius.full,
+    backgroundColor: active ? colors.black : colors.bgSecondary,
+    borderWidth: 1,
+    borderColor: active ? colors.black : colors.border,
+    ...(Platform.OS === 'web' ? { transition: 'all 150ms ease' } : {}),
+  });
+  const chipText = (active) => ({
+    fontSize: 12,
+    fontWeight: active ? '700' : '600',
+    color: active ? colors.white : colors.textSecondary
+  });
+
+  const workoutsCount = memberProfile?.totalWorkouts || 0;
+  const streakCount = memberProfile?.streak || 0;
+  const toNext = memberProfile?.workoutsToNextLevel || 6;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
-      <ExerciseModal exercise={selectedEx} visible={!!selectedEx} onClose={() => setSelectedEx(null)} />
-      <Animated.ScrollView style={{ flex: 1, backgroundColor: colors.bgSecondary }}
-        contentContainerStyle={{ padding: Spacing.lg, paddingTop: Spacing.md, paddingBottom: 140 }}
-        showsVerticalScrollIndicator={false}>
+    <Modal visible={rendered} animationType="none" transparent={true} onRequestClose={handleClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', width: '100%', height: '100%' }}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: 'rgba(12, 14, 18, 0.44)',
+              opacity: backdropOpacity,
+              ...(Platform.OS === 'web' ? { backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' } : {}),
+            },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        </Animated.View>
 
-      <Animated.View style={{ opacity, transform: [{ translateY: slideY }], marginBottom: Spacing.md }}>
-        <View style={st.ovBadge}><Text style={st.ovBadgeText}>AI Generated</Text></View>
-        <Text style={st.ovTitle}>{workout.name}</Text>
-        
-        <View style={{ flexDirection: 'row', zIndex: 10, marginTop: Spacing.md }}>
-          <View style={{ flex: 1.2, gap: Spacing.md }}>
-            <View style={st.statRow}>
-              <View style={st.statIconWrap}><Text style={st.statIcon}>⏱</Text></View>
+        <Animated.View
+          style={[
+            st.modalContent,
+            {
+              height: '86%',
+              maxHeight: '86%',
+              width: '100%',
+              maxWidth: 480,
+              alignSelf: 'center',
+              display: 'flex',
+              flexDirection: 'column',
+              zIndex: 2,
+              paddingHorizontal: Spacing.xl,
+              paddingTop: 0,
+              paddingBottom: 0,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              opacity: sheetProgress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.94, 1] }),
+              transform: [
+                { translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [120, 0] }) },
+                { translateY: setupDrag.dragY },
+              ],
+            },
+          ]}
+        >
+          <View
+            {...setupDrag.headerPanHandlers}
+            style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}
+          >
+            <SheetDragHandle panHandlers={setupDrag.handlePanHandlers} barColor={colors.border} barWidth={38} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.lg }}>
               <View>
-                <Text style={st.statValue}>{workout.duration} min</Text>
-                <Text style={st.statLabel}>Duration</Text>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.4, marginBottom: 2 }}>{t('workout.sessionPreferences')}</Text>
+                <Text style={{ fontSize: 22, fontWeight: '800', color: colors.black, letterSpacing: -0.5 }}>{t('workout.trainingSetup')}</Text>
               </View>
+              <Pressable onPress={handleClose} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                <Feather name="x" size={16} color={colors.textSecondary} />
+              </Pressable>
             </View>
-            
-            <View style={st.statRow}>
-              <View style={st.statIconWrap}><Text style={st.statIcon}>🔥</Text></View>
-              <View>
-                <Text style={st.statValue}>{workout.calories} kcal</Text>
-                <Text style={st.statLabel}>Burn</Text>
-              </View>
+          </View>
+
+          <ScrollView style={{ flex: 1, minHeight: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.xl }}>
+            <Text style={[st.targetTitle, { marginBottom: 8 }]}>{t('workout.trainingStyle')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Spacing.lg }}>
+              {ARCHETYPE_OPTIONS.map(opt => {
+                const active = form.training_style === opt.id;
+                return (
+                  <Pressable key={opt.id} onPress={() => setForm(f => ({ ...f, training_style: opt.id }))} style={chipStyle(active)}>
+                    <Text style={chipText(active)}>{t(`workout.styles.${opt.id}`, { defaultValue: opt.label })}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
-            <View style={{ marginTop: Spacing.xs }}>
-              <Text style={st.targetTitle}>Focus Areas</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {(workout?.muscleGroups || []).map((m, i) => (
-                  <View key={m} style={[st.focusTag, i === 0 && st.focusTagPrimary]}>
-                    <Text style={[st.focusTagText, i === 0 && st.focusTagTextPrimary]}>{m}</Text>
+            <Text style={[st.targetTitle, { marginBottom: 8 }]}>{t('workout.equipmentEnvironment')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Spacing.lg }}>
+              {ENV_OPTIONS.map(opt => {
+                const active = form.workout_environment === opt.id;
+                return (
+                  <Pressable key={opt.id} onPress={() => setForm(f => ({ ...f, workout_environment: opt.id }))} style={chipStyle(active)}>
+                    <Text style={chipText(active)}>{t(`workout.envs.${opt.id}`, { defaultValue: opt.label })}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[st.targetTitle, { marginBottom: 8 }]}>{t('workout.durationReadiness')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+              {DURATION_OPTIONS.map(opt => {
+                const active = form.session_duration_pref === opt.id;
+                return (
+                  <Pressable key={opt.id} onPress={() => setForm(f => ({ ...f, session_duration_pref: opt.id }))} style={chipStyle(active)}>
+                    <Text style={chipText(active)}>{t(`workout.durations.${opt.id}`, { defaultValue: opt.label })}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Spacing.lg }}>
+              {ENERGY_OPTIONS.map(opt => {
+                const active = form.readiness_energy === opt.id;
+                return (
+                  <Pressable key={opt.id} onPress={() => setForm(f => ({ ...f, readiness_energy: opt.id }))} style={chipStyle(active)}>
+                    <Text style={chipText(active)}>{t(`workout.energies.${opt.id}`, { defaultValue: opt.label })}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[st.targetTitle, { marginBottom: 8 }]}>{t('workout.fitnessLevel')} ({form.fitness_level} / 10)</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.bgSecondary, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, marginBottom: 10, borderWidth: 1, borderColor: colors.border }}>
+              <Feather name="trending-up" size={14} color={colors.black} />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textSecondary, flex: 1 }}>
+                {t('workout.autoTracked')} {workoutsCount} {t('workout.workoutsCount')} · {streakCount}{t('workout.dStreak')} · {toNext} {t('workout.toLevel')} {Math.min(10, form.fitness_level + 1)}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 6, marginBottom: Spacing.lg, flexWrap: 'wrap' }}>
+              {[2, 4, 5, 7, 9].map(lvl => {
+                const active = form.fitness_level === lvl;
+                return (
+                  <Pressable key={lvl} onPress={() => setForm(f => ({ ...f, fitness_level: lvl }))} style={chipStyle(active)}>
+                    <Text style={chipText(active)}>
+                      {t(`workout.tierChoices.${lvl}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[st.targetTitle, { marginBottom: 8 }]}>{t('workout.injuryGuards')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {INJURY_OPTIONS.map(inj => {
+                const active = form.injuries.includes(inj);
+                return (
+                  <Pressable key={inj} onPress={() => toggleInjury(inj)} style={chipStyle(active)}>
+                    <Text style={chipText(active)}>{t(`workout.injuries.${inj}`, { defaultValue: inj })}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </ScrollView>
+
+          <View style={{ paddingTop: Spacing.sm, paddingBottom: Platform.OS === 'ios' ? 28 : Spacing.md, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.white }}>
+            <HaiilButton
+              title={saving ? t('workout.personalizingWorkout') : t('workout.applyRegenerate')}
+              disabled={saving}
+              onPress={async () => {
+                setSaving(true);
+                try {
+                  const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+                  if (!contact) return;
+                  await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      training_style: form.training_style,
+                      workout_environment: form.workout_environment,
+                      session_duration_pref: form.session_duration_pref,
+                      readiness_energy: form.readiness_energy,
+                      fitness_level: form.fitness_level,
+                      injuries: form.injuries
+                    })
+                  });
+                  await AsyncStorage.removeItem('@haiil_workout_today');
+                  showNotification(t('workout.workoutPersonalized'), t('workout.workoutPersonalizedMsg'), 'success');
+                  if (onSaved) await onSaved();
+                  handleClose();
+                } catch (e) {
+                  showNotification(t('common.error'), t('workout.setupUpdateError'), 'error');
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            />
+          </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
+
+const ADAPTATION_META = {
+  danger: { accent: '#DC2626', tint: '#FEE2E2', softDark: 'rgba(220,38,38,0.2)', icon: 'alert-circle' },
+  warning: { accent: '#D97706', tint: '#FEF3C7', softDark: 'rgba(245,158,11,0.2)', icon: 'shield' },
+  info: { accent: '#0EA5E9', tint: '#E0F2FE', softDark: 'rgba(14,165,233,0.2)', icon: 'refresh-cw' },
+  fasting: { accent: '#4F46E5', tint: '#EEF2FF', softDark: 'rgba(99,102,241,0.2)', icon: 'moon' },
+  normal: { accent: '#059669', tint: '#ECFDF5', softDark: 'rgba(16,185,129,0.2)', icon: 'activity' },
+};
+
+// ── Cool Adaptation Details Modal ────────────────────────────────────────
+const AdaptationModal = ({ visible, adaptation, onClose, onOpenSetup }) => {
+  const { colors } = useGlobalContext();
+  const { t } = useTranslation();
+  const [rendered, setRendered] = useState(visible);
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const sheetProgress = useRef(new Animated.Value(0)).current;
+  const isClosingRef = useRef(false);
+
+  useEffect(() => {
+    if (visible && adaptation?.active) {
+      isClosingRef.current = false;
+      backdropOpacity.setValue(0);
+      sheetProgress.setValue(0);
+      setRendered(true);
+
+      let r1 = 0;
+      let r2 = 0;
+      r1 = requestAnimationFrame(() => {
+        r2 = requestAnimationFrame(() => {
+          Animated.parallel([
+            Animated.timing(backdropOpacity, {
+              toValue: 1,
+              duration: 280,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+            Animated.timing(sheetProgress, {
+              toValue: 1,
+              duration: 380,
+              easing: Easing.bezier(0.16, 1, 0.36, 1),
+              useNativeDriver: USE_NATIVE_DRIVER,
+            }),
+          ]).start();
+        });
+      });
+      return () => {
+        if (r1) cancelAnimationFrame(r1);
+        if (r2) cancelAnimationFrame(r2);
+      };
+    } else if (rendered && !isClosingRef.current) {
+      animateOut();
+    }
+  }, [visible]);
+
+  const animateOut = (afterClose) => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 200,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+      Animated.timing(sheetProgress, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
+    ]).start(() => {
+      setRendered(false);
+      isClosingRef.current = false;
+      if (afterClose) afterClose();
+    });
+  };
+
+  const adaptDrag = useSwipeToDismiss(() => animateOut(onClose), rendered);
+
+  if (!rendered || !adaptation?.active) return null;
+
+  const meta = ADAPTATION_META[adaptation?.severity] || ADAPTATION_META.warning;
+  const cleanHeadline = stripLeadingIcons(adaptation?.headline || '');
+
+  return (
+    <Modal visible={rendered} animationType="none" transparent onRequestClose={() => animateOut(onClose)}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', width: '100%', height: '100%' }}>
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: 'rgba(12, 14, 18, 0.44)',
+              opacity: backdropOpacity,
+              ...(Platform.OS === 'web' ? { backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)' } : {}),
+            },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => animateOut(onClose)} />
+        </Animated.View>
+
+        <Animated.View
+          style={{
+            backgroundColor: colors.white,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            paddingHorizontal: Spacing.xl,
+            paddingTop: 0,
+            paddingBottom: Platform.OS === 'ios' ? 34 : Spacing.lg,
+            width: '100%',
+            maxWidth: 460,
+            alignSelf: 'center',
+            zIndex: 2,
+            opacity: sheetProgress.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0.95, 1] }),
+            transform: [
+              { translateY: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [110, 0] }) },
+              { scale: sheetProgress.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+              { translateY: adaptDrag.dragY },
+            ],
+          }}
+        >
+          <SheetDragHandle panHandlers={adaptDrag.handlePanHandlers} barColor={colors.border} barWidth={38} />
+
+          {/* Obsidian Protocol Crest */}
+          <View
+            {...adaptDrag.headerPanHandlers}
+            style={[
+              { backgroundColor: '#111318', borderRadius: 20, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+              Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : null,
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: meta.softDark, alignItems: 'center', justifyContent: 'center' }}>
+                  <Feather name={meta.icon} size={17} color={meta.accent} />
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, flex: 1 }}>
+                  {Array.from(new Set([...(adaptation.badges || []), ...(adaptation.safetyGuards || [])])).map((b, idx) => (
+                    <View key={idx} style={{ backgroundColor: 'rgba(255,255,255,0.1)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.full }}>
+                      <Text style={{ fontSize: 9, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.9, textTransform: 'uppercase' }}>
+                        {stripLeadingIcons(b)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+              <Pressable onPress={() => animateOut(onClose)} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
+                <Feather name="x" size={14} color="#FFFFFF" />
+              </Pressable>
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 }}>
+              {cleanHeadline || adaptation.headline}
+            </Text>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.58)', marginTop: 3 }}>
+              {t('workout.adaptationSub')}
+            </Text>
+          </View>
+
+          {/* Explanation */}
+          <View style={{ backgroundColor: colors.bgSecondary, borderRadius: 16, padding: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 12 }}>
+            <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 5 }}>
+              {t('workout.coachRationale')}
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 19 }}>
+              {adaptation.summary}
+            </Text>
+          </View>
+
+          {/* Active Calibrations */}
+          {adaptation.adjustments?.length > 0 && (
+            <View style={{ marginBottom: 12 }}>
+              <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 8 }}>
+                {t('workout.sessionCalibrations')}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {adaptation.adjustments.map((adj, idx) => (
+                  <View key={idx} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.white, paddingHorizontal: 11, paddingVertical: 6, borderRadius: Radius.full, borderWidth: 1, borderColor: colors.border }}>
+                    <Feather name="check" size={12} color={meta.accent} />
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.black }}>{adj}</Text>
                   </View>
                 ))}
               </View>
             </View>
-          </View>
-          
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', marginTop: 10, marginLeft: -10, zIndex: 1 }}>
-            <MuscleMap size={160} muscles={workout?.muscleGroups || []} />
-          </View>
-        </View>
-      </Animated.View>
+          )}
 
-      <AnimatedStartButton onStart={onStart} />
-
-      <SectionHeader title={`${(workout?.exercises || []).length} Exercises`} />
-      {(workout?.exercises || []).map((ex, i) => (
-        <HaiilCard key={ex.id} onPress={() => setSelectedEx(ex)}>
-          <View style={st.exListRow}>
-            <View style={st.exNumBadge}><Text style={st.exNumText}>{i + 1}</Text></View>
-            <View style={{ flex: 1, paddingRight: Spacing.sm }}>
-              <Text style={st.exListName}>{ex.name}</Text>
-              <Text style={st.exListMeta}>{ex.sets} sets × {ex.reps}  ·  {ex.weight}</Text>
-              <Text style={st.exListMuscle}>{ex.muscleGroup}</Text>
+          {/* Timing & Hydration Guidance */}
+          {adaptation.timingAdvice && (
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9, backgroundColor: colors.bgSecondary, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.border, marginBottom: 14 }}>
+              <Feather name="clock" size={14} color={meta.accent} style={{ marginTop: 2 }} />
+              <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary, flex: 1, lineHeight: 17 }}>
+                {stripLeadingIcons(adaptation.timingAdvice)}
+              </Text>
             </View>
-            <ExerciseThumbnail exercise={ex} size={56} />
+          )}
+
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+            <Pressable
+              onPress={() => animateOut(() => { onClose && onClose(); onOpenSetup && onOpenSetup(); })}
+              style={({ pressed }) => ({
+                flex: 0.9,
+                height: 50,
+                borderRadius: Radius.full,
+                backgroundColor: colors.bgSecondary,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '700', color: colors.black }}>{t('workout.adjustSetup')}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => animateOut(onClose)}
+              style={({ pressed }) => ({
+                flex: 1.4,
+                height: 50,
+                borderRadius: Radius.full,
+                backgroundColor: '#111318',
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: pressed ? 0.9 : 1,
+              })}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.3 }}>{t('common.gotIt')}</Text>
+            </Pressable>
           </View>
-        </HaiilCard>
-      ))}
-      </Animated.ScrollView>
-    </SafeAreaView>
+        </Animated.View>
+      </View>
+    </Modal>
   );
 };
 
-// ── WORKOUT SCREEN ───────────────────────────────────────────────────────
-export const WorkoutScreen = () => {
-  const { colors, userContact } = useGlobalContext();
-  const st = getStyles(colors);
-  const { showNotification } = useNotification();
-  const [workout, setWorkout] = useState(null);
+const isBackMuscle = (m) => /back|lat|trap|glute|hamstring|calf|calves/i.test(String(m || ''));
+const ANATOMY_STAGE_W = 148;
+
+// ── Exercise History Studio View ─────────────────────────────────────────
+const formatHistoryTimestamp = (isoStr, isTodayFlag = false, todayPrefix = 'Today') => {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return '';
+  const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (isTodayFlag) return `${todayPrefix} · ${timeStr}`;
+  const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return `${dateStr} · ${timeStr}`;
+};
+
+const WorkoutHistoryView = ({ userContact, workout, onBack }) => {
+  const { colors } = useGlobalContext();
+  const { t } = useTranslation();
+  const [historyData, setHistoryData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState('overview'); // overview | player | complete
-  const [exIdx, setExIdx] = useState(0);
-  const [setNum, setSetNum] = useState(1);
+  const [selectedMuscle, setSelectedMuscle] = useState('All');
+  const [selectedEx, setSelectedEx] = useState(null);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
-  const fetchWorkout = async () => {
+  const loadHistory = async () => {
+    const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+    if (!contact) {
+      setHistoryData({ summary: {}, sessions: [] });
+      setLoading(false);
+      return;
+    }
+    const cacheKey = `@haiil_workout_history_${contact}`;
+    let hasCached = false;
     try {
-      if (!userContact) return;
-      setLoading(true);
-
-      const cached = await AsyncStorage.getItem('@haiil_workout_today');
-      if (cached) {
-        setWorkout(JSON.parse(cached));
-        setLoading(false);
-      }
-
-      const res = await fetchWithFailover(`/workout-ai/today?contact=${userContact}`, {
-        headers: {
-          'Cache-Control': 'no-cache',
-          'Pragma': 'no-cache',
-          'Expires': '0',
-        },
-      });
-      
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.exists === false) {
-           await generateAIWorkout();
-        } else {
-           setWorkout(data);
-           await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(data));
+      const cachedRaw = await AsyncStorage.getItem(cacheKey);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (parsed && Array.isArray(parsed.sessions)) {
+          setHistoryData(parsed);
+          hasCached = true;
+          setLoading(false);
         }
-      } else if (res.status === 404) {
-        // Fallback for live server which still returns 404
-        await generateAIWorkout();
-      } else {
-        if (!cached) setWorkout(null);
+      }
+    } catch { }
+
+    try {
+      if (!hasCached) setLoading(true);
+      const res = await fetchWithFailover(`/workout-ai/history?contact=${encodeURIComponent(contact)}`, {
+        headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache', Expires: '0' },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setHistoryData(json);
+        AsyncStorage.setItem(cacheKey, JSON.stringify(json)).catch(() => { });
+      } else if (!hasCached) {
+        setHistoryData({ summary: {}, sessions: [] });
       }
     } catch (err) {
-      console.warn('Failed to load workout', err);
-      setWorkout(null);
+      console.warn('History load offline fallback:', err.message);
+      if (!hasCached) setHistoryData({ summary: {}, sessions: [] });
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchWorkout();
+    loadHistory();
+    fadeAnim.setValue(0);
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 280,
+      easing: Easing.bezier(0.16, 1, 0.36, 1),
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  }, [userContact]);
+
+  const sessions = historyData?.sessions || [];
+  const summary = historyData?.summary || {};
+  const fitnessLevel = summary.fitnessLevel ?? workout?.memberProfile?.fitnessLevel ?? 4;
+  const streak = summary.streak ?? workout?.memberProfile?.streak ?? 0;
+  const rankName = fitnessLevel >= 9
+    ? t('workout.ranks.elite')
+    : fitnessLevel >= 7
+      ? t('workout.ranks.vanguard')
+      : fitnessLevel >= 5
+        ? t('workout.ranks.contender')
+        : fitnessLevel >= 3
+          ? t('workout.ranks.challenger')
+          : t('workout.ranks.foundation');
+
+  const muscleOptions = ['All', ...Array.from(new Set(sessions.flatMap(s => s.muscleGroups || [])))];
+  const filteredSessions = selectedMuscle === 'All'
+    ? sessions
+    : sessions.filter(s => (s.muscleGroups || []).includes(selectedMuscle));
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
+      <ExerciseModal exercise={selectedEx} visible={!!selectedEx} onClose={() => setSelectedEx(null)} />
+
+      {/* Crisp Executive History Header */}
+      <View style={{
+        backgroundColor: colors.white,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}>
+        <Pressable
+          onPress={onBack}
+          style={({ pressed }) => ({
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            backgroundColor: colors.bgSecondary,
+            borderWidth: 1,
+            borderColor: colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+            transform: [{ scale: pressed ? 0.94 : 1 }],
+          })}
+        >
+          <Feather name="arrow-left" size={17} color="#111318" />
+        </Pressable>
+
+        <View style={{ alignItems: 'center' }}>
+          <Text style={{
+            fontSize: 9,
+            fontWeight: '800',
+            letterSpacing: 1.4,
+            color: colors.textMuted,
+            textTransform: 'uppercase',
+            marginBottom: 1,
+          }}>
+            {t('workout.trainingArchive')}
+          </Text>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: '#111318', letterSpacing: -0.3 }}>
+            {t('workout.exerciseHistory')}
+          </Text>
+        </View>
+
+        <View style={{
+          backgroundColor: '#111318',
+          paddingHorizontal: 10,
+          paddingVertical: 5,
+          borderRadius: Radius.full,
+        }}>
+          <Text style={{
+            fontSize: 11,
+            fontWeight: '800',
+            color: colors.white,
+            fontVariant: ['tabular-nums'],
+          }}>
+            {sessions.length} {sessions.length === 1 ? t('workout.logSingular') : t('workout.logPlural')}
+          </Text>
+        </View>
+      </View>
+
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: 128 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View style={{ opacity: fadeAnim }}>
+          {/* Obsidian Summary Telemetry Deck */}
+          <View style={{
+            backgroundColor: '#111318',
+            borderRadius: 22,
+            padding: 16,
+            marginBottom: Spacing.md,
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <View style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 15,
+                  backgroundColor: 'rgba(16, 185, 129, 0.18)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                  <Ionicons name="trophy" size={14} color="#34D399" />
+                </View>
+                <View>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: colors.white }}>
+                    {t('workout.level')} {fitnessLevel} · {rankName}
+                  </Text>
+                  <Text style={{ fontSize: 10, fontWeight: '600', color: 'rgba(255,255,255,0.55)', marginTop: 1 }}>
+                    {t('workout.verifiedTelemetry')}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: Radius.full,
+              }}>
+                <Ionicons name="flame" size={12} color="#FBBF24" />
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FBBF24', fontVariant: ['tabular-nums'] }}>
+                  {t('workout.streakDaysLabel', { count: streak })}
+                </Text>
+              </View>
+            </View>
+
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderTopWidth: 1,
+              borderTopColor: 'rgba(255,255,255,0.10)',
+              marginTop: 14,
+              paddingTop: 12,
+            }}>
+              {[
+                { val: summary.totalWorkouts ?? sessions.length, label: t('workout.sessions') },
+                { val: summary.totalExercises ?? 0, label: t('workout.exercisesLabel') },
+                { val: `${summary.totalMinutes ?? 0}${t('common.minShort')}`, label: t('workout.activeTime') },
+                { val: summary.totalCalories ?? 0, label: t('workout.kcalBurned') },
+              ].map((stat, idx) => (
+                <View
+                  key={stat.label}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    borderRightWidth: idx < 3 ? 1 : 0,
+                    borderRightColor: 'rgba(255,255,255,0.10)',
+                  }}
+                >
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: colors.white, fontVariant: ['tabular-nums'] }}>
+                    {stat.val}
+                  </Text>
+                  <Text style={{
+                    fontSize: 9,
+                    fontWeight: '700',
+                    color: 'rgba(255,255,255,0.5)',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.7,
+                    marginTop: 2,
+                  }}>
+                    {stat.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {/* Dynamic Muscle Filter Pills */}
+          {muscleOptions.length > 1 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ marginBottom: 14 }}
+              contentContainerStyle={{ gap: 7 }}
+            >
+              {muscleOptions.map((m) => {
+                const isActive = selectedMuscle === m;
+                return (
+                  <Pressable
+                    key={m}
+                    onPress={() => setSelectedMuscle(m)}
+                    style={({ pressed }) => ({
+                      paddingHorizontal: 13,
+                      paddingVertical: 7,
+                      borderRadius: Radius.full,
+                      backgroundColor: isActive ? '#111318' : colors.white,
+                      borderWidth: 1,
+                      borderColor: isActive ? '#111318' : colors.border,
+                      opacity: pressed ? 0.85 : 1,
+                    })}
+                  >
+                    <Text style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: isActive ? colors.white : colors.textSecondary,
+                    }}>
+                      {m === 'All' ? t('common.all') : t(`workout.muscles.${m}`, { defaultValue: m })}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+
+          {/* Session Archive Content */}
+          {loading ? (
+            <View style={{
+              backgroundColor: colors.white,
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 32,
+              alignItems: 'center',
+            }}>
+              <ActivityIndicator size="small" color="#111318" />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textMuted, marginTop: 10 }}>
+                {t('workout.loadingHistory')}
+              </Text>
+            </View>
+          ) : filteredSessions.length === 0 ? (
+            <View style={{
+              backgroundColor: colors.white,
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 28,
+              alignItems: 'center',
+            }}>
+              <View style={{
+                width: 52,
+                height: 52,
+                borderRadius: 26,
+                backgroundColor: colors.bgSecondary,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 12,
+              }}>
+                <Feather name="clock" size={22} color="#111318" />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: '#111318', marginBottom: 4 }}>
+                {t('workout.noCompletedSessions')}
+              </Text>
+              <Text style={{ fontSize: 13, color: colors.textMuted, textAlign: 'center', lineHeight: 18, marginBottom: 18 }}>
+                {t('workout.noCompletedSessionsSub')}
+              </Text>
+              <Pressable
+                onPress={onBack}
+                style={({ pressed }) => ({
+                  height: 44,
+                  paddingHorizontal: 22,
+                  borderRadius: Radius.full,
+                  backgroundColor: '#111318',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.9 : 1,
+                })}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '800', color: colors.white, letterSpacing: 0.8, textTransform: 'uppercase' }}>
+                  {t('workout.backToTodaysPlan')}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            filteredSessions.map((sess) => (
+              <View
+                key={sess.id}
+                style={{
+                  backgroundColor: colors.white,
+                  borderRadius: 22,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  overflow: 'hidden',
+                  marginBottom: 14,
+                }}
+              >
+                {/* Session Header Band */}
+                <View style={{ padding: 15, paddingBottom: 13 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                    {sess.isToday ? (
+                      <View style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        backgroundColor: '#ECFDF5',
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: Radius.full,
+                      }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981' }} />
+                        <Text style={{ fontSize: 9, fontWeight: '800', color: '#059669', letterSpacing: 0.8, textTransform: 'uppercase' }}>
+                          {t('workout.completedTodayBadge')}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={{
+                        backgroundColor: colors.bgSecondary,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: Radius.full,
+                      }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textSecondary }}>
+                          {formatHistoryTimestamp(sess.loggedAt, false)}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted, fontVariant: ['tabular-nums'] }}>
+                        {sess.totalMinutes}{t('common.minShort')} · {sess.totalCalories} {t('common.kcal')}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#111318', letterSpacing: -0.4 }}>
+                    {sess.title}
+                  </Text>
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textMuted, marginTop: 2 }}>
+                    {formatHistoryTimestamp(sess.loggedAt, sess.isToday, t('workout.todayTimePrefix'))} · {t('workout.exercisesCount', { count: sess.totalExercises })} · {t('workout.setsCount', { count: sess.totalSets })}
+                  </Text>
+                </View>
+
+                {/* Logged Exercises inside Session */}
+                {(sess.exercises || []).map((ex, idx) => {
+                  const shortWeight = String(ex.weight || t('workout.bodyweight')).replace(' (each hand)', '/ea');
+                  const isWeighted = /\d+(?:\.\d+)?\s*kg/i.test(String(ex.weight || ''));
+                  return (
+                    <Pressable
+                      key={ex.logId || `${sess.id}_${idx}`}
+                      onPress={() => setSelectedEx(ex)}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 11,
+                        paddingHorizontal: 14,
+                        paddingVertical: 11,
+                        borderTopWidth: 1,
+                        borderTopColor: colors.border,
+                        backgroundColor: pressed ? colors.bgSecondary : colors.white,
+                      })}
+                    >
+                      <View style={{
+                        borderRadius: 14,
+                        overflow: 'hidden',
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.white,
+                      }}>
+                        <ExerciseThumbnail exercise={ex} size={46} />
+                      </View>
+
+                      <View style={{ flex: 1 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                          <View style={{
+                            paddingHorizontal: 6,
+                            paddingVertical: 1,
+                            borderRadius: Radius.full,
+                            backgroundColor: '#ECFDF5',
+                          }}>
+                            <Text style={{ fontSize: 8, fontWeight: '800', color: '#059669' }}>
+                              ✓ {String(idx + 1).padStart(2, '0')}
+                            </Text>
+                          </View>
+                          <Text style={{ fontSize: 9, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.8 }}>
+                            {t(`workout.muscles.${ex.muscleGroup}`, { defaultValue: ex.muscleGroup })}
+                          </Text>
+                        </View>
+
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: '#111318' }} numberOfLines={1}>
+                          {ex.name}
+                        </Text>
+
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 5 }}>
+                          <View style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 2.5,
+                            borderRadius: 8,
+                            backgroundColor: colors.bgSecondary,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                          }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>
+                              {ex.sets} × {ex.reps}
+                            </Text>
+                          </View>
+                          <View style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 2.5,
+                            borderRadius: 8,
+                            backgroundColor: isWeighted ? '#FEF3C7' : colors.bgSecondary,
+                            borderWidth: 1,
+                            borderColor: isWeighted ? '#FDE68A' : colors.border,
+                          }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: isWeighted ? '#B45309' : '#111318' }}>
+                              {shortWeight}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+
+                      <Feather name="chevron-right" size={15} color={colors.textMuted} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))
+          )}
+        </Animated.View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+// ── Workout Overview ─────────────────────────────────────────────────────
+const WorkoutOverview = ({
+  workout,
+  onStart,
+  onOpenHistory,
+  onRefreshWorkout,
+  hasStarted = false,
+  activeExIdx = 0,
+  activeSetNum = 1,
+}) => {
+  const { colors } = useGlobalContext();
+  const { t } = useTranslation();
+  const [selectedEx, setSelectedEx] = useState(null);
+  const [setupVisible, setSetupVisible] = useState(false);
+  const [adaptationVisible, setAdaptationVisible] = useState(false);
+  const exercisesList = workout?.exercises || [];
+  const musclesList = workout?.muscleGroups || [];
+  const [focusedMuscle, setFocusedMuscle] = useState(null);
+  const [activeSideIdx, setActiveSideIdx] = useState(() => (isBackMuscle(musclesList[0]) ? 1 : 0));
+  const entrance = useRef(new Animated.Value(0)).current;
+  const xpBarAnim = useRef(new Animated.Value(0)).current;
+  const mapPulse = useRef(new Animated.Value(1)).current;
+  const scrollX = useRef(new Animated.Value((isBackMuscle(musclesList[0]) ? 1 : 0) * ANATOMY_STAGE_W)).current;
+  const anatomyScrollRef = useRef(null);
+  const didInitAnatomyRef = useRef(false);
+  const lastScrollXRef = useRef((isBackMuscle(musclesList[0]) ? 1 : 0) * ANATOMY_STAGE_W);
+  const anatomyDragRef = useRef({ active: false, startX: 0, startScrollX: 0 });
+
+  const triggerMapPulse = () => {
+    mapPulse.setValue(0.94);
+    Animated.timing(mapPulse, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: USE_NATIVE_DRIVER,
+    }).start();
+  };
+
+  const scrollToSide = (pageIdx, animated = true) => {
+    const clamped = pageIdx === 1 ? 1 : 0;
+    const targetX = clamped * ANATOMY_STAGE_W;
+    setActiveSideIdx(clamped);
+    lastScrollXRef.current = targetX;
+    if (anatomyScrollRef.current) {
+      anatomyScrollRef.current.scrollTo({ x: targetX, animated });
+    }
+    if (!animated) {
+      scrollX.setValue(targetX);
+    }
+  };
+
+  const handleSelectMuscle = (m) => {
+    const next = focusedMuscle === m ? null : m;
+    setFocusedMuscle(next);
+    const refMuscle = next || musclesList[0];
+    scrollToSide(isBackMuscle(refMuscle) ? 1 : 0, true);
+    triggerMapPulse();
+  };
+
+  const handleAnatomyScroll = (e) => {
+    const x = Math.max(0, Math.min(ANATOMY_STAGE_W, e?.nativeEvent?.contentOffset?.x || 0));
+    lastScrollXRef.current = x;
+    const nextIdx = x >= ANATOMY_STAGE_W * 0.5 ? 1 : 0;
+    if (nextIdx !== activeSideIdx) setActiveSideIdx(nextIdx);
+  };
+
+  const handleAnatomyMouseDown = (e) => {
+    if (Platform.OS !== 'web' || e.button !== 0) return;
+    anatomyDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollX: lastScrollXRef.current,
+    };
+
+    const onMove = (ev) => {
+      if (!anatomyDragRef.current.active) return;
+      const dx = ev.clientX - anatomyDragRef.current.startX;
+      const targetX = Math.max(0, Math.min(ANATOMY_STAGE_W, anatomyDragRef.current.startScrollX - dx));
+      lastScrollXRef.current = targetX;
+      scrollX.setValue(targetX);
+      if (anatomyScrollRef.current) {
+        anatomyScrollRef.current.scrollTo({ x: targetX, animated: false });
+      }
+      const nextIdx = targetX >= ANATOMY_STAGE_W * 0.5 ? 1 : 0;
+      setActiveSideIdx(nextIdx);
+    };
+
+    const onUp = () => {
+      anatomyDragRef.current.active = false;
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      const snapIdx = lastScrollXRef.current >= ANATOMY_STAGE_W * 0.5 ? 1 : 0;
+      scrollToSide(snapIdx, true);
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const fitnessLevel = workout?.memberProfile?.fitnessLevel || 4;
+  const streak = workout?.memberProfile?.streak || 0;
+  const totalWorkouts = workout?.memberProfile?.totalWorkouts || 0;
+  const toNext = workout?.memberProfile?.workoutsToNextLevel || 6;
+  const nextLevel = Math.min(10, fitnessLevel + 1);
+  const rankName = fitnessLevel >= 9
+    ? t('workout.ranks.elite')
+    : fitnessLevel >= 7
+      ? t('workout.ranks.vanguard')
+      : fitnessLevel >= 5
+        ? t('workout.ranks.contender')
+        : fitnessLevel >= 3
+          ? t('workout.ranks.challenger')
+          : t('workout.ranks.foundation');
+  const progressPct = fitnessLevel >= 10
+    ? 100
+    : Math.max(12, Math.min(94, Math.round(((6 - Math.min(5, toNext)) / 6) * 100)));
+  const sessionXp = Math.max(30, exercisesList.length * 25 + (streak > 0 ? 15 : 0));
+  const xpPerMove = Math.max(10, Math.round(sessionXp / Math.max(1, exercisesList.length)));
+
+  useEffect(() => {
+    setFocusedMuscle(null);
+    didInitAnatomyRef.current = false;
+    const initPage = isBackMuscle(musclesList[0]) ? 1 : 0;
+    scrollToSide(initPage, false);
+    entrance.setValue(0);
+    xpBarAnim.setValue(0);
+    let r1 = 0;
+    r1 = requestAnimationFrame(() => {
+      Animated.parallel([
+        Animated.timing(entrance, {
+          toValue: 1,
+          duration: 420,
+          easing: Easing.bezier(0.16, 1, 0.36, 1),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.timing(xpBarAnim, {
+          toValue: progressPct,
+          duration: 750,
+          easing: Easing.bezier(0.16, 1, 0.36, 1),
+          useNativeDriver: false,
+        }),
+      ]).start();
+    });
+    return () => { if (r1) cancelAnimationFrame(r1); };
+  }, [workout?.id, progressPct]);
+
+  const activeMeta = ADAPTATION_META[workout?.adaptation?.severity] || ADAPTATION_META.warning;
+  const cleanHeadline = stripLeadingIcons(workout?.adaptation?.headline || '');
+  const mapMuscles = focusedMuscle ? [focusedMuscle] : musclesList;
+  const completedToday = Boolean(workout?.completedToday);
+  const showCompletedState = completedToday && !hasStarted;
+  const currentExIdx = hasStarted
+    ? Math.max(0, Math.min(activeExIdx, Math.max(0, exercisesList.length - 1)))
+    : 0;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bgSecondary }}>
+      <ExerciseModal exercise={selectedEx} visible={!!selectedEx} onClose={() => setSelectedEx(null)} />
+      <AdaptationModal
+        visible={adaptationVisible}
+        adaptation={workout?.adaptation}
+        onClose={() => setAdaptationVisible(false)}
+        onOpenSetup={() => setSetupVisible(true)}
+      />
+      <WorkoutPersonalizeModal
+        visible={setupVisible}
+        memberProfile={workout?.memberProfile}
+        onClose={() => setSetupVisible(false)}
+        onSaved={onRefreshWorkout}
+      />
+      <ScrollView
+        style={{ flex: 1, backgroundColor: colors.bgSecondary }}
+        contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, paddingBottom: 140 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View
+          style={{
+            opacity: entrance,
+            transform: [{ translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
+          }}
+        >
+          {/* Formal Editorial Header + Live Streak & Utility Actions */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981', flexShrink: 0 }} />
+              <Text
+                style={{
+                  flexShrink: 1,
+                  fontSize: 10,
+                  fontWeight: '700',
+                  color: (hasStarted || showCompletedState) ? '#059669' : colors.textMuted,
+                  letterSpacing: 1.1,
+                  textTransform: 'uppercase',
+                }}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {hasStarted
+                  ? t('workout.coachStep', { step: currentExIdx + 1, total: Math.max(1, exercisesList.length) })
+                  : showCompletedState
+                    ? t('workout.completedTodayBadge')
+                    : t('workout.coachReady')}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: 34,
+                  paddingHorizontal: 10,
+                  borderRadius: 17,
+                  backgroundColor: colors.white,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Ionicons name="flame" size={13} color="#D97706" />
+                <Text style={{ fontSize: 12, fontWeight: '800', color: colors.black, fontVariant: ['tabular-nums'] }}>
+                  {streak}{t('home.dayStreak')?.[0] === 'ቀ' ? 'ቀ' : 'd'}
+                </Text>
+              </View>
+              {[
+                { icon: 'clock', onPress: onOpenHistory },
+                { icon: 'sliders', onPress: () => setSetupVisible(true) },
+              ].map((btn) => (
+                <Pressable
+                  key={btn.icon}
+                  onPress={btn.onPress}
+                  style={({ pressed }) => ({
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: pressed ? colors.bgTertiary : colors.white,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  })}
+                >
+                  <Feather name={btn.icon} size={14} color={colors.black} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          <Text style={{ fontSize: 28, fontWeight: '800', color: colors.black, letterSpacing: -0.8, lineHeight: 33, marginBottom: 5 }}>
+            {workout.name}
+          </Text>
+
+          {workout?.memberProfile?.summaryPill && (
+            <Text style={{ fontSize: 12, color: colors.textMuted, fontWeight: '500', letterSpacing: 0.2, marginBottom: Spacing.md }}>
+              {workout.memberProfile.summaryPill}
+            </Text>
+          )}
+
+          {/* Classic Obsidian Mastery & XP Bar (flat hairline, zero drop-shadow) */}
+          <Pressable
+            onPress={() => setSetupVisible(true)}
+            style={({ pressed }) => ({
+              backgroundColor: '#111318',
+              borderRadius: 18,
+              paddingHorizontal: 15,
+              paddingVertical: 13,
+              marginBottom: Spacing.md,
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.08)',
+              opacity: pressed ? 0.94 : 1,
+            })}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(245, 158, 11, 0.16)', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="trophy" size={13} color="#F59E0B" />
+                </View>
+                <View>
+                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.2 }}>
+                    {t('workout.level')} {fitnessLevel} · {rankName}
+                  </Text>
+                  <Text style={{ fontSize: 10, fontWeight: '600', color: 'rgba(255,255,255,0.55)', marginTop: 1 }}>
+                    {t('workout.completedTapAdjust', { count: totalWorkouts })}
+                  </Text>
+                </View>
+              </View>
+              <View
+                style={{
+                  paddingHorizontal: 9,
+                  paddingVertical: 4,
+                  borderRadius: Radius.full,
+                  backgroundColor: toNext === 1 ? 'rgba(16, 185, 129, 0.18)' : 'rgba(245, 158, 11, 0.16)',
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '800', color: toNext === 1 ? '#34D399' : '#FBBF24', letterSpacing: 0.3 }}>
+                  {toNext === 1 ? t('workout.levelUpToday') : t('workout.xpToLvl', { xp: sessionXp, toNext, nextLevel })}
+                </Text>
+              </View>
+            </View>
+            <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
+              <Animated.View
+                style={{
+                  height: '100%',
+                  borderRadius: 3,
+                  backgroundColor: toNext === 1 ? '#10B981' : '#F59E0B',
+                  width: xpBarAnim.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }),
+                }}
+              />
+            </View>
+          </Pressable>
+
+          {/* Minimalist Compact Adaptation Trigger (tap to open full AdaptationModal) */}
+          {workout?.adaptation?.active && (
+            <Pressable
+              onPress={() => setAdaptationVisible(true)}
+              style={({ pressed }) => ({
+                backgroundColor: colors.white,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: colors.border,
+                overflow: 'hidden',
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginBottom: Spacing.md,
+                opacity: pressed ? 0.85 : 1,
+                transform: [{ scale: pressed ? 0.99 : 1 }],
+                ...(Platform.OS === 'web' ? { transition: 'all 140ms ease' } : {}),
+              })}
+            >
+              <View style={{ width: 3.5, alignSelf: 'stretch', backgroundColor: activeMeta.accent }} />
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10 }}>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: activeMeta.tint, alignItems: 'center', justifyContent: 'center' }}>
+                  <Feather name={activeMeta.icon} size={14} color={activeMeta.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.black, letterSpacing: -0.2, flexShrink: 1 }} numberOfLines={1}>
+                      {cleanHeadline || stripLeadingIcons(workout.adaptation.badges?.[0] || t('workout.adaptedSession'))}
+                    </Text>
+                    {(workout.adaptation.badges?.length || 0) > 1 && (
+                      <View style={{ backgroundColor: activeMeta.tint, paddingHorizontal: 6, paddingVertical: 1, borderRadius: Radius.full }}>
+                        <Text style={{ fontSize: 9, fontWeight: '800', color: activeMeta.accent }}>+{workout.adaptation.badges.length - 1}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted, marginTop: 1 }} numberOfLines={1}>
+                    {workout.adaptation.adjustments?.length > 0
+                      ? workout.adaptation.adjustments.slice(0, 3).join(' · ')
+                      : stripLeadingIcons(workout.adaptation.badges?.[0] || t('workout.tapForDetails'))}
+                  </Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: activeMeta.accent }}>{t('common.details')}</Text>
+                  <Feather name="chevron-right" size={14} color={activeMeta.accent} />
+                </View>
+              </View>
+            </Pressable>
+          )}
+
+          {/* Redesigned Ice-Cold Bento Card: Top Telemetry Strip + Swipeable Front/Back Anatomy */}
+          <View
+            style={{
+              backgroundColor: colors.white,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: 16,
+            }}
+          >
+            {/* Top 3-Cell Precision Telemetry Bar */}
+            <View
+              style={{
+                flexDirection: 'row',
+                backgroundColor: colors.bgSecondary,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: colors.border,
+                paddingVertical: 11,
+                alignItems: 'center',
+              }}
+            >
+              <View style={{ flex: 1, alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Feather name="clock" size={13} color={colors.black} />
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: colors.black, fontVariant: ['tabular-nums'], letterSpacing: -0.4 }}>
+                    {workout.duration}{t('common.minShort')}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textMuted, letterSpacing: 1, textTransform: 'uppercase', marginTop: 2 }}>
+                  {t('workout.duration')}
+                </Text>
+              </View>
+
+              <View style={{ width: 1, height: 26, backgroundColor: colors.border }} />
+
+              <View style={{ flex: 1, alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Feather name="zap" size={13} color="#D97706" />
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: colors.black, fontVariant: ['tabular-nums'], letterSpacing: -0.4 }}>
+                    {workout.calories}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textMuted, letterSpacing: 1, textTransform: 'uppercase', marginTop: 2 }}>
+                  {t('workout.burnKcal')}
+                </Text>
+              </View>
+
+              <View style={{ width: 1, height: 26, backgroundColor: colors.border }} />
+
+              <View style={{ flex: 1, alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Feather name="layers" size={13} color="#059669" />
+                  <Text style={{ fontSize: 16, fontWeight: '800', color: colors.black, fontVariant: ['tabular-nums'], letterSpacing: -0.4 }}>
+                    {exercisesList.length}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 9, fontWeight: '700', color: colors.textMuted, letterSpacing: 1, textTransform: 'uppercase', marginTop: 2 }}>
+                  {t('workout.movesLabel')}
+                </Text>
+              </View>
+            </View>
+
+            {/* Bottom Split: Interactive Focus Pills + Swipeable Left/Right Anatomy Carousel */}
+            <View style={{ flexDirection: 'row', alignItems: 'stretch', marginTop: 14, gap: 14 }}>
+              <View style={{ flex: 1, justifyContent: 'space-between', paddingVertical: 4 }}>
+                <View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+                      {t('workout.targetFocus')}
+                    </Text>
+                    {focusedMuscle && (
+                      <Pressable onPress={() => { setFocusedMuscle(null); triggerMapPulse(); }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: colors.black }}>{t('common.all')}</Text>
+                      </Pressable>
+                    )}
+                  </View>
+
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+                    {musclesList.map((m, i) => {
+                      const isSelected = focusedMuscle ? focusedMuscle === m : i === 0;
+                      const isBack = isBackMuscle(m);
+                      return (
+                        <Pressable
+                          key={m}
+                          onPress={() => handleSelectMuscle(m)}
+                          style={({ pressed }) => ({
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            paddingHorizontal: 11,
+                            paddingVertical: 7,
+                            borderRadius: Radius.full,
+                            backgroundColor: isSelected ? '#111318' : colors.bgSecondary,
+                            borderWidth: 1,
+                            borderColor: isSelected ? '#111318' : colors.border,
+                            opacity: pressed ? 0.8 : 1,
+                            ...(Platform.OS === 'web' ? { transition: 'all 180ms cubic-bezier(0.22, 1, 0.36, 1)' } : {}),
+                          })}
+                        >
+                          <View style={{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: isSelected ? '#34D399' : (isBack ? '#94A3B8' : '#64748B') }} />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: isSelected ? '#FFFFFF' : colors.textSecondary }}>
+                            {t(`workout.muscles.${m}`, { defaultValue: m })}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.bgSecondary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.border, marginTop: 12 }}>
+                  <Feather name="repeat" size={11} color={colors.textMuted} />
+                  <Text style={{ fontSize: 10, fontWeight: '600', color: colors.textMuted }}>
+                    {t('workout.swipeBody')}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Horizontal Swipeable Front <-> Back Anatomy Carousel (No toggle buttons) */}
+              <View
+                {...(Platform.OS === 'web' ? { onMouseDown: handleAnatomyMouseDown } : {})}
+                style={{
+                  width: ANATOMY_STAGE_W,
+                  backgroundColor: colors.white === '#FFFFFF' ? '#F3F5F9' : colors.bgSecondary,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  paddingVertical: 10,
+                  alignItems: 'center',
+                  overflow: 'hidden',
+                  ...(Platform.OS === 'web' ? { cursor: 'grab', userSelect: 'none' } : {}),
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 4 }}>
+                  <Text style={{ fontSize: 9, fontWeight: '800', color: focusedMuscle ? '#DC2626' : colors.black, letterSpacing: 1.1, textTransform: 'uppercase' }} numberOfLines={1}>
+                    {activeSideIdx === 0 ? t('workout.frontView') : t('workout.backView')}
+                  </Text>
+                  {focusedMuscle && (
+                    <Text style={{ fontSize: 9, fontWeight: '700', color: '#DC2626', textTransform: 'uppercase' }} numberOfLines={1}>
+                      · {t(`workout.muscles.${focusedMuscle}`, { defaultValue: focusedMuscle })}
+                    </Text>
+                  )}
+                </View>
+
+                <Animated.View style={{ width: ANATOMY_STAGE_W, transform: [{ scale: mapPulse }] }}>
+                  <Animated.ScrollView
+                    ref={anatomyScrollRef}
+                    horizontal
+                    pagingEnabled
+                    snapToInterval={ANATOMY_STAGE_W}
+                    decelerationRate="fast"
+                    showsHorizontalScrollIndicator={false}
+                    nestedScrollEnabled
+                    scrollEventThrottle={16}
+                    onScroll={Animated.event(
+                      [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+                      { useNativeDriver: false, listener: handleAnatomyScroll }
+                    )}
+                    onMomentumScrollEnd={handleAnatomyScroll}
+                    onContentSizeChange={() => {
+                      if (!didInitAnatomyRef.current) {
+                        didInitAnatomyRef.current = true;
+                        const targetPage = isBackMuscle(focusedMuscle || musclesList[0]) ? 1 : 0;
+                        scrollToSide(targetPage, false);
+                      }
+                    }}
+                    style={Platform.OS === 'web' ? { scrollbarWidth: 'none', msOverflowStyle: 'none' } : undefined}
+                  >
+                    <Animated.View
+                      style={{
+                        width: ANATOMY_STAGE_W,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: scrollX.interpolate({
+                          inputRange: [0, ANATOMY_STAGE_W * 0.7, ANATOMY_STAGE_W],
+                          outputRange: [1, 0.35, 0.2],
+                          extrapolate: 'clamp',
+                        }),
+                        transform: [{
+                          scale: scrollX.interpolate({
+                            inputRange: [0, ANATOMY_STAGE_W],
+                            outputRange: [1, 0.88],
+                            extrapolate: 'clamp',
+                          }),
+                        }],
+                      }}
+                    >
+                      <MuscleMap size={116} muscles={mapMuscles} side="front" gender={workout?.memberProfile?.sex || 'male'} />
+                    </Animated.View>
+
+                    <Animated.View
+                      style={{
+                        width: ANATOMY_STAGE_W,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: scrollX.interpolate({
+                          inputRange: [0, ANATOMY_STAGE_W * 0.3, ANATOMY_STAGE_W],
+                          outputRange: [0.2, 0.35, 1],
+                          extrapolate: 'clamp',
+                        }),
+                        transform: [{
+                          scale: scrollX.interpolate({
+                            inputRange: [0, ANATOMY_STAGE_W],
+                            outputRange: [0.88, 1],
+                            extrapolate: 'clamp',
+                          }),
+                        }],
+                      }}
+                    >
+                      <MuscleMap size={116} muscles={mapMuscles} side="back" gender={workout?.memberProfile?.sex || 'male'} />
+                    </Animated.View>
+                  </Animated.ScrollView>
+                </Animated.View>
+
+                {/* Minimal Carousel Dots Indicator */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 }}>
+                  <Pressable onPress={() => scrollToSide(0, true)} hitSlop={8}>
+                    <Animated.View
+                      style={{
+                        height: 4,
+                        borderRadius: 2,
+                        width: scrollX.interpolate({ inputRange: [0, ANATOMY_STAGE_W], outputRange: [16, 5], extrapolate: 'clamp' }),
+                        backgroundColor: activeSideIdx === 0 ? '#111318' : colors.borderStrong || '#CBD5E1',
+                      }}
+                    />
+                  </Pressable>
+                  <Pressable onPress={() => scrollToSide(1, true)} hitSlop={8}>
+                    <Animated.View
+                      style={{
+                        height: 4,
+                        borderRadius: 2,
+                        width: scrollX.interpolate({ inputRange: [0, ANATOMY_STAGE_W], outputRange: [5, 16], extrapolate: 'clamp' }),
+                        backgroundColor: activeSideIdx === 1 ? '#111318' : colors.borderStrong || '#CBD5E1',
+                      }}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <AnimatedStartButton
+            onStart={onStart}
+            onOpenHistory={onOpenHistory}
+            hasStarted={hasStarted}
+            completedToday={completedToday}
+            currentStep={currentExIdx + 1}
+            totalSteps={exercisesList.length}
+          />
+
+          {/* Connected Timeline Sequence + Active / Completed Spotlight */}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: colors.textMuted, letterSpacing: 1.4, textTransform: 'uppercase' }}>
+                {showCompletedState ? t('workout.todaysCompletedSeq') : t('workout.exerciseSequence')}
+              </Text>
+              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: Radius.full, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: colors.black, fontVariant: ['tabular-nums'] }}>
+                  {exercisesList.length}
+                </Text>
+              </View>
+            </View>
+            {showCompletedState ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#ECFDF5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full }}>
+                <Feather name="check-circle" size={11} color="#059669" />
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#059669', letterSpacing: 0.3 }}>
+                  {t('workout.doneToday')}
+                </Text>
+              </View>
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#111318', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.full }}>
+                <Feather name="zap" size={11} color="#FBBF24" />
+                <Text style={{ fontSize: 10, fontWeight: '800', color: '#FFFFFF', fontVariant: ['tabular-nums'], letterSpacing: 0.3 }}>
+                  +{sessionXp} {t('workout.xp')}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {exercisesList.map((ex, i) => {
+            const isHero = !showCompletedState && i === currentExIdx;
+            const isDone = showCompletedState || (hasStarted && i < currentExIdx);
+            const isLastEx = i === exercisesList.length - 1;
+            const shortWeight = String(ex.weight || t('workout.bodyweight')).replace(' (each hand)', '/ea');
+
+            return (
+              <View key={ex.id || i} style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+                {/* Connected Vertical Progression Rail */}
+                <View style={{ width: 28, alignItems: 'center', marginRight: 10, position: 'relative' }}>
+                  {i > 0 && (
+                    <View style={{
+                      position: 'absolute',
+                      top: 0,
+                      height: '50%',
+                      width: 1.5,
+                      backgroundColor: (showCompletedState || (hasStarted && i <= currentExIdx)) ? '#10B981' : colors.border,
+                    }} />
+                  )}
+                  {!isLastEx && (
+                    <View style={{
+                      position: 'absolute',
+                      top: '50%',
+                      bottom: 0,
+                      width: 1.5,
+                      backgroundColor: isDone ? '#10B981' : colors.border,
+                    }} />
+                  )}
+                  <View style={{ flex: 1, justifyContent: 'center', paddingBottom: isLastEx ? 0 : 12 }}>
+                    <View
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 12,
+                        backgroundColor: isHero ? '#111318' : isDone ? '#ECFDF5' : colors.white,
+                        borderWidth: 1.5,
+                        borderColor: (isHero || isDone) ? '#10B981' : colors.border,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 2,
+                      }}
+                    >
+                      {isDone ? (
+                        <Feather name="check" size={12} color="#10B981" />
+                      ) : (
+                        <Text style={{ fontSize: 10, fontWeight: '800', color: isHero ? '#FFFFFF' : colors.textSecondary, fontVariant: ['tabular-nums'] }}>
+                          {String(i + 1).padStart(2, '0')}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                </View>
+
+                {/* Exercise Step Card */}
+                <Pressable
+                  onPress={() => setSelectedEx(ex)}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    backgroundColor: isHero ? '#111318' : colors.white,
+                    borderRadius: 20,
+                    borderWidth: 1,
+                    borderColor: isHero ? 'rgba(255,255,255,0.1)' : colors.border,
+                    padding: 12,
+                    marginBottom: isLastEx ? 0 : 12,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    opacity: pressed ? 0.88 : isDone ? 0.85 : 1,
+                    transform: [{ scale: pressed ? 0.985 : 1 }],
+                    ...(Platform.OS === 'web' ? { transition: 'all 160ms cubic-bezier(0.22, 1, 0.36, 1)' } : {}),
+                  })}
+                >
+                  <View
+                    style={{
+                      borderRadius: 15,
+                      overflow: 'hidden',
+                      borderWidth: 1,
+                      borderColor: isHero ? 'rgba(255,255,255,0.18)' : colors.border,
+                      backgroundColor: '#FFFFFF',
+                    }}
+                  >
+                    <ExerciseThumbnail exercise={ex} size={isHero ? 60 : 54} />
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 3 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={{ fontSize: 9, fontWeight: '800', color: isHero ? '#34D399' : colors.textMuted, letterSpacing: 1, textTransform: 'uppercase' }}>
+                          {t(`workout.muscles.${ex.muscleGroup}`, { defaultValue: ex.muscleGroup })}
+                        </Text>
+                        {isHero && (
+                          <View style={{ paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: Radius.full, backgroundColor: 'rgba(16, 185, 129, 0.18)' }}>
+                            <Text style={{ fontSize: 8, fontWeight: '800', color: '#34D399', letterSpacing: 0.6 }}>
+                              {hasStarted ? t('workout.inProgressSet', { set: activeSetNum, total: ex.sets }) : t('workout.keyLift')}
+                            </Text>
+                          </View>
+                        )}
+                        {isDone && (
+                          <View style={{ paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: Radius.full, backgroundColor: '#ECFDF5' }}>
+                            <Text style={{ fontSize: 8, fontWeight: '800', color: '#059669', letterSpacing: 0.6 }}>
+                              {t('workout.done')}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={{ fontSize: 10, fontWeight: '700', color: isHero ? '#FBBF24' : '#059669' }}>
+                        +{xpPerMove} {t('workout.xp')}
+                      </Text>
+                    </View>
+
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: '800',
+                        color: isHero ? '#FFFFFF' : colors.black,
+                        letterSpacing: -0.3,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {ex.name}
+                    </Text>
+
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 7 }}>
+                      <View
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 8,
+                          backgroundColor: isHero ? 'rgba(255,255,255,0.1)' : colors.bgSecondary,
+                          borderWidth: 1,
+                          borderColor: isHero ? 'rgba(255,255,255,0.08)' : colors.border,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: isHero ? '#E2E8F0' : colors.textSecondary, fontVariant: ['tabular-nums'] }}>
+                          {ex.sets} × {ex.reps}
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 8,
+                          backgroundColor: isHero ? 'rgba(245, 158, 11, 0.16)' : colors.bgSecondary,
+                          borderWidth: 1,
+                          borderColor: isHero ? 'rgba(245, 158, 11, 0.25)' : colors.border,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: isHero ? '#FBBF24' : colors.black }} numberOfLines={1}>
+                          {shortWeight}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 14,
+                      backgroundColor: isHero ? 'rgba(255,255,255,0.1)' : colors.bgSecondary,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Feather name="chevron-right" size={14} color={isHero ? '#FFFFFF' : colors.textMuted} />
+                  </View>
+                </Pressable>
+              </View>
+            );
+          })}
+        </Animated.View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+// ── WORKOUT SCREEN ───────────────────────────────────────────────────────
+export const WorkoutScreen = ({ route }) => {
+  const { colors, userContact } = useGlobalContext();
+  const { t } = useTranslation();
+  const isFocused = useIsFocused();
+  const st = getStyles(colors);
+  const { showNotification, showOfflineAlert } = useNotification();
+  const [workout, setWorkout] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [mode, setMode] = useState(route?.params?.targetMode || 'overview'); // overview | player | complete | history
+  const [exIdx, setExIdx] = useState(0);
+  const [setNum, setSetNum] = useState(1);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [completionMeta, setCompletionMeta] = useState(null);
+  const hasStartedRef = useRef(false);
+  const workoutRef = useRef(null);
+  workoutRef.current = workout;
+  hasStartedRef.current = hasStarted;
+
+  useEffect(() => {
+    const targetMode = route?.params?.targetMode;
+    if (targetMode && ['overview', 'player', 'complete', 'history'].includes(targetMode)) {
+      setMode(targetMode);
+    }
+  }, [route?.params?._ts, route?.params?.targetMode]);
+
+  const getTodayKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const lastDateRef = useRef(getTodayKey());
+  const routeTargetModeRef = useRef(route?.params?.targetMode || null);
+  routeTargetModeRef.current = route?.params?.targetMode || null;
+  const getWorkoutSignature = (w) => `${userContact || ''}::${w?.id || w?.name || ''}`;
+  const stampWorkoutDate = (w, dayKey = getTodayKey()) => (w ? { ...w, _cachedDate: dayKey } : w);
+  const saveProgress = (w, nextExIdx, nextSetNum, started = true, inPlayer = true) => {
+    hasStartedRef.current = started;
+    if (!w) return;
+    AsyncStorage.setItem('@haiil_workout_progress', JSON.stringify({
+      dateKey: getTodayKey(),
+      contact: userContact || '',
+      workoutKey: getWorkoutSignature(w),
+      exIdx: nextExIdx,
+      setNum: nextSetNum,
+      started,
+      inPlayer,
+    })).catch(() => { });
+  };
+  const clearProgress = () => {
+    hasStartedRef.current = false;
+    AsyncStorage.removeItem('@haiil_workout_progress').catch(() => { });
+  };
+  const resetSessionProgress = () => {
+    clearProgress();
+    setHasStarted(false);
+    setExIdx(0);
+    setSetNum(1);
+  };
+
+  const applySavedProgress = (data, savedProg, { allowSameDayFallback = false } = {}) => {
+    const total = (data?.exercises || []).length;
+    const sameContact = !savedProg?.contact || !userContact || savedProg.contact === userContact;
+    const keyMatches = savedProg?.workoutKey === getWorkoutSignature(data) || allowSameDayFallback;
+    if (
+      savedProg &&
+      savedProg.started &&
+      savedProg.dateKey === getTodayKey() &&
+      sameContact &&
+      keyMatches &&
+      total > 0
+    ) {
+      const clampedIdx = Math.max(0, Math.min(Number(savedProg.exIdx) || 0, total - 1));
+      const nextSet = Math.max(1, Number(savedProg.setNum) || 1);
+      hasStartedRef.current = true;
+      setHasStarted(true);
+      setExIdx(clampedIdx);
+      setSetNum(nextSet);
+      if (savedProg.inPlayer && !routeTargetModeRef.current) {
+        setMode('player');
+      }
+      return true;
+    }
+    return false;
+  };
+
+  const fetchWorkout = async (silent = false, forceReset = false) => {
+    let cachedWorkout = null;
+    try {
+      const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+      if (!contact) return;
+      const todayKey = getTodayKey();
+      const [cached, progRaw] = await Promise.all([
+        AsyncStorage.getItem('@haiil_workout_today'),
+        AsyncStorage.getItem('@haiil_workout_progress'),
+      ]);
+      const parsedCache = cached ? JSON.parse(cached) : null;
+      const savedProg = progRaw ? JSON.parse(progRaw) : null;
+      const cacheIsToday = parsedCache && parsedCache._cachedDate === todayKey;
+      cachedWorkout = cacheIsToday ? parsedCache : null;
+      if (parsedCache && !cacheIsToday) {
+        await AsyncStorage.multiRemove(['@haiil_workout_today', '@haiil_workout_progress']).catch(() => { });
+      }
+
+      // Only preserve active in-memory session across same-day tab switches if today's cache is still valid
+      if (!forceReset && silent && cachedWorkout && hasStartedRef.current && workoutRef.current) {
+        return;
+      }
+      if (!silent) setLoading(true);
+      const hasMatchingSaved = !forceReset && cachedWorkout && applySavedProgress(cachedWorkout, savedProg, { allowSameDayFallback: true });
+
+      if (cachedWorkout && (!silent || hasMatchingSaved)) {
+        setWorkout(cachedWorkout);
+        setLoading(false);
+        if (hasMatchingSaved && silent) return;
+      }
+
+      const res = await fetchWithFailover(`/workout-ai/today?contact=${encodeURIComponent(contact)}`, {
+        headers: {
+          'Cache-Control': 'no-cache',
+          'Pragma': 'no-cache',
+          'Expires': '0',
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (hasMatchingSaved && cachedWorkout && savedProg?.started) {
+          // Never wipe or regenerate an active in-progress workout on reload — only sync live metadata
+          const merged = stampWorkoutDate({
+            ...cachedWorkout,
+            streak: data?.streak ?? cachedWorkout.streak,
+            completedToday: Boolean(data?.completedToday || cachedWorkout.completedToday),
+            todaySummary: data?.todaySummary || cachedWorkout.todaySummary,
+            memberProfile: data?.memberProfile || cachedWorkout.memberProfile,
+          }, todayKey);
+          setWorkout(merged);
+          await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(merged));
+        } else if (data && data.exists === false) {
+          resetSessionProgress();
+          await generateAIWorkout();
+        } else if (!forceReset && applySavedProgress(data, savedProg)) {
+          // Keep user's in-progress weight edits/swaps if cached workout shares the same session today
+          const keepCached = cachedWorkout && getWorkoutSignature(cachedWorkout) === getWorkoutSignature(data);
+          const base = keepCached ? cachedWorkout : data;
+          const resolved = stampWorkoutDate({
+            ...base,
+            completedToday: Boolean(data?.completedToday || cachedWorkout?.completedToday),
+          }, todayKey);
+          setWorkout(resolved);
+          await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(resolved));
+        } else {
+          resetSessionProgress();
+          const stamped = stampWorkoutDate({
+            ...data,
+            completedToday: Boolean(data?.completedToday || (!forceReset && cachedWorkout?.completedToday)),
+          }, todayKey);
+          setWorkout(stamped);
+          await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(stamped));
+        }
+      } else if (res.status === 404) {
+        if (hasMatchingSaved && cachedWorkout) {
+          // Preserve today's active workout even if backup endpoint returns 404
+          setWorkout(cachedWorkout);
+        } else {
+          // Fallback for live server which still returns 404
+          resetSessionProgress();
+          await generateAIWorkout();
+        }
+      } else {
+        if (!cachedWorkout) setWorkout(null);
+      }
+    } catch (err) {
+      if (isNetworkError(err)) {
+        if (!cachedWorkout) {
+          setWorkout(null);
+          showOfflineAlert({
+            title: t('common.connectionRequired'),
+            message: t('workout.firstLoadOfflineMsg'),
+            actionLabel: t('common.retry'),
+            onRetry: () => fetchWorkout(false, true),
+          });
+        }
+      } else {
+        console.warn('Failed to load workout', err);
+        if (!silent && !cachedWorkout) setWorkout(null);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDayRolloverCheck = () => {
+    const currentKey = getTodayKey();
+    if (currentKey !== lastDateRef.current) {
+      lastDateRef.current = currentKey;
+      setMode('overview');
+      setCompletionMeta(null);
+      resetSessionProgress();
+      AsyncStorage.multiRemove(['@haiil_workout_today', '@haiil_workout_progress']).catch(() => { });
+      fetchWorkout(false, true);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    if (isFocused) {
+      if (!handleDayRolloverCheck()) {
+        fetchWorkout(!!workout);
+      }
+    }
+  }, [userContact, isFocused]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      handleDayRolloverCheck();
+    }, 60000);
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const onVis = () => {
+        if (document.visibilityState === 'visible') {
+          handleDayRolloverCheck();
+        }
+      };
+      document.addEventListener('visibilitychange', onVis);
+      return () => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onVis);
+      };
+    }
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        handleDayRolloverCheck();
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      sub?.remove?.();
+    };
   }, [userContact]);
 
   const generateAIWorkout = async () => {
     try {
       setLoading(true);
-      const res = await fetchWithFailover(`/workout-ai/generate?contact=${userContact}`, { method: 'POST' });
+      const res = await fetchWithFailover(`/workout-ai/generate?contact=${encodeURIComponent(userContact || '')}`, { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
         if (data.statusCode >= 400 || data.error) {
-           let errMsg = 'Failed to generate workout. The AI model might be busy.';
-           try {
-             if (data.error && data.error.message) errMsg = data.error.message;
-             else if (typeof data.message === 'string' && data.message.includes('"error"')) {
-               const parsed = JSON.parse(data.message);
-               if (parsed.error && parsed.error.message) errMsg = parsed.error.message;
-             } else if (data.message) {
-               errMsg = data.message;
-             }
-           } catch (e) {}
-           showNotification('Coach AI', errMsg, 'error');
-           return;
+          let errMsg = t('workout.errAiBusy');
+          try {
+            if (data.error && data.error.message) errMsg = data.error.message;
+            else if (typeof data.message === 'string' && data.message.includes('"error"')) {
+              const parsed = JSON.parse(data.message);
+              if (parsed.error && parsed.error.message) errMsg = parsed.error.message;
+            } else if (data.message) {
+              errMsg = data.message;
+            }
+          } catch (e) { }
+          showNotification(t('workout.coachAi'), errMsg, 'error');
+          return;
         }
-        setWorkout(data);
-        await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(data));
-        showNotification('Coach AI', 'Workout generated successfully!', 'success');
+        resetSessionProgress();
+        const stamped = stampWorkoutDate(data, getTodayKey());
+        setWorkout(stamped);
+        await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(stamped));
+        showNotification(t('workout.coachAi'), t('workout.workoutGenerated'), 'success');
       }
     } catch (err) {
-      console.warn('Failed to generate AI workout', err);
+      if (isNetworkError(err)) {
+        showOfflineAlert({
+          title: t('common.internetNeeded'),
+          message: t('workout.generateOfflineMsg'),
+          actionLabel: t('common.tryAgain'),
+          onRetry: generateAIWorkout,
+        });
+      } else {
+        console.warn('Failed to generate AI workout', err);
+        showNotification(t('workout.coachAi'), t('workout.generateFailed'), 'error');
+      }
     } finally {
       setLoading(false);
     }
@@ -788,7 +3624,7 @@ export const WorkoutScreen = () => {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ marginTop: 16, color: colors.textSecondary, fontWeight: '600' }}>Coach AI is building your workout...</Text>
+        <Text style={{ marginTop: 16, color: colors.textSecondary, fontWeight: '600' }}>{t('workout.buildingWorkout')}</Text>
       </View>
     );
   }
@@ -797,9 +3633,9 @@ export const WorkoutScreen = () => {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background, padding: 24 }}>
         <Text style={{ fontSize: 48, marginBottom: 16 }}>🤖</Text>
-        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text, marginBottom: 8 }}>No Workout Today</Text>
-        <Text style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: 32 }}>Have Coach AI build a personalized, scientifically sound workout for you based on your profile.</Text>
-        <HaiilButton title="Generate AI Workout" onPress={generateAIWorkout} />
+        <Text style={{ fontSize: 24, fontWeight: '800', color: colors.text, marginBottom: 8 }}>{t('workout.noWorkoutToday')}</Text>
+        <Text style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: 32 }}>{t('workout.noWorkoutTodaySub')}</Text>
+        <HaiilButton title={t('workout.generateAiWorkout')} onPress={generateAIWorkout} />
       </View>
     );
   }
@@ -808,64 +3644,245 @@ export const WorkoutScreen = () => {
   const ex = workout.exercises[exIdx];
   const isLast = exIdx === workout.exercises.length - 1;
 
-  const handleNextExercise = () => {
-    if (isLast) { 
-      setMode('complete'); 
-      showNotification('Workout Complete! 🎉', `You burned ${workout.calories} kcal in ${workout.duration} min.`, 'success');
+  const handleNextExercise = async () => {
+    if (isLast) {
+      setHasStarted(false);
+      clearProgress();
+      setMode('complete');
+      showNotification(t('workout.workoutCompleteTitle'), t('workout.workoutCompleteMsg', { calories: workout.calories, duration: workout.duration }), 'success');
+      const stampedComplete = { ...workout, completedToday: true };
+      await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(stampedComplete)).catch(() => { });
+      const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+      const payload = {
+        contact,
+        workoutName: workout.name,
+        durationMin: workout.duration,
+        caloriesBurned: workout.calories,
+        exercises: workout.exercises
+      };
+      try {
+        if (contact) {
+          const logRes = await fetchWithFailover('/workout-ai/log', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (logRes.ok) {
+            const logData = await logRes.json();
+            setCompletionMeta(logData);
+            if (logData?.leveledUp) {
+              showNotification(t('workout.levelUpTitle'), t('workout.levelUpMsg', { level: logData.fitnessLevel }), 'success');
+            }
+          }
+        }
+      } catch (e) {
+        if (isNetworkError(e) && contact) {
+          await enqueueOfflineMutation({ type: 'workout_log', payload });
+          setCompletionMeta({
+            streak: Math.max(1, (workout?.memberProfile?.streak || 0) + (workout?.completedToday ? 0 : 1)),
+            fitnessLevel: workout?.memberProfile?.fitnessLevel || 4,
+            offlineQueued: true
+          });
+          showNotification(t('workout.savedOfflineTitle'), t('workout.savedOfflineMsg'), 'info');
+        } else {
+          console.warn('Workout log warning:', e.message);
+        }
+      }
+    } else {
+      const nextEx = exIdx + 1;
+      setExIdx(nextEx);
+      setSetNum(1);
+      setHasStarted(true);
+      saveProgress(workout, nextEx, 1, true);
     }
-    else { setExIdx(i => i + 1); setSetNum(1); }
   };
 
   // Completion
   if (mode === 'complete') {
+    const earnedStreak = completionMeta?.streak ?? Math.max(1, (workout?.memberProfile?.streak || 0) + 1);
+    const earnedLevel = completionMeta?.fitnessLevel ?? (workout?.memberProfile?.fitnessLevel || 4);
+    const earnedXp = Math.max(30, (workout?.exercises || []).length * 25 + (earnedStreak > 0 ? 15 : 0));
     return (
       <View style={st.completeScreen}>
-        <Text style={{ fontSize: 88, marginBottom: Spacing.lg }}>🎉</Text>
-        <Text style={st.completeTitle}>Workout{'\n'}Complete!</Text>
-        <Text style={st.completeSub}>{workout.name}</Text>
-        <View style={st.completeStats}>
-          {[[workout?.duration || 45, 'minutes'], [workout?.calories || 350, 'calories'], [(workout?.exercises || []).length, 'exercises']].map(([v, k]) => (
-            <View key={k} style={st.completeStat}>
-              <Text style={st.completeStatVal}>{v}</Text>
-              <Text style={st.completeStatKey}>{k}</Text>
+        <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: '#111318', alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.lg, borderWidth: 3, borderColor: '#F59E0B', ...Shadow.md }}>
+          <Ionicons name="trophy" size={38} color="#FBBF24" />
+        </View>
+        <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>
+          {completionMeta?.leveledUp ? t('workout.levelUnlocked', { level: earnedLevel }) : t('workout.sessionLogged')}
+        </Text>
+        <Text style={[st.completeTitle, { fontSize: 34, lineHeight: 38 }]}>{t('workout.workoutHeading')}{'\n'}{t('workout.completeHeading')}</Text>
+        <Text style={[st.completeSub, { marginBottom: Spacing.md }]}>{workout.name}</Text>
+
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: Spacing.xl }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FEF3C7', paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full }}>
+            <Ionicons name="flame" size={14} color="#D97706" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#B45309' }}>{t('workout.streakDaysLabel', { count: earnedStreak })}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#ECFDF5', paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full }}>
+            <Feather name="award" size={14} color="#059669" />
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857' }}>+{earnedXp} {t('workout.xp')} · {t('workout.level')} {earnedLevel}</Text>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', width: '100%', backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.border, paddingVertical: Spacing.lg }}>
+          {[[workout?.duration || 45, t('workout.minutesStat')], [workout?.calories || 350, t('workout.caloriesStat')], [(workout?.exercises || []).length, t('workout.exercisesStat')]].map(([v, k], idx) => (
+            <View key={k} style={{ flex: 1, alignItems: 'center', borderRightWidth: idx < 2 ? 1 : 0, borderColor: colors.border }}>
+              <Text style={[st.completeStatVal, { fontVariant: ['tabular-nums'] }]}>{v}</Text>
+              <Text style={[st.completeStatKey, { textTransform: 'uppercase', fontSize: 10, letterSpacing: 0.9, fontWeight: '700' }]}>{k}</Text>
             </View>
           ))}
         </View>
-        <HaiilButton title="Back to Home" onPress={() => { setMode('overview'); setExIdx(0); setSetNum(1); }}
-          style={{ marginTop: Spacing.xxl, width: '80%' }} />
+        <HaiilButton
+          title={t('workout.reviewHistory')}
+          onPress={() => { setMode('history'); setCompletionMeta(null); resetSessionProgress(); fetchWorkout(false, true); }}
+          style={{ marginTop: Spacing.xxl, width: '100%' }}
+        />
+        <Pressable
+          onPress={() => { setMode('overview'); setCompletionMeta(null); resetSessionProgress(); fetchWorkout(false, true); }}
+          style={({ pressed }) => ({
+            marginTop: 10,
+            width: '100%',
+            height: 50,
+            borderRadius: Radius.full,
+            backgroundColor: colors.white,
+            borderWidth: 1,
+            borderColor: colors.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#111318' }}>
+            {t('workout.backToOverview')}
+          </Text>
+        </Pressable>
       </View>
     );
   }
 
-  if (mode === 'player') {
-    const totalPct = (exIdx / workout.exercises.length) * 100;
+  if (mode === 'history') {
     return (
-      <View style={st.playerScreen}>
-        {/* Header */}
-        <View style={st.playerHeader}>
-          <Pressable style={st.closeBtn} onPress={() => setMode('overview')}>
-            <Text style={st.closeBtnText}>✕</Text>
-          </Pressable>
-          <View style={{ alignItems: 'center', flex: 1 }}>
-            <Text style={st.playerHeaderTitle}>{workout.name}</Text>
-            <Text style={st.playerHeaderSub}>{exIdx + 1} / {workout.exercises.length} exercises</Text>
+      <WorkoutHistoryView
+        userContact={userContact}
+        workout={workout}
+        onBack={() => { setMode('overview'); setCompletionMeta(null); }}
+      />
+    );
+  }
+
+  if (mode === 'player') {
+    const exercisesList = workout.exercises || [];
+    return (
+      <View style={[st.playerScreen, { backgroundColor: colors.bgSecondary }]}>
+        {/* Executive Studio Player Header & Segmented Track */}
+        <View style={{
+          backgroundColor: colors.white,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+        }}>
+          <View style={[st.playerHeader, { borderBottomWidth: 0, paddingBottom: 10 }]}>
+            <Pressable
+              style={({ pressed }) => ({
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: colors.bgSecondary,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+                transform: [{ scale: pressed ? 0.94 : 1 }],
+              })}
+              onPress={() => {
+                saveProgress(workout, exIdx, setNum, true, false);
+                setMode('overview');
+              }}
+            >
+              <Feather name="x" size={17} color="#111318" />
+            </Pressable>
+            <View style={{ alignItems: 'center', flex: 1, paddingHorizontal: 10 }}>
+              <Text style={{
+                fontSize: 9,
+                fontWeight: '800',
+                letterSpacing: 1.4,
+                color: colors.textMuted,
+                textTransform: 'uppercase',
+                marginBottom: 1,
+              }}>
+                {t('workout.activeSession')}
+              </Text>
+              <Text style={[st.playerHeaderTitle, { color: '#111318' }]} numberOfLines={1}>
+                {workout.name}
+              </Text>
+            </View>
+            <View style={{
+              backgroundColor: '#111318',
+              paddingHorizontal: 10,
+              paddingVertical: 5,
+              borderRadius: Radius.full,
+              minWidth: 42,
+              alignItems: 'center',
+            }}>
+              <Text style={{
+                fontSize: 11,
+                fontWeight: '800',
+                color: colors.white,
+                fontVariant: ['tabular-nums'],
+              }}>
+                {exIdx + 1}/{exercisesList.length}
+              </Text>
+            </View>
           </View>
-          <View style={{ width: 40 }} />
-        </View>
-        {/* Overall progress */}
-        <View style={st.totalBar}>
-          <View style={[st.totalFill, { width: `${totalPct}%` }]} />
+
+          {/* Segmented Exercise Progress Strip */}
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 20,
+            paddingBottom: 12,
+          }}>
+            {exercisesList.map((_, idx) => (
+              <View
+                key={idx}
+                style={{
+                  flex: 1,
+                  height: 4,
+                  borderRadius: 2,
+                  backgroundColor: idx < exIdx ? '#111318' : idx === exIdx ? '#10B981' : colors.border,
+                }}
+              />
+            ))}
+          </View>
         </View>
         <ExercisePlayer
           key={ex.id}
           exercise={ex}
           setNum={setNum}
           totalSets={ex.sets}
-          onNextSet={() => setSetNum(n => n + 1)}
+          onNextSet={() => {
+            setSetNum(n => {
+              const nextSet = n + 1;
+              saveProgress(workout, exIdx, nextSet, true);
+              return nextSet;
+            });
+          }}
           onNextExercise={handleNextExercise}
+          onAdjustWeight={(deltaKg) => {
+            setWorkout(prev => {
+              const next = stampWorkoutDate({ ...prev, exercises: [...prev.exercises] });
+              const cur = next.exercises[exIdx];
+              const m = String(cur.weight || '').match(/^(\d+(?:\.\d+)?)\s*kg(.*)$/i);
+              if (!m) return prev;
+              const nextKg = Math.max(2, Number((parseFloat(m[1]) + deltaKg).toFixed(1)));
+              next.exercises[exIdx] = { ...cur, weight: `${nextKg} kg${m[2] || ''}` };
+              AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(next)).catch(() => { });
+              return next;
+            });
+          }}
           onAlternative={(alt) => {
             setWorkout(prev => {
-              const next = { ...prev };
+              const next = stampWorkoutDate({ ...prev });
               const currentEx = next.exercises[exIdx];
               const newEx = {
                 ...currentEx,
@@ -883,9 +3900,10 @@ export const WorkoutScreen = () => {
               };
               next.exercises = [...next.exercises];
               next.exercises[exIdx] = newEx;
+              AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(next)).catch(() => { });
               return next;
             });
-            showNotification('Exercise Swapped', `Switched to ${alt.name}`, 'success');
+            showNotification(t('workout.exerciseSwapped'), t('workout.switchedTo', { name: alt.name }), 'success');
           }}
           isLast={isLast}
         />
@@ -893,7 +3911,24 @@ export const WorkoutScreen = () => {
     );
   }
 
-  return <WorkoutOverview workout={workout} onStart={() => setMode('player')} />;
+  return (
+    <WorkoutOverview
+      workout={workout}
+      hasStarted={hasStarted}
+      activeExIdx={exIdx}
+      activeSetNum={setNum}
+      onOpenHistory={() => setMode('history')}
+      onStart={() => {
+        setHasStarted(true);
+        saveProgress(workout, exIdx, setNum, true, true);
+        setMode('player');
+      }}
+      onRefreshWorkout={() => {
+        resetSessionProgress();
+        fetchWorkout(false, true);
+      }}
+    />
+  );
 };
 
 const getStyles = (colors) => StyleSheet.create({
@@ -901,13 +3936,13 @@ const getStyles = (colors) => StyleSheet.create({
   ovBadge: { alignSelf: 'flex-start', backgroundColor: colors.black, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full, marginBottom: Spacing.md },
   ovBadgeText: { fontSize: Typography.xs, color: colors.white, fontWeight: Typography.bold, letterSpacing: 0.5, textTransform: 'uppercase' },
   ovTitle: { fontSize: 44, fontWeight: Typography.black_w, color: colors.black, letterSpacing: -1.5, marginBottom: Spacing.sm, lineHeight: 48 },
-  
+
   statRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   statIconWrap: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', shadowColor: colors.black, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 10, elevation: 2 },
   statIcon: { fontSize: 20 },
   statValue: { fontSize: Typography.lg, fontWeight: Typography.bold, color: colors.black, textTransform: 'capitalize' },
   statLabel: { fontSize: 11, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: Typography.bold, marginTop: 2 },
-  
+
   targetTitle: { fontSize: 12, color: colors.textMuted, textTransform: 'uppercase', fontWeight: Typography.bold, letterSpacing: 1.5, marginBottom: Spacing.md },
   focusTag: { backgroundColor: colors.white, paddingHorizontal: 16, paddingVertical: 10, borderRadius: Radius.full, shadowColor: colors.black, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 8, elevation: 1 },
   focusTagPrimary: { backgroundColor: colors.black },

@@ -7,6 +7,7 @@ import en from './translations/en.json';
 import am from './translations/am.json';
 
 const STORE_LANGUAGE_KEY = 'settings.lang';
+const AMHARIC_FLAG_KEY = '@settings_amharic';
 
 const languageDetectorPlugin = {
   type: 'languageDetector',
@@ -14,20 +15,19 @@ const languageDetectorPlugin = {
   init: () => {},
   detect: async function(callback) {
     try {
-      // Get saved language from storage
-      await AsyncStorage.getItem(STORE_LANGUAGE_KEY).then((language) => {
-        if (language) {
-          // Found saved language
-          return callback(language);
-        } else {
-          // If no language saved, use device locale
-          const localeStr = Localization.locale || (Localization.getLocales && Localization.getLocales()[0] ? Localization.getLocales()[0].languageTag : 'en');
-          const deviceLang = localeStr.split('-')[0];
-          // We only support 'en' and 'am', fallback to 'en'
-          const lang = ['en', 'am'].includes(deviceLang) ? deviceLang : 'en';
-          return callback(lang);
-        }
-      });
+      const amFlag = await AsyncStorage.getItem(AMHARIC_FLAG_KEY);
+      if (amFlag === 'true') return callback('am');
+      if (amFlag === 'false') return callback('en');
+
+      const language = await AsyncStorage.getItem(STORE_LANGUAGE_KEY);
+      if (language && ['en', 'am'].includes(language)) {
+        return callback(language);
+      }
+
+      const localeStr = Localization.locale || (Localization.getLocales && Localization.getLocales()[0] ? Localization.getLocales()[0].languageTag : 'en');
+      const deviceLang = String(localeStr || 'en').split('-')[0];
+      const lang = ['en', 'am'].includes(deviceLang) ? deviceLang : 'en';
+      return callback(lang);
     } catch (error) {
       console.log('Error reading language', error);
       callback('en');
@@ -35,7 +35,9 @@ const languageDetectorPlugin = {
   },
   cacheUserLanguage: async function(language) {
     try {
-      await AsyncStorage.setItem(STORE_LANGUAGE_KEY, language);
+      const normalized = language === 'am' ? 'am' : 'en';
+      await AsyncStorage.setItem(STORE_LANGUAGE_KEY, normalized);
+      await AsyncStorage.setItem(AMHARIC_FLAG_KEY, String(normalized === 'am'));
     } catch (error) {
       console.log('Error saving language', error);
     }

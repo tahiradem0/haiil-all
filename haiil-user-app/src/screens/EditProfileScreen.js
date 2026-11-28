@@ -102,7 +102,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
 
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission Denied', 'We need camera roll permissions to change your profile picture.');
+      Alert.alert(t('common.permissionDenied'), t('common.cameraPermission'));
       return;
     }
 
@@ -131,16 +131,16 @@ export const EditProfileScreen = ({ navigation, route }) => {
       });
 
       if (res.ok) {
-        showNotification('Profile Updated', 'Your changes have been saved successfully.', 'success');
+        showNotification(t('editProfile.profileUpdated'), t('editProfile.profileUpdatedMsg'), 'success');
         // Small delay so user sees success state
         setTimeout(() => navigation.goBack(), 600);
       } else {
         const err = await res.json();
-        showNotification('Update Failed', err.message || 'Something went wrong.', 'error');
+        showNotification(t('editProfile.updateFailed'), err.message || t('common.somethingWentWrong'), 'error');
       }
     } catch (err) {
       console.error('Profile update error:', err);
-      showNotification('Network Error', 'Could not reach the server. Please try again.', 'error');
+      showNotification(t('common.networkError'), t('common.tryServerAgain'), 'error');
     } finally {
       setSaving(false);
     }
@@ -244,7 +244,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
               onPress={() => {
                 if (isAmharic) {
                   toggleAmharic(false);
-                  showNotification('Language Changed', 'App language set to English.', 'success');
+                  showNotification(t('editProfile.languageChangedTitle'), t('editProfile.languageChangedEnMsg'), 'success');
                 }
               }}
               style={{
@@ -260,8 +260,8 @@ export const EditProfileScreen = ({ navigation, route }) => {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Text style={{ fontSize: 22 }}>🇺🇸</Text>
                 <View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.black }}>English</Text>
-                  <Text style={{ fontSize: 11, color: colors.textMuted }}>Default Language</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.black }}>{t('editProfile.englishLabel')}</Text>
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>{t('editProfile.defaultLanguageLabel')}</Text>
                 </View>
               </View>
               {!isAmharic && (
@@ -294,7 +294,7 @@ export const EditProfileScreen = ({ navigation, route }) => {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Text style={{ fontSize: 22 }}>🇪🇹</Text>
                 <View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.black }}>አማርኛ (Amharic)</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: colors.black }}>{t('editProfile.amharicLabel')}</Text>
                   <Text style={{ fontSize: 11, color: colors.textMuted }}>የኢትዮጵያ ቋንቋ</Text>
                 </View>
               </View>
