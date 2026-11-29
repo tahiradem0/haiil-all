@@ -264,64 +264,422 @@ function analyzeMemberBlueprint(profile = {}, dateObj = new Date()) {
   };
 }
 
+const DAYS_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
 /**
- * Compute earned fitness level growth from completed workout history & streak
+ * Normalize a 7-day weekly split dictionary into strict Monday -> Sunday order.
  */
-function computeEarnedFitnessLevel(currentLevel, totalWorkouts, streak) {
+function normalizeWeeklySplit(rawSplit) {
+  if (!rawSplit || typeof rawSplit !== 'object' || Array.isArray(rawSplit)) return null;
+  const out = {};
+  let hasAny = false;
+  for (const day of DAYS_ORDER) {
+    const val = rawSplit[day];
+    if (Array.isArray(val) && val.length > 0) {
+      out[day] = val.map(v => String(v));
+      hasAny = true;
+    } else if (typeof val === 'string' && val.trim()) {
+      out[day] = [val.trim()];
+      hasAny = true;
+    } else {
+      out[day] = ['Rest'];
+    }
+  }
+  return hasAny ? out : null;
+}
+
+/**
+ * Parse numeric midpoint from rep strings (e.g. "10-12" -> 11, "15" -> 15, "45 sec" -> 1)
+ */
+function parseRepMidpoint(repStr) {
+  const str = String(repStr || '10').toLowerCase();
+  if (str.includes('sec') || str.includes('min') || str.includes('hold')) return 1;
+  const range = str.match(/(\d+)\s*[-–]\s*(\d+)/);
+  if (range) return (parseInt(range[1], 10) + parseInt(range[2], 10)) / 2;
+  const single = str.match(/(\d+)/);
+  return single ? Math.max(1, parseInt(single[1], 10)) : 10;
+}
+
+/**
+ * Generate an optimal 7-day Monday -> Sunday split tailored to training_style + goal + biometrics.
+ */
+function generateWeeklyScheduleForStyle(profile = {}) {
+  const bp = analyzeMemberBlueprint(profile);
+  const style = bp.trainingStyle;
+  const goal = bp.goal;
+  const isFatLoss = goal.includes('fat') || bp.bodyFrame === 'overweight';
+  const isFemale = bp.sex === 'female';
+
+  if (style === 'athlete') {
+    return {
+      Monday: isFemale ? ['Glutes', 'Legs', 'Calves'] : ['Legs', 'Glutes', 'Calves'],
+      Tuesday: ['Chest', 'Shoulders', 'Core'],
+      Wednesday: isFatLoss ? ['Cardio', 'Abs'] : ['Cardio', 'Core'],
+      Thursday: ['Back', 'Biceps', 'Forearms'],
+      Friday: ['Legs', 'Cardio'],
+      Saturday: isFatLoss ? ['Cardio', 'Shoulders'] : ['Core', 'Mobility'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  if (style === 'boxer') {
+    return {
+      Monday: ['Boxing', 'Core'],
+      Tuesday: ['Cardio', 'Legs'],
+      Wednesday: ['Boxing', 'Shoulders', 'Abs'],
+      Thursday: ['Back', 'Forearms', 'Cardio'],
+      Friday: ['Boxing', 'Chest', 'Core'],
+      Saturday: isFatLoss ? ['Cardio', 'Abs'] : ['Mobility', 'Cardio'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  if (style === 'yoga') {
+    return {
+      Monday: ['Mobility', 'Core'],
+      Tuesday: isFemale ? ['Glutes', 'Mobility'] : ['Legs', 'Mobility'],
+      Wednesday: ['Core', 'Abs'],
+      Thursday: ['Mobility', 'Back'],
+      Friday: ['Glutes', 'Legs'],
+      Saturday: ['Mobility', 'Core'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  if (style === 'aerobic') {
+    return {
+      Monday: ['Cardio', 'Core'],
+      Tuesday: ['Legs', 'Cardio'],
+      Wednesday: ['Cardio', 'Abs'],
+      Thursday: ['Back', 'Chest', 'Cardio'],
+      Friday: ['Legs', 'Glutes'],
+      Saturday: ['Cardio', 'Mobility'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  if (style === 'senior_wellness') {
+    return {
+      Monday: ['Mobility', 'Core'],
+      Tuesday: ['Legs', 'Glutes'],
+      Wednesday: ['Mobility', 'Cardio'],
+      Thursday: ['Back', 'Chest'],
+      Friday: ['Legs', 'Mobility'],
+      Saturday: ['Cardio', 'Core'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  if (style === 'bodybuilding' || style === 'trainer') {
+    if (isFatLoss) {
+      return {
+        Monday: ['Chest', 'Triceps'],
+        Tuesday: ['Legs', 'Cardio'],
+        Wednesday: ['Back', 'Biceps'],
+        Thursday: ['Shoulders', 'Core'],
+        Friday: isFemale ? ['Glutes', 'Legs'] : ['Chest', 'Back'],
+        Saturday: ['Cardio', 'Abs'],
+        Sunday: ['Rest'],
+      };
+    }
+    return {
+      Monday: ['Chest', 'Triceps'],
+      Tuesday: ['Back', 'Biceps', 'Forearms'],
+      Wednesday: isFemale ? ['Glutes', 'Legs', 'Calves'] : ['Legs', 'Calves'],
+      Thursday: ['Shoulders', 'Abs'],
+      Friday: ['Chest', 'Back'],
+      Saturday: isFemale ? ['Glutes', 'Core'] : ['Biceps', 'Triceps', 'Legs'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  // Default: 'balanced'
+  if (isFatLoss) {
+    return {
+      Monday: ['Chest', 'Cardio'],
+      Tuesday: isFemale ? ['Glutes', 'Legs'] : ['Legs', 'Calves'],
+      Wednesday: ['Back', 'Core'],
+      Thursday: ['Shoulders', 'Cardio'],
+      Friday: ['Biceps', 'Triceps', 'Abs'],
+      Saturday: ['Cardio', 'Legs'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  if (isFemale) {
+    return {
+      Monday: ['Glutes', 'Legs'],
+      Tuesday: ['Back', 'Shoulders'],
+      Wednesday: ['Core', 'Cardio'],
+      Thursday: ['Chest', 'Triceps'],
+      Friday: ['Glutes', 'Legs'],
+      Saturday: ['Mobility', 'Abs'],
+      Sunday: ['Rest'],
+    };
+  }
+
+  return {
+    Monday: ['Shoulders', 'Biceps'],
+    Tuesday: ['Legs', 'Calves'],
+    Wednesday: ['Abs', 'Forearms'],
+    Thursday: ['Chest', 'Triceps'],
+    Friday: ['Back', 'Core'],
+    Saturday: ['Cardio', 'Mobility'],
+    Sunday: ['Rest'],
+  };
+}
+
+/**
+ * Analyze multi-day workout_logs telemetry:
+ *  - Groups rows into discrete sessions
+ *  - Measures completion ratio, actual duration, weekly tonnage, recent early stops, and muscle fatigue
+ *  - Auto-calibrates effective readiness & duration when tired/terminated recently
+ */
+function analyzeWorkoutHistoryTelemetry(chronologicalLogs = [], bp, referenceNow = new Date(), profileUpdatedAt = null) {
+  const SESSION_GAP_MS = 20 * 60 * 1000;
+  const sessions = [];
+
+  for (const row of (chronologicalLogs || [])) {
+    const ts = row.logged_at ? new Date(row.logged_at) : new Date(0);
+    const tsMs = ts.getTime();
+    const sid = row.session_id ? String(row.session_id) : null;
+    const prev = sessions[sessions.length - 1];
+    const sameGroup = prev && (
+      (sid && prev.sessionId === sid) ||
+      (!sid && !prev.sessionId && Math.abs(prev.minMs - tsMs) <= SESSION_GAP_MS)
+    );
+
+    if (sameGroup) {
+      prev.items.push(row);
+      prev.minMs = Math.min(prev.minMs, tsMs);
+      prev.maxMs = Math.max(prev.maxMs, tsMs);
+      if (row.session_status === 'terminated') prev.sessionStatus = 'terminated';
+      if (row.termination_reason && !prev.terminationReason) prev.terminationReason = row.termination_reason;
+    } else {
+      sessions.push({
+        sessionId: sid,
+        maxMs: tsMs,
+        minMs: tsMs,
+        sessionStatus: row.session_status || 'completed',
+        terminationReason: row.termination_reason || null,
+        items: [row],
+      });
+    }
+  }
+
+  const nowMs = referenceNow.getTime();
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+  const fortyEightHoursMs = 48 * 60 * 60 * 1000;
+  const thirtySixHoursMs = 36 * 60 * 60 * 1000;
+
+  let weeklyTonnageKg = 0;
+  let completionSum = 0;
+  let durationSumMin = 0;
+  let weightedSessionCredits = 0;
+  const fatiguedMuscles = new Set();
+
+  const recent7 = sessions.slice(0, 7);
+  sessions.forEach((sess, idx) => {
+    let sessSetsDone = 0;
+    let sessPlannedSets = 0;
+    let sessDurationSec = 0;
+    let sessTonnage = 0;
+
+    for (const item of sess.items) {
+      const done = Math.max(1, parseInt(item.sets_done, 10) || 1);
+      const planned = Math.max(done, parseInt(item.planned_sets, 10) || (sess.sessionStatus === 'terminated' ? 3 : done));
+      sessSetsDone += done;
+      sessPlannedSets += planned;
+      sessDurationSec += Math.max(60, parseInt(item.duration_sec, 10) || 180);
+
+      const kgMatch = String(item.weight_kg || '').match(/(\d+(?:\.\d+)?)/);
+      const kg = kgMatch ? parseFloat(kgMatch[1]) : 0;
+      const repMid = parseRepMidpoint(item.reps_done);
+      const tonnage = kg > 0 ? done * repMid * kg : done * repMid * (bp.weightKg * 0.25);
+      sessTonnage += tonnage;
+
+      if (nowMs - sess.maxMs <= thirtySixHoursMs && item.exercise_category) {
+        fatiguedMuscles.add(String(item.exercise_category).toLowerCase());
+      }
+    }
+
+    const ratio = sessPlannedSets > 0 ? Math.min(1, sessSetsDone / sessPlannedSets) : 1;
+    const credit = sess.sessionStatus === 'terminated' ? Math.max(0.35, Math.min(0.85, ratio)) : 1.0;
+    weightedSessionCredits += credit;
+
+    if (nowMs - sess.maxMs <= sevenDaysMs) {
+      weeklyTonnageKg += sessTonnage;
+    }
+    if (idx < 7) {
+      completionSum += ratio;
+      durationSumMin += Math.max(1, Math.round(sessDurationSec / 60));
+    }
+  });
+
+  const avgCompletionRatio = recent7.length > 0 ? Number((completionSum / recent7.length).toFixed(2)) : 1;
+  const avgSessionDurationMin = recent7.length > 0 ? Math.round(durationSumMin / recent7.length) : 35;
+
+  // Strength progression bonus (0..3): rewards genuine added weights + high completion
+  const weeklyRatioPerKg = bp.weightKg > 0 ? weeklyTonnageKg / (bp.weightKg * 120) : 0;
+  const tonnageBonus = Math.min(2, Number((weeklyRatioPerKg * 0.8).toFixed(2)));
+  const completionModifier = avgCompletionRatio >= 0.9 ? 0.5 : (avgCompletionRatio < 0.65 ? -0.5 : 0);
+  const strengthScoreBoost = Math.max(0, Number((tonnageBonus + completionModifier).toFixed(2)));
+
+  const lastSession = sessions[0] || null;
+  const lastIsRecent48h = lastSession && (nowMs - lastSession.maxMs <= fortyEightHoursMs);
+  const lastWasFatigueStop = Boolean(
+    lastIsRecent48h &&
+    lastSession.sessionStatus === 'terminated' &&
+    (!lastSession.terminationReason || lastSession.terminationReason === 'tired' || lastSession.terminationReason === 'discomfort')
+  );
+  const userOverrodeReadinessAfterLastLog = Boolean(
+    profileUpdatedAt && lastSession && new Date(profileUpdatedAt).getTime() > lastSession.maxMs + 5000
+  );
+
+  // Auto Readiness Calibration
+  let effectiveReadiness = bp.readinessEnergy;
+  let readinessAutoAdjusted = false;
+  let readinessReason = null;
+
+  if (lastWasFatigueStop && !userOverrodeReadinessAfterLastLog) {
+    if (effectiveReadiness === 'peak') effectiveReadiness = 'normal';
+    else effectiveReadiness = 'low';
+    readinessAutoAdjusted = true;
+    readinessReason = lastSession.terminationReason === 'discomfort'
+      ? 'discomfort_recovery'
+      : 'fatigue_stop_recovery';
+  } else if (recent7.length >= 3 && avgCompletionRatio < 0.65 && !userOverrodeReadinessAfterLastLog && effectiveReadiness !== 'low') {
+    effectiveReadiness = 'low';
+    readinessAutoAdjusted = true;
+    readinessReason = 'low_completion_trend';
+  }
+
+  // Auto Duration Calibration
+  let effectiveDurationPref = bp.sessionDuration;
+  let durationAutoAdjusted = false;
+  let durationReason = null;
+  const recentTerminatedCount = recent7.slice(0, 3).filter(s => s.sessionStatus === 'terminated').length;
+
+  if (recentTerminatedCount >= 2 && avgSessionDurationMin <= 30 && effectiveDurationPref !== 'short' && !userOverrodeReadinessAfterLastLog) {
+    effectiveDurationPref = 'short';
+    durationAutoAdjusted = true;
+    durationReason = 'early_stop_pacing';
+  }
+
+  return {
+    sessionsAnalyzed: sessions.length,
+    weightedSessionCredits: Number(weightedSessionCredits.toFixed(2)),
+    avgCompletionRatio,
+    avgCompletionPct: Math.round(avgCompletionRatio * 100),
+    avgSessionDurationMin,
+    weeklyTonnageKg: Math.round(weeklyTonnageKg),
+    strengthScoreBoost,
+    fatiguedMuscles,
+    lastSessionStatus: lastSession?.sessionStatus || null,
+    lastTerminationReason: lastSession?.terminationReason || null,
+    lastWasFatigueStop,
+    effectiveReadiness,
+    readinessAutoAdjusted,
+    readinessReason,
+    effectiveDurationPref,
+    durationAutoAdjusted,
+    durationReason,
+  };
+}
+
+/**
+ * Compute earned fitness level growth from real completed sessions, added tonnage/overload, and streak.
+ */
+function computeEarnedFitnessLevel(currentLevel, totalWorkouts, streak, telemetry = null) {
   const base = Math.max(1, Math.min(10, parseInt(currentLevel, 10) || 4));
-  // Every 6 logged workouts or 5-day streak advances readiness
-  const historySuggested = Math.min(10, 2 + Math.floor((totalWorkouts || 0) / 6) + (streak >= 5 ? 1 : 0));
+  const effectiveSessions = telemetry
+    ? Math.max(telemetry.weightedSessionCredits || 0, (totalWorkouts || 0) * (telemetry.avgCompletionRatio || 1))
+    : (totalWorkouts || 0);
+  const volumeProgress = Math.floor(effectiveSessions / 5.5);
+  const strengthBonus = telemetry ? Math.floor(telemetry.strengthScoreBoost || 0) : 0;
+  const streakBonus = streak >= 7 ? 1 : (streak >= 4 ? 0.5 : 0);
+  const historySuggested = Math.min(10, Math.max(2, Math.floor(2 + volumeProgress + strengthBonus + streakBonus)));
   return Math.max(base, historySuggested);
 }
 
 /**
  * 4. Decide Target Categories & Split Title for Today
+ * Supports Custom Weekly Schedules across ALL training styles!
  */
 function resolveTargetSession(bp) {
   const { trainingStyle, dayIdx, dayName, sex, bodyFrame, goal, customSplit } = bp;
 
-  // Custom user split on Balanced / Bodybuilding / Trainer days
-  if (customSplit && customSplit[dayName] && ['balanced', 'bodybuilding', 'trainer'].includes(trainingStyle)) {
+  const styleTitlePrefix = {
+    balanced: '',
+    bodybuilding: 'Strength & Mass · ',
+    athlete: 'Athlete · ',
+    boxer: 'Boxer · ',
+    yoga: 'Yoga & Flow · ',
+    aerobic: 'Aerobic · ',
+    trainer: 'Pro · ',
+    senior_wellness: 'Longevity · ',
+  };
+  const styleDifficulty = {
+    balanced: bp.ageBracket === 'teen' ? 'Youth Foundation' : 'Intermediate',
+    bodybuilding: 'Hypertrophy',
+    athlete: 'Athletic Performance',
+    boxer: bp.fitnessLevel >= 7 ? 'Pro Camp' : 'Fight Prep',
+    yoga: 'Mindful Flow',
+    aerobic: bodyFrame === 'overweight' ? 'Joint-Safe Burn' : 'Cardio Stamina',
+    trainer: 'Pro Advanced',
+    senior_wellness: 'Joint-Friendly',
+  };
+
+  // Honor user's active Weekly Schedule across ALL training styles
+  if (customSplit && customSplit[dayName]) {
     const parts = Array.isArray(customSplit[dayName]) ? customSplit[dayName] : [customSplit[dayName]];
     if (parts.includes('Rest')) {
-      return { title: `${dayName} Active Recovery & Mobility`, difficulty: 'Recovery', focus: 'Mobility & Posture', categories: [14, 9], count: 4 };
+      return {
+        title: `${styleTitlePrefix[trainingStyle] || ''}${dayName} Active Recovery & Mobility`,
+        difficulty: 'Recovery',
+        focus: 'Mobility & Posture',
+        categories: [14, 9],
+        count: 4
+      };
     }
     const nameToCat = {
       chest: 1, back: 2, shoulders: 3, biceps: 4, triceps: 5,
       legs: 6, glutes: 7, abs: 8, core: 9, forearms: 10, calves: 11, cardio: 12,
-      boxing: 13, yoga: 14
+      boxing: 13, yoga: 14, mobility: 14
     };
     const synergyMap = {
-      1: [1, 3, 5],       // Chest pairs with Shoulders & Triceps
-      2: [2, 4, 3],       // Back pairs with Biceps & Rear Delts
-      3: [3, 1, 5],       // Shoulders pairs with Chest & Triceps
-      4: [4, 2, 10],      // Biceps pairs with Back & Forearms
-      5: [5, 1, 3],       // Triceps pairs with Chest & Shoulders
-      6: [6, 7, 11],      // Legs pairs with Glutes & Calves
-      7: [7, 6, 9],       // Glutes pairs with Legs & Core
-      8: [8, 9],          // Abs pairs with Core
-      9: [9, 8, 14],      // Core pairs with Abs & Mobility
-      10: [10, 4, 2],     // Forearms pairs with Biceps & Back
-      11: [11, 6, 7],     // Calves pairs with Legs & Glutes
-      12: [12, 6, 9]      // Cardio pairs with Legs & Core
+      1: [1, 3, 5],
+      2: [2, 4, 3],
+      3: [3, 1, 5],
+      4: [4, 2, 10],
+      5: [5, 1, 3],
+      6: [6, 7, 11],
+      7: [7, 6, 9],
+      8: [8, 9],
+      9: [9, 8, 14],
+      10: [10, 4, 2],
+      11: [11, 6, 7],
+      12: [12, 6, 9],
+      13: [13, 9, 12],
+      14: [14, 9, 7]
     };
     const mapped = parts.map(p => nameToCat[String(p).toLowerCase()]).filter(Boolean);
-    const targetCount = trainingStyle === 'trainer' ? 6 : 5;
+    const targetCount = (trainingStyle === 'trainer' || trainingStyle === 'boxer') ? 6 : 5;
     if (mapped.length > 0) {
-      // Expand focused single/dual splits (e.g. ["Back"]) across multiple movements of that muscle + direct synergists
       const expanded = [];
       mapped.forEach(c => { expanded.push(c, c); });
       if (sex === 'female' && mapped.includes(6) && !mapped.includes(7)) expanded.push(7, 7);
+      if (trainingStyle === 'athlete' && !mapped.includes(12)) expanded.push(12);
       mapped.forEach(c => {
         (synergyMap[c] || []).forEach(syn => {
-          if (bodyFrame === 'underweight' && syn === 12) return;
+          if (bodyFrame === 'underweight' && syn === 12 && trainingStyle !== 'aerobic' && trainingStyle !== 'boxer') return;
           expanded.push(syn);
         });
       });
       if (bodyFrame === 'overweight' && !expanded.includes(12)) expanded.push(12);
       return {
-        title: `${parts.join(' & ')} Precision Day`,
-        difficulty: trainingStyle === 'trainer' ? 'Advanced' : (bp.ageBracket === 'teen' ? 'Youth Foundation' : 'Intermediate'),
+        title: `${styleTitlePrefix[trainingStyle] || ''}${parts.join(' & ')} Precision Day`,
+        difficulty: styleDifficulty[trainingStyle] || 'Intermediate',
         focus: parts.join(' & '),
         categories: expanded.slice(0, targetCount + 2),
         count: targetCount
@@ -547,18 +905,36 @@ function prescribeExercise(ex, bp, logMap, allSafe, altMap = null, pickedIdsSet 
     const recentKg = recent ? parseFloat(String(recent.weight_kg || '').replace(/[^\d.]/g, '')) : NaN;
 
     let finalKg;
-    if (
-      Number.isFinite(recentKg) && recentKg > 0 &&
-      bp.health.sicknessTier === 'none' &&
-      !bp.health.isFastingToday &&
-      !bp.blocked?.has('hypertension')
-    ) {
-      const inc = Number(ex.micro_load_increment_kg) || (recentKg < 15 ? 1 : 2.5);
-      finalKg = roundWeight(recentKg + inc);
-      progressionNote = `⬆ +${inc} kg progression from last session`;
-    } else if (Number.isFinite(recentKg) && recentKg > 0 && bp.blocked?.has('hypertension')) {
-      finalKg = roundWeight(recentKg);
-      progressionNote = 'Maintaining controlled steady load (BP-Safe)';
+    if (Number.isFinite(recentKg) && recentKg > 0) {
+      const doneSets = parseInt(recent.sets_done, 10) || 0;
+      const plannedSets = parseInt(recent.planned_sets, 10) || sets;
+      const wasFatigueStop =
+        recent.session_status === 'terminated' &&
+        (!recent.termination_reason || recent.termination_reason === 'tired' || recent.termination_reason === 'discomfort');
+      const fellShortOnSets = doneSets > 0 && doneSets < plannedSets;
+
+      if (bp.blocked?.has('hypertension')) {
+        finalKg = roundWeight(recentKg);
+        progressionNote = 'Maintaining controlled steady load (BP-Safe)';
+      } else if (wasFatigueStop || fellShortOnSets) {
+        // Protective calibration after early fatigue stop — hold or lighten 10% instead of blindly overloading
+        const factor = recent.termination_reason === 'time' ? 1.0 : 0.90;
+        finalKg = roundWeight(recentKg * factor);
+        progressionNote = factor < 1
+          ? `🛡️ Recovery load (${finalKg} kg) adjusted after prior early stop`
+          : `↻ Resuming at ${finalKg} kg from your last recorded session`;
+      } else if (
+        bp.health.sicknessTier === 'none' &&
+        !bp.health.isFastingToday &&
+        bp.effectiveReadiness !== 'low'
+      ) {
+        const inc = Number(ex.micro_load_increment_kg) || (recentKg < 15 ? 1 : 2.5);
+        finalKg = roundWeight(recentKg + inc);
+        progressionNote = `⬆ +${inc} kg progression from your ${recentKg} kg session`;
+      } else {
+        finalKg = roundWeight(recentKg);
+        progressionNote = `↻ Maintaining ${finalKg} kg for steady recovery`;
+      }
     } else {
       finalKg = roundWeight(bp.weightKg * ratio * bp.fitnessScale * bp.ageScale);
     }
@@ -827,8 +1203,25 @@ function applySafetyAndFastingLayer(workout, bp) {
 /**
  * 8. Public Engine Entry Points (DB-Backed + Pure In-Memory Fallback)
  */
-async function generatePersonalizedWorkoutFromDb(pool, profile = {}, recentLogs = [], dateObj = new Date()) {
-  const bp = analyzeMemberBlueprint(profile, dateObj);
+async function generatePersonalizedWorkoutFromDb(pool, profile = {}, recentLogsInput = [], dateObj = new Date()) {
+  const chronologicalLogs = Array.isArray(recentLogsInput)
+    ? recentLogsInput
+    : (recentLogsInput?.chronologicalLogs || []);
+  const latestByExercise = Array.isArray(recentLogsInput)
+    ? recentLogsInput
+    : (recentLogsInput?.latestByExercise || chronologicalLogs);
+
+  const rawBp = analyzeMemberBlueprint(profile, dateObj);
+  const telemetry = analyzeWorkoutHistoryTelemetry(chronologicalLogs, rawBp, dateObj, profile.updated_at);
+  const earnedLevel = computeEarnedFitnessLevel(rawBp.fitnessLevel, rawBp.totalWorkouts, rawBp.streak, telemetry);
+  const bp = {
+    ...rawBp,
+    fitnessLevel: earnedLevel,
+    fitnessScale: 0.55 + ((earnedLevel - 1) / 9) * 0.80,
+    effectiveReadiness: telemetry.effectiveReadiness,
+    readinessEnergy: telemetry.effectiveReadiness,
+    sessionDuration: telemetry.effectiveDurationPref,
+  };
   const session = resolveTargetSession(bp);
 
   const [exResult, altResult] = await Promise.all([
@@ -854,10 +1247,15 @@ async function generatePersonalizedWorkoutFromDb(pool, profile = {}, recentLogs 
 
   const safePool = rows.filter(ex => isExerciseAllowed(ex, bp));
   const logMap = new Map();
-  (recentLogs || []).forEach(l => {
+  // Merge latest per-exercise 90d logs first, then chronological recent logs override if newer
+  for (const l of latestByExercise) {
     const key = String(l.exercise_name || '').toLowerCase();
     if (key && !logMap.has(key)) logMap.set(key, l);
-  });
+  }
+  for (const l of chronologicalLogs) {
+    const key = String(l.exercise_name || '').toLowerCase();
+    if (key && !logMap.has(key)) logMap.set(key, l);
+  }
 
   // Select top unique exercises matching requested category blueprint + anatomically related fallback
   const CATEGORY_SYNERGY_FALLBACK = {
@@ -947,11 +1345,13 @@ async function generatePersonalizedWorkoutFromDb(pool, profile = {}, recentLogs 
       trainingStyle: bp.trainingStyle,
       environment: bp.environment,
       injuries: parseJsonArray(profile.injuries),
-      summaryPill: bp.summaryPill
-    }
+      summaryPill: bp.summaryPill,
+      customSplit: bp.customSplit
+    },
+    telemetry
   };
 
-  // Session Duration Adjustment (Express 25m / Standard / Extended 60m)
+  // Session Duration Adjustment (Express 25m / Standard / Extended 60m — also calibrated from recent fatigue)
   if (bp.sessionDuration === 'short') {
     baseWorkout.exercises = baseWorkout.exercises.slice(0, 3);
   } else if (bp.sessionDuration === 'extended' && baseWorkout.exercises.length < 6 && safePool.length > baseWorkout.exercises.length) {
@@ -974,7 +1374,38 @@ async function generatePersonalizedWorkoutFromDb(pool, profile = {}, recentLogs 
     }));
   }
 
-  return applySafetyAndFastingLayer(baseWorkout, bp);
+  const adapted = applySafetyAndFastingLayer(baseWorkout, bp);
+
+  // Surface fatigue/duration telemetry notes inside adaptation banner when auto-adjusted cleanly
+  if ((telemetry.readinessAutoAdjusted || telemetry.durationAutoAdjusted) && bp.health.sicknessTier === 'none') {
+    const adapt = adapted.adaptation || {};
+    const badges = [...(adapt.badges || [])];
+    const adjustments = [...(adapt.adjustments || [])];
+    if (telemetry.readinessAutoAdjusted && !badges.includes('🔋 Recovery Pacing')) {
+      badges.unshift('🔋 Recovery Pacing');
+      adjustments.push('-15% recovery load', '+15s rest');
+    }
+    if (telemetry.durationAutoAdjusted) {
+      adjustments.push(`Paced to ~${adapted.duration}m`);
+    }
+    adapted.adaptation = {
+      ...adapt,
+      active: true,
+      severity: adapt.severity || 'info',
+      badges: Array.from(new Set(badges)),
+      adjustments: Array.from(new Set(adjustments)),
+      headline: adapt.headline || (telemetry.lastTerminationReason === 'discomfort'
+        ? 'Recovery-First Calibration Active'
+        : 'Readiness & Load Adjusted From Last Session'),
+      summary: adapt.summary || (
+        telemetry.lastWasFatigueStop
+          ? `Your last session ended early (${telemetry.avgCompletionPct}% completion). Load, rest windows, and pacing were calibrated so you can recover while keeping your streak alive.`
+          : `Recent completion (${telemetry.avgCompletionPct}%) suggests lighter recovery pacing today.`
+      ),
+    };
+  }
+
+  return adapted;
 }
 
 // Legacy synchronous adapter wrapper kept compatible with unit tests
@@ -1012,6 +1443,10 @@ function adaptWorkoutForProfile(profile = {}, dateObj = new Date()) {
 }
 
 module.exports = {
+  DAYS_ORDER,
+  normalizeWeeklySplit,
+  generateWeeklyScheduleForStyle,
+  analyzeWorkoutHistoryTelemetry,
   analyzeMemberBlueprint,
   detectHealthContext,
   computeEarnedFitnessLevel,

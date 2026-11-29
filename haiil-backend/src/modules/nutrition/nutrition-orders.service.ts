@@ -126,7 +126,7 @@ export class NutritionOrdersService {
 
     const data = await response.json();
     
-    if (data.status === 'success' && data.data.status === 'success') {
+    if (response.ok && data.status === 'success' && data.data?.status === 'success') {
       const order = await this.prisma.nutritionOrder.findFirst({
         where: { txRef }
       });
@@ -145,7 +145,7 @@ export class NutritionOrdersService {
 
       return { status: 'success', orderId: order.id };
     } else {
-      throw new BadRequestException(`Payment verification failed. Status: ${data?.data?.status || data.status}`);
+      return { status: 'pending', chapaStatus: data?.data?.status || data?.status || 'pending' };
     }
   }
 

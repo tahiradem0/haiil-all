@@ -290,11 +290,34 @@ export class MembersController {
     return this.membersService.initializeChapaPayment(billId, returnUrl);
   }
 
+  @Post('bills/chapa-webhook')
+  async chapaWebhook(@Body() data: any) {
+    if (data?.tx_ref) {
+      await this.membersService.verifyChapaPayment(data.tx_ref, data.bill_id).catch(() => null);
+    }
+    return { status: 'ok' };
+  }
 
   @Post('bills/chapa-verify/:txRef')
   async verifyChapaPayment(
     @Param('txRef') txRef: string,
-    @Body('billId') billId: string,
+    @Body('billId') billId?: string,
+  ) {
+    return this.membersService.verifyChapaPayment(txRef, billId);
+  }
+
+  @Get('bills/chapa-verify/:txRef')
+  async verifyChapaPaymentGet(
+    @Param('txRef') txRef: string,
+    @Query('billId') billId?: string,
+  ) {
+    return this.membersService.verifyChapaPayment(txRef, billId);
+  }
+
+  @Get('chapa-verify/:txRef')
+  async verifyChapaPaymentLegacy(
+    @Param('txRef') txRef: string,
+    @Query('billId') billId?: string,
   ) {
     return this.membersService.verifyChapaPayment(txRef, billId);
   }

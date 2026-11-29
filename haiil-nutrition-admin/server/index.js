@@ -95,7 +95,32 @@ app.use('/api/ai', requireAuth, aiRoutes);
 app.use('/api/algorithm', algorithmRoutes);
 
 // ── Unified Mobile & Nutrition Client Routes ────────────────────────────────
+const nodeCrypto = require('crypto');
 const pool = require('./db');
+const {
+    DAYS_ORDER,
+    normalizeWeeklySplit,
+    generateWeeklyScheduleForStyle,
+    analyzeWorkoutHistoryTelemetry,
+    generatePersonalizedWorkoutFromDb,
+    computeEarnedFitnessLevel,
+} = require('./services/workoutAdapter');
+
+let workoutSchemaReady = false;
+async function ensureWorkoutSchema() {
+    if (workoutSchemaReady) return;
+    try {
+        await pool.query(`
+            ALTER TABLE workout_logs ADD COLUMN IF NOT EXISTS session_status VARCHAR(20) DEFAULT 'completed';
+            ALTER TABLE workout_logs ADD COLUMN IF NOT EXISTS termination_reason VARCHAR(80);
+            ALTER TABLE workout_logs ADD COLUMN IF NOT EXISTS planned_sets INT;
+            ALTER TABLE workout_logs ADD COLUMN IF NOT EXISTS session_id VARCHAR(64);
+        `);
+        workoutSchemaReady = true;
+    } catch (e) {
+        console.warn('ensureWorkoutSchema warning:', e.message);
+    }
+}
 
 function getAddisNow(baseDate = new Date()) {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -708,7 +733,7 @@ app.get('/members/mobile-profile/:contact', async (req, res) => {
                 maxCapacity: gymMaxCapacity
             },
             schedule: {
-                customSplit: profile.custom_split || null
+                customSplit: normalizeWeeklySplit(profile.custom_split) || normalizeWeeklySplit(generateWeeklyScheduleForStyle(profile))
             },
             stats: {
                 streak: liveStreak,
@@ -766,17 +791,34 @@ app.put('/members/mobile-profile/:contact', async (req, res) => {
             meals_today_override, current_sickness, age, sex, weight_kg, height_cm,
             body_fat_percentage, goal, fitness_level, training_style, workout_environment,
             session_duration_pref, readiness_energy,
-            equipment_access, injuries, conditions, custom_split
+            equipment_access, injuries, conditions, custom_split,
+            apply_suggested_split
         } = req.body;
         const user = await resolveUserByContact(contact);
         if (!user) return res.status(404).json({ error: 'User not found' });
         const userId = user.user_id;
+
+        const existingRes = await pool.query('SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1', [userId]).catch(() => ({ rows: [] }));
+        const existingProf = existingRes.rows?.[0] || {};
+        const prevStyle = String(existingProf.training_style || 'balanced').toLowerCase().trim();
+        const prevGoal = String(existingProf.goal || 'muscle_gain').toLowerCase().trim();
 
         if (name) {
             await pool.query('UPDATE app_users SET name = $1 WHERE user_id = $2', [name, userId]);
         }
 
         const clearCustomSplit = Object.prototype.hasOwnProperty.call(req.body, 'custom_split') && custom_split === null;
+        let resolvedCustomSplit = custom_split ? normalizeWeeklySplit(custom_split) : null;
+        if (apply_suggested_split) {
+            const draftProf = {
+                ...existingProf,
+                ...(goal !== undefined ? { goal } : {}),
+                ...(training_style !== undefined ? { training_style } : {}),
+                ...(fitness_level !== undefined ? { fitness_level } : {}),
+                ...(injuries !== undefined ? { injuries } : {}),
+            };
+            resolvedCustomSplit = normalizeWeeklySplit(generateWeeklyScheduleForStyle(draftProf));
+        }
 
         await pool.query(`
             INSERT INTO user_profiles (
@@ -832,11 +874,30 @@ app.put('/members/mobile-profile/:contact', async (req, res) => {
             equipment_access !== undefined ? equipment_access : null,
             injuries !== undefined ? injuries : null,
             conditions !== undefined ? conditions : null,
-            custom_split ? JSON.stringify(custom_split) : null,
+            resolvedCustomSplit ? JSON.stringify(resolvedCustomSplit) : null,
             clearCustomSplit
         ]);
 
-        res.json({ success: true, message: 'Profile updated' });
+        const updatedRes = await pool.query('SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1', [userId]).catch(() => ({ rows: [] }));
+        const updatedProf = updatedRes.rows?.[0] || {};
+        const newStyle = String(updatedProf.training_style || 'balanced').toLowerCase().trim();
+        const newGoal = String(updatedProf.goal || 'muscle_gain').toLowerCase().trim();
+        const styleChanged = training_style !== undefined && prevStyle !== newStyle;
+        const goalChanged = goal !== undefined && prevGoal !== newGoal;
+        const currentSplit = normalizeWeeklySplit(existingProf.custom_split) || normalizeWeeklySplit(generateWeeklyScheduleForStyle(existingProf));
+        const suggestedSplit = normalizeWeeklySplit(generateWeeklyScheduleForStyle(updatedProf));
+
+        res.json({
+            success: true,
+            message: 'Profile updated',
+            styleChanged,
+            goalChanged,
+            prevStyle,
+            newStyle,
+            newGoal,
+            currentSplit,
+            suggestedSplit,
+        });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -849,13 +910,18 @@ app.post('/members/onboard', async (req, res) => {
         const user = await resolveUserByContact(contact);
         if (!user) return res.status(404).json({ error: 'User not found' });
 
+        const seededSplit = normalizeWeeklySplit(generateWeeklyScheduleForStyle({
+            ...profile,
+            training_style: profile.training_style || 'balanced',
+        }));
+
         await pool.query(`
             INSERT INTO user_profiles (
                 user_id, age, sex, height_cm, weight_kg, body_fat_percentage,
                 goal, meals_per_day, food_culture, allergies, restrictions, conditions,
-                fitness_level, exercise_profiled, nutrition_profiled, updated_at
+                fitness_level, custom_split, exercise_profiled, nutrition_profiled, updated_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true, true, NOW())
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true, true, NOW())
             ON CONFLICT (user_id) DO UPDATE SET
                 age = COALESCE($2, user_profiles.age),
                 sex = COALESCE($3, user_profiles.sex),
@@ -869,6 +935,7 @@ app.post('/members/onboard', async (req, res) => {
                 restrictions = COALESCE($11, user_profiles.restrictions),
                 conditions = COALESCE($12, user_profiles.conditions),
                 fitness_level = COALESCE($13, user_profiles.fitness_level),
+                custom_split = COALESCE(user_profiles.custom_split, $14),
                 exercise_profiled = true,
                 nutrition_profiled = true,
                 updated_at = NOW()
@@ -885,7 +952,8 @@ app.post('/members/onboard', async (req, res) => {
             Array.isArray(profile.allergies) ? profile.allergies : [],
             Array.isArray(profile.religious_restrictions) ? profile.religious_restrictions : [],
             Array.isArray(profile.health_conditions) ? profile.health_conditions : [],
-            profile.fitness_level ? parseInt(profile.fitness_level, 10) : 4
+            profile.fitness_level ? parseInt(profile.fitness_level, 10) : 4,
+            seededSplit ? JSON.stringify(seededSplit) : null
         ]);
 
         res.json({ success: true, message: 'Onboarding profile saved cleanly' });
@@ -930,11 +998,43 @@ app.put('/members/schedule/:contact', async (req, res) => {
     try {
         const user = await resolveUserByContact(req.params.contact);
         if (!user) return res.status(404).json({ error: 'User not found' });
+        const rawSplit = (req.body && req.body.customSplit && typeof req.body.customSplit === 'object')
+            ? req.body.customSplit
+            : (req.body || {});
+        const normalized = normalizeWeeklySplit(rawSplit) || generateWeeklyScheduleForStyle({});
         await pool.query(`
             UPDATE user_profiles SET custom_split = $1::jsonb, updated_at = NOW()
             WHERE user_id = $2
-        `, [JSON.stringify(req.body || {}), user.user_id]);
-        res.json({ success: true, message: 'Weekly split saved' });
+        `, [JSON.stringify(normalized), user.user_id]);
+        res.json({ success: true, message: 'Weekly split saved', customSplit: normalized });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET /members/schedule/compare/:contact -> Current custom split vs algorithm-recommended style split
+app.get('/members/schedule/compare/:contact', async (req, res) => {
+    try {
+        const user = await resolveUserByContact(req.params.contact);
+        if (!user) return res.status(404).json({ error: 'User not found' });
+        const pRes = await pool.query('SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1', [user.user_id]);
+        const profile = pRes.rows?.[0] || {};
+        const targetStyle = String(req.query.style || profile.training_style || 'balanced').toLowerCase();
+        const targetGoal = String(req.query.goal || profile.goal || 'muscle_gain').toLowerCase();
+        const currentSplit = normalizeWeeklySplit(profile.custom_split) || normalizeWeeklySplit(generateWeeklyScheduleForStyle(profile));
+        const suggestedSplit = normalizeWeeklySplit(generateWeeklyScheduleForStyle({
+            ...profile,
+            training_style: targetStyle,
+            goal: targetGoal,
+        }));
+        res.json({
+            success: true,
+            orderedDays: DAYS_ORDER,
+            style: targetStyle,
+            goal: targetGoal,
+            currentSplit,
+            suggestedSplit,
+        });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -1105,34 +1205,406 @@ app.put('/market/admin/products/:id', async (req, res) => {
     }
 });
 
+// Helper functions use top-level nodeCrypto (already imported above)
+
+async function getChapaSecretKey() {
+    let isLive = false;
+    try {
+        const res = await pool.query(`SELECT value FROM "SystemSetting" WHERE key = 'CHAPA_MODE' LIMIT 1`);
+        isLive = res.rows?.[0]?.value === 'live';
+    } catch (e) { }
+    const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+    const cleaned = String(rawKey || '').replace(/"/g, '').trim();
+    if (cleaned) return cleaned;
+    // Fallback if only one key is configured
+    const fallback = String(process.env.CHAPA_SECRET_KEY || process.env.CHAPA_LIVE_SECRET_KEY || '').replace(/"/g, '').trim();
+    return fallback;
+}
+
+function getPublicBaseUrl(req) {
+    const host = (req && req.get && req.get('host')) || '';
+    if (host.includes('localhost') || host.includes('127.0.0.1')) {
+        return `${req.protocol || 'http'}://${host}`;
+    }
+    return process.env.BACKEND_PUBLIC_URL || `${req?.protocol || 'http'}://${host || 'localhost:5000'}`;
+}
+
+function calculateNewDueDate(currentDueDate, monthsToAdd) {
+    const now = new Date();
+    const cur = currentDueDate ? new Date(currentDueDate) : null;
+    const baseDate = (cur && !isNaN(cur.getTime()) && cur > now) ? cur : now;
+    const newDate = new Date(baseDate.getTime());
+    newDate.setMonth(newDate.getMonth() + (parseInt(monthsToAdd, 10) || 1));
+    return newDate;
+}
+
+function renderChapaReturnHtml(titleText, bodyText, appReturnUrl) {
+    const targetUrl = String(appReturnUrl || 'haiiluserapp://').replace(/"/g, '&quot;');
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <title>${titleText}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; background-color: #f8fafc; padding: 40px 20px; margin: 0; }
+    .card { background: white; max-width: 400px; margin: 0 auto; padding: 40px 30px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+    .icon { font-size: 64px; color: #10b981; margin-bottom: 20px; }
+    h1 { color: #0f172a; font-size: 24px; margin-bottom: 10px; }
+    p { color: #64748b; font-size: 15px; margin-bottom: 30px; line-height: 1.5; }
+    .btn { background: #0f172a; color: white; text-decoration: none; border: none; cursor: pointer; padding: 14px 24px; border-radius: 99px; font-weight: 600; display: inline-block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">✓</div>
+    <h1>${titleText}</h1>
+    <p>${bodyText}</p>
+    <button onclick="returnToApp()" class="btn">Return to App</button>
+  </div>
+  <script>
+    function returnToApp() {
+      if (window.opener && !window.opener.closed) {
+        window.close();
+      }
+      window.location.href = "${targetUrl}";
+    }
+    setTimeout(returnToApp, 2200);
+  </script>
+</body>
+</html>`;
+}
+
+async function verifyMemberBillChapaTx(txRef, billId) {
+    const CHAPA_KEY = await getChapaSecretKey();
+    if (!CHAPA_KEY) throw new Error('Chapa secret key is not configured');
+
+    const response = await fetch(`https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(txRef)}`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${CHAPA_KEY}` }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        if (response.status === 404 || data?.status === 'failed') {
+            return { status: 'pending', message: data?.message || 'Transaction not finalized yet' };
+        }
+        throw new Error(data?.message || 'Failed to verify payment with Chapa');
+    }
+
+    if (data?.status === 'success' && data?.data?.status === 'success') {
+        let billRow = null;
+        if (billId) {
+            const bRes = await pool.query(`SELECT * FROM "MemberBill" WHERE id = $1 LIMIT 1`, [billId]);
+            billRow = bRes.rows?.[0] || null;
+        }
+        if (!billRow && String(txRef).startsWith('tx-')) {
+            const prefix = String(txRef).split('-')[1];
+            if (prefix && prefix.length >= 6) {
+                const bRes = await pool.query(
+                    `SELECT * FROM "MemberBill" WHERE id LIKE $1 ORDER BY (CASE WHEN LOWER(status) = 'paid' THEN 1 ELSE 0 END) ASC, "createdAt" DESC LIMIT 1`,
+                    [`${prefix}%`]
+                );
+                billRow = bRes.rows?.[0] || null;
+            }
+        }
+        if (!billRow) {
+            return { status: 'success', warning: 'Verified with Chapa; matching bill not found' };
+        }
+        if (String(billRow.status || '').toLowerCase() === 'paid') {
+            return { status: 'success', billId: billRow.id, alreadyPaid: true };
+        }
+
+        const updRes = await pool.query(
+            `UPDATE "MemberBill" SET status = 'paid', "paidAt" = NOW() WHERE id = $1 AND LOWER(status) <> 'paid' RETURNING *`,
+            [billRow.id]
+        );
+        if (updRes.rows?.[0]) {
+            const mRes = await pool.query(`SELECT id, "dueDate" FROM "GymMember" WHERE id = $1 LIMIT 1`, [billRow.memberId]);
+            const member = mRes.rows?.[0];
+            if (member) {
+                const newDueDate = calculateNewDueDate(member.dueDate, billRow.duration || 1);
+                await pool.query(
+                    `UPDATE "GymMember" SET status = 'active', "dueDate" = $1 WHERE id = $2`,
+                    [newDueDate, member.id]
+                );
+            }
+        }
+        return { status: 'success', billId: billRow.id };
+    }
+
+    return { status: 'pending', chapaStatus: data?.data?.status || data?.status || 'pending' };
+}
+
+async function initNutritionOrderChapa(order, returnUrl, publicBase) {
+    const CHAPA_KEY = await getChapaSecretKey();
+    if (!CHAPA_KEY) throw new Error('Chapa key not configured');
+
+    const txRef = `no-${String(order.id).split('-')[0]}-${Date.now()}`;
+    const appReturnUrl = returnUrl || 'haiiluserapp://';
+    const payload = {
+        amount: String(order.totalAmount),
+        currency: 'ETB',
+        email: 'order@haiil.com',
+        first_name: 'Customer',
+        last_name: 'Haiil',
+        tx_ref: txRef,
+        callback_url: `${publicBase}/nutrition/orders/chapa-webhook`,
+        return_url: `${publicBase}/nutrition/orders/chapa-return?tx_ref=${encodeURIComponent(txRef)}&order_id=${encodeURIComponent(order.id)}&app_return_url=${encodeURIComponent(appReturnUrl)}`,
+        customization: {
+            title: 'Haiil Nutrition',
+            description: `Order ${String(order.id).slice(0, 8).toUpperCase()}`
+        }
+    };
+
+    const response = await fetch('https://api.chapa.co/v1/transaction/initialize', {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${CHAPA_KEY}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data?.data?.checkout_url) {
+        console.error('Chapa init failed for nutrition order:', data);
+        throw new Error(data?.message || 'Failed to initialize payment with Chapa');
+    }
+
+    await pool.query(`UPDATE "NutritionOrder" SET "txRef" = $1, "updatedAt" = NOW() WHERE id = $2`, [txRef, order.id]).catch(() => { });
+    return { order, checkout_url: data.data.checkout_url, tx_ref: txRef, item_id: order.id };
+}
+
+async function verifyNutritionOrderChapaTx(txRef) {
+    const CHAPA_KEY = await getChapaSecretKey();
+    if (!CHAPA_KEY) throw new Error('Chapa key not configured');
+
+    const response = await fetch(`https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(txRef)}`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${CHAPA_KEY}` }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        if (response.status === 404 || data?.status === 'failed') {
+            return { status: 'pending', message: data?.message || 'Transaction not finalized yet' };
+        }
+        throw new Error(data?.message || 'Failed to verify payment with Chapa');
+    }
+
+    if (data?.status === 'success' && data?.data?.status === 'success') {
+        const oRes = await pool.query(`SELECT * FROM "NutritionOrder" WHERE "txRef" = $1 LIMIT 1`, [txRef]);
+        const order = oRes.rows?.[0];
+        if (!order) return { status: 'success' };
+
+        if (order.status === 'pending') {
+            await pool.query(
+                `UPDATE "NutritionOrder" SET status = 'preparing', "paidAt" = NOW(), "updatedAt" = NOW() WHERE id = $1`,
+                [order.id]
+            );
+            const itemsRes = await pool.query(`SELECT * FROM "NutritionOrderItem" WHERE "orderId" = $1`, [order.id]).catch(() => ({ rows: [] }));
+            const cleanContact = String(order.contact || '').toLowerCase().trim();
+            if (cleanContact) {
+                activeOrders.set(cleanContact, {
+                    id: order.id,
+                    contact: cleanContact,
+                    items: itemsRes.rows || [],
+                    total: order.totalAmount,
+                    status: 'preparing',
+                    deliveryType: order.deliveryType,
+                    address: order.deliveryAddress || '',
+                    gymName: order.gymName || 'Iron fit gym',
+                    paymentMethod: 'chapa',
+                    periodName: itemsRes.rows?.[0]?.foodName || 'Meal Order',
+                    createdAt: order.createdAt
+                });
+            }
+        }
+        return { status: 'success', orderId: order.id };
+    }
+
+    return { status: 'pending', chapaStatus: data?.data?.status || data?.status || 'pending' };
+}
+
 // GET /nutrition/orders/active/:contact -> Get active delivery order
-app.get('/nutrition/orders/active/:contact', (req, res) => {
-    const { contact } = req.params;
-    const cleanContact = decodeURIComponent(contact).toLowerCase().trim();
-    const order = activeOrders.get(cleanContact) || null;
-    res.json(order);
+app.get('/nutrition/orders/active/:contact', async (req, res) => {
+    const cleanContact = decodeURIComponent(req.params.contact || '').toLowerCase().trim();
+    const cached = activeOrders.get(cleanContact) || null;
+    if (cached) return res.json(cached);
+    try {
+        const oRes = await pool.query(
+            `SELECT * FROM "NutritionOrder"
+             WHERE LOWER(contact) = $1
+               AND (status IN ('preparing', 'delivering') OR (status = 'delivered' AND "updatedAt" >= NOW() - INTERVAL '5 minutes'))
+             ORDER BY "createdAt" DESC LIMIT 1`,
+            [cleanContact]
+        );
+        const row = oRes.rows?.[0];
+        if (!row) return res.json(null);
+        const itemsRes = await pool.query(`SELECT * FROM "NutritionOrderItem" WHERE "orderId" = $1`, [row.id]).catch(() => ({ rows: [] }));
+        return res.json({
+            id: row.id,
+            contact: cleanContact,
+            items: itemsRes.rows || [],
+            total: row.totalAmount,
+            status: row.status,
+            deliveryType: row.deliveryType,
+            address: row.deliveryAddress || '',
+            gymName: row.gymName || 'Iron fit gym',
+            paymentMethod: row.paymentMethod,
+            periodName: itemsRes.rows?.[0]?.foodName || 'Meal Order',
+            createdAt: row.createdAt
+        });
+    } catch (e) {
+        res.json(null);
+    }
 });
 
-// POST /nutrition/orders -> Place new meal delivery order
-app.post('/nutrition/orders', (req, res) => {
-    const { contact, items, totalAmount, deliveryType, deliveryAddress, paymentMethod, gymName } = req.body;
-    const cleanContact = (contact || 'unknown').toLowerCase().trim();
-    const orderId = 'ord-' + Date.now();
-    const newOrder = {
-        id: orderId,
-        contact: cleanContact,
-        items: items || [],
-        total: totalAmount || 0,
-        status: 'preparing',
-        deliveryType: deliveryType || 'gym',
-        address: deliveryAddress || '',
-        gymName: gymName || 'Iron fit gym',
-        paymentMethod: paymentMethod || 'cash',
-        periodName: items?.[0]?.name || 'Meal Order',
-        createdAt: new Date().toISOString()
-    };
-    activeOrders.set(cleanContact, newOrder);
-    res.json({ success: true, order: newOrder });
+// POST /nutrition/orders -> Place new meal delivery order (Cash or Chapa)
+app.post('/nutrition/orders', async (req, res) => {
+    try {
+        const { contact, items = [], totalAmount = 0, deliveryType = 'gym', deliveryAddress = '', paymentMethod = 'cash', gymName = 'Iron fit gym', appUserId, contactPhone, returnUrl } = req.body || {};
+        const cleanContact = String(contact || 'unknown').toLowerCase().trim();
+        const deliveryFee = deliveryType === 'gym' ? 0 : 50;
+        const finalAmount = Number(totalAmount || 0) + deliveryFee;
+        const orderId = nodeCrypto.randomUUID();
+        const resolvedUser = await resolveUserByContact(cleanContact).catch(() => null);
+        const initialStatus = paymentMethod === 'cash' ? 'preparing' : 'pending';
+
+        const oRes = await pool.query(
+            `INSERT INTO "NutritionOrder" (id, contact, "appUserId", "totalAmount", "deliveryFee", "deliveryType", "deliveryAddress", "gymName", status, "paymentMethod", "contactPhone", "createdAt", "updatedAt")
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
+             RETURNING *`,
+            [orderId, cleanContact, appUserId || resolvedUser?.user_id || null, finalAmount, deliveryFee, deliveryType, deliveryAddress || null, gymName, initialStatus, paymentMethod, contactPhone || null]
+        );
+        const order = oRes.rows[0];
+
+        for (const item of (Array.isArray(items) ? items : [])) {
+            await pool.query(
+                `INSERT INTO "NutritionOrderItem" (id, "orderId", "foodName", emoji, calories, protein, carbs, fat, price, quantity)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                [
+                    nodeCrypto.randomUUID(),
+                    orderId,
+                    String(item.name || item.foodName || 'Meal'),
+                    item.emoji || '🍽️',
+                    Math.round(Number(item.calories || 0)),
+                    Number(item.protein || 0),
+                    Number(item.carbs || 0),
+                    Number(item.fat || 0),
+                    Number(item.price || 0),
+                    parseInt(item.quantity || 1, 10) || 1
+                ]
+            );
+        }
+
+        if (paymentMethod === 'cash') {
+            const newOrder = {
+                id: orderId,
+                contact: cleanContact,
+                items,
+                total: finalAmount,
+                status: 'preparing',
+                deliveryType,
+                address: deliveryAddress || '',
+                gymName,
+                paymentMethod: 'cash',
+                periodName: items?.[0]?.name || 'Meal Order',
+                createdAt: order.createdAt
+            };
+            activeOrders.set(cleanContact, newOrder);
+            return res.json({ success: true, order: newOrder, checkout_url: null, tx_ref: null });
+        }
+
+        const initData = await initNutritionOrderChapa(order, returnUrl, getPublicBaseUrl(req));
+        return res.json({ success: true, ...initData });
+    } catch (err) {
+        console.error('POST /nutrition/orders error:', err);
+        res.status(500).json({ error: err.message || 'Failed to create order' });
+    }
+});
+
+app.post('/nutrition/orders/:id/pay-chapa', async (req, res) => {
+    try {
+        const oRes = await pool.query(`SELECT * FROM "NutritionOrder" WHERE id = $1 LIMIT 1`, [req.params.id]);
+        const order = oRes.rows?.[0];
+        if (!order) return res.status(404).json({ error: 'Order not found' });
+        const initData = await initNutritionOrderChapa(order, req.body?.returnUrl, getPublicBaseUrl(req));
+        res.json(initData);
+    } catch (err) {
+        console.error('POST /nutrition/orders/:id/pay-chapa error:', err);
+        res.status(500).json({ error: err.message || 'Failed to initialize order payment' });
+    }
+});
+
+app.post('/nutrition/orders/chapa-webhook', async (req, res) => {
+    if (req.body?.tx_ref) {
+        await verifyNutritionOrderChapaTx(req.body.tx_ref).catch(() => { });
+    }
+    res.json({ status: 'ok' });
+});
+
+app.get('/nutrition/orders/chapa-return', async (req, res) => {
+    const txRef = req.query.tx_ref;
+    const appReturnUrl = req.query.app_return_url;
+    if (txRef) {
+        await verifyNutritionOrderChapaTx(String(txRef)).catch(() => { });
+    }
+    res.set('Content-Type', 'text/html').send(
+        renderChapaReturnHtml('Order Received', 'Your nutrition order has been successfully paid. We are preparing it now!', appReturnUrl)
+    );
+});
+
+app.get('/nutrition/orders/chapa-verify/:txRef', async (req, res) => {
+    try {
+        const result = await verifyNutritionOrderChapaTx(req.params.txRef);
+        res.json(result);
+    } catch (err) {
+        console.error('GET /nutrition/orders/chapa-verify error:', err);
+        res.status(500).json({ error: err.message || 'Verification failed' });
+    }
+});
+
+async function verifyMarketOrderChapaTx(txRef) {
+    const CHAPA_KEY = await getChapaSecretKey();
+    if (!CHAPA_KEY) throw new Error('Chapa key not configured');
+    const response = await fetch(`https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(txRef)}`, {
+        method: 'GET',
+        headers: { 'Authorization': `Bearer ${CHAPA_KEY}` }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data?.status === 'success' && data?.data?.status === 'success') {
+        const parts = String(txRef).split('-');
+        const orderId = parts.length >= 6 ? parts.slice(1, 6).join('-') : null;
+        if (orderId) {
+            const oRes = await pool.query(`SELECT * FROM "MarketOrder" WHERE id = $1 LIMIT 1`, [orderId]).catch(() => ({ rows: [] }));
+            const order = oRes.rows?.[0];
+            if (order && order.status !== 'Paid') {
+                const itemsRes = await pool.query(`SELECT * FROM "MarketOrderItem" WHERE "orderId" = $1`, [orderId]).catch(() => ({ rows: [] }));
+                for (const it of (itemsRes.rows || [])) {
+                    await pool.query(`UPDATE "MarketProduct" SET stock = GREATEST(stock - $1, 0) WHERE id = $2`, [it.quantity || 1, it.productId]).catch(() => { });
+                }
+                await pool.query(`UPDATE "MarketOrder" SET status = 'Paid' WHERE id = $1`, [orderId]).catch(() => { });
+            }
+        }
+        return { success: true, status: 'success', orderId };
+    }
+    return { success: false, status: 'pending', message: data?.data?.status || 'Pending payment confirmation' };
+}
+
+app.get('/market/checkout/verify/:txRef', async (req, res) => {
+    try {
+        res.json(await verifyMarketOrderChapaTx(req.params.txRef));
+    } catch (err) {
+        console.error('GET /market/checkout/verify error:', err);
+        res.status(500).json({ error: err.message || 'Verification failed' });
+    }
+});
+
+app.get('/market/chapa-verify/:txRef', async (req, res) => {
+    try {
+        res.json(await verifyMarketOrderChapaTx(req.params.txRef));
+    } catch (err) {
+        console.error('GET /market/chapa-verify error:', err);
+        res.status(500).json({ error: err.message || 'Verification failed' });
+    }
 });
 
 // GET /members/attendance/:contact -> Member attendance records
@@ -1178,6 +1650,7 @@ app.get('/members/bills/:contact', async (req, res) => {
             amount: Number(b.amount || 0),
             dueDate: b.dueDate,
             paidAt: b.paidAt,
+            createdAt: b.createdAt,
             status: String(b.status || 'pending').toLowerCase(),
             currency: 'ETB'
         }));
@@ -1186,6 +1659,124 @@ app.get('/members/bills/:contact', async (req, res) => {
     } catch (err) {
         console.error('GET /members/bills error:', err);
         res.json([]);
+    }
+});
+
+// POST /members/bills/:billId/pay-chapa -> Initialize Chapa checkout for a member bill
+app.post('/members/bills/:billId/pay-chapa', async (req, res) => {
+    try {
+        const { billId } = req.params;
+        const { returnUrl } = req.body || {};
+        const bRes = await pool.query(
+            `SELECT mb.*, gm.name AS member_name, gm.email AS member_email, gm.phone AS member_phone,
+                    COALESCE(NULLIF(mb."gymName", ''), ga."gymName", 'Haiil Gym') AS resolved_gym_name
+             FROM "MemberBill" mb
+             LEFT JOIN "GymMember" gm ON gm.id = mb."memberId"
+             LEFT JOIN "GymAdmin" ga ON ga.id = mb."gymId"
+             WHERE mb.id = $1 LIMIT 1`,
+            [billId]
+        );
+        const bill = bRes.rows?.[0];
+        if (!bill) return res.status(404).json({ error: 'Bill not found' });
+        if (String(bill.status || '').toLowerCase() === 'paid') {
+            return res.status(400).json({ error: 'Bill is already paid' });
+        }
+
+        const CHAPA_KEY = await getChapaSecretKey();
+        if (!CHAPA_KEY) return res.status(500).json({ error: 'Chapa key not configured' });
+
+        const txRef = `tx-${String(bill.id).split('-')[0]}-${Date.now()}`;
+        const fullName = String(bill.member_name || 'Haiil Member').trim();
+        const nameParts = fullName.split(/\s+/);
+        const firstName = nameParts[0] || 'Member';
+        const lastName = nameParts.slice(1).join(' ') || 'Haiil';
+        const rawEmail = String(bill.member_email || '').trim();
+        const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : 'member@haiil.com';
+        const publicBase = getPublicBaseUrl(req);
+        const appReturnUrl = returnUrl || 'haiiluserapp://';
+
+        const payload = {
+            amount: String(bill.amount),
+            currency: 'ETB',
+            email: validEmail,
+            first_name: firstName,
+            last_name: lastName,
+            tx_ref: txRef,
+            callback_url: `${publicBase}/members/bills/chapa-webhook`,
+            return_url: `${publicBase}/members/bills/chapa-return?tx_ref=${encodeURIComponent(txRef)}&bill_id=${encodeURIComponent(bill.id)}&app_return_url=${encodeURIComponent(appReturnUrl)}`,
+            customization: {
+                title: 'Haiil Gym Bill',
+                description: `Payment for ${bill.plan || 'Gym'} plan at ${bill.resolved_gym_name}`
+            }
+        };
+
+        const response = await fetch('https://api.chapa.co/v1/transaction/initialize', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${CHAPA_KEY}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data?.data?.checkout_url) {
+            console.error('Chapa bill init failed:', data);
+            return res.status(500).json({ error: data?.message || 'Failed to initialize payment with Chapa' });
+        }
+
+        res.json({ checkout_url: data.data.checkout_url, tx_ref: txRef, bill_id: bill.id });
+    } catch (err) {
+        console.error('POST /members/bills/:billId/pay-chapa error:', err);
+        res.status(500).json({ error: err.message || 'Failed to initialize payment' });
+    }
+});
+
+app.post('/members/bills/chapa-webhook', async (req, res) => {
+    if (req.body?.tx_ref) {
+        await verifyMemberBillChapaTx(req.body.tx_ref, req.body.bill_id).catch(() => { });
+    }
+    res.json({ status: 'ok' });
+});
+
+app.get('/members/bills/chapa-return', async (req, res) => {
+    const txRef = req.query.tx_ref;
+    const billId = req.query.bill_id || req.query['amp;bill_id'];
+    const appReturnUrl = req.query.app_return_url;
+    if (txRef) {
+        await verifyMemberBillChapaTx(String(txRef), billId ? String(billId) : undefined).catch(() => { });
+    }
+    res.set('Content-Type', 'text/html').send(
+        renderChapaReturnHtml('Payment Received', 'Your gym membership has been successfully renewed. You can now return to the app.', appReturnUrl)
+    );
+});
+
+app.post('/members/bills/chapa-verify/:txRef', async (req, res) => {
+    try {
+        const result = await verifyMemberBillChapaTx(req.params.txRef, req.body?.billId || req.query?.billId);
+        res.json(result);
+    } catch (err) {
+        console.error('POST /members/bills/chapa-verify error:', err);
+        res.status(500).json({ error: err.message || 'Verification failed' });
+    }
+});
+
+app.get('/members/bills/chapa-verify/:txRef', async (req, res) => {
+    try {
+        const result = await verifyMemberBillChapaTx(req.params.txRef, req.query?.billId);
+        res.json(result);
+    } catch (err) {
+        console.error('GET /members/bills/chapa-verify error:', err);
+        res.status(500).json({ error: err.message || 'Verification failed' });
+    }
+});
+
+app.get('/members/chapa-verify/:txRef', async (req, res) => {
+    try {
+        const result = await verifyMemberBillChapaTx(req.params.txRef, req.query?.billId);
+        res.json(result);
+    } catch (err) {
+        console.error('GET /members/chapa-verify error:', err);
+        res.status(500).json({ error: err.message || 'Verification failed' });
     }
 });
 
@@ -1199,29 +1790,41 @@ app.put('/members/birthday/:contact', (req, res) => {
     res.json({ success: true, message: 'Birthday saved' });
 });
 
-const { generatePersonalizedWorkoutFromDb, computeEarnedFitnessLevel } = require('./services/workoutAdapter');
-
 const GIF_CACHE_DIR = path.join(__dirname, 'uploads', 'gifs');
 if (!fs.existsSync(GIF_CACHE_DIR)) fs.mkdirSync(GIF_CACHE_DIR, { recursive: true });
 const WORKOUT_RAPID_KEY = process.env.RAPIDAPI_KEY || process.env.EXPO_PUBLIC_RAPID_API_KEY || '6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa';
 
 async function buildAdaptedWorkoutForContact(contact) {
+    await ensureWorkoutSchema();
     let profile = {};
-    let recentLogs = [];
+    let chronologicalLogs = [];
+    let latestByExercise = [];
     let liveStreak = 0;
     const todayAddis = getAddisDateStr(0);
     if (contact) {
         try {
             const user = await resolveUserByContact(contact);
             if (user) {
-                const [pRes, lRes, mRes] = await Promise.all([
+                const [pRes, lRes, exLatestRes, mRes] = await Promise.all([
                     pool.query('SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1', [user.user_id]),
                     pool.query(
-                        `SELECT exercise_name, weight_kg, sets_done, reps_done, duration_sec, calories_burned, logged_at,
+                        `SELECT exercise_name, exercise_category, weight_kg, sets_done, reps_done,
+                                duration_sec, calories_burned, logged_at, session_status,
+                                termination_reason, planned_sets, session_id,
                                 ((logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date = $2::date) AS is_today
                          FROM workout_logs WHERE user_id = $1
-                         ORDER BY logged_at DESC LIMIT 40`,
+                         ORDER BY logged_at DESC LIMIT 60`,
                         [user.user_id, todayAddis]
+                    ).catch(() => ({ rows: [] })),
+                    pool.query(
+                        `SELECT DISTINCT ON (LOWER(exercise_name))
+                                exercise_name, exercise_category, weight_kg, sets_done, reps_done,
+                                duration_sec, calories_burned, logged_at, session_status,
+                                termination_reason, planned_sets, session_id
+                         FROM workout_logs
+                         WHERE user_id = $1 AND logged_at >= NOW() - INTERVAL '90 days'
+                         ORDER BY LOWER(exercise_name), logged_at DESC`,
+                        [user.user_id]
                     ).catch(() => ({ rows: [] })),
                     pool.query(
                         `SELECT id FROM "GymMember" WHERE "appUserId"::text = $1::text OR LOWER(email) = LOWER($2) OR phone = $3 LIMIT 1`,
@@ -1229,7 +1832,8 @@ async function buildAdaptedWorkoutForContact(contact) {
                     ).catch(() => ({ rows: [] }))
                 ]);
                 if (pRes.rows[0]) profile = pRes.rows[0];
-                recentLogs = lRes.rows || [];
+                chronologicalLogs = lRes.rows || [];
+                latestByExercise = exLatestRes.rows || [];
                 liveStreak = await computeLiveMemberStreak({
                     userId: user.user_id,
                     memberId: mRes.rows[0]?.id || null,
@@ -1242,16 +1846,25 @@ async function buildAdaptedWorkoutForContact(contact) {
             console.warn('Workout profile lookup warning:', err.message);
         }
     }
-    const workout = await generatePersonalizedWorkoutFromDb(pool, { ...profile, streak: liveStreak }, recentLogs, getAddisWallDate());
-    const todayLogs = recentLogs.filter(r => Boolean(r.is_today));
+    const workout = await generatePersonalizedWorkoutFromDb(
+        pool,
+        { ...profile, streak: liveStreak },
+        { chronologicalLogs, latestByExercise },
+        getAddisWallDate()
+    );
+    const todayLogs = chronologicalLogs.filter(r => Boolean(r.is_today));
     const completedToday = todayLogs.length > 0;
+    const terminatedToday = completedToday && todayLogs.every(r => r.session_status === 'terminated');
     return {
         ...workout,
         dateKey: todayAddis,
         streak: liveStreak,
         completedToday,
+        terminatedToday,
         lastCompletedAt: todayLogs[0]?.logged_at || null,
         todaySummary: completedToday ? {
+            sessionStatus: terminatedToday ? 'terminated' : 'completed',
+            terminationReason: todayLogs.find(r => r.termination_reason)?.termination_reason || null,
             exercisesLogged: todayLogs.length,
             totalSets: todayLogs.reduce((sum, r) => sum + (parseInt(r.sets_done, 10) || 0), 0),
             totalMinutes: Math.max(1, Math.round(todayLogs.reduce((sum, r) => sum + (parseInt(r.duration_sec, 10) || 0), 0) / 60)),
@@ -1301,10 +1914,21 @@ app.get('/workout-ai/today', async (req, res) => {
     }
 });
 
-// POST /workout-ai/log -> Persist completed workout session & progressive overload data
+// POST /workout-ai/log -> Persist completed OR terminated workout session & drive progressive overload + telemetry
 app.post('/workout-ai/log', async (req, res) => {
     try {
-        const { contact, workoutName, durationMin, caloriesBurned, exercises = [] } = req.body;
+        await ensureWorkoutSchema();
+        const {
+            contact,
+            workoutName,
+            durationMin,
+            actualDurationSec,
+            caloriesBurned,
+            exercises = [],
+            sessionStatus = 'completed',
+            terminationReason = null,
+            totalPlannedExercises = null,
+        } = req.body;
         const user = await resolveUserByContact(contact);
         if (!user) return res.status(404).json({ error: 'User not found' });
 
@@ -1318,36 +1942,55 @@ app.post('/workout-ai/log', async (req, res) => {
         const priorDates = (priorDatesRes.rows || []).map(r => r.d).filter(Boolean);
         const priorDateSet = new Set(priorDates);
 
-        const durSecTotal = Math.max(60, Math.round((Number(durationMin) || 30) * 60));
-        const perExDur = Math.max(60, Math.round(durSecTotal / Math.max(1, exercises.length)));
-        const perExCal = Math.round((Number(caloriesBurned) || 200) / Math.max(1, exercises.length));
+        const normalizedStatus = sessionStatus === 'terminated' ? 'terminated' : 'completed';
+        const loggedList = Array.isArray(exercises) && exercises.length > 0 ? exercises : [];
+        const sessionId = nodeCrypto.randomUUID();
 
-        for (const ex of exercises) {
+        const durSecTotal = actualDurationSec && Number(actualDurationSec) > 0
+            ? Math.max(30, Math.round(Number(actualDurationSec)))
+            : Math.max(60, Math.round((Number(durationMin) || 30) * 60));
+        const perExDur = Math.max(30, Math.round(durSecTotal / Math.max(1, loggedList.length)));
+        const perExCal = Math.max(5, Math.round((Number(caloriesBurned) || 60) / Math.max(1, loggedList.length)));
+
+        for (const ex of loggedList) {
+            const doneSets = Math.max(1, parseInt(ex.completedSets ?? ex.sets, 10) || 1);
+            const plannedSets = Math.max(doneSets, parseInt(ex.plannedSets ?? ex.sets, 10) || doneSets);
+            const exDurSec = ex.elapsedSec && Number(ex.elapsedSec) > 0 ? Math.round(Number(ex.elapsedSec)) : perExDur;
             await pool.query(`
                 INSERT INTO workout_logs (
                     log_id, user_id, exercise_name, exercise_category,
                     sets_done, reps_done, weight_kg, duration_sec,
-                    calories_burned, logged_at, equipment_used, exercise_id
-                ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10)
+                    calories_burned, logged_at, equipment_used, exercise_id,
+                    session_status, termination_reason, planned_sets, session_id
+                ) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11, $12, $13, $14)
             `, [
                 user.user_id,
                 ex.name || workoutName || 'Workout Exercise',
                 ex.muscleGroup || 'General',
-                parseInt(ex.sets, 10) || 3,
+                doneSets,
                 String(ex.reps || '10'),
                 String(ex.weight || 'Bodyweight'),
-                perExDur,
+                exDurSec,
                 perExCal,
                 ex.equipment || 'Bodyweight',
-                ex.exerciseId && Number.isInteger(Number(ex.exerciseId)) ? Number(ex.exerciseId) : null
+                ex.exerciseId && Number.isInteger(Number(ex.exerciseId)) ? Number(ex.exerciseId) : null,
+                normalizedStatus,
+                normalizedStatus === 'terminated' ? (terminationReason || 'tired') : null,
+                plannedSets,
+                sessionId,
             ]);
         }
 
-        // Increment total_workouts, compute real log-based streak, and auto-measure earned fitness_level
-        const curProf = await pool.query(
-            'SELECT fitness_level, total_workouts, streak, updated_at FROM user_profiles WHERE user_id = $1 LIMIT 1',
-            [user.user_id]
-        );
+        // Re-read profile + latest logs to compute streak, real telemetry readiness & earned fitness_level
+        const [curProf, logsPostRes] = await Promise.all([
+            pool.query('SELECT * FROM user_profiles WHERE user_id = $1 LIMIT 1', [user.user_id]),
+            pool.query(
+                `SELECT exercise_name, exercise_category, weight_kg, sets_done, reps_done, duration_sec,
+                        calories_burned, logged_at, session_status, termination_reason, planned_sets, session_id
+                 FROM workout_logs WHERE user_id = $1 ORDER BY logged_at DESC LIMIT 60`,
+                [user.user_id]
+            ).catch(() => ({ rows: [] })),
+        ]);
         const cur = curProf.rows[0] || {};
         const prevLevel = parseInt(cur.fitness_level, 10) || 4;
         const newTotalWorkouts = (parseInt(cur.total_workouts, 10) || 0) + 1;
@@ -1370,6 +2013,7 @@ app.post('/workout-ai/log', async (req, res) => {
             return cnt;
         };
 
+        // Even attending and completing >= 1 set (completed or early termination) keeps/increments daily streak!
         let newStreak;
         if (loggedTodayAlready) {
             newStreak = Math.max(curStreak, countChainFrom(todayIso), 1);
@@ -1383,17 +2027,32 @@ app.post('/workout-ai/log', async (req, res) => {
             newStreak = 1;
         }
 
-        const earnedLevel = computeEarnedFitnessLevel(prevLevel, newTotalWorkouts, newStreak);
+        const telemetryAfter = analyzeWorkoutHistoryTelemetry(logsPostRes.rows || [], {
+            weightKg: parseFloat(cur.weight_kg) || 70,
+            readinessEnergy: cur.readiness_energy || 'normal',
+            sessionDuration: cur.session_duration_pref || 'standard',
+        }, getAddisWallDate(), null);
+
+        const earnedLevel = computeEarnedFitnessLevel(prevLevel, newTotalWorkouts, newStreak, telemetryAfter);
         const leveledUp = earnedLevel > prevLevel;
+
+        // Auto-adjust persisted readiness_energy when stopping tired/discomfort, recover cleanly when completed
+        let nextReadiness = String(cur.readiness_energy || 'normal').toLowerCase();
+        if (normalizedStatus === 'terminated' && (!terminationReason || terminationReason === 'tired' || terminationReason === 'discomfort')) {
+            nextReadiness = 'low';
+        } else if (normalizedStatus === 'completed' && nextReadiness === 'low') {
+            nextReadiness = 'normal';
+        }
 
         await pool.query(`
             UPDATE user_profiles
             SET total_workouts = $1,
                 streak = $2,
                 fitness_level = GREATEST(COALESCE(fitness_level, 4), $3),
+                readiness_energy = $4,
                 updated_at = NOW()
-            WHERE user_id = $4
-        `, [newTotalWorkouts, newStreak, earnedLevel, user.user_id]);
+            WHERE user_id = $5
+        `, [newTotalWorkouts, newStreak, earnedLevel, nextReadiness, user.user_id]);
 
         // Keep attendance_logs, GymAttendanceLog & RewardLog in sync with Gym OS
         await pool.query(
@@ -1418,13 +2077,22 @@ app.post('/workout-ai/log', async (req, res) => {
 
         res.json({
             success: true,
+            sessionId,
+            sessionStatus: normalizedStatus,
+            terminationReason: normalizedStatus === 'terminated' ? (terminationReason || 'tired') : null,
+            exercisesLogged: loggedList.length,
+            totalPlannedExercises: totalPlannedExercises || loggedList.length,
             message: leveledUp
                 ? `Workout logged & Level Up! Fitness Level ${earnedLevel} unlocked.`
-                : 'Workout logged & progressive overload updated',
+                : (normalizedStatus === 'terminated'
+                    ? 'Partial workout saved — streak kept & next session adapted for recovery.'
+                    : 'Workout logged & progressive overload updated'),
             totalWorkouts: newTotalWorkouts,
             streak: newStreak,
             fitnessLevel: earnedLevel,
             leveledUp,
+            readinessEnergy: nextReadiness,
+            telemetry: telemetryAfter,
             awardedRewards
         });
     } catch (err) {
@@ -1436,18 +2104,20 @@ app.post('/workout-ai/log', async (req, res) => {
 // GET /workout-ai/history -> Grouped chronological workout session history for a member
 app.get('/workout-ai/history', async (req, res) => {
     try {
+        await ensureWorkoutSchema();
         const contact = req.query.contact || '';
         const user = await resolveUserByContact(contact);
         if (!user) return res.status(404).json({ error: 'User not found' });
 
         const todayAddis = getAddisDateStr(0);
         const [pRes, lRes, mRes] = await Promise.all([
-            pool.query('SELECT fitness_level, total_workouts, streak, updated_at FROM user_profiles WHERE user_id = $1 LIMIT 1', [user.user_id]),
+            pool.query('SELECT fitness_level, total_workouts, streak, readiness_energy, weight_kg, session_duration_pref, updated_at FROM user_profiles WHERE user_id = $1 LIMIT 1', [user.user_id]),
             pool.query(`
                 SELECT wl.log_id, wl.exercise_name, wl.exercise_category,
                        wl.sets_done, wl.reps_done, wl.weight_kg,
                        wl.duration_sec, wl.calories_burned, wl.logged_at,
                        wl.equipment_used, wl.exercise_id,
+                       wl.session_status, wl.termination_reason, wl.planned_sets, wl.session_id,
                        ((wl.logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date = $2::date) AS is_today,
                        ex.description AS ex_description,
                        ex.exercisedb_id,
@@ -1496,6 +2166,7 @@ app.get('/workout-ai/history', async (req, res) => {
         for (const row of rows) {
             const ts = new Date(row.logged_at);
             const dateKey = getAddisDateStr(0, ts);
+            const sid = row.session_id ? String(row.session_id) : null;
             const item = {
                 logId: row.log_id,
                 id: String(row.exercise_id || row.log_id),
@@ -1503,6 +2174,7 @@ app.get('/workout-ai/history', async (req, res) => {
                 name: row.exercise_name,
                 muscleGroup: row.exercise_category || 'General',
                 sets: parseInt(row.sets_done, 10) || 1,
+                plannedSets: parseInt(row.planned_sets, 10) || parseInt(row.sets_done, 10) || 1,
                 reps: String(row.reps_done || '10'),
                 weight: String(row.weight_kg || 'Bodyweight'),
                 restSeconds: 60,
@@ -1514,20 +2186,31 @@ app.get('/workout-ai/history', async (req, res) => {
                 gifUrl: row.media_url || row.ex_gif_url || (row.exercisedb_id ? `https://v2.exercisedb.io/image/${row.exercisedb_id}` : null),
                 mediaType: row.media_type || 'image',
                 loggedAt: row.logged_at,
+                sessionStatus: row.session_status || 'completed',
+                terminationReason: row.termination_reason || null,
             };
 
             const lastGroup = sessionsRaw[sessionsRaw.length - 1];
             const prevTs = lastGroup ? new Date(lastGroup.minAt).getTime() : 0;
-            if (lastGroup && lastGroup.dateKey === dateKey && Math.abs(prevTs - ts.getTime()) <= SESSION_GAP_MS) {
+            const sameGroup = lastGroup && (
+                (sid && lastGroup.sessionId === sid) ||
+                (!sid && !lastGroup.sessionId && lastGroup.dateKey === dateKey && Math.abs(prevTs - ts.getTime()) <= SESSION_GAP_MS)
+            );
+            if (sameGroup) {
                 lastGroup.items.push(item);
                 lastGroup.minAt = row.logged_at;
                 lastGroup.isToday = lastGroup.isToday || Boolean(row.is_today);
+                if (item.sessionStatus === 'terminated') lastGroup.sessionStatus = 'terminated';
+                if (item.terminationReason && !lastGroup.terminationReason) lastGroup.terminationReason = item.terminationReason;
             } else {
                 sessionsRaw.push({
+                    sessionId: sid,
                     dateKey,
                     loggedAt: row.logged_at,
                     minAt: row.logged_at,
                     isToday: Boolean(row.is_today),
+                    sessionStatus: item.sessionStatus,
+                    terminationReason: item.terminationReason,
                     items: [item],
                 });
             }
@@ -1537,6 +2220,7 @@ app.get('/workout-ai/history', async (req, res) => {
             const exercises = grp.items.slice().reverse();
             const muscleGroups = Array.from(new Set(exercises.map(e => e.muscleGroup).filter(Boolean)));
             const totalSets = exercises.reduce((s, e) => s + (e.sets || 0), 0);
+            const totalPlannedSets = exercises.reduce((s, e) => s + (e.plannedSets || e.sets || 0), 0);
             const totalDurationSec = exercises.reduce((s, e) => s + (e.durationSec || 0), 0);
             const totalCalories = exercises.reduce((s, e) => s + (e.calories || 0), 0);
             let title = 'Completed Session';
@@ -1549,10 +2233,14 @@ app.get('/workout-ai/history', async (req, res) => {
                 loggedAt: grp.loggedAt,
                 dateKey: grp.dateKey,
                 isToday: grp.isToday,
+                sessionStatus: grp.sessionStatus || 'completed',
+                terminationReason: grp.terminationReason || null,
+                completionRate: totalPlannedSets > 0 ? Math.min(100, Math.round((totalSets / totalPlannedSets) * 100)) : 100,
                 title,
                 muscleGroups,
                 totalExercises: exercises.length,
                 totalSets,
+                totalPlannedSets,
                 totalMinutes: Math.max(1, Math.round(totalDurationSec / 60)),
                 totalCalories,
                 exercises,
@@ -1564,6 +2252,11 @@ app.get('/workout-ai/history', async (req, res) => {
             ? Math.max(1, Math.round(rows.reduce((s, r) => s + (parseInt(r.duration_sec, 10) || 0), 0) / 60))
             : 0;
         const totalCalories = rows.reduce((s, r) => s + (parseInt(r.calories_burned, 10) || 0), 0);
+        const telemetry = analyzeWorkoutHistoryTelemetry(rows, {
+            weightKg: parseFloat(prof.weight_kg) || 70,
+            readinessEnergy: prof.readiness_energy || 'normal',
+            sessionDuration: prof.session_duration_pref || 'standard',
+        }, getAddisWallDate(), prof.updated_at);
 
         res.json({
             success: true,
@@ -1577,6 +2270,10 @@ app.get('/workout-ai/history', async (req, res) => {
                 totalCalories,
                 streak: liveStreak,
                 fitnessLevel: parseInt(prof.fitness_level, 10) || 4,
+                readinessEnergy: telemetry.effectiveReadiness,
+                avgCompletionPct: telemetry.avgCompletionPct,
+                avgSessionDurationMin: telemetry.avgSessionDurationMin,
+                weeklyTonnageKg: telemetry.weeklyTonnageKg,
             },
             sessions,
         });
@@ -2393,6 +3090,7 @@ app.listen(PORT, () => {
     console.log(`\n🚀 Haiil Nutrition Admin API running on http://localhost:${PORT}`);
     console.log(`📦 Upload directory: ${uploadsDir}\n`);
 
+    ensureWorkoutSchema().catch(() => { });
     // Start automated scheduler
     startScheduler();
 });

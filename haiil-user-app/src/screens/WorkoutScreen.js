@@ -483,7 +483,7 @@ const ExerciseVisual = ({ exercise, active }) => {
 };
 
 // ── Exercise Player ──────────────────────────────────────────────────────
-const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise, onAlternative, onAdjustWeight, isLast }) => {
+const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onSetCompleted, onNextExercise, onAlternative, onAdjustWeight, onRequestTerminate, isLast }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
@@ -522,6 +522,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
     clearInterval(timerRef.current);
     const expected = 40;
     setIntensity(elapsed < expected * 0.7 ? 'easy' : elapsed > expected * 1.5 ? 'hard' : 'normal');
+    onSetCompleted?.(setNum, elapsed);
     setElapsed(0);
     setPhase('resting');
   };
@@ -1020,6 +1021,31 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onNextExercise
           )}
         </View>
       </View>
+
+      {onRequestTerminate && (
+        <Pressable
+          onPress={onRequestTerminate}
+          style={({ pressed }) => ({
+            width: '100%',
+            marginTop: 12,
+            height: 44,
+            borderRadius: Radius.full,
+            backgroundColor: '#FEF2F2',
+            borderWidth: 1,
+            borderColor: '#FECACA',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 7,
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <Feather name="square" size={13} color="#DC2626" />
+          <Text style={{ fontSize: 13, fontWeight: '700', color: '#DC2626' }}>
+            {t('workout.terminateWorkout')}
+          </Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 };
@@ -1492,13 +1518,14 @@ const ENERGY_OPTIONS = [
 
 const INJURY_OPTIONS = ['Knee Pain', 'Back Pain', 'Shoulder Pain', 'Hypertension'];
 
-const WorkoutPersonalizeModal = ({ visible, memberProfile, onClose, onSaved }) => {
+const WorkoutPersonalizeModal = ({ visible, memberProfile, telemetry, onClose, onSaved }) => {
   const { colors, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification } = useNotification();
   const [rendered, setRendered] = useState(visible);
   const [saving, setSaving] = useState(false);
+  const initialStyleRef = useRef(memberProfile?.trainingStyle || 'balanced');
   const [form, setForm] = useState({
     training_style: 'balanced',
     workout_environment: 'gym',
@@ -1514,6 +1541,7 @@ const WorkoutPersonalizeModal = ({ visible, memberProfile, onClose, onSaved }) =
 
   useEffect(() => {
     if (visible && memberProfile) {
+      initialStyleRef.current = memberProfile.trainingStyle || 'balanced';
       setForm({
         training_style: memberProfile.trainingStyle || 'balanced',
         workout_environment: memberProfile.environment || 'gym',
@@ -1698,6 +1726,14 @@ const WorkoutPersonalizeModal = ({ visible, memberProfile, onClose, onSaved }) =
             </View>
 
             <Text style={[st.targetTitle, { marginBottom: 8 }]}>{t('workout.durationReadiness')}</Text>
+            {(telemetry?.readinessAutoAdjusted || telemetry?.durationAutoAdjusted) && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FDE68A', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 10, marginBottom: 8 }}>
+                <Feather name="activity" size={13} color="#B45309" />
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#92400E', flex: 1 }}>
+                  {t('workout.recoveryTunedBanner')}
+                </Text>
+              </View>
+            )}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
               {DURATION_OPTIONS.map(opt => {
                 const active = form.session_duration_pref === opt.id;
@@ -1761,7 +1797,7 @@ const WorkoutPersonalizeModal = ({ visible, memberProfile, onClose, onSaved }) =
                 try {
                   const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
                   if (!contact) return;
-                  await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
+                  const res = await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1773,9 +1809,15 @@ const WorkoutPersonalizeModal = ({ visible, memberProfile, onClose, onSaved }) =
                       injuries: form.injuries
                     })
                   });
+                  const saveData = res.ok ? await res.json().catch(() => ({})) : {};
                   await AsyncStorage.removeItem('@haiil_workout_today');
                   showNotification(t('workout.workoutPersonalized'), t('workout.workoutPersonalizedMsg'), 'success');
-                  if (onSaved) await onSaved();
+                  if (onSaved) await onSaved({
+                    ...saveData,
+                    styleChanged: saveData.styleChanged ?? (initialStyleRef.current !== form.training_style),
+                    newStyle: saveData.newStyle || form.training_style,
+                    prevStyle: saveData.prevStyle || initialStyleRef.current,
+                  });
                   handleClose();
                 } catch (e) {
                   showNotification(t('common.error'), t('workout.setupUpdateError'), 'error');
@@ -1785,6 +1827,159 @@ const WorkoutPersonalizeModal = ({ visible, memberProfile, onClose, onSaved }) =
               }}
             />
           </View>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
+
+// ── Early Terminate Workout Bottom Sheet ─────────────────────────────────
+const TerminateWorkoutModal = ({ visible, exercisesDoneCount, setsDoneCount, onConfirm, onClose }) => {
+  const { colors } = useGlobalContext();
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('tired');
+  const drag = useSwipeToDismiss(onClose, visible);
+
+  useEffect(() => {
+    if (visible) setReason('tired');
+  }, [visible]);
+
+  if (!visible) return null;
+
+  const REASONS = [
+    { id: 'tired', label: t('workout.reasonTired'), icon: 'battery' },
+    { id: 'time', label: t('workout.reasonTime'), icon: 'clock' },
+    { id: 'discomfort', label: t('workout.reasonDiscomfort'), icon: 'shield' },
+  ];
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(12, 14, 18, 0.45)' }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={{
+          backgroundColor: colors.white,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
+          paddingHorizontal: Spacing.xl,
+          paddingBottom: Platform.OS === 'ios' ? 34 : Spacing.xl,
+          maxWidth: 460,
+          width: '100%',
+          alignSelf: 'center',
+          transform: [{ translateY: drag.dragY }],
+        }}>
+          <View {...drag.headerPanHandlers} style={Platform.OS === 'web' ? { touchAction: 'pan-x', userSelect: 'none' } : undefined}>
+            <SheetDragHandle panHandlers={drag.handlePanHandlers} barColor={colors.border} barWidth={38} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <Text style={{ fontSize: 21, fontWeight: '800', color: colors.black, letterSpacing: -0.4 }}>
+                {t('workout.terminateTitle')}
+              </Text>
+              <Pressable onPress={onClose} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' }}>
+                <Feather name="x" size={16} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 }}>
+            <Ionicons name="flame" size={16} color="#059669" />
+            <Text style={{ flex: 1, fontSize: 12, fontWeight: '700', color: '#065F46' }}>
+              {t('workout.progressSoFar', { exercises: exercisesDoneCount, sets: setsDoneCount })}
+            </Text>
+          </View>
+
+          <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 19, marginBottom: Spacing.md }}>
+            {t('workout.terminateSub')}
+          </Text>
+
+          <Text style={{ fontSize: 10, fontWeight: '800', color: colors.textMuted, letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 8 }}>
+            {t('workout.whyStopping')}
+          </Text>
+          <View style={{ gap: 8, marginBottom: Spacing.xl }}>
+            {REASONS.map((r) => {
+              const active = reason === r.id;
+              return (
+                <Pressable
+                  key={r.id}
+                  onPress={() => setReason(r.id)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 12,
+                    borderRadius: 14,
+                    borderWidth: 1.5,
+                    borderColor: active ? '#111318' : colors.border,
+                    backgroundColor: active ? '#111318' : colors.bgSecondary,
+                  }}
+                >
+                  <Feather name={r.icon} size={15} color={active ? '#FFFFFF' : colors.textSecondary} />
+                  <Text style={{ flex: 1, fontSize: 13, fontWeight: '700', color: active ? '#FFFFFF' : colors.black }}>
+                    {r.label}
+                  </Text>
+                  {active && <Feather name="check" size={15} color="#34D399" />}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <HaiilButton
+            title={t('workout.saveAndEndWorkout')}
+            variant="danger"
+            onPress={() => onConfirm(reason)}
+          />
+          <Pressable onPress={onClose} style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 4 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textMuted }}>
+              {t('workout.keepTraining')}
+            </Text>
+          </Pressable>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+};
+
+// ── Training Style Changed -> Ask to Review & Update Whole Week Schedule ──
+const StyleScheduleConfirmModal = ({ visible, styleId, onConfirmCompare, onKeepCurrent }) => {
+  const { colors } = useGlobalContext();
+  const { t } = useTranslation();
+  const drag = useSwipeToDismiss(onKeepCurrent, visible);
+
+  if (!visible) return null;
+
+  const styleLabel = t(`workout.styles.${styleId || 'balanced'}`, { defaultValue: styleId || 'Balanced' });
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeepCurrent}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(12, 14, 18, 0.48)', padding: Spacing.lg }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onKeepCurrent} />
+        <Animated.View style={{
+          width: '100%',
+          maxWidth: 360,
+          backgroundColor: colors.white,
+          borderRadius: 24,
+          padding: Spacing.xl,
+          ...Shadow.xl,
+          transform: [{ translateY: drag.dragY }],
+        }}>
+          <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: '#EFF6FF', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: Spacing.md }}>
+            <Feather name="calendar" size={22} color="#2563EB" />
+          </View>
+          <Text style={{ fontSize: 19, fontWeight: '800', color: colors.black, textAlign: 'center', marginBottom: 8, letterSpacing: -0.3 }}>
+            {t('workout.updateWeeklyScheduleTitle')}
+          </Text>
+          <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: Spacing.xl }}>
+            {t('workout.updateWeeklyScheduleMsg', { style: styleLabel })}
+          </Text>
+
+          <HaiilButton
+            title={t('workout.reviewWeeklyPlan')}
+            onPress={onConfirmCompare}
+          />
+          <Pressable onPress={onKeepCurrent} style={{ alignItems: 'center', paddingTop: 14, paddingBottom: 2 }}>
+            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.textMuted }}>
+              {t('workout.keepCurrentWeek')}
+            </Text>
+          </Pressable>
         </Animated.View>
       </View>
     </Modal>
@@ -2386,7 +2581,22 @@ const WorkoutHistoryView = ({ userContact, workout, onBack }) => {
                 {/* Session Header Band */}
                 <View style={{ padding: 15, paddingBottom: 13 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                    {sess.isToday ? (
+                    {sess.sessionStatus === 'terminated' ? (
+                      <View style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        backgroundColor: '#FEF3C7',
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: Radius.full,
+                      }}>
+                        <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#D97706' }} />
+                        <Text style={{ fontSize: 9, fontWeight: '800', color: '#B45309', letterSpacing: 0.8, textTransform: 'uppercase' }}>
+                          {t('workout.endedEarlyTag')} · {sess.completionRate || 50}%
+                        </Text>
+                      </View>
+                    ) : sess.isToday ? (
                       <View style={{
                         flexDirection: 'row',
                         alignItems: 'center',
@@ -2689,6 +2899,7 @@ const WorkoutOverview = ({
       <WorkoutPersonalizeModal
         visible={setupVisible}
         memberProfile={workout?.memberProfile}
+        telemetry={workout?.telemetry}
         onClose={() => setSetupVisible(false)}
         onSaved={onRefreshWorkout}
       />
@@ -2722,7 +2933,7 @@ const WorkoutOverview = ({
                 {hasStarted
                   ? t('workout.coachStep', { step: currentExIdx + 1, total: Math.max(1, exercisesList.length) })
                   : showCompletedState
-                    ? t('workout.completedTodayBadge')
+                    ? (workout?.terminatedToday ? t('workout.endedEarlyTodayBadge') : t('workout.completedTodayBadge'))
                     : t('workout.coachReady')}
               </Text>
             </View>
@@ -3336,7 +3547,7 @@ const WorkoutOverview = ({
 };
 
 // ── WORKOUT SCREEN ───────────────────────────────────────────────────────
-export const WorkoutScreen = ({ route }) => {
+export const WorkoutScreen = ({ route, navigation }) => {
   const { colors, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const isFocused = useIsFocused();
@@ -3347,12 +3558,28 @@ export const WorkoutScreen = ({ route }) => {
   const [mode, setMode] = useState(route?.params?.targetMode || 'overview'); // overview | player | complete | history
   const [exIdx, setExIdx] = useState(0);
   const [setNum, setSetNum] = useState(1);
+  const [completedSetsMap, setCompletedSetsMap] = useState({});
+  const [sessionElapsedSec, setSessionElapsedSec] = useState(0);
+  const [terminateVisible, setTerminateVisible] = useState(false);
+  const [stylePrompt, setStylePrompt] = useState(null);
   const [hasStarted, setHasStarted] = useState(false);
   const [completionMeta, setCompletionMeta] = useState(null);
   const hasStartedRef = useRef(false);
   const workoutRef = useRef(null);
+  const sessionElapsedRef = useRef(0);
+  const completedSetsRef = useRef({});
   workoutRef.current = workout;
   hasStartedRef.current = hasStarted;
+  sessionElapsedRef.current = sessionElapsedSec;
+  completedSetsRef.current = completedSetsMap;
+
+  useEffect(() => {
+    if (mode !== 'player') return;
+    const ticker = setInterval(() => {
+      setSessionElapsedSec(s => s + 1);
+    }, 1000);
+    return () => clearInterval(ticker);
+  }, [mode]);
 
   useEffect(() => {
     const targetMode = route?.params?.targetMode;
@@ -3370,7 +3597,7 @@ export const WorkoutScreen = ({ route }) => {
   routeTargetModeRef.current = route?.params?.targetMode || null;
   const getWorkoutSignature = (w) => `${userContact || ''}::${w?.id || w?.name || ''}`;
   const stampWorkoutDate = (w, dayKey = getTodayKey()) => (w ? { ...w, _cachedDate: dayKey } : w);
-  const saveProgress = (w, nextExIdx, nextSetNum, started = true, inPlayer = true) => {
+  const saveProgress = (w, nextExIdx, nextSetNum, started = true, inPlayer = true, setsMapOverride = null, elapsedOverride = null) => {
     hasStartedRef.current = started;
     if (!w) return;
     AsyncStorage.setItem('@haiil_workout_progress', JSON.stringify({
@@ -3379,6 +3606,8 @@ export const WorkoutScreen = ({ route }) => {
       workoutKey: getWorkoutSignature(w),
       exIdx: nextExIdx,
       setNum: nextSetNum,
+      completedSetsMap: setsMapOverride ?? completedSetsRef.current,
+      sessionElapsedSec: elapsedOverride ?? sessionElapsedRef.current,
       started,
       inPlayer,
     })).catch(() => { });
@@ -3392,6 +3621,8 @@ export const WorkoutScreen = ({ route }) => {
     setHasStarted(false);
     setExIdx(0);
     setSetNum(1);
+    setCompletedSetsMap({});
+    setSessionElapsedSec(0);
   };
 
   const applySavedProgress = (data, savedProg, { allowSameDayFallback = false } = {}) => {
@@ -3412,6 +3643,12 @@ export const WorkoutScreen = ({ route }) => {
       setHasStarted(true);
       setExIdx(clampedIdx);
       setSetNum(nextSet);
+      if (savedProg.completedSetsMap && typeof savedProg.completedSetsMap === 'object') {
+        setCompletedSetsMap(savedProg.completedSetsMap);
+      }
+      if (Number(savedProg.sessionElapsedSec) > 0) {
+        setSessionElapsedSec(Number(savedProg.sessionElapsedSec));
+      }
       if (savedProg.inPlayer && !routeTargetModeRef.current) {
         setMode('player');
       }
@@ -3641,24 +3878,43 @@ export const WorkoutScreen = ({ route }) => {
   }
 
 
-  const ex = workout.exercises[exIdx];
-  const isLast = exIdx === workout.exercises.length - 1;
+  const exList = workout.exercises || [];
+  const ex = exList[exIdx] || exList[0];
+  const isLast = exIdx >= exList.length - 1;
 
   const handleNextExercise = async () => {
     if (isLast) {
       setHasStarted(false);
       clearProgress();
+      const actualSec = Math.max(60, sessionElapsedRef.current || ((workout.duration || 45) * 60));
+      const actualMin = Math.max(1, Math.round(actualSec / 60));
+      const exercisesWithSets = exList.map((e, idx) => ({
+        ...e,
+        plannedSets: Math.max(1, parseInt(e.sets, 10) || 3),
+        completedSets: Math.max(parseInt(e.sets, 10) || 1, completedSetsRef.current[idx] || parseInt(e.sets, 10) || 1),
+      }));
+      setCompletionMeta({
+        sessionStatus: 'completed',
+        actualMinutes: workout.duration || actualMin,
+        actualCalories: workout.calories || 350,
+        exercisesLogged: exercisesWithSets.length,
+        streak: Math.max(1, (workout?.memberProfile?.streak || 0) + (workout?.completedToday ? 0 : 1)),
+        fitnessLevel: workout?.memberProfile?.fitnessLevel || 4,
+      });
       setMode('complete');
       showNotification(t('workout.workoutCompleteTitle'), t('workout.workoutCompleteMsg', { calories: workout.calories, duration: workout.duration }), 'success');
-      const stampedComplete = { ...workout, completedToday: true };
+      const stampedComplete = { ...workout, completedToday: true, terminatedToday: false };
       await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(stampedComplete)).catch(() => { });
       const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
       const payload = {
         contact,
         workoutName: workout.name,
-        durationMin: workout.duration,
+        durationMin: workout.duration || actualMin,
+        actualDurationSec: actualSec,
         caloriesBurned: workout.calories,
-        exercises: workout.exercises
+        exercises: exercisesWithSets,
+        sessionStatus: 'completed',
+        totalPlannedExercises: exList.length,
       };
       try {
         if (contact) {
@@ -3669,7 +3925,7 @@ export const WorkoutScreen = ({ route }) => {
           });
           if (logRes.ok) {
             const logData = await logRes.json();
-            setCompletionMeta(logData);
+            setCompletionMeta(prev => ({ ...prev, ...logData, sessionStatus: 'completed' }));
             if (logData?.leveledUp) {
               showNotification(t('workout.levelUpTitle'), t('workout.levelUpMsg', { level: logData.fitnessLevel }), 'success');
             }
@@ -3678,40 +3934,138 @@ export const WorkoutScreen = ({ route }) => {
       } catch (e) {
         if (isNetworkError(e) && contact) {
           await enqueueOfflineMutation({ type: 'workout_log', payload });
-          setCompletionMeta({
-            streak: Math.max(1, (workout?.memberProfile?.streak || 0) + (workout?.completedToday ? 0 : 1)),
-            fitnessLevel: workout?.memberProfile?.fitnessLevel || 4,
+          setCompletionMeta(prev => ({
+            ...prev,
             offlineQueued: true
-          });
+          }));
           showNotification(t('workout.savedOfflineTitle'), t('workout.savedOfflineMsg'), 'info');
         } else {
           console.warn('Workout log warning:', e.message);
         }
       }
     } else {
+      const nextSetsMap = {
+        ...completedSetsRef.current,
+        [exIdx]: Math.max(parseInt(ex?.sets, 10) || 1, completedSetsRef.current[exIdx] || parseInt(ex?.sets, 10) || 1),
+      };
+      setCompletedSetsMap(nextSetsMap);
       const nextEx = exIdx + 1;
       setExIdx(nextEx);
       setSetNum(1);
       setHasStarted(true);
-      saveProgress(workout, nextEx, 1, true);
+      saveProgress(workout, nextEx, 1, true, true, nextSetsMap);
+    }
+  };
+
+  const handleTerminateWorkout = async (reason = 'tired') => {
+    setTerminateVisible(false);
+    setHasStarted(false);
+    clearProgress();
+    const actualSec = Math.max(30, sessionElapsedRef.current || 60);
+    const actualMin = Math.max(1, Math.round(actualSec / 60));
+    const loggedExercises = exList.slice(0, Math.min(exList.length, exIdx + 1)).map((e, idx) => ({
+      ...e,
+      plannedSets: Math.max(1, parseInt(e.sets, 10) || 3),
+      completedSets: idx < exIdx
+        ? Math.max(1, completedSetsRef.current[idx] || parseInt(e.sets, 10) || 1)
+        : Math.max(1, completedSetsRef.current[idx] || setNum || 1),
+    }));
+    const totalPlannedSets = exList.reduce((acc, e) => acc + (parseInt(e.sets, 10) || 3), 0);
+    const doneSetsTotal = loggedExercises.reduce((acc, e) => acc + (parseInt(e.completedSets, 10) || 1), 0);
+    const ratio = Math.min(1, Math.max(0.15, doneSetsTotal / Math.max(1, totalPlannedSets)));
+    const actualCalories = Math.max(15, Math.round((workout.calories || 240) * ratio));
+
+    const baseMeta = {
+      sessionStatus: 'terminated',
+      terminationReason: reason,
+      actualMinutes: actualMin,
+      actualCalories,
+      exercisesLogged: loggedExercises.length,
+      streak: Math.max(1, (workout?.memberProfile?.streak || 0) + (workout?.completedToday ? 0 : 1)),
+      fitnessLevel: workout?.memberProfile?.fitnessLevel || 4,
+    };
+    setCompletionMeta(baseMeta);
+    setMode('complete');
+    showNotification(t('workout.endedEarlyTag'), t('workout.endedEarlySavedMsg'), 'info');
+
+    const stampedTerminated = { ...workout, completedToday: true, terminatedToday: true };
+    await AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(stampedTerminated)).catch(() => { });
+    const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+    const payload = {
+      contact,
+      workoutName: workout.name,
+      durationMin: actualMin,
+      actualDurationSec: actualSec,
+      caloriesBurned: actualCalories,
+      exercises: loggedExercises,
+      sessionStatus: 'terminated',
+      terminationReason: reason,
+      totalPlannedExercises: exList.length,
+    };
+    try {
+      if (contact) {
+        const logRes = await fetchWithFailover('/workout-ai/log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (logRes.ok) {
+          const logData = await logRes.json();
+          setCompletionMeta(prev => ({
+            ...prev,
+            ...logData,
+            sessionStatus: 'terminated',
+            actualMinutes: actualMin,
+            actualCalories,
+            exercisesLogged: loggedExercises.length,
+          }));
+          if (logData?.leveledUp) {
+            showNotification(t('workout.levelUpTitle'), t('workout.levelUpMsg', { level: logData.fitnessLevel }), 'success');
+          }
+        }
+      }
+    } catch (e) {
+      if (isNetworkError(e) && contact) {
+        await enqueueOfflineMutation({ type: 'workout_log', payload });
+        setCompletionMeta(prev => ({ ...prev, offlineQueued: true }));
+        showNotification(t('workout.savedOfflineTitle'), t('workout.savedOfflineMsg'), 'info');
+      } else {
+        console.warn('Workout termination log warning:', e.message);
+      }
     }
   };
 
   // Completion
   if (mode === 'complete') {
+    const isTerminated = completionMeta?.sessionStatus === 'terminated';
     const earnedStreak = completionMeta?.streak ?? Math.max(1, (workout?.memberProfile?.streak || 0) + 1);
     const earnedLevel = completionMeta?.fitnessLevel ?? (workout?.memberProfile?.fitnessLevel || 4);
-    const earnedXp = Math.max(30, (workout?.exercises || []).length * 25 + (earnedStreak > 0 ? 15 : 0));
+    const exLoggedCount = completionMeta?.exercisesLogged ?? exList.length;
+    const earnedXp = isTerminated
+      ? Math.max(15, exLoggedCount * 18 + (earnedStreak > 0 ? 15 : 0))
+      : Math.max(30, exLoggedCount * 25 + (earnedStreak > 0 ? 15 : 0));
     return (
       <View style={st.completeScreen}>
-        <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: '#111318', alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.lg, borderWidth: 3, borderColor: '#F59E0B', ...Shadow.md }}>
-          <Ionicons name="trophy" size={38} color="#FBBF24" />
+        <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: '#111318', alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.lg, borderWidth: 3, borderColor: isTerminated ? '#F59E0B' : '#F59E0B', ...Shadow.md }}>
+          <Ionicons name={isTerminated ? 'checkmark-done' : 'trophy'} size={38} color={isTerminated ? '#34D399' : '#FBBF24'} />
         </View>
-        <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>
-          {completionMeta?.leveledUp ? t('workout.levelUnlocked', { level: earnedLevel }) : t('workout.sessionLogged')}
+        <Text style={{ fontSize: 11, fontWeight: '700', color: isTerminated ? '#D97706' : '#059669', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>
+          {isTerminated
+            ? t('workout.endedEarlyTag')
+            : (completionMeta?.leveledUp ? t('workout.levelUnlocked', { level: earnedLevel }) : t('workout.sessionLogged'))}
         </Text>
-        <Text style={[st.completeTitle, { fontSize: 34, lineHeight: 38 }]}>{t('workout.workoutHeading')}{'\n'}{t('workout.completeHeading')}</Text>
-        <Text style={[st.completeSub, { marginBottom: Spacing.md }]}>{workout.name}</Text>
+        <Text style={[st.completeTitle, { fontSize: 34, lineHeight: 38 }]}>
+          {isTerminated ? t('workout.endedEarlyHeading') : `${t('workout.workoutHeading')}\n${t('workout.completeHeading')}`}
+        </Text>
+        <Text style={[st.completeSub, { marginBottom: isTerminated ? Spacing.sm : Spacing.md }]}>{workout.name}</Text>
+
+        {isTerminated && (
+          <View style={{ backgroundColor: '#FEF3C7', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 8, marginBottom: Spacing.md }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: '#92400E', textAlign: 'center' }}>
+              {t('workout.endedEarlySavedMsg')}
+            </Text>
+          </View>
+        )}
 
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: Spacing.xl }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FEF3C7', paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.full }}>
@@ -3725,7 +4079,11 @@ export const WorkoutScreen = ({ route }) => {
         </View>
 
         <View style={{ flexDirection: 'row', width: '100%', backgroundColor: colors.bgSecondary, borderRadius: 20, borderWidth: 1, borderColor: colors.border, paddingVertical: Spacing.lg }}>
-          {[[workout?.duration || 45, t('workout.minutesStat')], [workout?.calories || 350, t('workout.caloriesStat')], [(workout?.exercises || []).length, t('workout.exercisesStat')]].map(([v, k], idx) => (
+          {[
+            [completionMeta?.actualMinutes || workout?.duration || 45, t('workout.minutesStat')],
+            [completionMeta?.actualCalories || workout?.calories || 350, t('workout.caloriesStat')],
+            [exLoggedCount, t('workout.exercisesStat')],
+          ].map(([v, k], idx) => (
             <View key={k} style={{ flex: 1, alignItems: 'center', borderRightWidth: idx < 2 ? 1 : 0, borderColor: colors.border }}>
               <Text style={[st.completeStatVal, { fontVariant: ['tabular-nums'] }]}>{v}</Text>
               <Text style={[st.completeStatKey, { textTransform: 'uppercase', fontSize: 10, letterSpacing: 0.9, fontWeight: '700' }]}>{k}</Text>
@@ -3772,8 +4130,20 @@ export const WorkoutScreen = ({ route }) => {
 
   if (mode === 'player') {
     const exercisesList = workout.exercises || [];
+    const doneExercisesCount = Math.min(exercisesList.length, exIdx + 1);
+    const doneSetsTotal = exercisesList.slice(0, exIdx).reduce(
+      (acc, item, idx) => acc + Math.max(1, completedSetsMap[idx] || parseInt(item.sets, 10) || 1),
+      0
+    ) + Math.max(1, completedSetsMap[exIdx] || setNum || 1);
     return (
       <View style={[st.playerScreen, { backgroundColor: colors.bgSecondary }]}>
+        <TerminateWorkoutModal
+          visible={terminateVisible}
+          exercisesDoneCount={doneExercisesCount}
+          setsDoneCount={doneSetsTotal}
+          onConfirm={handleTerminateWorkout}
+          onClose={() => setTerminateVisible(false)}
+        />
         {/* Executive Studio Player Header & Segmented Track */}
         <View style={{
           backgroundColor: colors.white,
@@ -3815,22 +4185,44 @@ export const WorkoutScreen = ({ route }) => {
                 {workout.name}
               </Text>
             </View>
-            <View style={{
-              backgroundColor: '#111318',
-              paddingHorizontal: 10,
-              paddingVertical: 5,
-              borderRadius: Radius.full,
-              minWidth: 42,
-              alignItems: 'center',
-            }}>
-              <Text style={{
-                fontSize: 11,
-                fontWeight: '800',
-                color: colors.white,
-                fontVariant: ['tabular-nums'],
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Pressable
+                onPress={() => setTerminateVisible(true)}
+                style={({ pressed }) => ({
+                  backgroundColor: '#FEF2F2',
+                  borderWidth: 1,
+                  borderColor: '#FECACA',
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: Radius.full,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  opacity: pressed ? 0.8 : 1,
+                })}
+              >
+                <Feather name="square" size={10} color="#DC2626" />
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#DC2626' }}>
+                  {t('workout.endSession')}
+                </Text>
+              </Pressable>
+              <View style={{
+                backgroundColor: '#111318',
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: Radius.full,
+                minWidth: 42,
+                alignItems: 'center',
               }}>
-                {exIdx + 1}/{exercisesList.length}
-              </Text>
+                <Text style={{
+                  fontSize: 11,
+                  fontWeight: '800',
+                  color: colors.white,
+                  fontVariant: ['tabular-nums'],
+                }}>
+                  {exIdx + 1}/{exercisesList.length}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -3867,7 +4259,15 @@ export const WorkoutScreen = ({ route }) => {
               return nextSet;
             });
           }}
+          onSetCompleted={(finishedSetNum) => {
+            setCompletedSetsMap(prev => {
+              const next = { ...prev, [exIdx]: Math.max(prev[exIdx] || 0, finishedSetNum) };
+              saveProgress(workout, exIdx, finishedSetNum, true, true, next);
+              return next;
+            });
+          }}
           onNextExercise={handleNextExercise}
+          onRequestTerminate={() => setTerminateVisible(true)}
           onAdjustWeight={(deltaKg) => {
             setWorkout(prev => {
               const next = stampWorkoutDate({ ...prev, exercises: [...prev.exercises] });
@@ -3912,22 +4312,47 @@ export const WorkoutScreen = ({ route }) => {
   }
 
   return (
-    <WorkoutOverview
-      workout={workout}
-      hasStarted={hasStarted}
-      activeExIdx={exIdx}
-      activeSetNum={setNum}
-      onOpenHistory={() => setMode('history')}
-      onStart={() => {
-        setHasStarted(true);
-        saveProgress(workout, exIdx, setNum, true, true);
-        setMode('player');
-      }}
-      onRefreshWorkout={() => {
-        resetSessionProgress();
-        fetchWorkout(false, true);
-      }}
-    />
+    <View style={{ flex: 1 }}>
+      <WorkoutOverview
+        workout={workout}
+        hasStarted={hasStarted}
+        activeExIdx={exIdx}
+        activeSetNum={setNum}
+        onOpenHistory={() => setMode('history')}
+        onStart={() => {
+          setHasStarted(true);
+          saveProgress(workout, exIdx, setNum, true, true);
+          setMode('player');
+        }}
+        onRefreshWorkout={async (saveMeta) => {
+          resetSessionProgress();
+          await fetchWorkout(true, true);
+          if (saveMeta?.styleChanged) {
+            setTimeout(() => setStylePrompt(saveMeta), 260);
+          }
+        }}
+      />
+      <StyleScheduleConfirmModal
+        visible={Boolean(stylePrompt)}
+        styleId={stylePrompt?.newStyle}
+        onKeepCurrent={() => setStylePrompt(null)}
+        onConfirmCompare={() => {
+          const promptData = stylePrompt;
+          setStylePrompt(null);
+          navigation?.navigate?.('WeeklySchedule', {
+            currentSplit: promptData?.currentSplit,
+            suggestedSplit: promptData?.suggestedSplit,
+            newStyle: promptData?.newStyle,
+            prevStyle: promptData?.prevStyle,
+            goal: promptData?.newGoal,
+            onApplied: () => {
+              resetSessionProgress();
+              fetchWorkout(true, true);
+            },
+          });
+        }}
+      />
+    </View>
   );
 };
 

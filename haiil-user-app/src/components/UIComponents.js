@@ -7,7 +7,7 @@ import { useGlobalContext } from '../context/GlobalContext';
 // ─── Animated Button ───────────────────────────────────────────────────────
 export const HaiilButton = ({
   title, onPress, variant = 'primary', size = 'md',
-  icon, loading = false, disabled = false, style,
+  icon, loading = false, disabled = false, style, textStyle,
 }) => {
   const { colors } = useGlobalContext();
   const variants = {
@@ -23,28 +23,57 @@ export const HaiilButton = ({
     md: { py: 15, px: 24, fs: Typography.base, h: 52 },
     lg: { py: 18, px: 32, fs: Typography.md, h: 60 },
   };
-  const v = variants[variant]; const s = sizes[size];
+  const v = variants[variant] || variants.primary;
+  const s = sizes[size] || sizes.md;
+  const flatStyle = StyleSheet.flatten(style) || {};
+  const {
+    backgroundColor: customBg,
+    borderColor: customBorderColor,
+    borderWidth: customBorderWidth,
+    borderRadius: customBorderRadius,
+    height: customHeight,
+    paddingHorizontal: customPx,
+    paddingVertical: customPy,
+    shadowColor,
+    shadowOffset,
+    shadowOpacity,
+    shadowRadius,
+    elevation,
+    ...containerStyle
+  } = flatStyle;
+  const resolvedBg = disabled
+    ? '#D1D5DB'
+    : (customBg || (variant === 'primary' ? '#111318' : v.bg));
+  const resolvedBorderColor = customBorderColor ?? v.border;
+  const resolvedBorderWidth = customBorderWidth ?? (resolvedBorderColor !== 'transparent' ? 1 : 0);
 
   return (
-    <Animated.View style={[style]}>
+    <Animated.View style={containerStyle}>
       <TouchableOpacity
         onPress={onPress}
         disabled={disabled || loading}
         activeOpacity={0.8}
-        style={[styles.btn, {
-          width: '100%',
-          backgroundColor: disabled ? '#D1D5DB' : (variant === 'primary' ? '#111318' : v.bg),
-          height: s.h,
-          paddingHorizontal: s.px,
-          borderColor: v.border,
-          borderWidth: v.border !== 'transparent' ? 1 : 0,
-        }]}
+        style={[
+          styles.btn,
+          {
+            width: '100%',
+            backgroundColor: resolvedBg,
+            height: customHeight ?? s.h,
+            paddingHorizontal: customPx ?? s.px,
+            paddingVertical: customPy,
+            borderColor: resolvedBorderColor,
+            borderWidth: resolvedBorderWidth,
+            ...(customBorderRadius !== undefined ? { borderRadius: customBorderRadius } : {}),
+            ...(shadowColor !== undefined ? { shadowColor, shadowOffset, shadowOpacity, shadowRadius } : {}),
+            ...(elevation !== undefined ? { elevation } : {}),
+          },
+        ]}
       >
         {loading
           ? <ActivityIndicator color={v.text} size="small" />
           : <View style={styles.btnContent}>
             {icon && <View style={{ marginRight: 8 }}>{icon}</View>}
-            <Text style={[styles.btnText, { color: disabled ? '#6B7280' : v.text, fontSize: s.fs }]}>{title}</Text>
+            <Text style={[styles.btnText, { color: disabled ? '#6B7280' : v.text, fontSize: s.fs }, textStyle]}>{title}</Text>
           </View>
         }
       </TouchableOpacity>

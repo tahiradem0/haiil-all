@@ -284,7 +284,7 @@ const WorkoutPlanModal = ({ visible, plan, onClose, onSave }) => {
   };
 
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const BODY_PARTS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Abs', 'Forearms', 'Glutes', 'Cardio', 'Rest'];
+  const BODY_PARTS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Glutes', 'Abs', 'Core', 'Forearms', 'Calves', 'Cardio', 'Boxing', 'Mobility', 'Rest'];
   const planDrag = useSwipeToDismiss(onClose, visible);
 
   return (
@@ -778,12 +778,14 @@ export const ProfileScreen = ({ onLogout }) => {
           { label: t('profile.gym'), value: payInvoice?.gymName || user?.gym?.name },
           { label: t('profile.invoicePeriod'), value: payInvoice?.month }
         ]}
+        itemId={payInvoice?.id}
         type="bill"
         onInitialize={() => chapaService.initBillPayment(payInvoice.id, user.id)}
         onVerified={() => {
           setPayVisible(false);
           showNotification(t('profile.paymentSuccessful'), t('profile.membershipActiveMsg'), 'success');
           fetchBills();
+          fetchProfile();
         }}
         onClose={() => setPayVisible(false)}
       />
@@ -964,16 +966,27 @@ export const ProfileScreen = ({ onLogout }) => {
 
                 <SmoothCollapsible expanded={scheduleExpanded}>
                   <View style={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg }}>
-                    <Pressable style={[st.editBtn, { alignSelf: 'flex-start', marginBottom: Spacing.md }]} onPress={() => setPlanVisible(true)}>
-                      <Text style={st.editBtnText}>{t('profile.editSchedule')}</Text>
-                    </Pressable>
+                    <View style={{ flexDirection: 'row', gap: 8, marginBottom: Spacing.md, flexWrap: 'wrap' }}>
+                      <Pressable style={[st.editBtn]} onPress={() => setPlanVisible(true)}>
+                        <Text style={st.editBtnText}>{t('profile.editSchedule')}</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[st.editBtn, { backgroundColor: '#111318', borderColor: '#111318' }]}
+                        onPress={() => navigation.navigate('WeeklySchedule')}
+                      >
+                        <Text style={[st.editBtnText, { color: '#FFFFFF' }]}>{t('schedule.comparePlans')}</Text>
+                      </Pressable>
+                    </View>
                     <View style={{ backgroundColor: colors.bgSecondary, borderRadius: Radius.lg, padding: Spacing.md }}>
-                      {Object.entries(weeklyPlan).map(([day, parts], i) => (
-                        <View key={day} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm, borderBottomWidth: i === 6 ? 0 : 1, borderColor: colors.border }}>
-                          <Text style={{ fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary }}>{t(`common.daysShort.${day.substring(0, 3)}`, { defaultValue: day.substring(0, 3) })}</Text>
-                          <Text style={{ fontSize: Typography.sm, color: colors.black }}>{parts.map(p => t(`workout.muscles.${p}`, { defaultValue: p })).join(', ')}</Text>
-                        </View>
-                      ))}
+                      {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day, i) => {
+                        const parts = Array.isArray(weeklyPlan?.[day]) && weeklyPlan[day].length > 0 ? weeklyPlan[day] : ['Rest'];
+                        return (
+                          <View key={day} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.sm, borderBottomWidth: i === 6 ? 0 : 1, borderColor: colors.border }}>
+                            <Text style={{ fontSize: Typography.sm, fontWeight: Typography.semiBold, color: colors.textSecondary }}>{t(`common.daysShort.${day.substring(0, 3)}`, { defaultValue: day.substring(0, 3) })}</Text>
+                            <Text style={{ fontSize: Typography.sm, color: colors.black }}>{parts.map(p => t(`workout.muscles.${p}`, { defaultValue: p })).join(', ')}</Text>
+                          </View>
+                        );
+                      })}
                     </View>
                   </View>
                 </SmoothCollapsible>

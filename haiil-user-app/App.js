@@ -36,6 +36,7 @@ import { EditProfileScreen } from './src/screens/EditProfileScreen';
 import { GroupProgramsScreen } from './src/screens/GroupProgramsScreen';
 import { MyProgramsScreen } from './src/screens/MyProgramsScreen';
 import { ProgramDetailScreen } from './src/screens/ProgramDetailScreen';
+import { WeeklyScheduleScreen } from './src/screens/WeeklyScheduleScreen';
 
 const Tab = createMaterialTopTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -155,6 +156,7 @@ const MainStack = ({ onLogout }) => {
         <Stack.Screen name="GroupPrograms" component={GroupProgramsScreen} />
         <Stack.Screen name="MyPrograms" component={MyProgramsScreen} />
         <Stack.Screen name="ProgramDetail" component={ProgramDetailScreen} />
+        <Stack.Screen name="WeeklySchedule" component={WeeklyScheduleScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

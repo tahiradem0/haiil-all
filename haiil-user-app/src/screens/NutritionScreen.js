@@ -3654,9 +3654,17 @@ export const NutritionScreen = ({ navigation }) => {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
-          if (!res.ok) throw new Error('Failed to create order');
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.message || errData.error || 'Failed to create order');
+          }
           const data = await res.json();
-          return { checkout_url: data.checkout_url, tx_ref: data.tx_ref };
+          return {
+            checkout_url: data.checkout_url,
+            tx_ref: data.tx_ref,
+            item_id: data.order?.id || data.orderId,
+            error: data.error,
+          };
         }}
         onVerified={() => {
           setChapaVisible(false);

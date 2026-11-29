@@ -1634,7 +1634,8 @@ export class MembersService {
     
     const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
     const isLive = modeSetting?.value === 'live';
-    const CHAPA_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+    const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+    const CHAPA_KEY = (rawKey || '').replace(/"/g, '').trim();
 
     if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
 
@@ -1646,7 +1647,7 @@ export class MembersService {
       last_name: bill.member.name.split(' ').slice(1).join(' ') || "Name",
       tx_ref: txRef,
       callback_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/members/bills/chapa-webhook`,
-      return_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/members/bills/chapa-return?tx_ref=${txRef}&bill_id=${bill.id}&app_return_url=${encodeURIComponent(returnUrl)}`,
+      return_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/members/bills/chapa-return?tx_ref=${txRef}&bill_id=${bill.id}&app_return_url=${encodeURIComponent(returnUrl || 'haiiluserapp://')}`,
       customization: {
         title: "Haiil Gym Bill",
         description: `Payment for ${bill.plan} plan at ${bill.gymName}`
@@ -1669,16 +1670,17 @@ export class MembersService {
     }
 
     const data = await response.json();
-    return { checkout_url: data.data.checkout_url, tx_ref: txRef };
+    return { checkout_url: data.data.checkout_url, tx_ref: txRef, bill_id: bill.id };
   }
 
-  async verifyChapaPayment(txRef: string, billId: string) {
-    const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
-    
+  async verifyChapaPayment(txRef: string, billId?: string) {
+    const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(txRef)}`;
+
     const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
     const isLive = modeSetting?.value === 'live';
-    const CHAPA_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
-    
+    const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+    const CHAPA_KEY = (rawKey || '').replace(/"/g, '').trim();
+
     if (!CHAPA_KEY) throw new InternalServerErrorException('Chapa key not configured');
 
     const response = await fetch(CHAPA_URL, {
@@ -1688,24 +1690,52 @@ export class MembersService {
       }
     });
 
+    const data: any = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const errText = await response.text();
-      console.error('Chapa verify failed with non-200:', errText);
+      if (response.status === 404 || data?.status === 'failed') {
+        return { status: 'pending', message: data?.message || 'Transaction not finalized yet' };
+      }
+      console.error('Chapa verify failed with non-200:', JSON.stringify(data));
       throw new InternalServerErrorException('Failed to verify payment with Chapa');
     }
-    
-    const data = await response.json();
+
     console.log('Chapa verify response:', JSON.stringify(data, null, 2));
-    if (data.status === 'success' && data.data.status === 'success') {
-      // Mark bill as paid
+    if (data.status === 'success' && data.data?.status === 'success') {
+      let existingBill = null;
+      if (billId) {
+        existingBill = await this.prisma.memberBill.findUnique({
+          where: { id: billId },
+          include: { member: true }
+        });
+      }
+      if (!existingBill && txRef.startsWith('tx-')) {
+        const shortPrefix = txRef.split('-')[1];
+        if (shortPrefix && shortPrefix.length >= 6) {
+          existingBill = await this.prisma.memberBill.findFirst({
+            where: { id: { startsWith: shortPrefix } },
+            orderBy: { createdAt: 'desc' },
+            include: { member: true }
+          });
+        }
+      }
+
+      if (!existingBill) {
+        throw new NotFoundException('Bill not found for transaction');
+      }
+
+      if (existingBill.status === 'paid') {
+        return { status: 'success', billId: existingBill.id, alreadyPaid: true };
+      }
+
+      // Mark bill as paid (idempotency via status guard)
       const bill = await this.prisma.memberBill.update({
-        where: { id: billId },
+        where: { id: existingBill.id },
         data: { status: 'paid', paidAt: new Date() },
         include: { member: true }
       });
 
       // Calculate new due date based on bill duration
-      const newDueDate = this.calculateNewDueDate(bill.member?.dueDate, bill.duration);
+      const newDueDate = this.calculateNewDueDate(bill.member?.dueDate, bill.duration || 1);
 
       // Mark member as active with extended dueDate
       await this.prisma.gymMember.update({
@@ -1713,10 +1743,10 @@ export class MembersService {
         data: { status: 'active', dueDate: newDueDate }
       });
 
-      return { status: 'success' };
-    } else {
-      throw new BadRequestException(`Payment verification failed. Status: ${data?.data?.status || data.status}`);
+      return { status: 'success', billId: bill.id };
     }
+
+    return { status: 'pending', chapaStatus: data?.data?.status || data?.status || 'pending' };
   }
 
   async handleChapaReturn(txRef: string, billId: string, appReturnUrl?: string) {

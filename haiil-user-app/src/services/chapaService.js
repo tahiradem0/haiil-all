@@ -1,8 +1,15 @@
 import { fetchWithFailover } from '../utils/apiFailover';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const CHAPA_PENDING_KEY = '@haiil_pending_chapa';
+
+const getDefaultReturnUrl = () => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
+  }
+  return 'haiiluserapp://';
+};
 
 export const chapaService = {
   /**
@@ -13,11 +20,18 @@ export const chapaService = {
       const response = await fetchWithFailover(`/members/bills/${billId}/pay-chapa`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, returnUrl: 'haiiluserapp://' })
+        body: JSON.stringify({ userId, returnUrl: getDefaultReturnUrl() })
       });
-      if (!response.ok) throw new Error('Failed to init bill payment');
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        throw new Error(errBody.message || errBody.error || 'Failed to init bill payment');
+      }
       const data = await response.json();
-      return { checkout_url: data.checkout_url, tx_ref: data.tx_ref };
+      return {
+        checkout_url: data.checkout_url,
+        tx_ref: data.tx_ref,
+        item_id: data.bill_id || billId,
+      };
     } catch (error) {
       console.error('initBillPayment Error:', error);
       throw error;
@@ -32,11 +46,18 @@ export const chapaService = {
       const response = await fetchWithFailover(`/nutrition/orders/${orderId}/pay-chapa`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ returnUrl: 'haiiluserapp://' })
+        body: JSON.stringify({ returnUrl: getDefaultReturnUrl() })
       });
-      if (!response.ok) throw new Error('Failed to init order payment');
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        throw new Error(errBody.message || errBody.error || 'Failed to init order payment');
+      }
       const data = await response.json();
-      return { checkout_url: data.checkout_url, tx_ref: data.tx_ref };
+      return {
+        checkout_url: data.checkout_url,
+        tx_ref: data.tx_ref,
+        item_id: data.order?.id || orderId,
+      };
     } catch (error) {
       console.error('initOrderPayment Error:', error);
       throw error;
@@ -48,6 +69,10 @@ export const chapaService = {
    */
   openCheckout: (checkoutUrl) => {
     if (checkoutUrl) {
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.open === 'function') {
+        const win = window.open(checkoutUrl, '_blank');
+        if (win) return;
+      }
       Linking.openURL(checkoutUrl).catch(err => {
         console.error('Failed to open URL:', err);
       });
@@ -55,27 +80,35 @@ export const chapaService = {
   },
 
   /**
-   * Verify Chapa payment manually 
+   * Verify Chapa payment manually
    */
-  verifyPayment: async (txRef, type) => {
+  verifyPayment: async (txRef, type, itemId) => {
+    if (!txRef) throw new Error('Missing transaction reference');
     try {
-      let endpoint = '';
+      const encodedRef = encodeURIComponent(txRef);
+      let res;
       if (type === 'bill') {
-        endpoint = `/members/chapa-verify/${txRef}`;
+        res = await fetchWithFailover(`/members/bills/chapa-verify/${encodedRef}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(itemId && itemId !== 'temp-id' ? { billId: itemId } : {}),
+        });
       } else if (type === 'nutrition') {
-        endpoint = `/nutrition/orders/chapa-verify/${txRef}`;
+        res = await fetchWithFailover(`/nutrition/orders/chapa-verify/${encodedRef}`);
       } else {
-        endpoint = `/market/chapa-verify/${txRef}`;
+        res = await fetchWithFailover(`/market/checkout/verify/${encodedRef}`);
       }
 
-      const res = await fetchWithFailover(endpoint);
       if (!res.ok) {
-        throw new Error('Verification failed');
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.message || errBody.error || 'Verification failed');
       }
       const data = await res.json();
       return data;
     } catch (error) {
-      console.error('verifyPayment Error:', error);
+      if (!String(error?.message || '').toLowerCase().includes('pending')) {
+        console.error('verifyPayment Error:', error);
+      }
       throw error;
     }
   },
@@ -83,29 +116,42 @@ export const chapaService = {
   /**
    * Polls for verification (max 60 seconds)
    */
-  pollVerification: (txRef, type, onVerified, onError) => {
+  pollVerification: (txRef, type, onVerified, onError, itemId) => {
     let attempts = 0;
     const maxAttempts = 20; // 20 * 3s = 60s
-    
+    let stopped = false;
+
     const interval = setInterval(async () => {
+      if (stopped) return;
       attempts++;
       try {
-        const result = await chapaService.verifyPayment(txRef, type);
-        if (result.status === 'success' || (result.orderId && result.status !== 'pending')) {
+        const result = await chapaService.verifyPayment(txRef, type, itemId);
+        if (stopped) return;
+        const isPaid =
+          result?.status === 'success' ||
+          result?.success === true ||
+          (result?.orderId && result?.status && result.status !== 'pending' && result.status !== 'failed');
+        if (isPaid) {
+          stopped = true;
           clearInterval(interval);
           if (onVerified) onVerified(result);
+          return;
         }
       } catch (err) {
-        // Just ignore errors and keep polling until timeout
+        // Ignore transient pending/network errors while polling until timeout
       }
 
-      if (attempts >= maxAttempts) {
+      if (attempts >= maxAttempts && !stopped) {
+        stopped = true;
         clearInterval(interval);
         if (onError) onError(new Error('Verification timed out'));
       }
     }, 3000);
-    
-    return () => clearInterval(interval);
+
+    return () => {
+      stopped = true;
+      clearInterval(interval);
+    };
   },
 
   /**
