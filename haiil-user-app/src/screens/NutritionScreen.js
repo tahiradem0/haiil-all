@@ -35,12 +35,12 @@ const getEthiopianVehicle = (food, t = (k) => k) => {
   const n = foodName.toLowerCase().trim();
 
   // 1. Complete dishes served with Injera (Injera already combined as standard vehicle)
-  if (n.includes('with injera') || n.includes('በእንጀራ')) {
+  if (n.includes('with injera') || n.includes('በእንጀራ') || n.includes('ከእንጀራ')) {
     return { type: 'complete', label: v('servedWithInjera'), vehicle: v('teffInjera') };
   }
 
   // 2. Complete dishes standardly served with 2 Dabo
-  if (n.includes('with 2 dabo') || n.includes('በዳቦ') || (n.includes('enkulal') && n.includes('firfir')) || (n.includes('egg') && n.includes('firfir'))) {
+  if (n.includes('with 2 dabo') || n.includes('በዳቦ') || n.includes('ከ2 ዳቦ') || (n.includes('enkulal') && n.includes('firfir')) || (n.includes('egg') && n.includes('firfir'))) {
     return { type: 'complete', label: v('servedWith2Dabo'), vehicle: v('daboBread') };
   }
   if (n.includes('ful') && (n.includes('breakfast') || n.includes('dabo') || n.includes('ፉል'))) {
@@ -138,7 +138,15 @@ const DailyModal = ({ visible, onClose, onSaved }) => {
   const { t } = useTranslation();
   const st = getStyles(colors);
   const { showNotification, showOfflineAlert } = useNotification();
-  const [form, setForm] = useState({ budget: 'medium', meals: '3', fasting: 'weekly', sickness: [] });
+  const [form, setForm] = useState({
+    budget: 'medium',
+    meals: '3',
+    fasting: 'weekly',
+    sickness: [],
+    spiceLevel: 'any',
+    mealStyle: 'balanced',
+    favoriteCategories: [],
+  });
   const [submitting, setSubmitting] = useState(false);
   const [sicknessList, setSicknessList] = useState([
     { id: 'Cold', name: 'Cold / Flu', amharic: 'ጉንፋን' },
@@ -164,7 +172,9 @@ const DailyModal = ({ visible, onClose, onSaved }) => {
             if (res.ok) {
               const data = await res.json();
               const stats = data.stats || {};
-              const restr = stats.restrictions || [];
+              const nut = data.nutrition || {};
+              const prefs = nut.foodPreferences || {};
+              const restr = nut.restrictions || stats.restrictions || [];
               let fastMode = 'weekly';
               if (restr.some(r => String(r).toLowerCase().includes('series') || String(r).toLowerCase().includes('hudadi') || String(r).toLowerCase().includes('55'))) {
                 fastMode = 'series';
@@ -175,10 +185,13 @@ const DailyModal = ({ visible, onClose, onSaved }) => {
               }
 
               setForm({
-                budget: stats.dailyBudget || 'medium',
-                meals: stats.mealsTodayOverride ? String(stats.mealsTodayOverride) : '3',
+                budget: nut.dailyBudget || stats.dailyBudget || 'medium',
+                meals: (nut.mealsTodayOverride || stats.mealsTodayOverride) ? String(nut.mealsTodayOverride || stats.mealsTodayOverride) : '3',
                 fasting: fastMode,
-                sickness: Array.isArray(stats.currentSickness) ? stats.currentSickness : []
+                sickness: Array.isArray(nut.currentSickness) ? nut.currentSickness : (Array.isArray(stats.currentSickness) ? stats.currentSickness : []),
+                spiceLevel: prefs.spiceLevel || 'any',
+                mealStyle: prefs.mealStyle || 'balanced',
+                favoriteCategories: Array.isArray(prefs.favoriteCategories) ? prefs.favoriteCategories : [],
               });
             }
           }
@@ -451,7 +464,77 @@ const DailyModal = ({ visible, onClose, onSaved }) => {
               ))}
             </ScrollView>
 
-            {/* 4. Current Sickness & Traditional Remedies */}
+            {/* 4. Food Preferences: Spice, Meal Style & Favorite Ethiopian Categories */}
+            <Text style={st.editLabel}>{t('nutrition.spicePreference')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
+              {[
+                { id: 'any', label: t('nutrition.spiceAny') },
+                { id: 'mild', label: t('nutrition.spiceMild') },
+                { id: 'medium', label: t('nutrition.spiceMedium') },
+                { id: 'spicy', label: t('nutrition.spiceSpicy') },
+              ].map(sp => (
+                <Pressable
+                  key={sp.id}
+                  style={[st.radio, form.spiceLevel === sp.id && st.radioActive, { marginRight: Spacing.sm }]}
+                  onPress={() => setForm(f => ({ ...f, spiceLevel: sp.id }))}
+                >
+                  <Text style={[st.radioText, form.spiceLevel === sp.id && st.radioTextActive]}>{sp.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Text style={st.editLabel}>{t('nutrition.mealStyleLabel')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
+              {[
+                { id: 'balanced', label: t('nutrition.styleBalanced') },
+                { id: 'traditional', label: t('nutrition.styleTraditional') },
+                { id: 'modern', label: t('nutrition.styleModern') },
+              ].map(ms => (
+                <Pressable
+                  key={ms.id}
+                  style={[st.radio, form.mealStyle === ms.id && st.radioActive, { marginRight: Spacing.sm }]}
+                  onPress={() => setForm(f => ({ ...f, mealStyle: ms.id }))}
+                >
+                  <Text style={[st.radioText, form.mealStyle === ms.id && st.radioTextActive]}>{ms.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Text style={st.editLabel}>{t('nutrition.favoriteFoodsLabel')}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.lg }}>
+              {[
+                { id: 'stews', label: t('nutrition.catStews') },
+                { id: 'tibs_grill', label: t('nutrition.catTibsGrill') },
+                { id: 'breakfast_porridge', label: t('nutrition.catPorridge') },
+                { id: 'legumes_fasting', label: t('nutrition.catFasting') },
+                { id: 'dairy_eggs', label: t('nutrition.catDairyEggs') },
+                { id: 'fish', label: t('nutrition.catFish') },
+                { id: 'greens_salads', label: t('nutrition.catGreens') },
+                { id: 'fruits_smoothies', label: t('nutrition.catFruits') },
+                { id: 'grains_kolo', label: t('nutrition.catGrains') },
+              ].map(cat => {
+                const selected = (form.favoriteCategories || []).includes(cat.id);
+                return (
+                  <Pressable
+                    key={cat.id}
+                    style={[st.tag, selected && st.tagActive]}
+                    onPress={() => setForm(f => {
+                      const prev = Array.isArray(f.favoriteCategories) ? f.favoriteCategories : [];
+                      return {
+                        ...f,
+                        favoriteCategories: prev.includes(cat.id)
+                          ? prev.filter(x => x !== cat.id)
+                          : [...prev, cat.id],
+                      };
+                    })}
+                  >
+                    <Text style={[st.tagText, selected && st.tagTextActive]}>{cat.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* 5. Current Sickness & Traditional Remedies */}
             <Text style={st.editLabel}>{t('nutrition.currentSickness')}</Text>
             <TextInput style={st.editInput} placeholder={t('nutrition.searchSicknessPlaceholder')} value={search} onChangeText={setSearch} placeholderTextColor={colors.textMuted} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.sm, marginBottom: Spacing.md }}>
@@ -526,7 +609,7 @@ const DailyModal = ({ visible, onClose, onSaved }) => {
                     updatedRestrictions.push('Fasting (Tsom)'); // weekly
                   }
 
-                  // 1. Persist updated setup to profile in PostgreSQL
+                  // 1. Persist updated setup & food preferences to profile in PostgreSQL
                   await fetchWithFailover(`/members/mobile-profile/${encodeURIComponent(contact)}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
@@ -534,7 +617,12 @@ const DailyModal = ({ visible, onClose, onSaved }) => {
                       daily_budget: form.budget,
                       meals_today_override: form.meals ? parseInt(form.meals) : 3,
                       current_sickness: form.sickness,
-                      restrictions: updatedRestrictions
+                      restrictions: updatedRestrictions,
+                      food_preferences: {
+                        spiceLevel: form.spiceLevel || 'any',
+                        mealStyle: form.mealStyle || 'balanced',
+                        favoriteCategories: Array.isArray(form.favoriteCategories) ? form.favoriteCategories : [],
+                      },
                     })
                   });
 
@@ -855,7 +943,7 @@ const WeeklyModal = ({ visible, onClose, onRestrictionsUpdated }) => {
 };
 
 // ── Food Detail Modal ─────────────────────────────────────────────────────
-const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, onLike, onDislike, onOrder, onSwap, onOpenSwapModal }) => {
+const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, onLike, onDislike, onOrder, onSwap, onOpenSwapModal, foodDeliveryEnabled = false }) => {
   const { colors, isAmharic } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
@@ -876,15 +964,19 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
 
   if (!food) return null;
 
+  const cleanEnglishName = (raw) => (raw || '')
+    .replace(/[\u1200-\u137F]+/g, '')
+    .replace(/\s*-\s*-\s*/g, ' - ')
+    .replace(/\s*-\s*$/g, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   const displayName = isAmharic
-    ? food.name
-    : (food.name || '')
-      .replace(/[\u1200-\u137F]+/g, '')
-      .replace(/\s*-\s*-\s*/g, ' - ')
-      .replace(/\s*-\s*$/, '')
-      .replace(/\(\s*\)/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    ? (food.nameAm || food.name)
+    : cleanEnglishName(food.name);
+  const displayServing = isAmharic
+    ? (food.servingSizeAm || food.servingSize)
+    : food.servingSize;
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
       <View style={[st.overlay, { width: '100%', height: '100%' }]}>
@@ -919,7 +1011,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                     </View>
                   ))}
                 </View>
-                <Text style={st.serving}>{trans('nutrition.servingSize', isAmharic ? 'የምግብ መጠን:' : 'Serving size:')} <Text style={{ fontWeight: 'bold', color: colors.black }}>{food.servingSize}</Text></Text>
+                <Text style={st.serving}>{trans('nutrition.servingSize', isAmharic ? 'የምግብ መጠን:' : 'Serving size:')} <Text style={{ fontWeight: 'bold', color: colors.black }}>{displayServing}</Text></Text>
 
                 {isTraditionalTreatment(food) ? (
                   <View style={{
@@ -947,7 +1039,7 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                     </View>
                   </View>
                 ) : (() => {
-                  const v = getEthiopianVehicle(food.name, t);
+                  const v = getEthiopianVehicle(food, t);
                   if (!v) return null;
                   const isStaple = v.type === 'staple';
                   return (
@@ -992,9 +1084,9 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                 {/* Detailed Food Content */}
                 {!loadingFood && detailedFood && (
                   <View style={{ marginTop: Spacing.sm }}>
-                    {detailedFood.description ? (
+                    {(isAmharic ? (detailedFood.description_am || detailedFood.description) : detailedFood.description) ? (
                       <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, lineHeight: 22, marginBottom: Spacing.lg }}>
-                        {detailedFood.description}
+                        {isAmharic ? (detailedFood.description_am || detailedFood.description) : detailedFood.description}
                       </Text>
                     ) : null}
 
@@ -1007,7 +1099,9 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                             <View style={{ backgroundColor: 'rgba(0,0,0,0.03)', borderRadius: Radius.lg, padding: Spacing.md }}>
                               {detailedFood.recipe.ingredients.map((ing, i) => (
                                 <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: i < detailedFood.recipe.ingredients.length - 1 ? 1 : 0, borderBottomColor: 'rgba(0,0,0,0.05)' }}>
-                                  <Text style={{ color: colors.textSecondary, fontSize: Typography.sm }}>{ing.ingredient_name}</Text>
+                                  <Text style={{ color: colors.textSecondary, fontSize: Typography.sm }}>
+                                    {isAmharic ? (ing.ingredient_name_am || ing.ingredient_name) : ing.ingredient_name}
+                                  </Text>
                                   <Text style={{ color: colors.black, fontWeight: '600', fontSize: Typography.sm }}>{ing.quantity} {ing.unit}</Text>
                                 </View>
                               ))}
@@ -1053,7 +1147,9 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                                   <Text style={{ fontSize: 24 }}>🍽️</Text>
                                 )}
                               </View>
-                              <Text style={{ fontSize: Typography.sm, fontWeight: '600', color: colors.black, textAlign: 'center' }} numberOfLines={2}>{pair.related_food_name}</Text>
+                              <Text style={{ fontSize: Typography.sm, fontWeight: '600', color: colors.black, textAlign: 'center' }} numberOfLines={2}>
+                                {isAmharic ? (pair.related_food_name_am || pair.related_food_name) : pair.related_food_name}
+                              </Text>
                             </View>
                           ))}
                         </ScrollView>
@@ -1184,8 +1280,15 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                   )
                 )}
 
-                {food.deliverable && (
+                {food.deliverable && foodDeliveryEnabled ? (
                   <HaiilButton title={`${t('nutrition.orderMeal')}  —  ${food.price} ${t('common.etb')}`} onPress={() => { onOrder(food); onClose(); }} style={{ marginTop: Spacing.md }} />
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: Radius.lg, backgroundColor: colors.bgSecondary, borderWidth: 1, borderColor: colors.border, marginTop: Spacing.md }}>
+                    <Feather name="home" size={16} color={colors.textSecondary} />
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textSecondary, flex: 1 }}>
+                      {t('nutrition.cookYourselfTitle')}
+                    </Text>
+                  </View>
                 )}
               </View>
             </View>
@@ -1448,19 +1551,61 @@ const ETHIOPIAN_SMART_SWAP_CATALOG = {
 };
 
 const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlternative }) => {
-  const { colors, isAmharic } = useGlobalContext();
+  const { colors, isAmharic, userContact } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const slideY = useRef(new Animated.Value(500)).current;
   const [activeTab, setActiveTab] = useState('all'); // all | budget | speed | protein
+  const [liveAlternatives, setLiveAlternatives] = useState([]);
+  const [loadingAlts, setLoadingAlts] = useState(false);
 
   useEffect(() => {
     if (visible) {
       Animated.spring(slideY, { toValue: 0, tension: 85, friction: 14, useNativeDriver: true }).start();
+      if (food && meal) {
+        setLoadingAlts(true);
+        const q = new URLSearchParams({
+          mealPeriod: String(meal.period || 'lunch'),
+          foodId: String(food.foodId || food.id || ''),
+          contact: String(userContact || ''),
+          date: String(activeDate || ''),
+        });
+        fetchWithFailover(`/nutrition/swap-alternatives?${q.toString()}`)
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            if (Array.isArray(data?.alternatives) && data.alternatives.length > 0) {
+              setLiveAlternatives(data.alternatives.map(alt => ({
+                id: alt.food_id,
+                foodId: alt.food_id,
+                name: alt.name,
+                nameAm: alt.nameAm || alt.name,
+                calories: Math.max(80, Number(alt.calories) || 320),
+                protein: Number(alt.protein) || 12,
+                carbs: Number(alt.carbs) || 40,
+                fat: Number(alt.fat) || 8,
+                price: Number(alt.price) || 65,
+                totalTime: 25,
+                prepTime: 10,
+                cookTime: 15,
+                emoji: alt.emoji || '🍲',
+                portionName: alt.portionName || '1 plate',
+                portionNameAm: alt.portionNameAm || alt.portionName || '1 ሳህን',
+                vehicle: alt.vehicleType === 'injera' ? t('nutrition.servedWithInjera') : t('nutrition.altTag'),
+                vehicleType: alt.vehicleType || 'none',
+                image: alt.imageUrl,
+                category: meal.period,
+              })));
+            } else {
+              setLiveAlternatives([]);
+            }
+          })
+          .catch(() => setLiveAlternatives([]))
+          .finally(() => setLoadingAlts(false));
+      }
     } else {
       slideY.setValue(500);
     }
-  }, [visible]);
+  }, [visible, food?.id, meal?.period, activeDate, userContact]);
 
   const swapDrag = useSwipeToDismiss(onClose, visible);
 
@@ -1478,21 +1623,23 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
     isFastingDay = d.getDay() === 3 || d.getDay() === 5;
   }
 
-  const isBreakfast = (meal.period || '').toLowerCase().includes('breakfast');
+  const isBreakfast = (meal.period || '').toLowerCase().includes('breakfast') || String(meal.period || '').includes('ቁርስ');
   const lowerName = (food.name || '').toLowerCase();
   const isSide = lowerName.includes('gomen') || lowerName.includes('salata') || lowerName.includes('tikil') || lowerName.includes('fosoliya') || (food.calories < 120 && !isBreakfast);
 
-  const rawPool = isBreakfast
+  const fallbackPool = isBreakfast
     ? ETHIOPIAN_SMART_SWAP_CATALOG.breakfast
     : (isSide ? ETHIOPIAN_SMART_SWAP_CATALOG.side : ETHIOPIAN_SMART_SWAP_CATALOG.stew);
+  const rawPool = liveAlternatives.length > 0 ? liveAlternatives : fallbackPool;
 
   const targetCalories = food.calories && food.calories > 0 ? food.calories : 480;
   const targetPrice = food.price || (isBreakfast ? 50 : (isSide ? 25 : 60));
   const targetTime = isSide ? 15 : (isBreakfast ? 20 : 35);
 
-  // Exclude identical dish, and exclude egg/meat on Fasting days
-  let alternatives = rawPool.filter(c => !c.name.toLowerCase().includes(lowerName.split(' ')[0]));
-  if (isFastingDay) {
+  // Exclude identical dish, and exclude egg/meat on Fasting days when falling back to static catalog
+  let alternatives = rawPool.filter(c => c.id !== food.foodId && !String(c.name || '').toLowerCase().includes(lowerName.split(' ')[0]));
+  if (alternatives.length === 0) alternatives = rawPool;
+  if (isFastingDay && liveAlternatives.length === 0) {
     alternatives = alternatives.filter(c => {
       const cn = c.name.toLowerCase();
       return !cn.includes('egg') && !cn.includes('enkulal') && !cn.includes('meat') && !cn.includes('tibs') && !cn.includes('siga') && !cn.includes('doro') && !cn.includes('cheese') && !cn.includes('ayib');
@@ -1563,7 +1710,7 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                   {t('nutrition.replacingLabel')}
                 </Text>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827' }} numberOfLines={1}>
-                  {isAmharic ? food.name : (food.name || '').replace(/[\u1200-\u137F]+/g, '').replace(/\s*-\s*$/, '').trim()}
+                  {isAmharic ? (food.nameAm || food.name) : (food.name || '').replace(/[\u1200-\u137F]+/g, '').replace(/\s*-\s*$/, '').trim()}
                 </Text>
               </View>
               <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>
@@ -1660,10 +1807,10 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 14, fontWeight: '700', color: colors.black }} numberOfLines={1}>
-                          {isAmharic ? cand.name : (cand.name || '').split(/\s*-\s*[\u1200-\u137F]/)[0].replace(/[\u1200-\u137F]/g, '').trim()}
+                          {isAmharic ? (cand.nameAm || cand.name) : (cand.name || '').split(/\s*-\s*[\u1200-\u137F]/)[0].replace(/[\u1200-\u137F]/g, '').trim()}
                         </Text>
                         <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 1 }}>
-                          {cand.portionName}
+                          {isAmharic ? (cand.portionNameAm || cand.portionName) : cand.portionName}
                         </Text>
                       </View>
                     </View>
@@ -1784,18 +1931,22 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
   const st = getStyles(colors);
   const scale = useRef(new Animated.Value(1)).current;
   const spring = (v) => Animated.spring(scale, { toValue: v, tension: 300, friction: 20, useNativeDriver: true }).start();
-  const vehicle = getEthiopianVehicle(food.name, t);
+  const vehicle = getEthiopianVehicle(food, t);
   const isTreatment = isTraditionalTreatment(food);
 
+  const cleanEnglishName = (raw) => (raw || '')
+    .replace(/[\u1200-\u137F]+/g, '')
+    .replace(/\s*-\s*-\s*/g, ' - ')
+    .replace(/\s*-\s*$/g, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   const displayName = isAmharic
-    ? food.name
-    : (food.name || '')
-      .replace(/[\u1200-\u137F]+/g, '')
-      .replace(/\s*-\s*-\s*/g, ' - ')
-      .replace(/\s*-\s*$/, '')
-      .replace(/\(\s*\)/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    ? (food.nameAm || food.name)
+    : cleanEnglishName(food.name);
+  const displayServing = isAmharic
+    ? (food.servingSizeAm || food.servingSize)
+    : food.servingSize;
 
   // Dedicated Treatment / Remedy Card UI on the Meal List
   if (isTreatment) {
@@ -1875,7 +2026,7 @@ const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
                 </Text>
                 <Text style={{ color: '#a7f3d0', fontSize: 10 }}>•</Text>
                 <Text style={{ fontSize: 11, fontWeight: '600', color: '#047857' }}>
-                  {food.servingSize || t('nutrition.portionDefault')}
+                  {displayServing || t('nutrition.portionDefault')}
                 </Text>
                 <Text style={{ color: '#a7f3d0', fontSize: 10 }}>•</Text>
                 <Text style={{ fontSize: 11, fontWeight: '700', color: '#065f46' }}>
@@ -2194,13 +2345,14 @@ const RecoveryWidget = () => {
 };
 
 // ── Delivery Modal ─────────────────────────────────────────────────────────
-const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, onChapaCheckout }) => {
-  const { colors } = useGlobalContext();
+const DeliveryModal = ({ visible, items, periodName, ratePerMeter = 0.05, gymName, onClose, onCashCheckout, onChapaCheckout }) => {
+  const { colors, isAmharic } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
   const [step, setStep] = useState('cart'); // cart | location | payment
   const [locType, setLocType] = useState('gym'); // gym | custom
   const [address, setAddress] = useState('');
+  const [distanceMeters, setDistanceMeters] = useState('1000');
   const [method, setMethod] = useState('chapa');
   const slideY = useRef(new Animated.Value(700)).current;
 
@@ -2213,21 +2365,22 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
     }
   }, [visible]);
 
-  const confirmOrder = () => {
-    if (method === 'cash') {
-      onCashCheckout(total, address, locType);
-    } else if (method === 'chapa') {
-      onChapaCheckout(total, address, locType);
-    }
-  };
-
   const deliveryDrag = useSwipeToDismiss(onClose, visible);
 
   if (!items || items.length === 0) return null;
 
-  const subtotal = items.reduce((s, f) => s + f.price, 0);
-  const deliveryFee = locType === 'gym' ? 0 : 50;
-  const total = subtotal + deliveryFee;
+  const subtotal = items.reduce((s, f) => s + Number(f.price || 0), 0);
+  const parsedDist = locType === 'gym' ? 0 : Math.max(0, Number(distanceMeters) || 0);
+  const deliveryFee = locType === 'gym' ? 0 : Math.round(parsedDist * Number(ratePerMeter || 0) * 100) / 100;
+  const total = Math.round((subtotal + deliveryFee) * 100) / 100;
+
+  const confirmOrder = () => {
+    if (method === 'cash') {
+      onCashCheckout(total, address, locType, parsedDist, deliveryFee);
+    } else if (method === 'chapa') {
+      onChapaCheckout(total, address, locType, parsedDist, deliveryFee);
+    }
+  };
 
   const paymentMethods = [
     { id: 'chapa', label: t('nutrition.chapaPayMethod'), emoji: '💳' },
@@ -2258,7 +2411,7 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                   <View key={`${food.id}-${i}`} style={st.deliveryItem}>
                     <View style={st.deliveryItemImg}><Text style={{ fontSize: 36 }}>{food.emoji}</Text></View>
                     <View style={{ flex: 1 }}>
-                      <Text style={st.deliveryItemName}>{food.name}</Text>
+                      <Text style={st.deliveryItemName}>{isAmharic ? (food.nameAm || food.name) : food.name}</Text>
                       <Text style={st.deliveryItemSub}>{food.calories} {t('common.kcal')}</Text>
                     </View>
                     <Text style={st.deliveryItemPrice}>{food.price} {t('common.etb')}</Text>
@@ -2285,7 +2438,9 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
 
                 {locType === 'gym' ? (
                   <HaiilCard style={{ marginTop: Spacing.sm, borderColor: colors.black, borderWidth: 1 }}>
-                    <Text style={{ fontWeight: 'bold' }}>{t('nutrition.gymFreeDelivery')}</Text>
+                    <Text style={{ fontWeight: 'bold' }}>
+                      {gymName ? `${gymName} (${t('delivery.freeLabel')})` : t('nutrition.gymFreeDelivery')}
+                    </Text>
                     <Text style={{ color: colors.textMuted, marginTop: 4 }}>{t('nutrition.gymReceptionNote')}</Text>
                   </HaiilCard>
                 ) : (
@@ -2303,6 +2458,48 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                       <Text style={{ color: colors.textMuted, fontSize: Typography.xs, marginTop: 8, fontStyle: 'italic' }}>
                         {t('nutrition.deliveryHint')}
                       </Text>
+
+                      <View style={{ marginTop: Spacing.md }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                          <Text style={{ fontWeight: 'bold', fontSize: Typography.sm, color: colors.textSecondary }}>
+                            {t('nutrition.distanceMetersLabel')}
+                          </Text>
+                          <Text style={{ fontSize: Typography.xs, color: colors.textMuted }}>
+                            {t('nutrition.ratePerMeterNote', { rate: ratePerMeter })}
+                          </Text>
+                        </View>
+                        <TextInput
+                          style={[st.addrInput, { minHeight: 44, paddingVertical: 10 }]}
+                          value={distanceMeters}
+                          onChangeText={(txt) => setDistanceMeters(txt.replace(/[^\d.]/g, ''))}
+                          keyboardType="numeric"
+                          placeholder={t('nutrition.distanceMetersPlaceholder')}
+                          placeholderTextColor={colors.textMuted}
+                        />
+                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                          {['500', '1000', '2000', '3000'].map((mVal) => {
+                            const activeChip = String(distanceMeters) === mVal;
+                            return (
+                              <Pressable
+                                key={mVal}
+                                onPress={() => setDistanceMeters(mVal)}
+                                style={{
+                                  paddingHorizontal: 12,
+                                  paddingVertical: 6,
+                                  borderRadius: 999,
+                                  backgroundColor: activeChip ? colors.black : colors.bgSecondary,
+                                  borderWidth: 1,
+                                  borderColor: activeChip ? colors.black : colors.border,
+                                }}
+                              >
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: activeChip ? colors.white : colors.textPrimary }}>
+                                  {t('delivery.distanceLabel', { meters: mVal })}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </View>
                     </View>
                   </>
                 )}
@@ -2310,7 +2507,13 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                 <Divider />
                 <View style={st.summaryRows}>
                   <View style={st.summaryRow}><Text style={st.summaryKey}>{t('nutrition.subtotal')}</Text><Text style={st.summaryVal}>{subtotal} {t('common.etb')}</Text></View>
-                  <View style={st.summaryRow}><Text style={st.summaryKey}>{t('nutrition.deliveryFee')}</Text><Text style={st.summaryVal}>{deliveryFee} {t('common.etb')}</Text></View>
+                  <View style={st.summaryRow}>
+                    <Text style={st.summaryKey}>
+                      {t('nutrition.deliveryFee')}
+                      {locType === 'custom' && parsedDist > 0 ? ` (${t('delivery.distanceLabel', { meters: parsedDist })})` : ''}
+                    </Text>
+                    <Text style={st.summaryVal}>{deliveryFee} {t('common.etb')}</Text>
+                  </View>
                   <View style={st.summaryRow}><Text style={st.summaryKeyBold}>{t('nutrition.total')}</Text><Text style={st.summaryKeyBold}>{total} {t('common.etb')}</Text></View>
                 </View>
 
@@ -2319,6 +2522,10 @@ const DeliveryModal = ({ visible, items, periodName, onClose, onCashCheckout, on
                   onPress={() => {
                     if (locType === 'custom' && !address.trim()) {
                       alert(t('nutrition.enterAddressAlert'));
+                      return;
+                    }
+                    if (locType === 'custom' && parsedDist <= 0) {
+                      alert(t('nutrition.enterDistanceAlert'));
                       return;
                     }
                     setStep('payment');
@@ -2416,12 +2623,16 @@ export const NutritionScreen = ({ navigation }) => {
           if (it.id !== targetFood.id) return it;
           return {
             ...it,
+            foodId: candidate.foodId || candidate.id || it.foodId,
             name: candidate.name,
+            nameAm: candidate.nameAm || candidate.name,
             calories: finalCalories,
             protein: finalProtein,
             carbs: finalCarbs,
             fat: finalFat,
             servingSize: candidate.portionName || it.servingSize,
+            servingSizeAm: candidate.portionNameAm || candidate.portionName || it.servingSizeAm,
+            vehicleType: candidate.vehicleType || it.vehicleType,
             price: candidate.price,
             emoji: candidate.emoji,
             totalTime: candidate.totalTime,
@@ -2433,10 +2644,11 @@ export const NutritionScreen = ({ navigation }) => {
       };
     }));
 
+    const swappedDisplayName = isAmharic ? (candidate.nameAm || candidate.name) : candidate.name;
     setSmartSwapVisible(false);
     showNotification(
       t('nutrition.dishSwapped'),
-      t('nutrition.swappedDetail', { name: candidate.name, cal: finalCalories, savings: savingsText, time: candidate.totalTime }),
+      t('nutrition.swappedDetail', { name: swappedDisplayName, cal: finalCalories, savings: savingsText, time: candidate.totalTime || 25 }),
       'success'
     );
 
@@ -2449,13 +2661,16 @@ export const NutritionScreen = ({ navigation }) => {
       oldFoodId: targetFood.id,
       oldFoodName: targetFood.name,
       newFood: {
-        id: candidate.id,
+        id: candidate.foodId || candidate.id,
+        foodId: candidate.foodId || candidate.id,
         name: candidate.name,
+        nameAm: candidate.nameAm || candidate.name,
         calories: finalCalories,
         protein: finalProtein,
         carbs: finalCarbs,
         fat: finalFat,
         servingSize: candidate.portionName,
+        servingSizeAm: candidate.portionNameAm || candidate.portionName,
         price: candidate.price,
         vehicleType: candidate.vehicleType || 'none'
       }
@@ -2482,6 +2697,9 @@ export const NutritionScreen = ({ navigation }) => {
 
   const [chapaVisible, setChapaVisible] = useState(false);
   const [pendingOrderData, setPendingOrderData] = useState(null);
+  const [foodDeliveryEnabled, setFoodDeliveryEnabled] = useState(false);
+  const [deliveryRatePerMeter, setDeliveryRatePerMeter] = useState(0.05);
+  const [userGymName, setUserGymName] = useState('');
 
   const [dailyVisible, setDailyVisible] = useState(false);
   const [weeklyVisible, setWeeklyVisible] = useState(false);
@@ -2509,6 +2727,8 @@ export const NutritionScreen = ({ navigation }) => {
           if (Array.isArray(raw)) {
             setUserRestrictions(raw);
           }
+          const rawGym = data?.gym?.name || data?.profile?.gymName;
+          if (rawGym) setUserGymName(rawGym);
         }
       }
     } catch (e) { }
@@ -2517,6 +2737,25 @@ export const NutritionScreen = ({ navigation }) => {
   useEffect(() => {
     refreshRestrictions();
   }, [refreshRestrictions]);
+
+  const checkDeliveryAvailability = useCallback(async () => {
+    try {
+      const res = await fetchWithFailover('/nutrition/orders/availability');
+      if (res.ok) {
+        const data = await res.json();
+        setFoodDeliveryEnabled(Boolean(data?.enabled));
+        if (data?.ratePerMeter !== undefined) {
+          setDeliveryRatePerMeter(Number(data.ratePerMeter));
+        }
+      }
+    } catch { }
+  }, []);
+
+  useEffect(() => {
+    if (isNutritionFocused) {
+      checkDeliveryAvailability();
+    }
+  }, [isNutritionFocused, checkDeliveryAvailability]);
 
   const checkDayRollover = useCallback(() => {
     const current = getLocalDateStr();
@@ -2868,12 +3107,21 @@ export const NutritionScreen = ({ navigation }) => {
               primaryStew.carbs = Math.round((primaryStew.carbs + injeraItem.carbs) * 10) / 10;
               primaryStew.fat = Math.round((primaryStew.fat + injeraItem.fat) * 10) / 10;
 
-              const cleanName = primaryStew.foodName
+              const cleanName = String(primaryStew.foodName || '')
+                .replace(/[\u1200-\u137F]+/g, '')
                 .replace(/\s*\(Served with Injera\)/gi, '')
                 .replace(/\s*በእንጀራ/gi, '')
+                .replace(/\s*-\s*$/g, '')
                 .trim();
-              primaryStew.foodName = `${cleanName} (Served with Injera)`;
+              const cleanAm = String(primaryStew.foodNameAm || primaryStew.foodName || '')
+                .replace(/\s*\(ከእንጀራ ጋር[^)]*\)/gi, '')
+                .replace(/\s*በእንጀራ/gi, '')
+                .trim();
+              primaryStew.foodName = cleanName.toLowerCase().includes('injera') ? cleanName : `${cleanName} (Served with Injera)`;
+              primaryStew.foodNameAm = cleanAm.includes('እንጀራ') ? cleanAm : `${cleanAm} (ከእንጀራ ጋር)`;
               primaryStew.portionName = `1 plate (with 2 Teff Injeras)`;
+              primaryStew.portionNameAm = `1 ሳህን (ከ2 የጤፍ እንጀራ ጋር)`;
+              primaryStew.vehicleType = 'injera';
 
               // Remove the independent Injera card!
               periodItems.splice(injeraIdx, 1);
@@ -2882,23 +3130,21 @@ export const NutritionScreen = ({ navigation }) => {
         }
 
 
-        // Clean out Amharic suffixes from database strings only in English UI
-        if (!isAmharic) {
-          periodItems = periodItems.map(item => {
-            let fn = item.foodName || '';
-            if (/[\u1200-\u137F]/.test(fn)) {
-              fn = fn
-                .replace(/[\u1200-\u137F]+/g, '')
-                .replace(/\s*-\s*-\s*/g, ' - ')
-                .replace(/\s*-\s*\(/g, ' (')
-                .replace(/\(\s*\)/g, '')
-                .replace(/\s+-\s*$/g, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-            }
-            return { ...item, foodName: fn };
-          });
-        }
+        // Strip stray Amharic characters from English `foodName` while keeping `foodNameAm` intact
+        periodItems = periodItems.map(item => {
+          let fn = item.foodName || '';
+          if (/[\u1200-\u137F]/.test(fn)) {
+            fn = fn
+              .replace(/[\u1200-\u137F]+/g, '')
+              .replace(/\s*-\s*-\s*/g, ' - ')
+              .replace(/\s*-\s*\(/g, ' (')
+              .replace(/\(\s*\)/g, '')
+              .replace(/\s+-\s*$/g, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+          }
+          return { ...item, foodName: fn || item.foodName };
+        });
 
         // 3. SMART MEAL ITEM DEDUPLICATION (ZERO DUPLICATE CARDS):
         // If any meal has duplicated food items (e.g. double Kolo or double sides),
@@ -2951,23 +3197,32 @@ export const NutritionScreen = ({ navigation }) => {
 
             const isTreatmentItem = isTraditionalTreatment(item.foodName) || (item.foodId && String(item.foodId).includes('remedy'));
 
+            const portionDisplayEn = getEthiopianPortionDisplay(item.foodName, item.quantity, item.portionName);
+            const portionDisplayAm = item.portionNameAm || portionDisplayEn;
+            const resolvedPrice = Number(item.priceEtb) > 0
+              ? Math.round(Number(item.priceEtb))
+              : getRealisticPrice(item.foodName, item.quantity, item.calories);
+
             return {
               id: itemId,
               foodId: item.foodId,
               name: item.foodName,
+              nameAm: item.foodNameAm || item.foodName,
               calories: Math.round(item.calories),
               protein: Math.round(item.protein),
               carbs: Math.round(item.carbs),
               fat: Math.round(item.fat),
-              servingSize: getEthiopianPortionDisplay(item.foodName, item.quantity, item.portionName),
+              servingSize: portionDisplayEn,
+              servingSizeAm: portionDisplayAm,
+              vehicleType: item.vehicleType || 'none',
               emoji: isTreatmentItem ? '🍵' : '🍲',
               image: item.imageUrl,
               tags: isTreatmentItem ? ['Traditional Remedy', 'Prescribed Treatment'] : ['AI Plan'],
               isRemedy: isTreatmentItem,
-              liked: null,
+              liked: item.liked === true ? true : item.liked === false ? false : null,
               eaten: isEaten,
               deliverable: true,
-              price: getRealisticPrice(item.foodName, item.quantity, item.calories)
+              price: resolvedPrice
             };
           })
         };
@@ -3015,9 +3270,10 @@ export const NutritionScreen = ({ navigation }) => {
             }
             const hasEggOnFastingDay = isTargetFasting && items.some(i => (i.foodName || '').toLowerCase().includes('egg') || (i.foodName || '').toLowerCase().includes('enkulal'));
 
+            const needsBilingualUpgrade = items.some(i => !i.foodNameAm || /updated/i.test(i.foodName || ''));
             const isInvalid = !parsed.plan || cachedDate !== todayStr || parsed.plan?.totalCalories > 3500 ||
               items.some(i => (i.foodName || '').toLowerCase().includes('raw')) ||
-              hasDuplicates || hasOldSeparateBreadWithEgg || hasEggOnFastingDay;
+              hasDuplicates || hasOldSeparateBreadWithEgg || hasEggOnFastingDay || needsBilingualUpgrade;
 
             if (!isInvalid) {
               usedValidTodayCache = true;
@@ -3033,7 +3289,9 @@ export const NutritionScreen = ({ navigation }) => {
         if (cachedDay) {
           try {
             const parsedDay = JSON.parse(cachedDay);
-            if (parsedDay?.plan?.items?.length > 0) {
+            const dayItems = parsedDay?.plan?.items || [];
+            const dayNeedsUpgrade = dayItems.some(i => !i.foodNameAm || /updated/i.test(i.foodName || ''));
+            if (dayItems.length > 0 && !dayNeedsUpgrade) {
               usedValidTodayCache = true;
               hasLocalFallback = true;
               await processPlan(parsedDay, targetDate);
@@ -3049,7 +3307,7 @@ export const NutritionScreen = ({ navigation }) => {
       let res = await fetchWithFailover(`/nutrition/plan?${q.toString()}`);
       let data = await res.json();
 
-      if (data.success && !data.plan && effectiveDate === todayStr) {
+      if (data.success && !data.plan && effectiveDate >= todayStr) {
         console.log('[Nutrition] No plan found, triggering generation...');
         try {
           const genBody = contact ? { contact, phone: contact } : {};
@@ -3123,6 +3381,19 @@ export const NutritionScreen = ({ navigation }) => {
         refreshRestrictions();
         loadPlanForDate(selectedDate);
       }
+      (async () => {
+        try {
+          const pending = await chapaService.getPendingPayment();
+          if (pending?.type === 'nutrition' && pending.txRef) {
+            const res = await chapaService.verifyPayment(pending.txRef, 'nutrition', pending.id).catch(() => null);
+            if (res?.status === 'success' || res?.orderId) {
+              await chapaService.clearPendingPayment();
+              showNotification(t('nutrition.orderPaymentSuccess'), t('nutrition.preparingFoodMsg'), 'success');
+              startDelivery(res?.order || undefined);
+            }
+          }
+        } catch { }
+      })();
     }
   }, [isNutritionFocused]);
 
@@ -3344,37 +3615,49 @@ export const NutritionScreen = ({ navigation }) => {
       setLoadingFood(false);
     }
   };
-  const handleLike = async id => {
-    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: true } : f) })));
-    const meal = meals.find(m => m.items.some(f => f.id === id));
-    if (meal) {
-      const food = meal.items.find(f => f.id === id);
-      try {
-        const fetchId = food.foodId || food.id;
-        await fetchWithFailover('/nutrition/feedback', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ foodId: fetchId, action: 'like' })
-        });
-      } catch (e) { }
+  const submitFeedbackChoice = async (id, targetAction) => {
+    let targetFood = null;
+    for (const m of meals) {
+      const f = m.items.find(it => it.id === id || it.foodId === id);
+      if (f) { targetFood = f; break; }
     }
+    if (!targetFood) return;
+
+    const currentLiked = targetFood.liked;
+    const nextAction =
+      (targetAction === 'like' && currentLiked === true) ||
+      (targetAction === 'dislike' && currentLiked === false)
+        ? 'neutral'
+        : targetAction;
+    const nextLikedVal = nextAction === 'like' ? true : nextAction === 'dislike' ? false : null;
+
+    setMeals(ms => ms.map(m => ({
+      ...m,
+      items: m.items.map(f => (f.id === id || (f.foodId && f.foodId === targetFood.foodId)) ? { ...f, liked: nextLikedVal } : f),
+    })));
+    setSelectedFood(prev => (prev && (prev.id === id || prev.foodId === targetFood.foodId) ? { ...prev, liked: nextLikedVal } : prev));
+
+    try {
+      const fetchId = targetFood.foodId || targetFood.id;
+      const contact = userContact || await AsyncStorage.getItem('@haiil_user_contact');
+      const res = await fetchWithFailover('/nutrition/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ foodId: fetchId, contact, phone: contact, action: nextAction })
+      });
+      if (res.ok && nextAction !== 'neutral') {
+        await AsyncStorage.removeItem('@haiil_nutrition_today').catch(() => {});
+        showNotification(
+          isAmharic ? (targetFood.nameAm || targetFood.name) : targetFood.name,
+          nextAction === 'like' ? t('nutrition.likedSaved') : t('nutrition.dislikedSaved'),
+          nextAction === 'like' ? 'success' : 'info'
+        );
+      }
+    } catch (e) { }
   };
 
-  const handleDislike = async id => {
-    setMeals(ms => ms.map(m => ({ ...m, items: m.items.map(f => f.id === id ? { ...f, liked: false } : f) })));
-    const meal = meals.find(m => m.items.some(f => f.id === id));
-    if (meal) {
-      const food = meal.items.find(f => f.id === id);
-      try {
-        const fetchId = food.foodId || food.id;
-        await fetchWithFailover('/nutrition/feedback', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ foodId: fetchId, action: 'dislike' })
-        });
-      } catch (e) { }
-    }
-  };
+  const handleLike = (id) => submitFeedbackChoice(id, 'like');
+  const handleDislike = (id) => submitFeedbackChoice(id, 'dislike');
   const handleToggleEaten = async (id) => {
     // 0. Synchronously find the target food and its new state from current meals state
     let targetFood = null;
@@ -3501,13 +3784,21 @@ export const NutritionScreen = ({ navigation }) => {
 
   // Single item order from Modal
   const handleOrderSingle = food => {
+    if (!foodDeliveryEnabled) {
+      showNotification(t('nutrition.cookYourselfTitle'), t('nutrition.cookYourselfSub'), 'info');
+      return;
+    }
     setDeliveryItems([food]);
-    setDeliveryPeriod(food.name);
+    setDeliveryPeriod(isAmharic ? (food.nameAm || food.name) : food.name);
     setDeliveryVisible(true);
   };
 
   // Full period meal order from Screen
   const handleOrderFullPeriod = (mealObj) => {
+    if (!foodDeliveryEnabled) {
+      showNotification(t('nutrition.cookYourselfTitle'), t('nutrition.cookYourselfSub'), 'info');
+      return;
+    }
     setDeliveryItems(mealObj.items);
     setDeliveryPeriod(mealObj.period);
     setDeliveryVisible(true);
@@ -3556,16 +3847,17 @@ export const NutritionScreen = ({ navigation }) => {
   const activeMeal = meals.find(m => m.period === activePeriod);
 
 
-  const handleCashCheckout = async (total, address, locType) => {
+  const handleCashCheckout = async (total, address, locType, distanceMeters = 0, calcDeliveryFee = 0) => {
     try {
-      const contact = await AsyncStorage.getItem('@haiil_user_contact') || 'unknown';
+      const contact = await AsyncStorage.getItem('@haiil_user_contact') || userContact || 'unknown';
       const payload = {
         contact,
         items: deliveryItems,
-        totalAmount: total - (locType === 'gym' ? 0 : 50),
+        totalAmount: Math.max(0, total - (calcDeliveryFee ?? 0)),
         deliveryType: locType,
+        distanceMeters: locType === 'gym' ? 0 : distanceMeters,
         deliveryAddress: address,
-        gymName: 'Iron Wolf Fitness',
+        gymName: userGymName || 'Haiil Partner Gym',
         paymentMethod: 'cash'
       };
       const res = await fetchWithFailover('/nutrition/orders', {
@@ -3574,8 +3866,9 @@ export const NutritionScreen = ({ navigation }) => {
         body: JSON.stringify(payload)
       });
       if (res.ok) {
+        const data = await res.json().catch(() => null);
         setDeliveryVisible(false);
-        startDelivery({ items: deliveryItems, periodName: deliveryPeriod });
+        startDelivery(data?.order || data);
         showNotification(t('nutrition.orderConfirmTitle'), t('nutrition.orderConfirmCashMsg'), 'success');
       }
     } catch (err) {
@@ -3584,7 +3877,7 @@ export const NutritionScreen = ({ navigation }) => {
           title: t('common.connectionRequired'),
           message: t('nutrition.orderOfflineMsg'),
           actionLabel: t('common.retry'),
-          onRetry: () => handleCashCheckout(total, address, locType),
+          onRetry: () => handleCashCheckout(total, address, locType, distanceMeters, calcDeliveryFee),
         });
       } else {
         console.error('Cash checkout error', err);
@@ -3592,8 +3885,17 @@ export const NutritionScreen = ({ navigation }) => {
     }
   };
 
-  const handleChapaCheckout = (total, address, locType) => {
-    setPendingOrderData({ items: deliveryItems, periodName: deliveryPeriod, total, deliveryFee: locType === 'gym' ? 0 : 50, address, locType });
+  const handleChapaCheckout = (total, address, locType, distanceMeters = 0, calcDeliveryFee = 0) => {
+    setPendingOrderData({
+      items: deliveryItems,
+      periodName: deliveryPeriod,
+      total,
+      deliveryFee: calcDeliveryFee ?? 0,
+      distanceMeters: locType === 'gym' ? 0 : distanceMeters,
+      address,
+      locType,
+      gymName: userGymName || 'Haiil Partner Gym',
+    });
     setDeliveryVisible(false);
     setChapaVisible(true);
   };
@@ -3612,6 +3914,7 @@ export const NutritionScreen = ({ navigation }) => {
         onOrder={handleOrderSingle}
         onSwap={handleSwapFood}
         onOpenSwapModal={handleOpenSmartSwap}
+        foodDeliveryEnabled={foodDeliveryEnabled}
       />
       <SmartSwapModal
         visible={smartSwapVisible}
@@ -3625,6 +3928,8 @@ export const NutritionScreen = ({ navigation }) => {
         visible={deliveryVisible}
         items={deliveryItems}
         periodName={deliveryPeriod}
+        ratePerMeter={deliveryRatePerMeter}
+        gymName={userGymName}
         onClose={() => setDeliveryVisible(false)}
         onCashCheckout={handleCashCheckout}
         onChapaCheckout={handleChapaCheckout}
@@ -3639,15 +3944,20 @@ export const NutritionScreen = ({ navigation }) => {
         ]}
         type="nutrition"
         onInitialize={async () => {
-          const contact = await AsyncStorage.getItem('@haiil_user_contact') || 'unknown';
+          const contact = await AsyncStorage.getItem('@haiil_user_contact') || userContact || 'unknown';
+          const defaultReturnUrl = (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin)
+            ? window.location.origin
+            : 'haiiluserapp://';
           const payload = {
             contact,
             items: pendingOrderData.items,
             totalAmount: pendingOrderData.total - pendingOrderData.deliveryFee,
             deliveryType: pendingOrderData.locType,
+            distanceMeters: pendingOrderData.distanceMeters || 0,
             deliveryAddress: pendingOrderData.address,
-            gymName: 'Iron Wolf Fitness',
+            gymName: pendingOrderData.gymName || userGymName || 'Haiil Partner Gym',
             paymentMethod: 'chapa',
+            returnUrl: defaultReturnUrl,
           };
           const res = await fetchWithFailover('/nutrition/orders', {
             method: 'POST',
@@ -3666,10 +3976,10 @@ export const NutritionScreen = ({ navigation }) => {
             error: data.error,
           };
         }}
-        onVerified={() => {
+        onVerified={(res) => {
           setChapaVisible(false);
           showNotification(t('nutrition.orderPaymentSuccess'), t('nutrition.preparingFoodMsg'), 'success');
-          startDelivery({ items: pendingOrderData.items, periodName: pendingOrderData.periodName });
+          startDelivery(res?.order || undefined);
         }}
         onClose={() => setChapaVisible(false)}
       />
@@ -3856,26 +4166,61 @@ export const NutritionScreen = ({ navigation }) => {
           <FoodCard key={food.id} food={food} meal={activeMeal} onPress={handleFoodPress} onToggleEaten={handleToggleEaten} />
         ))}
 
-        {/* Full Meal Order Action */}
+        {/* Full Meal Order Action or Self-Prepare Home Kitchen Card */}
         {activeMeal?.items.length > 0 && (
           <View style={{ marginTop: Spacing.xl, marginBottom: Spacing.xxl }}>
-            <HaiilButton
-              title={t('nutrition.orderPeriodMeal', { period: t(`nutrition.periods.${activeMeal.period}`, { defaultValue: activeMeal.period }), price: activeMeal.items.reduce((s, f) => s + f.price, 0) })}
-              onPress={() => handleOrderFullPeriod(activeMeal)}
-              icon={<Feather name="shopping-bag" size={18} color={colors.white} />}
-            />
-            {allItems.length > 0 && (
+            {foodDeliveryEnabled ? (
+              <>
+                <HaiilButton
+                  title={t('nutrition.orderPeriodMeal', { period: t(`nutrition.periods.${activeMeal.period}`, { defaultValue: activeMeal.period }), price: activeMeal.items.reduce((s, f) => s + f.price, 0) })}
+                  onPress={() => handleOrderFullPeriod(activeMeal)}
+                  icon={<Feather name="shopping-bag" size={18} color={colors.white} />}
+                />
+                {allItems.length > 0 && (
+                  <Pressable
+                    onPress={() => {
+                      setDeliveryItems(allItems);
+                      setDeliveryPeriod('Full Day');
+                      setDeliveryVisible(true);
+                    }}
+                    style={{ alignSelf: 'center', marginTop: Spacing.md, padding: Spacing.sm }}
+                  >
+                    <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, fontWeight: '600' }}>
+                      {t('nutrition.orderAllDayFor', { price: allItems.reduce((s, f) => s + f.price, 0) })}
+                    </Text>
+                  </Pressable>
+                )}
+              </>
+            ) : (
               <Pressable
-                onPress={() => {
-                  setDeliveryItems(allItems);
-                  setDeliveryPeriod('Full Day');
-                  setDeliveryVisible(true);
-                }}
-                style={{ alignSelf: 'center', marginTop: Spacing.md, padding: Spacing.sm }}
+                onPress={() => activeMeal.items[0] && handleFoodPress(activeMeal.items[0], activeMeal)}
+                style={({ pressed }) => ({
+                  backgroundColor: colors.bg,
+                  borderRadius: Radius.xl,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  padding: Spacing.lg,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 14,
+                  opacity: pressed ? 0.9 : 1,
+                  ...Shadow.sm,
+                })}
               >
-                <Text style={{ fontSize: Typography.sm, color: colors.textSecondary, fontWeight: '600' }}>
-                  {t('nutrition.orderAllDayFor', { price: allItems.reduce((s, f) => s + f.price, 0) })}
-                </Text>
+                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FEF3C7', alignItems: 'center', justifyContent: 'center' }}>
+                  <Feather name="home" size={20} color="#D97706" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: Typography.sm, fontWeight: Typography.bold, color: colors.black, marginBottom: 3 }}>
+                    {t('nutrition.cookYourselfTitle')}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 17 }}>
+                    {t('nutrition.cookYourselfSub')}
+                  </Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#D97706', marginTop: 6 }}>
+                    {t('nutrition.viewRecipeCook')} →
+                  </Text>
+                </View>
               </Pressable>
             )}
           </View>

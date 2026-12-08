@@ -12,6 +12,7 @@ import Billing from './pages/Billing';
 import Marketing from './pages/Marketing';
 import Settings from './pages/Settings';
 import GroupPrograms from './pages/GroupPrograms';
+import FoodOrders from './pages/FoodOrders';
 
 import Login from './pages/Login';
 import Signup from './pages/Signup';
@@ -108,6 +109,7 @@ function App() {
           <Route path="billing" element={<Billing />} />
           <Route path="equipment" element={<Equipment />} />
           <Route path="programs" element={<GroupPrograms />} />
+          <Route path="food-orders" element={<FoodOrders />} />
           <Route path="marketing" element={<Marketing />} />
           <Route path="haiilhub" element={<HaiilHub />} />
           <Route path="settings" element={<Settings />} />

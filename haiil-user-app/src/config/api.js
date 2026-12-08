@@ -1,17 +1,7 @@
-// ── API Configuration ────────────────────────────────────────────────────
-// Replace 'YOUR_KEY_HERE' with your RapidAPI key from:
-// https://rapidapi.com/justin-WFnsXH_t6/api/exercisedb
-
-export const EXERCISEDB_CONFIG = {
-  BASE_URL: 'https://exercisedb.p.rapidapi.com',
-  HEADERS: {
-    'X-RapidAPI-Key': process.env.EXPO_PUBLIC_RAPID_API_KEY || '',
-    'X-RapidAPI-Host': 'exercisedb.p.rapidapi.com',
-  },
-};
+import { getActiveApiBase } from '../utils/apiFailover';
 
 // ── Exercise ID Mapping ──────────────────────────────────────────────────
-// Maps our exercise names to ExerciseDB IDs for GIF lookups
+// Maps our exercise names to ExerciseDB IDs for backend-proxied GIF lookups.
 export const EXERCISE_DB_MAP = {
   'Barbell Bench Press':    '0025',
   'Pull-Ups':               '0651',
@@ -27,34 +17,8 @@ export const EXERCISE_DB_MAP = {
   'Dips':                   '0274',
 };
 
-// ── Fetch Exercise GIF URL ───────────────────────────────────────────────
+// ── Fetch Exercise GIF URL (proxied through backend so no API keys ship in client) ──
 export const getExerciseGifUrl = (exerciseDbId) => {
-  return `https://v2.exercisedb.io/image/${exerciseDbId}.gif`;
-};
-
-// ── Fetch Exercises from API ─────────────────────────────────────────────
-export const fetchExercisesByBodyPart = async (bodyPart) => {
-  try {
-    const response = await fetch(
-      `${EXERCISEDB_CONFIG.BASE_URL}/exercises/bodyPart/${bodyPart}?limit=10`,
-      { headers: EXERCISEDB_CONFIG.HEADERS }
-    );
-    return await response.json();
-  } catch (error) {
-    console.warn('ExerciseDB fetch failed:', error);
-    return [];
-  }
-};
-
-export const fetchExerciseById = async (id) => {
-  try {
-    const response = await fetch(
-      `${EXERCISEDB_CONFIG.BASE_URL}/exercises/exercise/${id}`,
-      { headers: EXERCISEDB_CONFIG.HEADERS }
-    );
-    return await response.json();
-  } catch (error) {
-    console.warn('ExerciseDB fetch failed:', error);
-    return null;
-  }
+  const cleanId = encodeURIComponent(String(exerciseDbId || '').trim());
+  return `${getActiveApiBase()}/workout-ai/gif/${cleanId}`;
 };

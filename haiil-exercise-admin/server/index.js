@@ -1,12 +1,14 @@
 const express = require('express');
 const cors = require('cors');
 const session = require('express-session');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const isProduction = process.env.NODE_ENV === 'production';
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, 'uploads');
@@ -14,22 +16,54 @@ if (!fs.existsSync(uploadsDir)) {
     fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
+const configuredOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter((o) => o && o !== '*');
+
+const allowedOrigins = Array.from(
+    new Set([
+        process.env.FRONTEND_URL || 'http://localhost:5173',
+        ...(!isProduction ? ['http://localhost:3003'] : []),
+        ...configuredOrigins,
+    ].filter(Boolean))
+);
+
 // Middleware
+app.set('trust proxy', 1);
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+});
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin: function (origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
     credentials: true
 }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
+const sessionSecret = process.env.SESSION_SECRET;
+if (isProduction && !sessionSecret) {
+    throw new Error('SESSION_SECRET is required in production.');
+}
+
 // Session
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'haiil-exercise-secret',
+    secret: sessionSecret || crypto.randomBytes(32).toString('hex'),
     resave: false,
     saveUninitialized: false,
     cookie: {
-        secure: false,
+        secure: isProduction,
         httpOnly: true,
+        sameSite: isProduction ? 'none' : 'lax',
         maxAge: 24 * 60 * 60 * 1000
     }
 }));

@@ -1,13 +1,20 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma.service';
 import { LlmCoachService } from './llm-coach.service';
 import { ExerciseDbService } from './exercise-db.service';
-
-const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+import {
+  createPrismaPoolShim,
+  generatePersonalizedWorkoutFromDb,
+  analyzeWorkoutHistoryTelemetry,
+  analyzeMemberBlueprint,
+  computeEarnedFitnessLevel,
+} from './workout-adapter.engine';
 
 @Injectable()
 export class WorkoutAiService {
   private readonly logger = new Logger(WorkoutAiService.name);
+  private schemaReady = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -15,309 +22,489 @@ export class WorkoutAiService {
     private readonly exerciseDb: ExerciseDbService,
   ) {}
 
-  /**
-   * Determines today's target muscle groups based on the user's weekly split.
-   * If no split is configured, defaults to Full Body.
-   */
-  private getTodayMuscleGroups(customSplit: any): string[] {
-    const dayName = DAYS_OF_WEEK[new Date().getDay()];
-
-    if (!customSplit || typeof customSplit !== 'object') {
-      return ['Chest', 'Back', 'Shoulders', 'Legs']; // Full body default
-    }
-
-    const todayParts = customSplit[dayName];
-
-    if (!todayParts || (Array.isArray(todayParts) && (todayParts.length === 0 || todayParts.includes('Rest')))) {
-      // Today is a rest day — generate anyway but label it as "Active Recovery" or "Light"
-      return ['Cardio', 'Abs'];
-    }
-
-    if (typeof todayParts === 'string') {
-      return todayParts.toLowerCase() === 'rest' ? ['Cardio', 'Abs'] : [todayParts];
-    }
-
-    return todayParts;
-  }
-
-  /**
-   * Fetches the user's last N workout plans with exercises for progressive overload context.
-   */
-  private async getWorkoutHistory(userId: string, limit = 5): Promise<any[]> {
+  private async ensureWorkoutSchema() {
+    if (this.schemaReady) return;
     try {
-      const history = await this.prisma.workoutPlan.findMany({
-        where: { user_id: userId },
-        orderBy: { date: 'desc' },
-        take: limit,
-        include: {
-          exercises: true,
-        },
-      });
-      return history;
-    } catch (err) {
-      this.logger.warn('Failed to fetch workout history', err);
-      return [];
+      await this.prisma.$executeRawUnsafe(`
+        ALTER TABLE workout_logs
+          ADD COLUMN IF NOT EXISTS session_status VARCHAR(32) DEFAULT 'completed',
+          ADD COLUMN IF NOT EXISTS termination_reason VARCHAR(64),
+          ADD COLUMN IF NOT EXISTS planned_sets INT,
+          ADD COLUMN IF NOT EXISTS session_id VARCHAR(64)
+      `);
+      this.schemaReady = true;
+    } catch (e: any) {
+      this.logger.warn('ensureWorkoutSchema note: ' + e?.message);
     }
   }
 
-  /**
-   * Generates a new workout plan using AI, resolves real GIF URLs, and saves to DB.
-   */
+  private getAddisDateStr(offsetDays = 0, dateObj = new Date()): string {
+    const addisMs = dateObj.getTime() + 3 * 3600 * 1000;
+    const d = new Date(addisMs);
+    if (offsetDays !== 0) d.setUTCDate(d.getUTCDate() + offsetDays);
+    return d.toISOString().split('T')[0];
+  }
+
+  private async resolveAppUser(contact: string) {
+    const clean = String(contact || '').trim();
+    if (!clean) return null;
+    const altPhone = clean.startsWith('+251')
+      ? '0' + clean.slice(4)
+      : clean.startsWith('0')
+        ? '+251' + clean.slice(1)
+        : clean;
+
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT user_id, name, email, phone
+       FROM app_users
+       WHERE LOWER(email) = LOWER($1) OR phone = $1 OR phone = $2
+       ORDER BY (CASE WHEN phone = $1 OR LOWER(email) = LOWER($1) THEN 0 ELSE 1 END) ASC, created_at DESC
+       LIMIT 1`,
+      clean,
+      altPhone,
+    );
+    return rows?.[0] || null;
+  }
+
+  private async computeLiveStreak(userId: string, storedStreak = 0, totalWorkouts = 0, updatedAt: any = null): Promise<number> {
+    const todayIso = this.getAddisDateStr(0);
+    const yestIso = this.getAddisDateStr(-1);
+    const dateSet = new Set<string>();
+
+    const gmRows = await this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT id FROM "GymMember" WHERE "appUserId" = $1::uuid LIMIT 1`,
+      userId,
+    ).catch(() => []);
+    const memberId = gmRows?.[0]?.id || null;
+
+    const [wDates, attDates, gymAttDates] = await Promise.all([
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT DISTINCT TO_CHAR((logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS d
+         FROM workout_logs WHERE user_id = $1::uuid ORDER BY d DESC LIMIT 90`,
+        userId,
+      ).catch(() => []),
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT DISTINCT TO_CHAR(attended_date, 'YYYY-MM-DD') AS d
+         FROM attendance_logs WHERE user_id = $1::uuid ORDER BY d DESC LIMIT 90`,
+        userId,
+      ).catch(() => []),
+      memberId
+        ? this.prisma.$queryRawUnsafe<any[]>(
+            `SELECT DISTINCT TO_CHAR((time AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS d
+             FROM "GymAttendanceLog" WHERE "memberId" = $1 AND (status = 'Success' OR status IS NULL)
+             ORDER BY d DESC LIMIT 90`,
+            memberId,
+          ).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    for (const r of [...wDates, ...attDates, ...gymAttDates]) {
+      if (r?.d) dateSet.add(String(r.d));
+    }
+
+    const sortedDates = Array.from(dateSet).sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+    const curStored = Number(storedStreak) || 0;
+    const curWorkouts = Number(totalWorkouts) || 0;
+    const updatedDate = updatedAt ? this.getAddisDateStr(0, new Date(updatedAt)) : null;
+
+    let liveStreak = 0;
+    if (sortedDates.length > 0) {
+      const latest = sortedDates[0];
+      if (latest >= yestIso) {
+        let cursor = latest;
+        let count = 0;
+        while (dateSet.has(cursor)) {
+          count += 1;
+          const base = new Date(`${cursor}T12:00:00Z`);
+          base.setUTCDate(base.getUTCDate() - 1);
+          cursor = base.toISOString().split('T')[0];
+        }
+        if (latest === todayIso && count === 1 && curStored > 1 && curWorkouts > 1 && updatedDate && updatedDate >= yestIso) {
+          liveStreak = curStored;
+        } else {
+          liveStreak = count;
+        }
+      }
+    } else if (curStored > 0 && curWorkouts > 0 && updatedDate && updatedDate >= yestIso) {
+      liveStreak = curStored;
+    }
+
+    if (curStored > 0 && liveStreak === 0) {
+      this.prisma.$executeRawUnsafe(
+        `UPDATE user_profiles SET streak = 0 WHERE user_id = $1::uuid AND streak > 0`,
+        userId,
+      ).catch(() => {});
+    }
+
+    return liveStreak;
+  }
+
   async generateWorkout(contact: string) {
-    // 1. Fetch User & Profile
-    const appUser = await this.prisma.app_users.findFirst({
-      where: { OR: [{ phone: contact }, { email: contact }] },
-    });
+    return this.getTodayWorkout(contact);
+  }
+
+  async getTodayWorkout(contact: string) {
+    await this.ensureWorkoutSchema();
+    const appUser = await this.resolveAppUser(contact);
     if (!appUser) throw new NotFoundException('User not found');
 
-    const userProfile = await this.prisma.user_profiles.findFirst({
-      where: { user_id: appUser.user_id },
-    });
-    if (!userProfile) throw new NotFoundException('User profile not found. Please complete your profile first.');
+    const [profRows, chronoLogs, latestByExLogs, todayLogSummary] = await Promise.all([
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT * FROM user_profiles WHERE user_id = $1::uuid LIMIT 1`,
+        appUser.user_id,
+      ).catch(() => []),
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT exercise_name, exercise_category, weight_kg, sets_done, reps_done, duration_sec,
+                calories_burned, logged_at, session_status, termination_reason, planned_sets, session_id
+         FROM workout_logs WHERE user_id = $1::uuid ORDER BY logged_at DESC LIMIT 60`,
+        appUser.user_id,
+      ).catch(() => []),
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT DISTINCT ON (LOWER(exercise_name))
+                exercise_name, exercise_category, weight_kg, sets_done, reps_done, duration_sec,
+                logged_at, session_status, termination_reason, planned_sets
+         FROM workout_logs
+         WHERE user_id = $1::uuid AND logged_at >= NOW() - INTERVAL '90 days'
+         ORDER BY LOWER(exercise_name), logged_at DESC`,
+        appUser.user_id,
+      ).catch(() => []),
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT COALESCE(SUM(calories_burned), 0) AS total_cals,
+                COALESCE(SUM(duration_sec), 0) AS total_sec,
+                COUNT(*)::int AS ex_count,
+                BOOL_OR(session_status = 'terminated') AS has_terminated,
+                BOOL_OR(COALESCE(session_status, 'completed') = 'completed') AS has_completed
+         FROM workout_logs
+         WHERE user_id = $1::uuid AND (logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date = (NOW() AT TIME ZONE 'Africa/Addis_Ababa')::date`,
+        appUser.user_id,
+      ).catch(() => []),
+    ]);
 
-    // 2. Determine today's muscle groups from weekly split
-    const todayMuscleGroups = this.getTodayMuscleGroups((userProfile as any).custom_split);
-    const dayOfWeek = DAYS_OF_WEEK[new Date().getDay()];
+    const rawProfile = profRows?.[0] || {};
+    const liveStreak = await this.computeLiveStreak(
+      appUser.user_id,
+      rawProfile.streak || 0,
+      rawProfile.total_workouts || 0,
+      rawProfile.updated_at || null,
+    );
+    const profile = { ...rawProfile, streak: liveStreak };
 
-    // 3. Get gym capacity
-    let gymCapacity: number | undefined;
-    const gymMember = await this.prisma.gymMember.findFirst({ where: { email: appUser.email } });
-    if (gymMember) {
-      gymCapacity = await this.prisma.gymMember.count({
-        where: { gymId: gymMember.gymId, isCheckedIn: true },
-      });
-    }
-
-    // 4. Fetch workout history for progressive overload
-    const workoutHistory = await this.getWorkoutHistory(appUser.user_id);
-
-    // 5. Pre-fetch ExerciseDB data for today's muscle groups (warms the cache)
-    await this.exerciseDb.prefetchForMuscleGroups(todayMuscleGroups);
-
-    // 5.5 Fetch available exercises + alternatives + categories + media from admin database
-    let availableExercises: any[] = [];
-    let exerciseAlternatives: any[] = [];
-    let validCategories: any[] = [];
-    let exerciseMedia: any[] = [];
-    try {
-      availableExercises = await this.prisma.$queryRaw`
-        SELECT e.name, e.exercisedb_id, e.description, e.primary_muscles, e.equipment_required, c.icon, c.name as category_name
-        FROM exercises e
-        LEFT JOIN exercise_categories c ON e.category_id = c.category_id
-      `;
-      exerciseAlternatives = await this.prisma.$queryRaw`
-        SELECT e1.name as exercise_name, e2.name as alternative_name, e2.equipment_required as alt_equipment
-        FROM exercise_alternatives ea
-        JOIN exercises e1 ON ea.exercise_id = e1.exercise_id
-        JOIN exercises e2 ON ea.alternative_id = e2.exercise_id
-      `;
-      validCategories = await this.prisma.$queryRaw`
-        SELECT name FROM exercise_categories ORDER BY sort_order
-      `;
-      exerciseMedia = await this.prisma.$queryRaw`
-        SELECT e.name as exercise_name, m.media_url 
-        FROM exercise_media m
-        JOIN exercises e ON m.exercise_id = e.exercise_id
-        WHERE m.media_type = 'image'
-        ORDER BY m.sort_order ASC
-      `;
-    } catch (e) {
-      this.logger.warn('Failed to fetch exercises table, using empty list', e);
-    }
-
-    // Build alternatives map: { "Barbell Bench Press": [{ name: "Dumbbell Bench Press", equipment: "Dumbbells" }, ...] }
-    const alternativesMap: Record<string, { name: string; equipment: string }[]> = {};
-    for (const alt of exerciseAlternatives) {
-      if (!alternativesMap[alt.exercise_name]) alternativesMap[alt.exercise_name] = [];
-      const equip = Array.isArray(alt.alt_equipment) ? alt.alt_equipment.join(', ') : (alt.alt_equipment || '');
-      alternativesMap[alt.exercise_name].push({ name: alt.alternative_name, equipment: equip });
-    }
-
-    // Build exercisedb_id lookup: { "Barbell Bench Press": "0025" }
-    const exerciseDbIdMap: Record<string, string> = {};
-    for (const ex of (availableExercises as any[])) {
-      if (ex.exercisedb_id) {
-        exerciseDbIdMap[ex.name.toLowerCase()] = ex.exercisedb_id;
-      }
-    }
-
-    // Build media lookup (takes the first image): { "Barbell Bench Press": "https://res.cloudinary..." }
-    const adminMediaMap: Record<string, string> = {};
-    for (const m of exerciseMedia) {
-      if (!adminMediaMap[m.exercise_name.toLowerCase()]) {
-        adminMediaMap[m.exercise_name.toLowerCase()] = m.media_url;
-      }
-    }
-
-    // 6. Generate workout with Gemini AI
-    this.logger.log(`Generating workout for ${contact}: ${dayOfWeek} — ${todayMuscleGroups.join(', ')}`);
-    const generatedData = await this.llmCoach.generateWorkout({
-      userProfile,
-      todayMuscleGroups,
-      dayOfWeek,
-      gymCapacity,
-      workoutHistory,
-      availableExercises: Array.isArray(availableExercises) ? availableExercises : [],
-      alternativesMap,
-      validCategories: (validCategories as any[]).map((c: any) => c.name),
-    });
-
-    // 7. Resolve real GIF URLs — prefer admin media, then admin exercisedb_id, fallback to ExerciseDB API matching
-    const exercisesWithGifs = await Promise.all(
-      (generatedData.exercises || []).map(async (ex: any) => {
-        // Primary exercise GIF
-        let gifUrl = '';
-        const adminMedia = adminMediaMap[ex.name.toLowerCase()];
-        if (adminMedia) {
-          gifUrl = adminMedia;
-        } else {
-          const adminId = exerciseDbIdMap[ex.name.toLowerCase()];
-          if (adminId) {
-            gifUrl = `https://v2.exercisedb.io/image/${adminId}`;
-          } else {
-            const resolved = await this.exerciseDb.resolveExercise(ex.name, ex.muscleGroup);
-            gifUrl = resolved?.gifUrl || '';
-          }
-        }
-
-        // Alternative exercise GIFs
-        const alternatives = await Promise.all(
-          (ex.alternatives || []).map(async (alt: any) => {
-            let altGifUrl = '';
-            const altAdminMedia = adminMediaMap[alt.name.toLowerCase()];
-            if (altAdminMedia) {
-              altGifUrl = altAdminMedia;
-            } else {
-              const altAdminId = exerciseDbIdMap[alt.name.toLowerCase()];
-              if (altAdminId) {
-                altGifUrl = `https://v2.exercisedb.io/image/${altAdminId}`;
-              } else {
-                const altResolved = await this.exerciseDb.resolveExercise(alt.name, ex.muscleGroup);
-                altGifUrl = altResolved?.gifUrl || '';
-              }
-            }
-            return {
-              name: alt.name,
-              equipment: alt.equipment,
-              gifUrl: altGifUrl,
-            };
-          })
-        );
-
-        return { ...ex, gifUrl, alternatives };
-      })
+    const addisNow = new Date(Date.now() + 3 * 3600 * 1000);
+    const poolShim = createPrismaPoolShim(this.prisma);
+    const adapted = await generatePersonalizedWorkoutFromDb(
+      poolShim,
+      profile,
+      { chronologicalLogs: chronoLogs || [], latestByExercise: latestByExLogs || [] },
+      addisNow,
     );
 
-    // 8. Save to Database
-    const savedWorkout = await this.prisma.workoutPlan.create({
-      data: {
-        user_id: appUser.user_id,
-        name: generatedData.name,
-        duration: generatedData.duration || 45,
-        exerciseCount: exercisesWithGifs.length,
-        calories: generatedData.calories || 350,
-        difficulty: generatedData.difficulty || 'Intermediate',
-        muscleGroups: generatedData.muscleGroups || todayMuscleGroups,
-        exercises: {
-          create: exercisesWithGifs.map((ex: any) => ({
-            name: ex.name,
-            sets: ex.sets,
-            reps: String(ex.reps),
-            weight: String(ex.weight),
-            restSeconds: ex.restSeconds || 90,
-            muscleGroup: ex.muscleGroup,
-            description: ex.description || '',
-            equipment: ex.equipment || 'Bodyweight',
-            emoji: ex.emoji || '💪',
-            gifUrl: ex.gifUrl,
-            alternatives: {
-              create: (ex.alternatives || []).map((alt: any) => ({
-                name: alt.name,
-                equipment: alt.equipment,
-                gifUrl: alt.gifUrl,
-              })),
-            },
-          })),
-        },
-      },
-      include: {
-        exercises: { include: { alternatives: true } },
-      },
-    });
+    const todayStats = todayLogSummary?.[0] || {};
+    const completedToday = Number(todayStats.ex_count || 0) > 0;
+    const terminatedToday = Boolean(todayStats.has_terminated && !todayStats.has_completed);
 
-    this.logger.log(`Workout "${savedWorkout.name}" saved with ${exercisesWithGifs.length} exercises`);
-    return savedWorkout;
+    return {
+      ...adapted,
+      dateKey: this.getAddisDateStr(0),
+      completedToday,
+      terminatedToday,
+      todaySummary: completedToday
+        ? {
+            caloriesBurned: Math.round(Number(todayStats.total_cals) || 0),
+            durationMinutes: Math.max(1, Math.round((Number(todayStats.total_sec) || 0) / 60)),
+            exercisesLogged: Number(todayStats.ex_count) || 0,
+            sessionStatus: terminatedToday ? 'terminated' : 'completed',
+          }
+        : null,
+      streak: liveStreak,
+    };
   }
 
-  /**
-   * Fetches the user's workout plan for today.
-   */
-  async getTodayWorkout(contact: string) {
-    const appUser = await this.prisma.app_users.findFirst({
-      where: { OR: [{ phone: contact }, { email: contact }] },
-    });
-    if (!appUser) throw new NotFoundException('User not found');
+  async logWorkout(body: any) {
+    await this.ensureWorkoutSchema();
+    const {
+      contact,
+      workoutName,
+      durationMin,
+      actualDurationSec,
+      caloriesBurned,
+      exercises = [],
+      sessionStatus = 'completed',
+      terminationReason = null,
+    } = body || {};
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    if (!contact) throw new BadRequestException('contact is required');
+    const user = await this.resolveAppUser(contact);
+    if (!user) throw new NotFoundException('User not found');
 
-    const workout = await this.prisma.workoutPlan.findFirst({
-      where: {
-        user_id: appUser.user_id,
-        date: { gte: todayStart },
-      },
-      orderBy: { date: 'desc' },
-      include: {
-        exercises: { include: { alternatives: true } },
-      },
-    });
+    const priorDatesRows = await this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT DISTINCT TO_CHAR((logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date, 'YYYY-MM-DD') AS d
+       FROM workout_logs WHERE user_id = $1::uuid ORDER BY d DESC LIMIT 90`,
+      user.user_id,
+    ).catch(() => []);
+    const priorDates = (priorDatesRows || []).map((r) => String(r.d)).filter(Boolean);
+    const priorDateSet = new Set(priorDates);
 
-    if (!workout) {
-      return { exists: false };
+    const normalizedStatus = sessionStatus === 'terminated' ? 'terminated' : 'completed';
+    const loggedList = Array.isArray(exercises) && exercises.length > 0 ? exercises : [];
+    const sessionId = crypto.randomUUID();
+
+    const durSecTotal =
+      actualDurationSec && Number(actualDurationSec) > 0
+        ? Math.max(30, Math.round(Number(actualDurationSec)))
+        : Math.max(60, Math.round((Number(durationMin) || 30) * 60));
+    const perExDur = Math.max(30, Math.round(durSecTotal / Math.max(1, loggedList.length)));
+    const perExCal = Math.max(5, Math.round((Number(caloriesBurned) || 60) / Math.max(1, loggedList.length)));
+
+    for (const ex of loggedList) {
+      const doneSets = Math.max(1, parseInt(ex.completedSets ?? ex.sets, 10) || 1);
+      const plannedSets = Math.max(doneSets, parseInt(ex.plannedSets ?? ex.sets, 10) || doneSets);
+      const exDurSec = ex.elapsedSec && Number(ex.elapsedSec) > 0 ? Math.round(Number(ex.elapsedSec)) : perExDur;
+      await this.prisma.$executeRawUnsafe(
+        `INSERT INTO workout_logs (
+           log_id, user_id, exercise_name, exercise_category,
+           sets_done, reps_done, weight_kg, duration_sec,
+           calories_burned, logged_at, equipment_used, exercise_id,
+           session_status, termination_reason, planned_sets, session_id
+         ) VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11, $12, $13, $14)`,
+        user.user_id,
+        ex.name || workoutName || 'Workout Exercise',
+        ex.muscleGroup || 'General',
+        doneSets,
+        String(ex.reps || '10'),
+        String(ex.weight || 'Bodyweight'),
+        exDurSec,
+        perExCal,
+        ex.equipment || 'Bodyweight',
+        ex.exerciseId && Number.isInteger(Number(ex.exerciseId)) ? Number(ex.exerciseId) : null,
+        normalizedStatus,
+        normalizedStatus === 'terminated' ? (terminationReason || 'tired') : null,
+        plannedSets,
+        sessionId,
+      );
     }
 
-    // Dynamically fetch and attach the latest admin media
-    try {
-      const exerciseMedia = await this.prisma.$queryRaw`
-        SELECT e.name as exercise_name, m.media_url, m.media_type
-        FROM exercise_media m
-        JOIN exercises e ON m.exercise_id = e.exercise_id
-        ORDER BY m.sort_order ASC
-      `;
-      
-      const mediaMap: Record<string, { url: string; type: string }> = {};
-      for (const m of (exerciseMedia as any[])) {
-        if (!mediaMap[m.exercise_name.toLowerCase()]) {
-          mediaMap[m.exercise_name.toLowerCase()] = { url: m.media_url, type: m.media_type };
-        }
+    const [curProfRows, logsPostRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<any[]>(`SELECT * FROM user_profiles WHERE user_id = $1::uuid LIMIT 1`, user.user_id),
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT exercise_name, exercise_category, weight_kg, sets_done, reps_done, duration_sec,
+                calories_burned, logged_at, session_status, termination_reason, planned_sets, session_id
+         FROM workout_logs WHERE user_id = $1::uuid ORDER BY logged_at DESC LIMIT 60`,
+        user.user_id,
+      ).catch(() => []),
+    ]);
+
+    const cur = curProfRows?.[0] || {};
+    const prevLevel = parseInt(cur.fitness_level, 10) || 4;
+    const newTotalWorkouts = (parseInt(cur.total_workouts, 10) || 0) + 1;
+    const todayIso = this.getAddisDateStr(0);
+    const yestIso = this.getAddisDateStr(-1);
+    const loggedTodayAlready = priorDateSet.has(todayIso);
+    const loggedYesterday = priorDateSet.has(yestIso);
+    const curStreak = parseInt(cur.streak, 10) || 0;
+    const prevUpdatedDate = cur.updated_at ? this.getAddisDateStr(0, new Date(cur.updated_at)) : null;
+
+    const countChainFrom = (startIso: string) => {
+      let cursor = startIso;
+      let cnt = 0;
+      while (priorDateSet.has(cursor)) {
+        cnt += 1;
+        const d = new Date(`${cursor}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() - 1);
+        cursor = d.toISOString().split('T')[0];
       }
+      return cnt;
+    };
 
-      // Override gifUrl and attach mediaType
-      workout.exercises = workout.exercises.map(ex => {
-        const media = mediaMap[ex.name.toLowerCase()];
-        if (media) {
-          (ex as any).gifUrl = media.url;
-          (ex as any).mediaType = media.type;
-        } else {
-          (ex as any).mediaType = 'image'; // default for RapidAPI fallback
-        }
-
-        ex.alternatives = ex.alternatives.map(alt => {
-          const altMedia = mediaMap[alt.name.toLowerCase()];
-          if (altMedia) {
-            (alt as any).gifUrl = altMedia.url;
-            (alt as any).mediaType = altMedia.type;
-          } else {
-            (alt as any).mediaType = 'image';
-          }
-          return alt;
-        });
-        return ex;
-      });
-    } catch (e) {
-      this.logger.error('Failed to map dynamic media', e);
+    let newStreak = 1;
+    if (loggedTodayAlready) {
+      newStreak = Math.max(curStreak, countChainFrom(todayIso), 1);
+    } else if (loggedYesterday) {
+      newStreak = Math.max(curStreak, countChainFrom(yestIso), 1) + 1;
+    } else if (priorDates.length === 0 && curStreak >= 1 && prevUpdatedDate === yestIso) {
+      newStreak = curStreak + 1;
+    } else if (priorDates.length === 0 && curStreak >= 1 && prevUpdatedDate === todayIso) {
+      newStreak = curStreak;
     }
 
-    return workout;
+    const bp = analyzeMemberBlueprint(cur, new Date(Date.now() + 3 * 3600 * 1000));
+    const telemetry = analyzeWorkoutHistoryTelemetry(logsPostRows || [], bp, new Date(), cur.updated_at);
+    const earnedLevel = computeEarnedFitnessLevel(prevLevel, newTotalWorkouts, newStreak, telemetry);
+
+    let nextReadiness = String(cur.readiness_energy || 'normal').toLowerCase();
+    if (normalizedStatus === 'terminated' && (!terminationReason || terminationReason === 'tired' || terminationReason === 'discomfort')) {
+      nextReadiness = 'low';
+    } else if (normalizedStatus === 'completed' && nextReadiness === 'low') {
+      nextReadiness = 'normal';
+    }
+
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE user_profiles
+       SET total_workouts = $1,
+           streak = $2,
+           fitness_level = $3,
+           readiness_energy = $4,
+           updated_at = NOW()
+       WHERE user_id = $5::uuid`,
+      newTotalWorkouts,
+      newStreak,
+      earnedLevel,
+      nextReadiness,
+      user.user_id,
+    );
+
+    const todayStr = this.getAddisDateStr(0);
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO attendance_logs (log_id, user_id, attended_date, status)
+       VALUES (gen_random_uuid(), $1::uuid, $2::date, 'present')
+       ON CONFLICT (user_id, attended_date) DO NOTHING`,
+      user.user_id,
+      todayStr,
+    ).catch(() => {});
+
+    return {
+      success: true,
+      sessionId,
+      sessionStatus: normalizedStatus,
+      terminationReason: normalizedStatus === 'terminated' ? (terminationReason || 'tired') : null,
+      streak: newStreak,
+      totalWorkouts: newTotalWorkouts,
+      fitnessLevel: earnedLevel,
+      prevLevel,
+      leveledUp: earnedLevel > prevLevel,
+      readinessEnergy: nextReadiness,
+      telemetry,
+      message:
+        normalizedStatus === 'terminated'
+          ? 'Partial workout saved. Your daily streak (+1) is preserved and next session is tuned for recovery.'
+          : 'Workout logged & progressive overload telemetry updated',
+    };
+  }
+
+  async getHistory(contact: string) {
+    await this.ensureWorkoutSchema();
+    const user = await this.resolveAppUser(contact);
+    if (!user) throw new NotFoundException('User not found');
+
+    const [logsRows, profRows] = await Promise.all([
+      this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT log_id, exercise_name, exercise_category, sets_done, reps_done, weight_kg,
+                duration_sec, calories_burned, logged_at, equipment_used,
+                session_status, termination_reason, planned_sets, session_id
+         FROM workout_logs
+         WHERE user_id = $1::uuid
+         ORDER BY logged_at DESC
+         LIMIT 150`,
+        user.user_id,
+      ),
+      this.prisma.$queryRawUnsafe<any[]>(`SELECT * FROM user_profiles WHERE user_id = $1::uuid LIMIT 1`, user.user_id),
+    ]);
+
+    const profile = profRows?.[0] || {};
+    const liveStreak = await this.computeLiveStreak(
+      user.user_id,
+      profile.streak || 0,
+      profile.total_workouts || 0,
+      profile.updated_at || null,
+    );
+    const bp = analyzeMemberBlueprint(profile, new Date(Date.now() + 3 * 3600 * 1000));
+    const telemetry = analyzeWorkoutHistoryTelemetry(logsRows || [], bp, new Date(), profile.updated_at);
+
+    const sessions: any[] = [];
+    const SESSION_GAP_MS = 20 * 60 * 1000;
+
+    for (const row of logsRows || []) {
+      const ts = new Date(row.logged_at).getTime();
+      const sid = row.session_id ? String(row.session_id) : null;
+      const last = sessions[sessions.length - 1];
+      const matchesPrev =
+        last &&
+        ((sid && last.sessionId === sid) ||
+          (!sid && !last.sessionId && Math.abs(last.anchorTs - ts) <= SESSION_GAP_MS));
+
+      const doneSets = Math.max(1, parseInt(row.sets_done, 10) || 1);
+      const plannedSets = Math.max(doneSets, parseInt(row.planned_sets, 10) || doneSets);
+
+      const exEntry = {
+        logId: row.log_id,
+        name: row.exercise_name,
+        muscleGroup: row.exercise_category || 'General',
+        sets: doneSets,
+        plannedSets,
+        reps: row.reps_done || '10',
+        weight: row.weight_kg || 'Bodyweight',
+        durationSec: row.duration_sec || 180,
+        calories: row.calories_burned || 50,
+        equipment: row.equipment_used || 'Gym',
+        sessionStatus: row.session_status || 'completed',
+      };
+
+      if (matchesPrev) {
+        last.exercises.push(exEntry);
+        last.totalCalories += exEntry.calories;
+        last.totalDurationSec += exEntry.durationSec;
+        last.totalSets += exEntry.sets;
+        last.totalPlannedSets += exEntry.plannedSets;
+        if (row.session_status === 'terminated') last.sessionStatus = 'terminated';
+        if (row.termination_reason && !last.terminationReason) last.terminationReason = row.termination_reason;
+        last.muscles.add(exEntry.muscleGroup);
+      } else {
+        sessions.push({
+          id: sid || `sess_${row.log_id}`,
+          sessionId: sid,
+          anchorTs: ts,
+          loggedAt: row.logged_at,
+          sessionStatus: row.session_status || 'completed',
+          terminationReason: row.termination_reason || null,
+          exercises: [exEntry],
+          totalCalories: exEntry.calories,
+          totalDurationSec: exEntry.durationSec,
+          totalSets: exEntry.sets,
+          totalPlannedSets: exEntry.plannedSets,
+          muscles: new Set([exEntry.muscleGroup]),
+        });
+      }
+    }
+
+    const formatted = sessions.map((s) => {
+      const mList = Array.from(s.muscles);
+      const completionRate =
+        s.totalPlannedSets > 0 ? Math.min(100, Math.round((s.totalSets / s.totalPlannedSets) * 100)) : 100;
+      return {
+        id: s.id,
+        loggedAt: s.loggedAt,
+        workoutName: mList.length > 0 ? `${mList.slice(0, 2).join(' & ')} Session` : 'Training Session',
+        muscleGroups: mList,
+        exerciseCount: s.exercises.length,
+        totalDurationMin: Math.max(1, Math.round(s.totalDurationSec / 60)),
+        totalCalories: s.totalCalories,
+        totalSets: s.totalSets,
+        totalPlannedSets: s.totalPlannedSets,
+        completionRate,
+        sessionStatus: s.sessionStatus,
+        terminationReason: s.terminationReason,
+        exercises: s.exercises,
+      };
+    });
+
+    return {
+      success: true,
+      sessions: formatted,
+      summary: {
+        totalWorkouts: Math.max(profile.total_workouts || 0, formatted.length),
+        totalExercises: (logsRows || []).length,
+        totalMinutes: formatted.reduce((sum, s) => sum + s.totalDurationMin, 0),
+        totalCalories: formatted.reduce((sum, s) => sum + s.totalCalories, 0),
+        streak: liveStreak,
+        fitnessLevel: computeEarnedFitnessLevel(
+          profile.fitness_level || 4,
+          profile.total_workouts || formatted.length,
+          liveStreak,
+          telemetry,
+        ),
+        avgCompletionPct: telemetry.avgCompletionPct,
+        weeklyTonnageKg: telemetry.weeklyTonnageKg,
+        avgSessionDurationMin: telemetry.avgSessionDurationMin,
+      },
+    };
   }
 }

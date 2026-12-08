@@ -1,4 +1,11 @@
-import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleInit,
+  Logger,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
 
 const DEFAULT_SYSTEM_EQUIPMENT = [
@@ -42,6 +49,57 @@ export class AdminService implements OnModuleInit {
     }
   }
 
+  async getPaymentConfig() {
+    const setting = await this.prisma.systemSetting
+      .findUnique({ where: { key: 'CHAPA_MODE' } })
+      .catch(() => null);
+    const raw = String(setting?.value || 'test').replace(/"/g, '').trim().toLowerCase();
+    const isLive = raw === 'live';
+    const testKeyConfigured = Boolean((process.env.CHAPA_SECRET_KEY || '').replace(/"/g, '').trim());
+    const liveKeyConfigured = Boolean((process.env.CHAPA_LIVE_SECRET_KEY || '').replace(/"/g, '').trim());
+    return {
+      mode: isLive ? 'live' : 'test',
+      isLive,
+      testKeyConfigured,
+      liveKeyConfigured,
+    };
+  }
+
+  async getAllSettings() {
+    const keys = [
+      'CHAPA_MODE',
+      'FOOD_DELIVERY_ENABLED',
+      'FOOD_DELIVERY_RATE_PER_METER',
+      'PLATFORM_FEE_PERCENT',
+      'AUTO_APPROVE_VENDORS',
+      'MARKETPLACE_DELIVERY_FEE',
+    ];
+    const rows = await this.prisma.systemSetting.findMany({
+      where: { key: { in: keys } },
+    });
+    const map = Object.fromEntries(
+      rows.map((r) => [r.key, String(r.value ?? '').replace(/"/g, '').trim()]),
+    );
+    const payCfg = await this.getPaymentConfig();
+    return {
+      chapaMode: payCfg.mode,
+      isLive: payCfg.isLive,
+      testKeyConfigured: payCfg.testKeyConfigured,
+      liveKeyConfigured: payCfg.liveKeyConfigured,
+      foodDeliveryEnabled: map.FOOD_DELIVERY_ENABLED?.toLowerCase() === 'true',
+      foodDeliveryRatePerMeter:
+        map.FOOD_DELIVERY_RATE_PER_METER !== undefined && map.FOOD_DELIVERY_RATE_PER_METER !== ''
+          ? Number(map.FOOD_DELIVERY_RATE_PER_METER)
+          : 0.05,
+      platformFeePercent: Number(map.PLATFORM_FEE_PERCENT || 2.5),
+      autoApproveVendors:
+        map.AUTO_APPROVE_VENDORS === undefined
+          ? true
+          : map.AUTO_APPROVE_VENDORS.toLowerCase() === 'true',
+      marketplaceDeliveryFee: Number(map.MARKETPLACE_DELIVERY_FEE || 100),
+    };
+  }
+
   async getSystemSetting(key: string) {
     const setting = await this.prisma.systemSetting.findUnique({
       where: { key }
@@ -50,10 +108,67 @@ export class AdminService implements OnModuleInit {
   }
 
   async updateSystemSetting(key: string, value: string) {
+    let cleanValue = String(value ?? '').trim();
+    if (key === 'CHAPA_MODE') {
+      const normalized = cleanValue.toLowerCase();
+      if (normalized !== 'test' && normalized !== 'live') {
+        throw new BadRequestException('CHAPA_MODE must be either "test" or "live".');
+      }
+      if (
+        normalized === 'live' &&
+        !(process.env.CHAPA_LIVE_SECRET_KEY || '').replace(/"/g, '').trim()
+      ) {
+        throw new BadRequestException(
+          'Cannot switch to Live Mode because CHAPA_LIVE_SECRET_KEY is not configured on the server.',
+        );
+      }
+      cleanValue = normalized;
+    } else if (key === 'FOOD_DELIVERY_ENABLED' || key === 'AUTO_APPROVE_VENDORS') {
+      cleanValue = cleanValue.toLowerCase() === 'true' ? 'true' : 'false';
+    } else if (
+      key === 'PLATFORM_FEE_PERCENT' ||
+      key === 'MARKETPLACE_DELIVERY_FEE' ||
+      key === 'FOOD_DELIVERY_RATE_PER_METER'
+    ) {
+      const num = Number(cleanValue);
+      if (!Number.isFinite(num) || num < 0) {
+        throw new BadRequestException(`${key} must be a non-negative number.`);
+      }
+      cleanValue = String(num);
+    }
     return this.prisma.systemSetting.upsert({
       where: { key },
-      update: { value },
-      create: { key, value }
+      update: { value: cleanValue },
+      create: { key, value: cleanValue },
+    });
+  }
+
+  async getPublicGyms() {
+    return this.prisma.gymAdmin.findMany({
+      select: {
+        id: true,
+        gymName: true,
+        email: true,
+        phone: true,
+        additionalPhones: true,
+        additionalEmails: true,
+        address: true,
+        maxCapacity: true,
+        openingTime: true,
+        closingTime: true,
+        logoUrl: true,
+        gallery: true,
+        latitude: true,
+        longitude: true,
+        haiilRating: true,
+        plans: {
+          where: { active: true },
+        },
+        _count: {
+          select: { members: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
@@ -504,7 +619,12 @@ export class AdminService implements OnModuleInit {
     return { success: true };
   }
 
-  async updateEquipmentStatus(id: string, body: any) {
+  async updateEquipmentStatus(id: string, body: any, user?: any) {
+    const existing = await this.prisma.gymEquipment.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Equipment not found');
+    if (user?.role === 'gym_admin' && user?.gymId !== existing.gymId) {
+      throw new ForbiddenException('You can only update equipment for your own gym.');
+    }
     const newStatus = body.status === 'Active' ? 'active' : body.status === 'Offline' ? 'offline' : 'maintenance';
     return this.prisma.gymEquipment.update({
       where: { id },
@@ -512,7 +632,12 @@ export class AdminService implements OnModuleInit {
     });
   }
 
-  async deleteEquipment(id: string) {
+  async deleteEquipment(id: string, user?: any) {
+    const existing = await this.prisma.gymEquipment.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Equipment not found');
+    if (user?.role === 'gym_admin' && user?.gymId !== existing.gymId) {
+      throw new ForbiddenException('You can only delete equipment for your own gym.');
+    }
     return this.prisma.gymEquipment.delete({
       where: { id }
     });

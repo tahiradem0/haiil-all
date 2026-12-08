@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Users, Calendar as CalendarIcon, BarChart2, Edit, Trash2, X, Check, ChevronDown, QrCode } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useGym } from '../context/GymContext';
+import { apiFetch } from '../utils/api';
 
 // Tabs: 'programs', 'trainers', 'calendar', 'analytics'
-const BACKEND_URL = 'http://localhost:4000'; // For local dev
 
 export default function GroupPrograms() {
   const [activeTab, setActiveTab] = useState('programs');
@@ -80,7 +80,7 @@ function ProgramManagement({ gymId }) {
 
   const fetchPrograms = () => {
     if (!gymId) return;
-    fetch(`${BACKEND_URL}/group-programs/gym/${gymId}/programs`)
+    apiFetch(`/group-programs/gym/${gymId}/programs`)
       .then(res => res.json())
       .then(data => {
         setPrograms(data || []);
@@ -98,7 +98,7 @@ function ProgramManagement({ gymId }) {
 
   const handleDelete = (id) => {
     if (!window.confirm("Are you sure you want to delete this program?")) return;
-    fetch(`${BACKEND_URL}/group-programs/programs/${id}`, { method: 'DELETE' })
+    apiFetch(`/group-programs/programs/${id}`, { method: 'DELETE' })
       .then(res => {
         if (res.ok) fetchPrograms();
         else alert('Failed to delete program');
@@ -186,7 +186,7 @@ function CalendarTab({ gymId }) {
 
   useEffect(() => {
     if (!gymId) return;
-    fetch(`${BACKEND_URL}/group-programs/gym/${gymId}/programs`)
+    apiFetch(`/group-programs/gym/${gymId}/programs`)
       .then(res => res.json())
       .then(data => {
         setPrograms(data || []);
@@ -265,8 +265,8 @@ function AnalyticsTab({ gymId }) {
     if (!gymId) return;
     
     Promise.all([
-      fetch(`${BACKEND_URL}/group-programs/gym/${gymId}/programs`).then(r => r.json()),
-      fetch(`${BACKEND_URL}/group-programs/gym/${gymId}/trainers`).then(r => r.json())
+      apiFetch(`/group-programs/gym/${gymId}/programs`).then(r => r.json()),
+      apiFetch(`/group-programs/gym/${gymId}/trainers`).then(r => r.json())
     ]).then(([programsData, trainersData]) => {
       const progs = programsData || [];
       const trainers = trainersData || [];
@@ -331,7 +331,7 @@ function TrainerManagement({ gymId }) {
 
   const fetchTrainers = () => {
     if (!gymId) return;
-    fetch(`${BACKEND_URL}/group-programs/gym/${gymId}/trainers`)
+    apiFetch(`/group-programs/gym/${gymId}/trainers`)
       .then(res => res.json())
       .then(data => {
         setTrainers(data || []);
@@ -349,7 +349,7 @@ function TrainerManagement({ gymId }) {
 
   const handleDelete = (id) => {
     if (!window.confirm("Are you sure you want to delete this trainer?")) return;
-    fetch(`${BACKEND_URL}/group-programs/trainers/${id}`, { method: 'DELETE' })
+    apiFetch(`/group-programs/trainers/${id}`, { method: 'DELETE' })
       .then(res => {
         if (res.ok) fetchTrainers();
         else alert('Failed to delete trainer');
@@ -441,14 +441,14 @@ function TrainerManagement({ gymId }) {
             
             <div style={{ padding: '16px', background: 'white', borderRadius: '12px', display: 'inline-block', marginBottom: '24px' }}>
               <img 
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(`http://localhost:3005/gym-os/trainer/login?gymId=${gymId}`)}`} 
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(`${window.location.origin}/gym-os/trainer/login?gymId=${gymId}`)}`} 
                 alt="Trainer Login QR" 
                 style={{ width: '200px', height: '200px' }} 
               />
             </div>
             
             <div style={{ padding: '12px', background: 'var(--bg-main)', borderRadius: '8px', fontSize: '13px', color: 'var(--text-secondary)', userSelect: 'all' }}>
-              http://localhost:3005/gym-os/trainer/login?gymId={gymId}
+              {window.location.origin}/gym-os/trainer/login?gymId={gymId}
             </div>
           </div>
         </div>
@@ -519,10 +519,10 @@ function TrainerFormModal({ gymId, initialData, onClose, onRefresh }) {
         avatar: formData.avatar
       };
 
-      const url = initialData ? `${BACKEND_URL}/group-programs/trainers/${initialData.id}` : `${BACKEND_URL}/group-programs/trainers`;
+      const url = initialData ? `/group-programs/trainers/${initialData.id}` : `/group-programs/trainers`;
       const method = initialData ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -674,7 +674,7 @@ function ProgramFormModal({ gymId, initialData, onClose, onRefresh }) {
   };
 
   useEffect(() => {
-    fetch(`${BACKEND_URL}/group-programs/gym/${gymId}/trainers`)
+    apiFetch(`/group-programs/gym/${gymId}/trainers`)
       .then(res => res.json())
       .then(data => setTrainers(data || []))
       .catch(console.error);
@@ -706,10 +706,10 @@ function ProgramFormModal({ gymId, initialData, onClose, onRefresh }) {
       delete payload.reminderHours;
       delete payload.isRecurring;
       
-      const url = initialData ? `${BACKEND_URL}/group-programs/programs/${initialData.id}` : `${BACKEND_URL}/group-programs/programs`;
+      const url = initialData ? `/group-programs/programs/${initialData.id}` : `/group-programs/programs`;
       const method = initialData ? 'PUT' : 'POST';
 
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

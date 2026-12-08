@@ -1,43 +1,62 @@
-import { Controller, Get, Post, Body, Param, Put, Delete, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, UseInterceptors, UploadedFile, BadRequestException, Req, ForbiddenException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { v2 as cloudinary } from 'cloudinary';
 import { AffiliatesService } from './affiliates.service';
 import * as stream from 'stream';
+import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 
 @Controller('affiliates')
 export class AffiliatesController {
   constructor(private readonly affiliatesService: AffiliatesService) {}
 
-  @Post('register')
-  async register(@Body('appUserId') appUserId: string) {
-    return this.affiliatesService.registerAffiliate(appUserId);
-  }
-
+  @Public()
   @Get('rules')
   async getRules() {
     return this.affiliatesService.getCommissionRules();
   }
 
+  @Public()
   @Get('materials')
   async getMaterials() {
     return this.affiliatesService.getAllMaterials();
   }
 
+  @Roles('affiliate')
+  @Post('register')
+  async register(@Body('appUserId') appUserId: string, @Req() req: any) {
+    this.assertSelf(req, appUserId);
+    return this.affiliatesService.registerAffiliate(appUserId);
+  }
+
+  @Roles('affiliate')
   @Get('me/:appUserId')
-  async getMyDetails(@Param('appUserId') appUserId: string) {
+  async getMyDetails(@Param('appUserId') appUserId: string, @Req() req: any) {
+    this.assertSelf(req, appUserId);
     return this.affiliatesService.getAffiliateDetails(appUserId);
   }
 
+  @Roles('affiliate')
   @Post('withdraw/:appUserId')
   async requestWithdrawal(
     @Param('appUserId') appUserId: string,
-    @Body() body: { amount: number, method: string, accountInfo: string }
+    @Body() body: { amount: number, method: string, accountInfo: string },
+    @Req() req: any,
   ) {
+    this.assertSelf(req, appUserId);
     return this.affiliatesService.requestWithdrawal(appUserId, body);
+  }
+
+  private assertSelf(req: any, appUserId: string) {
+    if (req.user?.role === 'superadmin') return;
+    if (!req.user?.id || req.user.id !== appUserId) {
+      throw new ForbiddenException('You can only access your own affiliate account.');
+    }
   }
 }
 
 @Controller('admin/affiliates')
+@Roles('superadmin')
 export class AdminAffiliatesController {
   constructor(private readonly affiliatesService: AffiliatesService) {}
 

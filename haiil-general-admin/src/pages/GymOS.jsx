@@ -1,591 +1,613 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Server, Users, CreditCard, BarChart2, Dumbbell, Settings, Shield,
-  ChevronRight, ChevronDown, Eye, Edit2, Trash2, Power, Wifi, WifiOff,
-  ArrowUpRight, ArrowDownRight, CheckCircle, AlertCircle, XCircle,
-  Clock, MapPin, DollarSign, Activity, UserCheck, Calendar, Search,
-  ExternalLink, Lock, Unlock, RefreshCw, TrendingUp, Star, Megaphone
+  Building2, Users, DollarSign, Activity, Dumbbell, CreditCard,
+  Unlock, Star, Trash2, Eye, Plus, Check, X, ChevronLeft,
 } from 'lucide-react';
 import {
-  BarChart, Bar, AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis,
-  CartesianGrid, LineChart, Line
+  AreaChart, Area, BarChart, Bar, ResponsiveContainer,
+  Tooltip, XAxis, YAxis, CartesianGrid,
 } from 'recharts';
+import {
+  PageHeader, SegmentedTabs, MetricCard, StatusPill, SearchField, ModalDialog, EmptyState, ChartTooltip,
+} from '../components/AdminPrimitives';
 import { useGlobalState } from '../context/GlobalState';
-import Modal from '../components/Modal';
+import { apiRequest, formatNumber } from '../utils/api';
 
-const ADMIN_TABS = [
-  { key: 'overview', label: 'Overview', icon: BarChart2 },
-  { key: 'tenants', label: 'Tenants', icon: Server },
-  { key: 'members', label: 'Members', icon: Users },
-  { key: 'payments', label: 'Payments', icon: CreditCard },
-  { key: 'equipment', label: 'Equipment', icon: Dumbbell },
-  { key: 'marketing', label: 'Marketing', icon: Megaphone },
-  { key: 'access', label: 'Access Control', icon: Shield },
-];
+const CATEGORIES = ['Strength', 'Cardio', 'Free Weights', 'Bodyweight', 'Accessories'];
 
-/* Mock data removed in favor of backend API
-const gymTenants = [ ... ];
-const gymAdmins = [ ... ];
-const revenueByGym = [ ... ];
-const monthlyGrowth = [ ... ];
-const equipmentData = [ ... ];
-const paymentsData = [ ... ];
-*/
+const GymOS = ({ initialTab = 'overview' }) => {
+  const { notify } = useGlobalState();
+  const [tab, setTab] = useState(initialTab);
+  const [stats, setStats] = useState(null);
+  const [sysEquip, setSysEquip] = useState([]);
+  const [equipReqs, setEquipReqs] = useState([]);
+  const [search, setSearch] = useState('');
+  const [filterGym, setFilterGym] = useState('All Gyms');
 
-const StatusDot = ({ status }) => {
-  const c = status === 'online' ? '#10B981' : status === 'away' ? '#F59E0B' : '#9CA3AF';
-  return <span style={{ width: 8, height: 8, borderRadius: '50%', background: c, display: 'inline-block' }} />;
-};
+  const [inspectGym, setInspectGym] = useState(null);
+  const [rateGym, setRateGym] = useState(null);
+  const [ratingVal, setRatingVal] = useState(0);
+  const [deleteGym, setDeleteGym] = useState(null);
 
-const KPI = ({ icon: Icon, label, value, sub, color }) => (
-  <div className="ops-kpi">
-    <div className="ops-kpi-icon" style={{ background: `${color}12`, color }}><Icon size={18} /></div>
-    <div>
-      <p className="ops-kpi-label">{label}</p>
-      <span className="ops-kpi-value">{value}</span>
-      {sub && <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1 }}>{sub}</p>}
-    </div>
-  </div>
-);
+  const [addEquipOpen, setAddEquipOpen] = useState(false);
+  const [newEquip, setNewEquip] = useState({ name: '', category: 'Strength', img: '' });
 
-const PremiumTooltip = ({ active, payload, label }) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="premium-tooltip">
-      <p className="premium-tooltip-label">{label}</p>
-      {payload.map((p, i) => (
-        <div key={i} className="premium-tooltip-row">
-          <span className="premium-tooltip-dot" style={{ background: p.color }} />
-          <span className="premium-tooltip-name">{p.name}</span>
-          <span className="premium-tooltip-val" style={{ color: p.color }}>{p.value?.toLocaleString()}</span>
-        </div>
-      ))}
-    </div>
-  );
-};
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
-const GlowDot = ({ cx, cy, fill }) => (
-  <g><circle cx={cx} cy={cy} r={8} fill={fill} opacity={0.15} /><circle cx={cx} cy={cy} r={4} fill={fill} stroke="white" strokeWidth={2} /></g>
-);
+  const loadAll = useCallback(async () => {
+    try {
+      const [s, eq, reqs] = await Promise.all([
+        apiRequest('/admin/gym-os-stats'),
+        apiRequest('/admin/system-equipment').catch(() => []),
+        apiRequest('/admin/equipment-requests').catch(() => []),
+      ]);
+      setStats(s);
+      setSysEquip(Array.isArray(eq) ? eq : []);
+      setEquipReqs(Array.isArray(reqs) ? reqs : []);
+    } catch (err) {
+      notify(err.message || 'Failed to load Gym OS data', 'error');
+    }
+  }, [notify]);
 
-// ── Tab: Overview ──
-const OverviewTab = ({ stats }) => {
-  const monthlyGrowth = stats.charts.monthlyGrowth || [];
-  return (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-    <div className="ops-kpi-grid">
-      <KPI icon={Server} label="Active Tenants" value={stats.tenants.active.toString()} sub={`of ${stats.tenants.total} total`} color="#6D28D9" />
-      <KPI icon={Users} label="Total Members" value={stats.members.total.toLocaleString()} sub={`+${stats.members.growth} this month`} color="#10B981" />
-      <KPI icon={DollarSign} label="Platform MRR" value={`${stats.revenue.mrr.toLocaleString()} ETB`} sub={`+${stats.revenue.growthPercent}% growth`} color="#0EA5E9" />
-      <KPI icon={Activity} label="Avg Uptime" value={`${stats.system.uptime}%`} sub="across all gyms" color="#F59E0B" />
-    </div>
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-      <div className="card chart-card chart-card-premium" style={{ padding: '20px 22px', '--chart-accent': '#7C3AED', '--chart-accent-end': '#A78BFA' }}>
-        <div className="chart-header-premium">
-          <div className="chart-header-left">
-            <div className="chart-header-icon" style={{ background: '#7C3AED12', color: '#7C3AED' }}><TrendingUp size={16} /></div>
-            <div className="chart-header-text"><h4>Platform Growth</h4><p>Member acquisition · 2025</p></div>
-          </div>
-          <div className="period-pills">
-            <button className="period-pill">Q1</button>
-            <button className="period-pill active">YTD</button>
-          </div>
-        </div>
-        <ResponsiveContainer width="100%" height={190}>
-          <AreaChart data={monthlyGrowth} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-            <defs>
-              <linearGradient id="growthG2" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#7C3AED" stopOpacity={0.4} />
-                <stop offset="50%" stopColor="#7C3AED" stopOpacity={0.1} />
-                <stop offset="100%" stopColor="#7C3AED" stopOpacity={0.01} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} strokeOpacity={0.3} />
-            <XAxis dataKey="m" tick={{ fontSize: 10, fill: 'var(--text-secondary)', fontWeight: 600 }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: 'var(--text-secondary)', fontWeight: 500 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<PremiumTooltip />} />
-            <Area type="monotone" dataKey="members" name="Members" stroke="#7C3AED" fill="url(#growthG2)" strokeWidth={2.5} activeDot={<GlowDot fill="#7C3AED" />} dot={false} />
-          </AreaChart>
-        </ResponsiveContainer>
-        <div className="chart-metrics-strip">
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#7C3AED' }} /><div><p className="chart-metric-label">Current</p><p className="chart-metric-value">{stats.members.total.toLocaleString()}</p></div></div>
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Growth (This Month)</p><p className="chart-metric-value">+{stats.members.growth}</p></div></div>
-        </div>
-      </div>
-      <div className="card chart-card chart-card-premium accent-green" style={{ padding: '20px 22px' }}>
-        <div className="chart-header-premium">
-          <div className="chart-header-left">
-            <div className="chart-header-icon" style={{ background: '#10B98112', color: '#10B981' }}><DollarSign size={16} /></div>
-            <div className="chart-header-text"><h4>Revenue by Gym (K ETB)</h4><p>Monthly recurring · top tenants</p></div>
-          </div>
-        </div>
-        <ResponsiveContainer width="100%" height={190}>
-          <BarChart data={stats.charts.revenueByGym} barSize={24} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-            <defs>
-              <linearGradient id="gymRevGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10B981" stopOpacity={1} />
-                <stop offset="40%" stopColor="#34D399" stopOpacity={0.9} />
-                <stop offset="100%" stopColor="#059669" stopOpacity={0.6} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} strokeOpacity={0.3} />
-            <XAxis dataKey="name" tick={{ fontSize: 10, fill: 'var(--text-secondary)', fontWeight: 600 }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 10, fill: 'var(--text-secondary)', fontWeight: 500 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<PremiumTooltip />} />
-            <Bar dataKey="revenue" name="Revenue (ETB)" fill="url(#gymRevGrad)" radius={[8, 8, 2, 2]} />
-          </BarChart>
-        </ResponsiveContainer>
-        <div className="chart-metrics-strip">
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#10B981' }} /><div><p className="chart-metric-label">Total MRR</p><p className="chart-metric-value">{(stats.revenue.mrr / 1000).toFixed(1)}K</p></div></div>
-          <div className="chart-metric"><div className="chart-metric-dot" style={{ background: '#7C3AED' }} /><div><p className="chart-metric-label">Top Gym</p><p className="chart-metric-value">{stats.revenue.topGym}</p></div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
-}
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
 
-// ── Tab: Tenants ──
-const TenantsTab = ({ gymTenants, refreshStats }) => {
-  const [expanded, setExpanded] = useState(null);
-  const [onboardModal, setOnboardModal] = useState(false);
-  const [configModal, setConfigModal] = useState(null);
-  const [rateModal, setRateModal] = useState(null);
-  const [deleteModal, setDeleteModal] = useState(null);
-  const [ratingInput, setRatingInput] = useState(0);
-  const [viewGym, setViewGym] = useState(null);
-  const [onboardForm, setOnboardForm] = useState({ name: '', location: '', plan: 'Premium', owner: '', email: '', phone: '', capacity: '', modules: ['Members', 'Payments', 'Attendance'] });
-  const allMods = ['Members', 'Payments', 'Attendance', 'Equipment', 'Marketing', 'Analytics', 'Hub', 'Store'];
-  const toggleMod = m => setOnboardForm(f => ({ ...f, modules: f.modules.includes(m) ? f.modules.filter(x => x !== m) : [...f.modules, m] }));
-  if (viewGym) {
-    const g = gymTenants.find(x => x.id === viewGym);
+  const unlockDoor = async (gym) => {
+    try {
+      await apiRequest('/hardware/trigger-unlock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gymId: gym.originalId || gym.id }),
+      });
+      notify(`Door unlock signal sent to ${gym.name}`);
+    } catch (err) {
+      notify(err.message || 'Unlock signal failed', 'error');
+    }
+  };
+
+  const saveRating = async (e) => {
+    e.preventDefault();
+    if (!rateGym) return;
+    try {
+      await apiRequest(`/admin/gym/${rateGym.originalId || rateGym.id}/rate`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: Number(ratingVal) }),
+      });
+      notify(`Updated rating for ${rateGym.name}`);
+      setRateGym(null);
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Failed to save rating', 'error');
+    }
+  };
+
+  const confirmDeleteGym = async () => {
+    if (!deleteGym) return;
+    try {
+      await apiRequest(`/admin/gym/${deleteGym.originalId || deleteGym.id}`, { method: 'DELETE' });
+      notify(`${deleteGym.name} removed`);
+      setDeleteGym(null);
+      if (inspectGym?.id === deleteGym.id) setInspectGym(null);
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Failed to remove gym', 'error');
+    }
+  };
+
+  const addEquipment = async (e) => {
+    e.preventDefault();
+    if (!newEquip.name.trim()) return;
+    try {
+      await apiRequest('/admin/system-equipment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newEquip),
+      });
+      setAddEquipOpen(false);
+      setNewEquip({ name: '', category: 'Strength', img: '' });
+      notify('Machine added to library');
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Failed to add equipment', 'error');
+    }
+  };
+
+  const deleteEquipment = async (id, name) => {
+    if (!window.confirm(`Delete "${name}" from global library?`)) return;
+    try {
+      await apiRequest(`/admin/system-equipment/${id}`, { method: 'DELETE' });
+      notify('Machine deleted');
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Failed to delete equipment', 'error');
+    }
+  };
+
+  const updateRequestStatus = async (id, status) => {
+    try {
+      await apiRequest(`/admin/equipment-requests/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      notify(`Equipment request ${status.toLowerCase()}`);
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Failed to update request', 'error');
+    }
+  };
+
+  if (!stats) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button onClick={() => setViewGym(null)} className="btn-secondary" style={{ fontSize: 11, padding: '6px 14px' }}>← Back to Tenants</button>
-            <h4 style={{ fontSize: 14, fontWeight: 700 }}>{g?.name} — Admin Dashboard</h4>
-          </div>
-          <button 
-            className="btn-primary" 
-            style={{ fontSize: 12, padding: '8px 16px', background: '#10B981', display: 'flex', alignItems: 'center', gap: 6 }}
-            onClick={() => {
-              fetch(`${import.meta.env.VITE_API_URL}/hardware/trigger-unlock`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ gymId: g.id })
-              }).then(() => alert('Unlock signal sent to smart door!'));
-            }}
-          >
-            <Unlock size={14} /> Unlock Smart Door
-          </button>
+      <div className="center-loading">
+        <div className="spinner" />
+        <span>Loading Gyms & OS...</span>
+      </div>
+    );
+  }
+
+  const tenants = stats.lists?.gymTenants || [];
+  const gymAdmins = stats.lists?.gymAdmins || [];
+  const paymentsData = stats.lists?.payments || [];
+  const gymEquipData = stats.lists?.equipment || [];
+  const attendanceLogs = stats.lists?.attendance || [];
+  const monthlyGrowth = stats.charts?.monthlyGrowth || [];
+  const revenueByGym = stats.charts?.revenueByGym || [];
+
+  if (inspectGym) {
+    const g = tenants.find((x) => x.id === inspectGym) || inspectGym;
+    return (
+      <div className="page-wrap">
+        <PageHeader
+          title={g.name}
+          subtitle={`${g.location || 'Location unset'} · ${g.plan} Plan`}
+          actions={
+            <>
+              <button type="button" className="btn btn-secondary" onClick={() => setInspectGym(null)}>
+                <ChevronLeft size={15} />
+                <span>Back to Fleet</span>
+              </button>
+              <button type="button" className="btn btn-ok" onClick={() => unlockDoor(g)}>
+                <Unlock size={15} />
+                <span>Unlock Smart Door</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setRatingVal(g.haiilRating || 0);
+                  setRateGym(g);
+                }}
+              >
+                <Star size={15} />
+                <span>Rate Gym</span>
+              </button>
+              <button type="button" className="btn btn-danger" onClick={() => setDeleteGym(g)}>
+                <Trash2 size={15} />
+                <span>Delete</span>
+              </button>
+            </>
+          }
+        />
+
+        <div className="metrics-grid">
+          <MetricCard label="Members" value={formatNumber(g.members)} icon={Users} />
+          <MetricCard label="Revenue" value={`${formatNumber(g.revenue)} ETB`} icon={DollarSign} />
+          <MetricCard label="Uptime" value={`${g.uptime ?? 100}%`} icon={Activity} />
+          <MetricCard label="Haiil Rating" value={g.haiilRating > 0 ? `${Number(g.haiilRating).toFixed(1)} / 10` : 'Unrated'} icon={Star} />
         </div>
-        <div style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid var(--border-color)', height: 600, background: 'var(--bg-card)' }}>
-          <div style={{ padding: '14px 20px', background: 'var(--bg-hover)', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>🖥️ Viewing as Gym Admin — {g?.name}</span>
-            <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, background: '#10B98118', color: '#10B981', fontWeight: 700 }}>Live</span>
+
+        <div className="grid-2">
+          <div className="surface card-pad">
+            <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Active Modules</h3>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {(g.modules || []).map((m) => (
+                <StatusPill key={m} status={m} tone="neutral" />
+              ))}
+            </div>
           </div>
-          <div style={{ padding: 24, display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14 }}>
-            <div className="ops-kpi"><div className="ops-kpi-icon" style={{ background: '#6D28D912', color: '#6D28D9' }}><Users size={18} /></div><div><p className="ops-kpi-label">Members</p><span className="ops-kpi-value">{g?.members.toLocaleString()}</span></div></div>
-            <div className="ops-kpi"><div className="ops-kpi-icon" style={{ background: '#10B98112', color: '#10B981' }}><DollarSign size={18} /></div><div><p className="ops-kpi-label">Revenue</p><span className="ops-kpi-value">{(g?.revenue / 1000).toFixed(0)}K</span></div></div>
-            <div className="ops-kpi"><div className="ops-kpi-icon" style={{ background: '#0EA5E912', color: '#0EA5E9' }}><Activity size={18} /></div><div><p className="ops-kpi-label">Uptime</p><span className="ops-kpi-value">{g?.uptime}%</span></div></div>
-            <div className="ops-kpi"><div className="ops-kpi-icon" style={{ background: '#F59E0B12', color: '#F59E0B' }}><Calendar size={18} /></div><div><p className="ops-kpi-label">Plan</p><span className="ops-kpi-value">{g?.plan}</span></div></div>
-          </div>
-          <div style={{ padding: '0 24px 24px' }}>
-            <div className="card" style={{ padding: 16 }}><p style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Active Modules</p><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{g?.modules.map(m => <span key={m} style={{ padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 600, background: 'var(--bg-hover)', border: '1px solid var(--border-color)' }}>{m}</span>)}</div></div>
-            <div className="card" style={{ padding: 16, marginTop: 12 }}><p style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Admins</p>{g?.admins.map(a => <p key={a} style={{ fontSize: 12, marginBottom: 2 }}>{a}</p>)}<p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 6 }}>Last login: {g?.lastLogin}</p></div>
+          <div className="surface card-pad">
+            <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Admins</h3>
+            {(g.admins || []).map((a) => (
+              <div key={a} style={{ fontSize: 13, fontWeight: 500, marginBottom: 4 }}>{a}</div>
+            ))}
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+              Last login: {g.lastLogin || '—'}
+            </div>
           </div>
         </div>
       </div>
     );
   }
+
+  const filteredTenants = tenants.filter((g) => {
+    const q = search.toLowerCase();
+    return !q || String(g.name || '').toLowerCase().includes(q) || String(g.location || '').toLowerCase().includes(q);
+  });
+
+  const filteredPayments = filterGym === 'All Gyms' ? paymentsData : paymentsData.filter((p) => p.gym === filterGym);
+  const filteredGymEquip = filterGym === 'All Gyms' ? gymEquipData : gymEquipData.filter((e) => e.gym === filterGym);
+  const filteredSysEquip = sysEquip.filter((e) => {
+    const q = search.toLowerCase();
+    return !q || String(e.name || '').toLowerCase().includes(q) || String(e.category || '').toLowerCase().includes(q);
+  });
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Onboard Modal */}
-      {onboardModal && <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setOnboardModal(false)}>
-        <div style={{ width: '100%', maxWidth: 560, background: 'var(--bg-card)', borderRadius: 20, padding: 24, boxShadow: '0 24px 60px rgba(0,0,0,0.2)', border: '1px solid var(--border-color)' }} onClick={e => e.stopPropagation()}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Onboard New Gym House</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            <div className="form-group"><label>Gym Name *</label><input placeholder="e.g. PowerHouse" value={onboardForm.name} onChange={e => setOnboardForm({ ...onboardForm, name: e.target.value })} /></div>
-            <div className="form-group"><label>Location *</label><input placeholder="e.g. Bole, Addis" value={onboardForm.location} onChange={e => setOnboardForm({ ...onboardForm, location: e.target.value })} /></div>
-            <div className="form-group"><label>Plan</label><select value={onboardForm.plan} onChange={e => setOnboardForm({ ...onboardForm, plan: e.target.value })}><option>Basic</option><option>Premium</option><option>Enterprise</option></select></div>
-            <div className="form-group"><label>Max Capacity</label><input type="number" placeholder="200" value={onboardForm.capacity} onChange={e => setOnboardForm({ ...onboardForm, capacity: e.target.value })} /></div>
-            <div className="form-group"><label>Owner Name</label><input placeholder="Dawit Mengistu" value={onboardForm.owner} onChange={e => setOnboardForm({ ...onboardForm, owner: e.target.value })} /></div>
-            <div className="form-group"><label>Owner Email</label><input type="email" placeholder="owner@gym.com" value={onboardForm.email} onChange={e => setOnboardForm({ ...onboardForm, email: e.target.value })} /></div>
-            <div className="form-group" style={{ gridColumn: 'span 2' }}><label>Phone</label><input type="tel" placeholder="+251 9XX XXX XXXX" value={onboardForm.phone} onChange={e => setOnboardForm({ ...onboardForm, phone: e.target.value })} /></div>
+    <div className="page-wrap">
+      <PageHeader
+        title="Gyms & Operating System"
+        subtitle="Partner gyms, smart door triggers, member payments, and global equipment management."
+        actions={
+          tab === 'equipment' && (
+            <button type="button" className="btn btn-primary" onClick={() => setAddEquipOpen(true)}>
+              <Plus size={15} />
+              <span>Add System Machine</span>
+            </button>
+          )
+        }
+      />
+
+      <div className="metrics-grid">
+        <MetricCard label="Active Tenants" value={formatNumber(stats.tenants?.active)} sub={`of ${formatNumber(stats.tenants?.total)} total gyms`} icon={Building2} />
+        <MetricCard label="Total Gym Members" value={formatNumber(stats.members?.total)} sub={`+${formatNumber(stats.members?.growth)} this month`} icon={Users} />
+        <MetricCard label="Platform MRR" value={`${formatNumber(stats.revenue?.mrr)} ETB`} sub={`+${stats.revenue?.growthPercent ?? 0}% growth`} icon={DollarSign} />
+        <MetricCard label="Pending Equipment Reqs" value={formatNumber(equipReqs.filter((r) => r.status === 'Pending').length)} icon={Dumbbell} />
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <SegmentedTabs
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { key: 'overview', label: 'Fleet Overview', icon: Activity },
+            { key: 'tenants', label: `Gyms (${tenants.length})`, icon: Building2 },
+            { key: 'payments', label: 'Payments & Logs', icon: CreditCard },
+            { key: 'equipment', label: 'Equipment & Requests', icon: Dumbbell },
+          ]}
+        />
+
+        {(tab === 'tenants' || tab === 'equipment') && (
+          <SearchField value={search} onChange={setSearch} placeholder={tab === 'tenants' ? 'Search gym or location...' : 'Search equipment...'} />
+        )}
+
+        {(tab === 'payments') && (
+          <select className="input" style={{ width: 200 }} value={filterGym} onChange={(e) => setFilterGym(e.target.value)}>
+            <option>All Gyms</option>
+            {tenants.map((g) => <option key={g.id} value={g.name}>{g.name}</option>)}
+          </select>
+        )}
+      </div>
+
+      {tab === 'overview' && (
+        <div className="grid-2">
+          <div className="surface card-pad">
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Platform Growth</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 14 }}>Monthly member growth across tenants</div>
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={monthlyGrowth} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="m" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                <Tooltip content={<ChartTooltip />} />
+                <Area type="monotone" dataKey="members" name="Members" stroke="var(--text-primary)" fill="var(--bg-hover)" strokeWidth={2} dot={false} />
+              </AreaChart>
+            </ResponsiveContainer>
           </div>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginTop: 12, marginBottom: 8 }}>Modules</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>{allMods.map(m => <button key={m} onClick={() => toggleMod(m)} style={{ padding: '4px 12px', borderRadius: 16, border: '1px solid var(--border-color)', background: onboardForm.modules.includes(m) ? 'var(--primary-color)' : 'var(--bg-hover)', color: onboardForm.modules.includes(m) ? 'white' : 'var(--text-secondary)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>{m}</button>)}</div>
-          <div className="modal-actions"><button className="btn-secondary" onClick={() => setOnboardModal(false)}>Cancel</button><button className="btn-primary" disabled={!onboardForm.name || !onboardForm.location} onClick={() => setOnboardModal(false)}>Onboard Gym</button></div>
+
+          <div className="surface card-pad">
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Revenue by Gym</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 14 }}>Collected volume (ETB)</div>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={revenueByGym} barSize={22} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="gym" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                <Tooltip content={<ChartTooltip suffix=" ETB" />} />
+                <Bar dataKey="revenue" name="Revenue" fill="var(--text-primary)" radius={[5, 5, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
-      </div>}
-      {/* Config Modal */}
-      {configModal && <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setConfigModal(null)}>
-        <div style={{ width: '100%', maxWidth: 480, background: 'var(--bg-card)', borderRadius: 20, padding: 24, boxShadow: '0 24px 60px rgba(0,0,0,0.2)', border: '1px solid var(--border-color)' }} onClick={e => e.stopPropagation()}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{configModal.name} — Configuration</h3>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 16 }}>{configModal.location} · {configModal.plan} Plan</p>
-          <div className="form-group"><label>Max Members</label><input type="number" defaultValue={configModal.members} /></div>
-          <div className="form-group"><label>Subscription Plan</label><select defaultValue={configModal.plan}><option>Basic</option><option>Premium</option><option>Enterprise</option></select></div>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', marginTop: 12, marginBottom: 8 }}>Enabled Modules</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>{configModal.modules.map(m => <span key={m} style={{ padding: '4px 10px', borderRadius: 12, fontSize: 11, fontWeight: 600, background: 'var(--primary-color)', color: 'white' }}>{m}</span>)}</div>
-          <div className="modal-actions"><button className="btn-secondary" onClick={() => setConfigModal(null)}>Cancel</button><button className="btn-primary" onClick={() => setConfigModal(null)}>Save Config</button></div>
+      )}
+
+      {tab === 'tenants' && (
+        <div className="surface card-pad">
+          {filteredTenants.length === 0 ? (
+            <EmptyState icon={Building2} title="No gyms found" />
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Gym</th>
+                    <th>Location</th>
+                    <th>Plan</th>
+                    <th>Members</th>
+                    <th>Rating</th>
+                    <th>Revenue</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredTenants.map((g) => (
+                    <tr key={g.id}>
+                      <td style={{ fontWeight: 600 }}>{g.name}</td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{g.location}</td>
+                      <td><StatusPill status={g.plan} tone="neutral" /></td>
+                      <td className="tabular">{formatNumber(g.members)}</td>
+                      <td className="tabular">{g.haiilRating > 0 ? `${Number(g.haiilRating).toFixed(1)} / 10` : 'Unrated'}</td>
+                      <td className="tabular" style={{ fontWeight: 600 }}>{formatNumber(g.revenue)} ETB</td>
+                      <td><StatusPill status={g.status} /></td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="button" className="icon-btn" onClick={() => setInspectGym(g.id)} title="Inspect Gym">
+                            <Eye size={14} />
+                          </button>
+                          <button type="button" className="icon-btn" onClick={() => unlockDoor(g)} title="Unlock Smart Door">
+                            <Unlock size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => { setRatingVal(g.haiilRating || 0); setRateGym(g); }}
+                            title="Rate Gym"
+                          >
+                            <Star size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ color: 'var(--danger)' }}
+                            onClick={() => setDeleteGym(g)}
+                            title="Delete Gym"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      </div>}
-      {/* Rate Modal */}
-      {rateModal && <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setRateModal(null)}>
-        <div style={{ width: '100%', maxWidth: 400, background: 'var(--bg-card)', borderRadius: 20, padding: 24, boxShadow: '0 24px 60px rgba(0,0,0,0.2)', border: '1px solid var(--border-color)' }} onClick={e => e.stopPropagation()}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Rate {rateModal.name}</h3>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 16 }}>Set an official Haiil rating (out of 10) for this gym.</p>
-          <div className="form-group">
-            <label>Rating (0.0 to 10.0)</label>
-            <input 
-              type="number" 
-              min="0" max="10" step="0.1" 
-              value={ratingInput} 
-              onChange={e => setRatingInput(Number(e.target.value))} 
-              style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', padding: '12px' }}
+      )}
+
+      {tab === 'payments' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="surface card-pad">
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Cross-Gym Payment Ledger</h3>
+            {filteredPayments.length === 0 ? (
+              <EmptyState icon={CreditCard} title="No payment transactions" />
+            ) : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr><th>ID</th><th>Gym</th><th>Type</th><th>Member</th><th>Amount</th><th>Status</th><th>Date</th></tr>
+                  </thead>
+                  <tbody>
+                    {filteredPayments.map((p) => (
+                      <tr key={p.id}>
+                        <td style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-secondary)' }}>{p.id}</td>
+                        <td style={{ fontWeight: 600 }}>{p.gym}</td>
+                        <td>{p.type}</td>
+                        <td>{p.member}</td>
+                        <td className="tabular" style={{ fontWeight: 600 }}>{p.amount} ETB</td>
+                        <td><StatusPill status={p.status} /></td>
+                        <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{p.date}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="grid-2">
+            <div className="surface card-pad">
+              <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Gym Admins</h3>
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead><tr><th>Name</th><th>Gym</th><th>Role</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {gymAdmins.map((a) => (
+                      <tr key={a.id}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{a.name}</div>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{a.email}</div>
+                        </td>
+                        <td>{a.gym}</td>
+                        <td><StatusPill status={a.role} tone="neutral" /></td>
+                        <td><StatusPill status={a.status} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="surface card-pad">
+              <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Recent Door Attendance</h3>
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead><tr><th>Member</th><th>Gym</th><th>Status</th><th>Time</th></tr></thead>
+                  <tbody>
+                    {attendanceLogs.slice(0, 12).map((l, idx) => (
+                      <tr key={l.id || idx}>
+                        <td style={{ fontWeight: 600 }}>{l.member || l.name || 'Member'}</td>
+                        <td>{l.gym || '—'}</td>
+                        <td><StatusPill status={l.status || 'Checked In'} /></td>
+                        <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{l.time || '—'}</td>
+                      </tr>
+                    ))}
+                    {attendanceLogs.length === 0 && (
+                      <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>No attendance logs yet.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'equipment' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="surface card-pad">
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Gym Equipment Requests</h3>
+            {equipReqs.length === 0 ? (
+              <EmptyState icon={Dumbbell} title="No equipment requests" subtitle="Requests submitted by gym admins appear here." />
+            ) : (
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead>
+                    <tr><th>Machine</th><th>Type</th><th>Gym ID</th><th>Note</th><th>Status</th><th>Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {equipReqs.map((req) => (
+                      <tr key={req.id}>
+                        <td style={{ fontWeight: 600 }}>{req.machineName}</td>
+                        <td>{req.type}</td>
+                        <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{req.gymId}</td>
+                        <td style={{ color: 'var(--text-secondary)' }}>{req.note || '—'}</td>
+                        <td><StatusPill status={req.status} /></td>
+                        <td>
+                          {req.status === 'Pending' && (
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              <button type="button" className="btn btn-ok btn-sm" onClick={() => updateRequestStatus(req.id, 'Approved')}>
+                                <Check size={13} />
+                                <span>Approve</span>
+                              </button>
+                              <button type="button" className="btn btn-danger btn-sm" onClick={() => updateRequestStatus(req.id, 'Rejected')}>
+                                <X size={13} />
+                                <span>Reject</span>
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="surface card-pad">
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Global Equipment Library ({filteredSysEquip.length})</h3>
+            {filteredSysEquip.length === 0 ? (
+              <EmptyState icon={Dumbbell} title="No machines in library" />
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
+                {filteredSysEquip.map((eq) => (
+                  <div key={eq.id} className="surface" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {eq.img && (
+                      <img src={eq.img} alt={eq.name} style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 8 }} />
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>{eq.name}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{eq.category}</div>
+                      </div>
+                      <button type="button" className="icon-btn" style={{ color: 'var(--danger)' }} onClick={() => deleteEquipment(eq.id, eq.name)}>
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {filteredGymEquip.length > 0 && (
+            <div className="surface card-pad">
+              <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>Gym-Owned Inventory</h3>
+              <div className="table-scroll">
+                <table className="data-table">
+                  <thead><tr><th>Machine</th><th>Gym</th><th>Condition</th><th>Last Maint</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {filteredGymEquip.map((e) => (
+                      <tr key={e.id}>
+                        <td style={{ fontWeight: 600 }}>{e.name}</td>
+                        <td>{e.gym}</td>
+                        <td>{e.condition}</td>
+                        <td style={{ color: 'var(--text-secondary)' }}>{e.lastMaint}</td>
+                        <td><StatusPill status={e.status} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Rate Gym Modal */}
+      <ModalDialog isOpen={Boolean(rateGym)} onClose={() => setRateGym(null)} title={`Rate ${rateGym?.name || ''}`} maxWidth={380}>
+        <form onSubmit={saveRating} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label className="field-label">Official Haiil Rating (0.0 – 10.0)</label>
+            <input
+              type="number"
+              min="0"
+              max="10"
+              step="0.1"
+              className="input"
+              style={{ fontSize: 22, fontWeight: 700, textAlign: 'center' }}
+              value={ratingVal}
+              onChange={(e) => setRatingVal(e.target.value)}
             />
           </div>
-          <div className="modal-actions">
-            <button className="btn-secondary" onClick={() => setRateModal(null)}>Cancel</button>
-            <button className="btn-primary" onClick={() => {
-              fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${rateModal.originalId}/rate`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ rating: ratingInput })
-              }).then(() => {
-                setRateModal(null);
-                refreshStats();
-              });
-            }}>Save Rating</button>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={() => setRateGym(null)}>Cancel</button>
+            <button type="submit" className="btn btn-primary">Save Rating</button>
           </div>
+        </form>
+      </ModalDialog>
+
+      {/* Delete Gym Modal */}
+      <ModalDialog isOpen={Boolean(deleteGym)} onClose={() => setDeleteGym(null)} title="Delete Gym" maxWidth={420}>
+        <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+          Permanently remove <strong>{deleteGym?.name}</strong> and all associated members, equipment, and bills? This cannot be undone.
+        </p>
+        <div className="modal-footer">
+          <button type="button" className="btn btn-secondary" onClick={() => setDeleteGym(null)}>Cancel</button>
+          <button type="button" className="btn btn-danger" onClick={confirmDeleteGym}>Delete Permanently</button>
         </div>
-      </div>}
-      {/* Delete Modal */}
-      {deleteModal && <div style={{ position: 'fixed', inset: 0, zIndex: 999, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setDeleteModal(null)}>
-        <div style={{ width: '100%', maxWidth: 420, background: 'var(--bg-card)', borderRadius: 24, padding: 32, boxShadow: '0 32px 80px rgba(0,0,0,0.3)', border: '1px solid #EF444440', textAlign: 'center' }} onClick={e => e.stopPropagation()}>
-          <div style={{ width: 64, height: 64, borderRadius: '50%', background: '#EF444415', color: '#EF4444', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
-            <Trash2 size={32} />
+      </ModalDialog>
+
+      {/* Add System Equipment Modal */}
+      <ModalDialog isOpen={addEquipOpen} onClose={() => setAddEquipOpen(false)} title="Add Machine to Library" maxWidth={440}>
+        <form onSubmit={addEquipment} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>
+            <label className="field-label">Machine Name *</label>
+            <input className="input" value={newEquip.name} onChange={(e) => setNewEquip({ ...newEquip, name: e.target.value })} required placeholder="e.g. Cable Crossover" />
           </div>
-          <h3 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8, color: 'var(--text-primary)' }}>Delete {deleteModal.name}?</h3>
-          <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginBottom: 24, lineHeight: 1.5 }}>
-            This action cannot be undone. All gym data, members, equipment, and settings will be permanently erased.
-          </p>
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-            <button className="btn-secondary" style={{ padding: '10px 24px', fontSize: 14, flex: 1 }} onClick={() => setDeleteModal(null)}>Cancel</button>
-            <button className="btn-primary" style={{ padding: '10px 24px', fontSize: 14, background: '#EF4444', border: 'none', flex: 1 }} onClick={() => {
-              fetch(`${import.meta.env.VITE_API_URL}/admin/gym/${deleteModal.originalId}`, {
-                method: 'DELETE',
-              }).then(() => {
-                setDeleteModal(null);
-                refreshStats();
-              });
-            }}>Yes, Delete</button>
+          <div>
+            <label className="field-label">Category</label>
+            <select className="input" value={newEquip.category} onChange={(e) => setNewEquip({ ...newEquip, category: e.target.value })}>
+              {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
           </div>
-        </div>
-      </div>}
-      <div className="card" style={{ padding: '18px 20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <h4 style={{ fontSize: 13, fontWeight: 700 }}>Gym OS Tenant Instances</h4>
-          <button className="btn-primary" style={{ fontSize: 12, padding: '8px 18px' }} onClick={() => setOnboardModal(true)}>Onboard New Gym</button>
-        </div>
-        <table className="admin-table" style={{ marginTop: 0 }}>
-          <thead><tr><th></th><th>Gym ID</th><th>Name</th><th>Location</th><th>Plan</th><th>Members</th><th>Rating</th><th>Revenue</th><th>Uptime</th><th>Status</th></tr></thead>
-          <tbody>
-            {gymTenants.map(g => (
-              <React.Fragment key={g.id}>
-                <tr style={{ cursor: 'pointer' }} onClick={() => setExpanded(expanded === g.id ? null : g.id)}>
-                  <td style={{ width: 30 }}>{expanded === g.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</td>
-                  <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{g.id}</td>
-                  <td style={{ fontWeight: 600 }}>{g.name}</td>
-                  <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{g.location}</td>
-                  <td><span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700, background: g.plan === 'Enterprise' ? '#6D28D918' : '#10B98118', color: g.plan === 'Enterprise' ? '#6D28D9' : '#10B981' }}>{g.plan}</span></td>
-                  <td style={{ fontWeight: 600 }}>{g.members.toLocaleString()}</td>
-                  <td style={{ fontWeight: 700, color: g.haiilRating > 0 ? '#F59E0B' : 'var(--text-secondary)' }}><Star size={12} style={{marginRight: 4, display:'inline'}}/>{g.haiilRating > 0 ? g.haiilRating.toFixed(1) + ' / 10' : 'Not rated'}</td>
-                  <td style={{ fontWeight: 700 }}>{(g.revenue / 1000).toFixed(0)}K ETB</td>
-                  <td style={{ fontSize: 12, fontWeight: 600, color: g.uptime > 99 ? '#10B981' : g.uptime > 95 ? '#F59E0B' : '#EF4444' }}>{g.uptime}%</td>
-                  <td><span className={`status-badge status-${g.status}`}>{g.status}</span></td>
-                </tr>
-                {expanded === g.id && (
-                  <tr><td colSpan={9} style={{ padding: 0 }}>
-                    <div style={{ padding: '16px 24px', background: 'var(--bg-hover)', borderTop: '1px solid var(--border-color)' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16 }}>
-                        <div>
-                          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>Admins</p>
-                          {g.admins.map(a => <p key={a} style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>{a}</p>)}
-                          <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Last login: {g.lastLogin}</p>
-                        </div>
-                        <div>
-                          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>Active Modules</p>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                            {g.modules.map(m => <span key={m} style={{ padding: '3px 8px', borderRadius: 8, fontSize: 10, fontWeight: 600, background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>{m}</span>)}
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'flex-start' }}>
-                          <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setViewGym(g.id); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Eye size={12} />View Dashboard</button>
-                          <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setConfigModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Settings size={12} />Config</button>
-                          <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setRatingInput(g.haiilRating || 0); setRateModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}><Star size={12} />Rate</button>
-                          <button className="btn-secondary" style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4, color: '#F59E0B' }}><Power size={12} />Suspend</button>
-                          <button className="btn-secondary" onClick={(e) => { e.stopPropagation(); setDeleteModal(g); }} style={{ fontSize: 11, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4, color: '#EF4444', border: '1px solid #EF444430', background: '#EF444410' }}><Trash2 size={12} />Delete</button>
-                        </div>
-                      </div>
-                    </div>
-                  </td></tr>
-                )}
-              </React.Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-};
-
-// ── Tab: Members (across all gyms) ──
-const MembersTab = ({ gymAdmins }) => (
-  <div className="card" style={{ padding: '18px 20px' }}>
-    <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>All Gym OS Members (Global View)</h4>
-    <table className="admin-table" style={{ marginTop: 0 }}>
-      <thead><tr><th>Admin ID</th><th>Name</th><th>Email</th><th>Gym</th><th>Role</th><th>Status</th><th>Last Active</th></tr></thead>
-      <tbody>
-        {gymAdmins.map(a => (
-          <tr key={a.id}>
-            <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{a.id}</td>
-            <td style={{ fontWeight: 600, fontSize: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><StatusDot status={a.status} />{a.name}</div></td>
-            <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{a.email}</td>
-            <td style={{ fontSize: 12 }}>{a.gym}</td>
-            <td><span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700, background: a.role === 'Owner' ? '#6D28D918' : a.role === 'Manager' ? '#0EA5E918' : '#9CA3AF18', color: a.role === 'Owner' ? '#6D28D9' : a.role === 'Manager' ? '#0EA5E9' : '#9CA3AF' }}>{a.role}</span></td>
-            <td><span style={{ fontSize: 11, fontWeight: 600, color: a.status === 'online' ? '#10B981' : a.status === 'away' ? '#F59E0B' : '#9CA3AF' }}>{a.status}</span></td>
-            <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{a.lastActive}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
-
-// ── Tab: Payments ──
-const PaymentsTab = ({ paymentsData, stats, gymTenants }) => {
-  const [filterGym, setFilterGym] = useState('All Gyms');
-  const filteredData = filterGym === 'All Gyms' ? paymentsData : paymentsData.filter(p => p.gym === filterGym);
-
-  return (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-    <div className="ops-kpi-grid">
-      <KPI icon={DollarSign} label="Total Collected" value={`${stats.totalCollected.toLocaleString()} ETB`} color="#10B981" />
-      <KPI icon={CreditCard} label="Today's Txns" value={stats.todaysTxns.toString()} color="#6D28D9" />
-      <KPI icon={Clock} label="Pending" value={stats.pending.toString()} color="#F59E0B" />
-      <KPI icon={TrendingUp} label="Growth" value={`+${stats.growthPercent}% MoM`} color="#0EA5E9" />
-    </div>
-    <div className="card" style={{ padding: '18px 20px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <h4 style={{ fontSize: 13, fontWeight: 700 }}>Cross-Gym Payment Ledger</h4>
-        <select value={filterGym} onChange={e => setFilterGym(e.target.value)} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
-          <option>All Gyms</option>{gymTenants.map(g => <option key={g.id} value={g.name}>{g.name}</option>)}
-        </select>
-      </div>
-      <table className="admin-table" style={{ marginTop: 0 }}>
-        <thead><tr><th>ID</th><th>Gym</th><th>Type</th><th>Member</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead>
-        <tbody>
-          {filteredData.map(p => (
-            <tr key={p.id}>
-              <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{p.id}</td>
-              <td style={{ fontWeight: 600, fontSize: 12 }}>{p.gym}</td>
-              <td style={{ fontSize: 12 }}>{p.type}</td>
-              <td style={{ fontSize: 12 }}>{p.member}</td>
-              <td style={{ fontWeight: 700, color: p.amount.startsWith('+') ? '#10B981' : '#EF4444' }}>{p.amount} ETB</td>
-              <td><span className={`status-badge status-${p.status === 'success' ? 'active' : p.status === 'pending' ? 'pending' : 'offline'}`}>{p.status}</span></td>
-              <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{p.date}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </div>
-  );
-};
-
-// ── Tab: Equipment ──
-const EquipmentTab = ({ equipmentData, gymTenants }) => {
-  const [filterGym, setFilterGym] = useState('All Gyms');
-  const filteredData = filterGym === 'All Gyms' ? equipmentData : equipmentData.filter(e => e.gym === filterGym);
-
-  return (
-  <div className="card" style={{ padding: '18px 20px' }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-      <h4 style={{ fontSize: 13, fontWeight: 700 }}>Equipment Across All Gyms</h4>
-      <select value={filterGym} onChange={e => setFilterGym(e.target.value)} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
-        <option>All Gyms</option>{gymTenants.map(g => <option key={g.id} value={g.name}>{g.name}</option>)}
-      </select>
-    </div>
-    <table className="admin-table" style={{ marginTop: 0 }}>
-      <thead><tr><th>ID</th><th>Equipment</th><th>Gym</th><th>Condition</th><th>Last Maintenance</th><th>Status</th></tr></thead>
-      <tbody>
-        {filteredData.map(e => (
-          <tr key={e.id}>
-            <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{e.id}</td>
-            <td style={{ fontWeight: 600, fontSize: 12 }}>{e.name}</td>
-            <td style={{ fontSize: 12 }}>{e.gym}</td>
-            <td style={{ fontSize: 12, fontWeight: 600, color: e.condition === 'Excellent' ? '#10B981' : e.condition === 'Good' ? '#0EA5E9' : e.condition === 'Fair' ? '#F59E0B' : '#EF4444' }}>{e.condition}</td>
-            <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{e.lastMaint}</td>
-            <td><span className={`status-badge status-${e.status === 'active' ? 'active' : e.status === 'maintenance' ? 'pending' : 'offline'}`}>{e.status}</span></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-  );
-};
-
-// ── Tab: Marketing ──
-const MarketingTab = ({ gymTenants }) => {
-  const [filterGym, setFilterGym] = useState('All Gyms');
-  const campaigns = [
-    { name: 'Summer Shred Challenge', gym: 'All Gyms', type: 'Push + Email', reach: '4,200', conversions: '340', status: 'active' },
-    { name: 'Refer a Friend 2x', gym: 'Iron Wolf Fitness', type: 'In-App', reach: '1,240', conversions: '89', status: 'active' },
-    { name: 'New Year Resolution', gym: 'FitZone Addis', type: 'SMS + Push', reach: '3,100', conversions: '210', status: 'ended' },
-  ];
-  const filteredData = filterGym === 'All Gyms' ? campaigns : campaigns.filter(c => c.gym === filterGym || c.gym === 'All Gyms');
-
-  return (
-  <div className="card" style={{ padding: '18px 20px' }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-      <h4 style={{ fontSize: 13, fontWeight: 700 }}>Cross-Gym Marketing Campaigns</h4>
-      <select value={filterGym} onChange={e => setFilterGym(e.target.value)} style={{ padding: '6px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-hover)', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600 }}>
-        <option>All Gyms</option>{gymTenants.map(g => <option key={g.id} value={g.name}>{g.name}</option>)}
-      </select>
-    </div>
-    <table className="admin-table" style={{ marginTop: 0 }}>
-      <thead><tr><th>Campaign</th><th>Gym</th><th>Type</th><th>Reach</th><th>Conversions</th><th>Status</th></tr></thead>
-      <tbody>
-        {filteredData.map((c, i) => (
-          <tr key={i}>
-            <td style={{ fontWeight: 600, fontSize: 12 }}>{c.name}</td>
-            <td style={{ fontSize: 12 }}>{c.gym}</td>
-            <td style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{c.type}</td>
-            <td style={{ fontSize: 12, fontWeight: 600 }}>{c.reach}</td>
-            <td style={{ fontSize: 12, fontWeight: 700, color: '#10B981' }}>{c.conversions}</td>
-            <td><span className={`status-badge status-${c.status === 'active' ? 'active' : 'offline'}`}>{c.status}</span></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-  );
-};
-
-// ── Tab: Access Control ──
-const AccessTab = ({ gymAdmins, attendanceLogs }) => {
-  const { executeAction } = useGlobalState();
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="ops-kpi-grid">
-        <KPI icon={Shield} label="Total Admins" value="12" color="#6D28D9" />
-        <KPI icon={Lock} label="Locked Accounts" value="1" color="#EF4444" />
-        <KPI icon={UserCheck} label="Door Scans" value={attendanceLogs?.length || 0} color="#10B981" />
-        <KPI icon={Calendar} label="Avg Session" value="42 min" color="#F59E0B" />
-      </div>
-
-      <div className="card" style={{ padding: '18px 20px' }}>
-        <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>Real-Time Door Attendance Log</h4>
-        <table className="admin-table" style={{ marginTop: 0 }}>
-          <thead><tr><th>ID</th><th>Member</th><th>Gym</th><th>Method</th><th>Status</th><th>Time</th></tr></thead>
-          <tbody>
-            {(attendanceLogs || []).map((log) => (
-              <tr key={log.id}>
-                <td style={{ fontFamily: 'monospace', fontSize: 11, color: 'var(--text-secondary)' }}>{log.id}</td>
-                <td style={{ fontWeight: 600, fontSize: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <StatusDot status={log.status.includes('Success') ? 'online' : 'away'} />
-                    {log.memberName}
-                  </div>
-                </td>
-                <td style={{ fontSize: 12 }}>{log.gymName}</td>
-                <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{log.method}</td>
-                <td>
-                  <span className={`status-badge status-${log.status.includes('Success') ? 'active' : 'offline'}`}>
-                    {log.status}
-                  </span>
-                </td>
-                <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{log.time}</td>
-              </tr>
-            ))}
-            {!attendanceLogs?.length && (
-              <tr><td colSpan={6} style={{ textAlign: 'center', padding: '20px', color: 'var(--text-secondary)', fontSize: 12 }}>No attendance logs found.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="card" style={{ padding: '18px 20px' }}>
-        <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 14 }}>Admin Access Management</h4>
-        <table className="admin-table" style={{ marginTop: 0 }}>
-          <thead><tr><th>Admin</th><th>Gym</th><th>Role</th><th>Status</th><th>Last Active</th><th>Actions</th></tr></thead>
-          <tbody>
-            {gymAdmins.map(a => (
-              <tr key={a.id}>
-                <td><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><StatusDot status={a.status} /><div><p style={{ fontWeight: 600, fontSize: 12 }}>{a.name}</p><p style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{a.email}</p></div></div></td>
-                <td style={{ fontSize: 12 }}>{a.gym}</td>
-                <td><span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 11, fontWeight: 700, background: a.role === 'Owner' ? '#6D28D918' : '#0EA5E918', color: a.role === 'Owner' ? '#6D28D9' : '#0EA5E9' }}>{a.role}</span></td>
-                <td style={{ fontSize: 12, fontWeight: 600, color: a.status === 'online' ? '#10B981' : '#9CA3AF' }}>{a.status}</td>
-                <td style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{a.lastActive}</td>
-                <td><div style={{ display: 'flex', gap: 6 }}>
-                  <button className="action-btn" title="Edit Permissions" onClick={() => executeAction(`Edit ${a.name} permissions`, 'Fetching RBAC rules...')}><Edit2 size={14} /></button>
-                  <button className="action-btn" title="Lock Account" onClick={() => executeAction(`Lock ${a.name}`, 'Suspending admin access...', 800)}><Lock size={14} /></button>
-                  <button className="action-btn" title="Force Logout" onClick={() => executeAction(`Logout ${a.name}`, 'Revoking session tokens...', 500)}><Power size={14} /></button>
-                </div></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-// ── Main GymOS Component ──
-const GymOS = () => {
-  const [activeTab, setActiveTab] = useState('overview');
-  const [stats, setStats] = useState(null);
-
-  const fetchData = () => {
-    fetch(`${import.meta.env.VITE_API_URL}/admin/gym-os-stats`)
-      .then(res => res.json())
-      .then(data => setStats(data))
-      .catch(console.error);
-  };
-
-  React.useEffect(() => {
-    fetchData();
-  }, []);
-
-  if (!stats) return <div className="page-loading"><div className="spinner"></div></div>;
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, overflowY: 'auto' }}>
-      <div className="ops-tab-bar" style={{ flexWrap: 'wrap' }}>
-        {ADMIN_TABS.map(tab => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.key;
-          return (
-            <button key={tab.key} className={`ops-tab ${active ? 'active' : ''}`} onClick={() => setActiveTab(tab.key)}>
-              <Icon size={15} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {activeTab === 'overview' && <OverviewTab stats={stats} />}
-      {activeTab === 'tenants' && <TenantsTab gymTenants={stats.lists.gymTenants} refreshStats={fetchData} />}
-      {activeTab === 'members' && <MembersTab gymAdmins={stats.lists.gymAdmins} />}
-      {activeTab === 'payments' && <PaymentsTab paymentsData={stats.lists.payments} stats={stats.payments} gymTenants={stats.lists.gymTenants} />}
-      {activeTab === 'equipment' && <EquipmentTab equipmentData={stats.lists.equipment} gymTenants={stats.lists.gymTenants} />}
-      {activeTab === 'marketing' && <MarketingTab gymTenants={stats.lists.gymTenants} />}
-      {activeTab === 'access' && <AccessTab gymAdmins={stats.lists.gymAdmins} attendanceLogs={stats.lists.attendance} />}
+          <div>
+            <label className="field-label">Image URL</label>
+            <input className="input" value={newEquip.img} onChange={(e) => setNewEquip({ ...newEquip, img: e.target.value })} placeholder="https://..." />
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={() => setAddEquipOpen(false)}>Cancel</button>
+            <button type="submit" className="btn btn-primary">Add Machine</button>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 };
 
 export default GymOS;
-

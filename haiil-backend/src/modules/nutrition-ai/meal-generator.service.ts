@@ -121,7 +121,11 @@ export class MealGeneratorService {
       const item: any = {
         foodId: food.food_id,
         foodName: food.name,
+        foodNameAm: food.name_am || food.name,
         portionName: defaultPortion ? defaultPortion.portion_name : '100g',
+        portionNameAm: defaultPortion?.portion_name_am || defaultPortion?.portion_name || '100 ግ',
+        priceEtb: Number(food.price_per_portion_etb || 75),
+        vehicleType: food.vehicle_type || 'none',
         quantity: startQty,
         maxQuantity: forceMaxPortions ?? getMaxPortions(food.name),
         protein: macros.protein_g * multiplier,
@@ -294,9 +298,21 @@ export class MealGeneratorService {
         stewItem.protein += (injeraItem.protein * injeraItem.quantity) / (stewItem.quantity || 1);
         stewItem.carbs += (injeraItem.carbs * injeraItem.quantity) / (stewItem.quantity || 1);
         stewItem.fat += (injeraItem.fat * injeraItem.quantity) / (stewItem.quantity || 1);
-        const clean = stewItem.foodName.replace(/\s*\(Served with Injera\)/gi, '').replace(/\s*በእንጀራ/gi, '').trim();
-        stewItem.foodName = `${clean} (Served with Injera) - በእንጀራ`;
+        stewItem.priceEtb = (stewItem.priceEtb || 60) + Math.round((injeraItem.priceEtb || 30) * (injeraItem.quantity || 1));
+        const cleanEn = String(stewItem.foodName || '')
+          .replace(/[\u1200-\u137F]+/g, '')
+          .replace(/\s*\(Served with Injera\)/gi, '')
+          .replace(/\s*-\s*$/g, '')
+          .trim();
+        const cleanAm = String(stewItem.foodNameAm || stewItem.foodName || '')
+          .replace(/\s*\(ከእንጀራ ጋር[^)]*\)/gi, '')
+          .replace(/\s*በእንጀራ/gi, '')
+          .trim();
+        stewItem.foodName = cleanEn.toLowerCase().includes('injera') ? cleanEn : `${cleanEn} (Served with Injera)`;
+        stewItem.foodNameAm = cleanAm.includes('እንጀራ') ? cleanAm : `${cleanAm} (ከእንጀራ ጋር)`;
         stewItem.portionName = '1 plate (with 2 Teff Injeras)';
+        stewItem.portionNameAm = '1 ሳህን (ከ2 የጤፍ እንጀራ ጋር)';
+        stewItem.vehicleType = 'injera';
         mealItems.splice(injeraIdx, 1);
       }
     }
@@ -324,17 +340,30 @@ export class MealGeneratorService {
           return n.includes('wot') || n.includes('wat') || n.includes('tibs') || n.includes('shiro') || n.includes('misir') || n.includes('kik');
         }) || mealItems[0];
         if (stewItem) {
-          const injeraCals = (injera.calories_kcal || 120) * injeraQty;
-          const injeraP = (injera.protein_g || 4) * injeraQty;
-          const injeraC = (injera.carbs_g || 25) * injeraQty;
-          const injeraF = (injera.fat_g || 1) * injeraQty;
+          const im = injera.food_macronutrients || {};
+          const injeraCals = (im.calories_kcal || 145) * injeraQty;
+          const injeraP = (im.protein_g || 4.5) * injeraQty;
+          const injeraC = (im.carbs_g || 30) * injeraQty;
+          const injeraF = (im.fat_g || 1) * injeraQty;
           stewItem.calories += injeraCals / (stewItem.quantity || 1);
           stewItem.protein += injeraP / (stewItem.quantity || 1);
           stewItem.carbs += injeraC / (stewItem.quantity || 1);
           stewItem.fat += injeraF / (stewItem.quantity || 1);
-          const clean = stewItem.foodName.replace(/\s*\(Served with Injera\)/gi, '').replace(/\s*በእንጀራ/gi, '').trim();
-          stewItem.foodName = `${clean} (Served with Injera) - በእንጀራ`;
+          stewItem.priceEtb = (stewItem.priceEtb || 60) + Math.round((injera.price_per_portion_etb || 30) * injeraQty);
+          const cleanEn = String(stewItem.foodName || '')
+            .replace(/[\u1200-\u137F]+/g, '')
+            .replace(/\s*\(Served with Injera\)/gi, '')
+            .replace(/\s*-\s*$/g, '')
+            .trim();
+          const cleanAm = String(stewItem.foodNameAm || stewItem.foodName || '')
+            .replace(/\s*\(ከእንጀራ ጋር[^)]*\)/gi, '')
+            .replace(/\s*በእንጀራ/gi, '')
+            .trim();
+          stewItem.foodName = cleanEn.toLowerCase().includes('injera') ? cleanEn : `${cleanEn} (Served with Injera)`;
+          stewItem.foodNameAm = cleanAm.includes('እንጀራ') ? cleanAm : `${cleanAm} (ከእንጀራ ጋር)`;
           stewItem.portionName = '1 plate (with 2 Teff Injeras)';
+          stewItem.portionNameAm = '1 ሳህን (ከ2 የጤፍ እንጀራ ጋር)';
+          stewItem.vehicleType = 'injera';
         }
       }
     }
@@ -350,19 +379,31 @@ export class MealGeneratorService {
       });
       if (eggOrFulItem) {
         const dabo = allFoods.find(f => (f.name || '').toLowerCase().includes('dabo') || (f.name || '').toLowerCase().includes('bread'));
-        const daboCals = (dabo?.calories_kcal || 170) * 1.5;
-        const daboP = (dabo?.protein_g || 6) * 1.5;
-        const daboC = (dabo?.carbs_g || 36) * 1.5;
-        const daboF = (dabo?.fat_g || 1) * 1.5;
+        const dm = dabo?.food_macronutrients || {};
+        const daboCals = (dm.calories_kcal || 170) * 1.5;
+        const daboP = (dm.protein_g || 6) * 1.5;
+        const daboC = (dm.carbs_g || 36) * 1.5;
+        const daboF = (dm.fat_g || 1) * 1.5;
         eggOrFulItem.calories += daboCals / (eggOrFulItem.quantity || 1);
         eggOrFulItem.protein += daboP / (eggOrFulItem.quantity || 1);
         eggOrFulItem.carbs += daboC / (eggOrFulItem.quantity || 1);
         eggOrFulItem.fat += daboF / (eggOrFulItem.quantity || 1);
-        const isEgg = eggOrFulItem.foodName.toLowerCase().includes('enkulal') || eggOrFulItem.foodName.toLowerCase().includes('egg');
-        eggOrFulItem.foodName = isEgg
-          ? 'Egg Firfir (Served with 2 Dabo) - እንቁላል ፍርፍር በዳቦ'
-          : 'Fava Bean Breakfast (Served with 2 Dabo) - ፉል በዳቦ';
+        eggOrFulItem.priceEtb = (eggOrFulItem.priceEtb || 55) + 30;
+        const baseEn = String(eggOrFulItem.foodName || '')
+          .replace(/[\u1200-\u137F]+/g, '')
+          .replace(/\s*\(Served with 2 Dabo\)/gi, '')
+          .replace(/\s*-\s*$/g, '')
+          .trim();
+        const baseAm = String(eggOrFulItem.foodNameAm || eggOrFulItem.foodName || '')
+          .replace(/\s*\(ከ2 ዳቦ ጋር\)/gi, '')
+          .replace(/\s*በዳቦ/gi, '')
+          .trim();
+        const isEgg = baseEn.toLowerCase().includes('enkulal') || baseEn.toLowerCase().includes('egg');
+        eggOrFulItem.foodName = `${baseEn || (isEgg ? 'Egg Firfir' : 'Fava Bean Breakfast')} (Served with 2 Dabo)`;
+        eggOrFulItem.foodNameAm = `${baseAm || (isEgg ? 'የእንቁላል ፍርፍር' : 'ፉል')} (ከ2 ዳቦ ጋር)`;
         eggOrFulItem.portionName = isEgg ? '1 plate (with 2 Dabo)' : '1 bowl (with 2 Dabo)';
+        eggOrFulItem.portionNameAm = isEgg ? '1 ሳህን (ከ2 ዳቦ ጋር)' : '1 ጎድጓዳ ሳህን (ከ2 ዳቦ ጋር)';
+        eggOrFulItem.vehicleType = 'dabo';
       }
     }
 
@@ -372,7 +413,11 @@ export class MealGeneratorService {
       return {
         foodId: item.foodId,
         foodName: item.foodName,
+        foodNameAm: item.foodNameAm || item.foodName,
         portionName: item.portionName,
+        portionNameAm: item.portionNameAm || item.portionName,
+        priceEtb: Math.round((item.priceEtb || 60) * Math.min(2, Math.max(1, item.quantity * 0.75))),
+        vehicleType: item.vehicleType || 'none',
         quantity: Number(item.quantity.toFixed(1)),
         calories: Number((item.calories * item.quantity).toFixed(0)),
         protein: Number(itemProtein.toFixed(1)),

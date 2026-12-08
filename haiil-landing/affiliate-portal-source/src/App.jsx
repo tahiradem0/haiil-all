@@ -23,25 +23,29 @@ import {
 import axios from 'axios';
 import './index.css';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const API_URL = (
+  import.meta.env.VITE_API_URL || 'https://haiil-backend-2.onrender.com'
+).replace(/\/+$/, '');
 
-// Automatic Failover Interceptor
+// Attach the affiliate JWT to every request targeting the backend API.
+axios.interceptors.request.use((config) => {
+  const token = localStorage.getItem('affiliate_token');
+  if (token && (!config.url || config.url.startsWith(API_URL) || config.url.startsWith('/'))) {
+    config.headers = config.headers || {};
+    if (!config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+});
+
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
-    const originalRequest = error.config;
-    // Network error (no response) or 5xx/404
-    if (!originalRequest._retry && (!error.response || error.response.status >= 500 || error.response.status === 404)) {
-      originalRequest._retry = true;
-      const primary = 'https://haiil-backend-2.onrender.com';
-      const backup = 'https://haiil-backend-2.onrender.com';
-      
-      const targetBase = originalRequest.url.includes(primary) ? backup : primary;
-      const currentBase = originalRequest.url.includes(primary) ? primary : (originalRequest.url.includes(backup) ? backup : API_URL);
-      
-      originalRequest.url = originalRequest.url.replace(currentBase, targetBase);
-      console.warn('Failover triggered! Retrying with:', targetBase);
-      return axios(originalRequest);
+    if (error?.response?.status === 401 && !error.config?.url?.includes('/auth/affiliate/')) {
+      localStorage.removeItem('affiliate_token');
+      localStorage.removeItem('affiliate_user');
+      window.dispatchEvent(new Event('haiil-affiliate-unauthorized'));
     }
     return Promise.reject(error);
   }
@@ -63,7 +67,9 @@ function Login({ setToken, setUser }) {
         setToken(res.data.access_token);
         
         // Fetch detailed affiliate stats
-        const affRes = await axios.get(`${API_URL}/affiliates/me/${res.data.user.id}`);
+        const affRes = await axios.get(`${API_URL}/affiliates/me/${res.data.user.id}`, {
+          headers: { Authorization: `Bearer ${res.data.access_token}` },
+        });
         setUser(affRes.data);
       }
     } catch (err) {
@@ -124,7 +130,9 @@ function Signup({ setToken, setUser }) {
       if (res.data.access_token) {
         setToken(res.data.access_token);
         
-        const affRes = await axios.get(`${API_URL}/affiliates/me/${res.data.user.id}`);
+        const affRes = await axios.get(`${API_URL}/affiliates/me/${res.data.user.id}`, {
+          headers: { Authorization: `Bearer ${res.data.access_token}` },
+        });
         setUser(affRes.data);
       }
     } catch (err) {
@@ -776,6 +784,15 @@ function App() {
     else localStorage.removeItem('affiliate_user');
     setUserState(newUser);
   };
+
+  useEffect(() => {
+    const onUnauth = () => {
+      setTokenState(null);
+      setUserState(null);
+    };
+    window.addEventListener('haiil-affiliate-unauthorized', onUnauth);
+    return () => window.removeEventListener('haiil-affiliate-unauthorized', onUnauth);
+  }, []);
   return (
     <HashRouter>
       <Routes>

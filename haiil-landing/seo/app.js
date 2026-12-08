@@ -5,7 +5,14 @@
 document.addEventListener('DOMContentLoaded', () => {
   // --- Security & API Configuration ---
   const API_BASE = window.location.hostname === 'localhost' ? 'http://localhost:4001' : 'https://haiil.pro.et';
-  const DASHBOARD_API_KEY = 'haiil-secret-2026';
+  const getDashboardApiKey = () => {
+    let key = sessionStorage.getItem('haiil_seo_api_key') || '';
+    if (!key) {
+      key = window.prompt('Enter SEO Dashboard API Key:') || '';
+      if (key) sessionStorage.setItem('haiil_seo_api_key', key.trim());
+    }
+    return key.trim();
+  };
 
   const originalFetch = window.fetch;
   window.fetch = async function() {
@@ -19,12 +26,17 @@ document.addEventListener('DOMContentLoaded', () => {
         resource = API_BASE + resource;
       }
       
-      // Inject the authentication API Key
+      // Inject the session-supplied API Key
       config = config || {};
-      config.headers = { ...config.headers, 'X-API-Key': DASHBOARD_API_KEY };
+      const key = getDashboardApiKey();
+      config.headers = { ...config.headers, ...(key ? { 'X-API-Key': key } : {}) };
     }
     
-    return originalFetch.call(this, resource, config);
+    const response = await originalFetch.call(this, resource, config);
+    if (response.status === 401 && typeof resource === 'string' && resource.includes('/api/')) {
+      sessionStorage.removeItem('haiil_seo_api_key');
+    }
+    return response;
   };
   // ------------------------------------
 

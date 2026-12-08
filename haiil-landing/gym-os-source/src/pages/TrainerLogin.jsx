@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
 import toast from 'react-hot-toast';
-
-const BACKEND_URL = 'http://localhost:4000';
+import { apiFetch } from '../utils/api';
 
 export default function TrainerLogin() {
   const [searchParams] = useSearchParams();
@@ -17,7 +16,7 @@ export default function TrainerLogin() {
 
   useEffect(() => {
     if (gymId) {
-      fetch(`${BACKEND_URL}/group-programs/gym/${gymId}/trainers`)
+      apiFetch(`/group-programs/gym/${gymId}/trainers`)
         .then(res => res.json())
         .then(data => setTrainers(data || []))
         .catch(console.error);
@@ -30,7 +29,7 @@ export default function TrainerLogin() {
     setLoading(true);
     
     try {
-      const res = await fetch(`${BACKEND_URL}/group-programs/trainers/login`, {
+      const res = await apiFetch(`/group-programs/trainers/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ trainerId, password })
@@ -41,6 +40,7 @@ export default function TrainerLogin() {
       if (!res.ok) throw new Error(data.message || 'Invalid credentials');
       
       localStorage.setItem('trainerAuth', 'true');
+      localStorage.setItem('trainerToken', data.access_token || '');
       localStorage.setItem('trainerData', JSON.stringify(data));
       toast.success("Welcome back!");
       navigate('/trainer/dashboard');

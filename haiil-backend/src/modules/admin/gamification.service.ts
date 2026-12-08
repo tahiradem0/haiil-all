@@ -1,12 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
 
 @Injectable()
 export class GamificationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getRules() {
+  async getRules(user?: any) {
+    const where =
+      user?.role === 'gym_admin' && user?.gymId
+        ? { OR: [{ gymId: null }, { gymId: user.gymId }] }
+        : undefined;
     return this.prisma.gamificationRule.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
       include: {
         gym: { select: { gymName: true, address: true } }
@@ -18,30 +23,47 @@ export class GamificationService {
     return this.prisma.gamificationRule.findUnique({ where: { id } });
   }
 
-  async createRule(title: string, targetDays: number, reward: string, gymId?: string) {
+  async createRule(title: string, targetDays: number, reward: string, gymId?: string, user?: any) {
+    const resolvedGymId = user?.role === 'gym_admin' ? user.gymId : gymId;
     return this.prisma.gamificationRule.create({
       data: {
         title,
         targetDays,
         reward,
-        ...(gymId ? { gymId } : {}),
+        ...(resolvedGymId ? { gymId: resolvedGymId } : {}),
       }
     });
   }
 
-  async updateRule(id: string, updates: any) {
+  async updateRule(id: string, updates: any, user?: any) {
+    const existing = await this.prisma.gamificationRule.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Gamification rule not found');
+    if (user?.role === 'gym_admin' && existing.gymId !== user.gymId) {
+      throw new ForbiddenException('You can only update rules for your own gym.');
+    }
+    const { gymId: _ignoredGymId, ...safeUpdates } = updates || {};
     return this.prisma.gamificationRule.update({
       where: { id },
-      data: updates
+      data: safeUpdates
     });
   }
 
-  async deleteRule(id: string) {
+  async deleteRule(id: string, user?: any) {
+    const existing = await this.prisma.gamificationRule.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Gamification rule not found');
+    if (user?.role === 'gym_admin' && existing.gymId !== user.gymId) {
+      throw new ForbiddenException('You can only delete rules for your own gym.');
+    }
     return this.prisma.gamificationRule.delete({ where: { id } });
   }
 
-  async getRewardLogs() {
+  async getRewardLogs(user?: any) {
+    const where =
+      user?.role === 'gym_admin' && user?.gymId
+        ? { gymId: user.gymId }
+        : undefined;
     return this.prisma.rewardLog.findMany({
+      where,
       orderBy: { issuedAt: 'desc' },
       include: {
         user: { select: { name: true, phone: true, email: true } },
@@ -51,7 +73,12 @@ export class GamificationService {
     });
   }
 
-  async toggleDeliveryStatus(logId: string, isDelivered: boolean) {
+  async toggleDeliveryStatus(logId: string, isDelivered: boolean, user?: any) {
+    const existing = await this.prisma.rewardLog.findUnique({ where: { id: logId } });
+    if (!existing) throw new NotFoundException('Reward log not found');
+    if (user?.role === 'gym_admin' && existing.gymId !== user.gymId) {
+      throw new ForbiddenException('You can only update rewards for your own gym.');
+    }
     return this.prisma.rewardLog.update({
       where: { id: logId },
       data: { isDelivered }

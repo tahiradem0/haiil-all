@@ -1,10 +1,18 @@
+const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
 
-export default async function handler(req, res) {
-  // Verify Cron Request (Optional but good practice)
-  // if (req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
-  //   return res.status(401).end('Unauthorized');
-  // }
+module.exports = async function handler(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return res.status(503).json({ success: false, error: 'CRON_SECRET is not configured' });
+  }
+  const authHeader = String(req.headers.authorization || '');
+  const expected = `Bearer ${cronSecret}`;
+  const left = Buffer.from(authHeader);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length || !crypto.timingSafeEqual(left, right)) {
+    return res.status(401).json({ success: false, error: 'Unauthorized' });
+  }
 
   try {
     if (!process.env.GEMINI_API_KEY || !process.env.MAKE_WEBHOOK_URL) {

@@ -1,7 +1,9 @@
 import { Controller, Get, Post, Delete, Body, Param } from '@nestjs/common';
 import { FinanceService } from './finance.service';
+import { Roles } from '../../common/decorators/roles.decorator';
 
 @Controller('finance')
+@Roles('superadmin')
 export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}
 

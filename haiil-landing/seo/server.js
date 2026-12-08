@@ -52,14 +52,18 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const crypto = require('crypto');
+
 // API Key Authentication Middleware
 const authenticateApiKey = (req, res, next) => {
-  const apiKey = req.header('X-API-Key');
-  if (!process.env.DASHBOARD_API_KEY) {
-    console.warn("WARNING: DASHBOARD_API_KEY is not set in .env! Allowing all requests.");
-    return next();
+  const expected = process.env.DASHBOARD_API_KEY;
+  if (!expected) {
+    return res.status(503).json({ success: false, error: 'DASHBOARD_API_KEY is not configured on the server' });
   }
-  if (!apiKey || apiKey !== process.env.DASHBOARD_API_KEY) {
+  const apiKey = String(req.header('X-API-Key') || '');
+  const left = Buffer.from(apiKey);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length || !crypto.timingSafeEqual(left, right)) {
     return res.status(401).json({ success: false, error: 'Unauthorized: Invalid API Key' });
   }
   next();

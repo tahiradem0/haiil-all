@@ -5,8 +5,11 @@ import { Save, Building, Key, CreditCard, Wifi, WifiOff, Download, Shield, Exter
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
 import { useGym } from '../context/GymContext';
 
+const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
+const PAYMENTS_ENABLED = import.meta.env.VITE_PAYMENTS_ENABLED !== 'false';
+
 const Settings = () => {
-  const { gymProfile, updateGymProfile, fetchGymCapacity, adminId, subscriptionPlans, addPlan, updatePlan, deletePlan, processPayment, logout } = useGym();
+  const { gymProfile, updateGymProfile, fetchGymCapacity, adminId, subscriptionPlans, addPlan, updatePlan, deletePlan, initChapaSubscription, verifyPaypalSubscription, logout } = useGym();
   const [activeSection, setActiveSection] = useState('profile');
   const [showChapaModal, setShowChapaModal] = useState(false);
   const [chapaLoading, setChapaLoading] = useState(false);
@@ -639,46 +642,47 @@ const Settings = () => {
               >
                 🇪🇹 Chapa (ETB)
               </button>
-              <button 
-                className={`btn ${subscriptionPayMethod === 'paypal' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ flex: 1, fontSize: '13px' }}
-                onClick={() => setSubscriptionPayMethod('paypal')}
-              >
-                💳 PayPal (USD)
-              </button>
+              {Boolean(PAYPAL_CLIENT_ID) && (
+                <button 
+                  className={`btn ${subscriptionPayMethod === 'paypal' ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{ flex: 1, fontSize: '13px' }}
+                  onClick={() => setSubscriptionPayMethod('paypal')}
+                >
+                  💳 PayPal (USD)
+                </button>
+              )}
             </div>
 
-            {subscriptionPayMethod === 'chapa' ? (
-              <form method="POST" action="https://api.chapa.co/v1/hosted/pay" onSubmit={() => {
-                localStorage.setItem('haiil_selected_plan', JSON.stringify({
-                  tier: gymProfile.haiilPlan?.tier || 'Basic',
-                  price: gymProfile.haiilPlan?.price || 0
-                }));
-              }}>
-                <input type="hidden" name="public_key" value={import.meta.env.VITE_CHAPA_PUBLIC_KEY} />
-                <input type="hidden" name="tx_ref" value={`haiil-renew-${Date.now()}`} />
-                <input type="hidden" name="amount" value={gymProfile.haiilPlan?.price || 0} />
-                <input type="hidden" name="currency" value="ETB" />
-                <input type="hidden" name="email" value={gymProfile?.email || 'manager@gym.com'} />
-                <input type="hidden" name="first_name" value={gymProfile?.name || 'Gym'} />
-                <input type="hidden" name="last_name" value="Renewal" />
-                <input type="hidden" name="title" value={`Haiil OS ${gymProfile.haiilPlan?.tier || 'Basic'} Renewal`} />
-                <input type="hidden" name="description" value="Monthly Subscription Renewal" />
-                <input type="hidden" name="logo" value="https://chapa.link/asset/images/chapa_swirl.svg" />
-                <input type="hidden" name="return_url" value={`${window.location.origin}${import.meta.env.BASE_URL}payment-success`} />
-                
-                <button type="submit" className="btn btn-primary" style={{ width: '100%', height: '48px', fontSize: '15px', fontWeight: 700, justifyContent: 'center', background: '#32D583', color: '#000', border: 'none' }}>
-                  Pay with Chapa
-                </button>
-              </form>
-            ) : (
+            {!PAYMENTS_ENABLED ? (
+              <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--bg-hover)', color: 'var(--text-secondary)', fontSize: '13px', textAlign: 'center' }}>
+                Online checkout is disabled during manual onboarding. Contact the Haiil team to renew.
+              </div>
+            ) : subscriptionPayMethod === 'chapa' ? (
+              <button
+                type="button"
+                disabled={chapaLoading}
+                onClick={async () => {
+                  setChapaLoading(true);
+                  try {
+                    const data = await initChapaSubscription(gymProfile.haiilPlan?.tier || 'Basic');
+                    window.location.href = data.checkout_url;
+                  } catch (err) {
+                    toast.error(err?.message || 'Unable to start Chapa renewal.');
+                    setChapaLoading(false);
+                  }
+                }}
+                className="btn btn-primary"
+                style={{ width: '100%', height: '48px', fontSize: '15px', fontWeight: 700, justifyContent: 'center', background: '#32D583', color: '#000', border: 'none', opacity: chapaLoading ? 0.7 : 1 }}
+              >
+                {chapaLoading ? 'Redirecting to Chapa...' : 'Pay with Chapa'}
+              </button>
+            ) : PAYPAL_CLIENT_ID ? (
               <div style={{ minHeight: '120px' }}>
-                <PayPalScriptProvider options={{ "client-id": import.meta.env.VITE_PAYPAL_CLIENT_ID }}>
+                <PayPalScriptProvider options={{ "client-id": PAYPAL_CLIENT_ID }}>
                   <PayPalButtons 
                     style={{ layout: "vertical", shape: "rect", color: "blue" }}
                     createOrder={(data, actions) => {
-                      // Convert ETB price to approximate USD (rough estimate, or use a fixed USD price from env)
-                      const usdAmount = (gymProfile.haiilPlan?.price || 0) / 130; // ~130 ETB per USD approximate
+                      const usdAmount = (gymProfile.haiilPlan?.price || 0) / 130;
                       return actions.order.create({
                         purchase_units: [{
                           description: `Haiil OS ${gymProfile.haiilPlan?.tier || 'Basic'} Renewal`,
@@ -688,18 +692,18 @@ const Settings = () => {
                     }}
                     onApprove={async (data, actions) => {
                       const details = await actions.order.capture();
-                      toast.success(`Renewal completed by ${details.payer.name.given_name}`);
-                      localStorage.setItem('haiil_selected_plan', JSON.stringify({
-                        tier: gymProfile.haiilPlan?.tier || 'Basic',
-                        price: gymProfile.haiilPlan?.price || 0
-                      }));
-                      await processPayment();
-                      setShowChapaModal(false);
+                      const ok = await verifyPaypalSubscription(details.id, gymProfile.haiilPlan?.tier || 'Basic');
+                      if (ok) {
+                        toast.success(`Renewal completed by ${details.payer.name.given_name}`);
+                        setShowChapaModal(false);
+                      } else {
+                        toast.error('PayPal verification failed.');
+                      }
                     }}
                   />
                 </PayPalScriptProvider>
               </div>
-            )}
+            ) : null}
 
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: '16px' }}>
               <button className="btn btn-secondary" onClick={() => setShowChapaModal(false)}>Cancel</button>

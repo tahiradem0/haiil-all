@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { LogOut, Calendar, Users, Activity, Clock, FileText, Star, MessageSquare, Settings, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-
-const BACKEND_URL = 'http://localhost:4000';
+import { apiFetch } from '../utils/api';
 
 export default function TrainerDashboard() {
   const navigate = useNavigate();
@@ -34,7 +33,7 @@ export default function TrainerDashboard() {
 
   const fetchTrainerData = async (trainerId) => {
     try {
-      const res = await fetch(`${BACKEND_URL}/group-programs/trainers/${trainerId}`);
+      const res = await apiFetch(`/group-programs/trainers/${trainerId}`);
       if (!res.ok) throw new Error('Failed to fetch trainer data');
       const data = await res.json();
       setTrainer(data);
@@ -47,6 +46,7 @@ export default function TrainerDashboard() {
 
   const handleLogout = () => {
     localStorage.removeItem('trainerAuth');
+    localStorage.removeItem('trainerToken');
     localStorage.removeItem('trainerData');
     navigate('/trainer/login');
   };
@@ -78,11 +78,10 @@ export default function TrainerDashboard() {
     e.preventDefault();
     setIsSavingProfile(true);
     try {
-      const res = await fetch(`${BACKEND_URL}/group-programs/trainers/${trainer.id}`, {
+      const res = await apiFetch(`/group-programs/trainers/${trainer.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...trainer, // send existing
           phone: profileFormData.phone,
           avatar: profileFormData.avatar
         })
@@ -131,12 +130,7 @@ export default function TrainerDashboard() {
     return (sA?.startTime || '00:00').localeCompare(sB?.startTime || '00:00');
   });
 
-  // Dummy feedback for preview since DB is likely empty
-  const recentFeedback = [
-    { id: 1, memberName: 'Sarah Jenkins', program: 'Morning HIIT', rating: 5, comment: 'Tony is amazing! Pushed me to my limits but kept it fun.', date: 'Today' },
-    { id: 2, memberName: 'Michael Chen', program: 'Powerlifting Base', rating: 5, comment: 'Great attention to form. Exactly what I needed.', date: 'Yesterday' },
-    { id: 3, memberName: 'Emily R.', program: 'Evening Yoga', rating: 4, comment: 'Very relaxing, though the music was a bit loud.', date: 'Oct 1' }
-  ];
+  const recentFeedback = Array.isArray(trainer.feedback) ? trainer.feedback : [];
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-main)' }}>
@@ -305,35 +299,41 @@ export default function TrainerDashboard() {
             <button className="btn" style={{ fontSize: '13px' }}>View All Reviews</button>
           </div>
           
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
-            {recentFeedback.map(fb => (
-              <div key={fb.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div className="avatar" style={{ width: 32, height: 32, fontSize: '12px' }}>
-                      {fb.memberName.slice(0,2).toUpperCase()}
+          {recentFeedback.length === 0 ? (
+            <div className="card" style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '32px' }}>
+              No member reviews yet.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
+              {recentFeedback.map(fb => (
+                <div key={fb.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="avatar" style={{ width: 32, height: 32, fontSize: '12px' }}>
+                        {fb.memberName.slice(0,2).toUpperCase()}
+                      </div>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '14px' }}>{fb.memberName}</div>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{fb.program}</div>
+                      </div>
                     </div>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: '14px' }}>{fb.memberName}</div>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{fb.program}</div>
-                    </div>
+                    <div style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{fb.date}</div>
                   </div>
-                  <div style={{ color: 'var(--text-secondary)', fontSize: '12px' }}>{fb.date}</div>
+                  
+                  <div style={{ display: 'flex', gap: '2px', color: '#F59E0B' }}>
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} size={14} fill={i < fb.rating ? "currentColor" : "none"} strokeWidth={i < fb.rating ? 0 : 2} color={i < fb.rating ? "currentColor" : "var(--border-color)"} />
+                    ))}
+                  </div>
+                  
+                  <div style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: 1.5, display: 'flex', gap: '8px' }}>
+                    <MessageSquare size={16} color="var(--primary-color)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <span>"{fb.comment}"</span>
+                  </div>
                 </div>
-                
-                <div style={{ display: 'flex', gap: '2px', color: '#F59E0B' }}>
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} size={14} fill={i < fb.rating ? "currentColor" : "none"} strokeWidth={i < fb.rating ? 0 : 2} color={i < fb.rating ? "currentColor" : "var(--border-color)"} />
-                  ))}
-                </div>
-                
-                <div style={{ fontSize: '14px', color: 'var(--text-primary)', lineHeight: 1.5, display: 'flex', gap: '8px' }}>
-                  <MessageSquare size={16} color="var(--primary-color)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <span>"{fb.comment}"</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
       </div>

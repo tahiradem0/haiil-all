@@ -37,6 +37,7 @@ import { GroupProgramsScreen } from './src/screens/GroupProgramsScreen';
 import { MyProgramsScreen } from './src/screens/MyProgramsScreen';
 import { ProgramDetailScreen } from './src/screens/ProgramDetailScreen';
 import { WeeklyScheduleScreen } from './src/screens/WeeklyScheduleScreen';
+import { setUnauthorizedHandler, fetchWithFailover } from './src/utils/apiFailover';
 
 const Tab = createMaterialTopTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -162,23 +163,47 @@ const MainStack = ({ onLogout }) => {
   );
 };
 
-// ─── ROOT APP ─────────────────────────────────────────────────────────────
-export default function App() {
+// ─── ROOT APP CONTENT (runs inside GlobalProvider so userContact syncs live) ─
+function AppContent() {
+  const { saveUserContact, colors } = useGlobalContext();
   const [appState, setAppState] = useState('loading');
   const [contact, setContact] = useState('');
+  const [authInitialMode, setAuthInitialMode] = useState('otp');
+  const [pendingHasProfile, setPendingHasProfile] = useState(false);
 
-  // Load persisted state on boot
+  // Load persisted state on boot (require valid member JWT alongside auth state)
   useEffect(() => {
+    setUnauthorizedHandler(async () => {
+      try {
+        const contactStored = await AsyncStorage.getItem('@haiil_user_contact');
+        if (contactStored) {
+          setContact(contactStored);
+          await saveUserContact(contactStored);
+          setAppState('pinLogin');
+        } else {
+          setAppState('auth');
+        }
+      } catch {
+        setAppState('auth');
+      }
+    });
+
     const loadState = async () => {
       try {
         const stored = await AsyncStorage.getItem('@haiil_auth_state');
         const contactStored = await AsyncStorage.getItem('@haiil_user_contact');
-        if (contactStored) setContact(contactStored);
+        const jwtStored = await AsyncStorage.getItem('haiil_member_jwt');
+        if (contactStored) {
+          setContact(contactStored);
+          await saveUserContact(contactStored);
+        }
 
-        if (stored === 'main') {
-          // If already onboarded, go straight to main to skip hassle during testing
+        if (stored === 'main' && jwtStored) {
           setAppState('main');
         } else if (contactStored) {
+          if (stored === 'main' && !jwtStored) {
+            await AsyncStorage.removeItem('@haiil_auth_state').catch(() => {});
+          }
           setAppState('pinLogin');
         } else {
           setAppState('splash');
@@ -188,19 +213,32 @@ export default function App() {
       }
     };
     loadState();
+
+    return () => setUnauthorizedHandler(null);
   }, []);
 
   const handleSplashDone = () => {
     if (contact) {
       setAppState('pinLogin');
     } else {
+      setAuthInitialMode('otp');
       setAppState('auth');
     }
   };
-  const handleOTPSent = (c) => { setContact(c); setAppState('otp'); };
+
+  const handleOTPSent = (c) => {
+    setContact(c);
+    setAppState('otp');
+  };
+
   const handleOTPVerified = async (data) => {
-    await AsyncStorage.setItem('@haiil_user_contact', contact);
-    if (data?.hasPin && data?.hasProfile) {
+    const resolvedContact = data?.member?.contact || contact;
+    const hasProfile = Boolean(data?.hasProfile);
+    setContact(resolvedContact);
+    setPendingHasProfile(hasProfile);
+    await saveUserContact(resolvedContact);
+
+    if (data?.hasPin && hasProfile) {
       await AsyncStorage.setItem('@haiil_auth_state', 'main');
       setAppState('main');
     } else if (data?.hasPin) {
@@ -209,90 +247,152 @@ export default function App() {
       setAppState('pinSetup');
     }
   };
+
   const handlePinSet = async (pin) => {
-    try {
-      const { fetchWithFailover } = require('./src/utils/apiFailover');
-      const res = await fetchWithFailover('/members/set-pin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contact, pin })
-      });
-      if (!res.ok) throw new Error('Failed to set PIN');
+    const otpSession = await AsyncStorage.getItem('haiil_otp_session');
+    const res = await fetchWithFailover('/members/set-pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contact, pin, otpSession }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.message || 'Failed to set PIN');
+    }
+    if (data?.access_token) {
+      await AsyncStorage.setItem('haiil_member_jwt', data.access_token);
+    }
+    const resolvedContact = data?.contact || contact;
+    setContact(resolvedContact);
+    await saveUserContact(resolvedContact);
+    await AsyncStorage.removeItem('haiil_otp_session').catch(() => {});
+
+    const alreadyOnboarded = data?.hasProfile !== undefined ? Boolean(data.hasProfile) : pendingHasProfile;
+    if (alreadyOnboarded) {
+      await AsyncStorage.setItem('@haiil_auth_state', 'main');
+      setAppState('main');
+    } else {
       setAppState('onboarding');
-    } catch (err) {
-      alert(err.message);
     }
   };
 
-  const handleOnboarded = async (data) => {
-    try {
-      const { fetchWithFailover } = require('./src/utils/apiFailover');
-      const res = await fetchWithFailover('/members/onboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contact, profile: data })
-      });
-      if (!res.ok) {
-        throw new Error('Failed to save profile');
-      }
-      await AsyncStorage.setItem('@haiil_auth_state', 'main');
-      await AsyncStorage.setItem('@haiil_user_contact', contact);
-    } catch (e) {
-      console.error('Onboarding save error:', e);
+  const handlePinLoginSuccess = async (resolvedContact, data) => {
+    const finalContact = data?.contact || resolvedContact || contact;
+    setContact(finalContact);
+    await saveUserContact(finalContact);
+    if (data?.hasProfile === false) {
+      setAppState('onboarding');
+      return;
     }
+    await AsyncStorage.setItem('@haiil_auth_state', 'main');
+    setAppState('main');
+  };
+
+  const handleOnboarded = async (data) => {
+    const res = await fetchWithFailover('/members/onboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contact, profile: data }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(body.message || 'Failed to save profile');
+    }
+    await saveUserContact(contact);
+    await AsyncStorage.setItem('@haiil_auth_state', 'main');
     setAppState('main');
   };
 
   const handleLogout = async () => {
     try {
       await AsyncStorage.removeItem('@haiil_auth_state');
-      // Do NOT clear contact, to allow PIN login
+      // Preserve contact for quick PIN re-entry on the same device.
     } catch (e) { }
     setAppState('pinLogin');
   };
 
+  const handleForgotPin = async (c) => {
+    await AsyncStorage.removeItem('@haiil_auth_state').catch(() => {});
+    setContact(c || contact || '');
+    setAuthInitialMode('otp');
+    setAppState('auth');
+  };
+
+  const handleSwitchAccount = async () => {
+    await AsyncStorage.multiRemove([
+      '@haiil_user_contact',
+      '@haiil_auth_state',
+      'haiil_member_jwt',
+      'haiil_otp_session',
+    ]).catch(() => {});
+    setContact('');
+    await saveUserContact('');
+    setAuthInitialMode('otp');
+    setAppState('auth');
+  };
+
   if (appState === 'loading') return null;
 
-  // Render auth screens (no navigation container needed)
   const renderAuth = () => {
     switch (appState) {
       case 'splash': return <SplashScreen onFinish={handleSplashDone} />;
-      case 'auth': return <AuthScreen onOTPSent={handleOTPSent} />;
+      case 'auth': return (
+        <AuthScreen
+          initialContact={contact}
+          initialMode={authInitialMode}
+          onOTPSent={handleOTPSent}
+          onPinLogin={handlePinLoginSuccess}
+        />
+      );
       case 'pinLogin': return (
         <PinLoginScreen
           contact={contact}
-          onLogin={() => {
-            AsyncStorage.setItem('@haiil_auth_state', 'main');
-            setAppState('main');
-          }}
-          onSwitchAccount={async () => {
-            await AsyncStorage.removeItem('@haiil_user_contact');
-            setContact('');
+          onLogin={(data) => handlePinLoginSuccess(contact, data)}
+          onForgotPin={handleForgotPin}
+          onSwitchAccount={handleSwitchAccount}
+        />
+      );
+      case 'otp': return (
+        <OTPScreen
+          contact={contact}
+          onVerified={handleOTPVerified}
+          onBack={() => {
+            setAuthInitialMode('otp');
             setAppState('auth');
           }}
         />
       );
-      case 'otp': return <OTPScreen contact={contact} onVerified={handleOTPVerified} />;
-      case 'pinSetup': return <PinSetupScreen onPinSet={handlePinSet} />;
+      case 'pinSetup': return (
+        <PinSetupScreen
+          onPinSet={handlePinSet}
+          onBack={() => setAppState('otp')}
+        />
+      );
       case 'onboarding': return <OnboardingScreen onComplete={handleOnboarded} />;
       default: return null;
     }
   };
 
   return (
+    <SafeAreaProvider>
+      <NotificationProvider>
+        <DeliveryProvider>
+          <StatusBar style="auto" />
+          {appState !== 'main' ? (
+            <View style={[styles.root, { backgroundColor: colors.white }]}>{renderAuth()}</View>
+          ) : (
+            <MainStack onLogout={handleLogout} />
+          )}
+        </DeliveryProvider>
+      </NotificationProvider>
+    </SafeAreaProvider>
+  );
+}
+
+export default function App() {
+  return (
     <GlobalProvider>
-      <SafeAreaProvider>
-        <NotificationProvider>
-          <DeliveryProvider>
-            <StatusBar style="auto" />
-            {appState !== 'main' ? (
-              <View style={styles.root}>{renderAuth()}</View>
-            ) : (
-              <MainStack onLogout={handleLogout} />
-            )}
-          </DeliveryProvider>
-        </NotificationProvider>
-      </SafeAreaProvider>
+      <AppContent />
     </GlobalProvider>
   );
 }

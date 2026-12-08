@@ -13,13 +13,20 @@ export const calculateMetrics = (userData) => {
   const height_m = height / 100;
   const bmi = weight / (height_m * height_m);
 
-  // Body Fat (Navy Method approx)
+  // Body Fat (Navy Method approx, safely guarded against non-positive log inputs)
   let estimated_body_fat_percentage = 15; // default
-  if (waist_cm && neck_cm) {
-    if (sex === 'male') {
-      estimated_body_fat_percentage = 495 / (1.0324 - 0.19077 * Math.log10(waist_cm - neck_cm) + 0.15456 * Math.log10(height)) - 450;
-    } else if (sex === 'female' && hip_cm) {
-      estimated_body_fat_percentage = 495 / (1.29579 - 0.35004 * Math.log10(Number(waist_cm) + Number(hip_cm) - neck_cm) + 0.22100 * Math.log10(height)) - 450;
+  const wNum = Number(waist_cm);
+  const nNum = Number(neck_cm);
+  const hNum = Number(hip_cm);
+  if (wNum > 0 && nNum > 0 && height > 0) {
+    let rawBf = NaN;
+    if (sex === 'male' && wNum - nNum > 1) {
+      rawBf = 495 / (1.0324 - 0.19077 * Math.log10(wNum - nNum) + 0.15456 * Math.log10(height)) - 450;
+    } else if (sex === 'female' && hNum > 0 && wNum + hNum - nNum > 1) {
+      rawBf = 495 / (1.29579 - 0.35004 * Math.log10(wNum + hNum - nNum) + 0.22100 * Math.log10(height)) - 450;
+    }
+    if (Number.isFinite(rawBf)) {
+      estimated_body_fat_percentage = Math.min(60, Math.max(4, rawBf));
     }
   }
 

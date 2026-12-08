@@ -1,7 +1,9 @@
 import { Controller, Get, Post, Body, Put, Param, Delete } from '@nestjs/common';
 import { SeoService } from './seo.service';
+import { Roles } from '../../common/decorators/roles.decorator';
 
 @Controller('api')
+@Roles('superadmin')
 export class SeoController {
   constructor(private readonly seoService: SeoService) {}
 

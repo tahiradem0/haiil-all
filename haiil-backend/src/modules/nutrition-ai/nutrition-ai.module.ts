@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
-import { NutritionAIController } from './nutrition-ai.controller';
+import { NutritionAIController, AlgorithmSwapController } from './nutrition-ai.controller';
+import { NutritionSwapService } from './nutrition-swap.service';
 import { PrismaService } from '../../prisma.service';
 
 @Module({
-  controllers: [NutritionAIController],
-  providers: [PrismaService],
-  exports: []
+  controllers: [NutritionAIController, AlgorithmSwapController],
+  providers: [PrismaService, NutritionSwapService],
+  exports: [NutritionSwapService],
 })
 export class NutritionAIModule {}

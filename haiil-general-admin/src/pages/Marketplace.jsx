@@ -1,534 +1,626 @@
-import React, { useState } from 'react';
-import { MoreVertical, ShoppingBag, DollarSign, TrendingUp, Package, ArrowUpRight, Edit2, Snowflake, Trash2, Image as ImageIcon, Check } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  AreaChart, Area, PieChart, Pie, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid
+  ShoppingBag, DollarSign, Package, TrendingUp, Plus, Edit2, Trash2, Upload, MapPin, Phone, ArrowRight,
+} from 'lucide-react';
+import {
+  AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell,
 } from 'recharts';
+import {
+  PageHeader, SegmentedTabs, MetricCard, StatusPill, SearchField, ModalDialog, EmptyState, ChartTooltip, OrderItemsPreview,
+} from '../components/AdminPrimitives';
 import { useGlobalState } from '../context/GlobalState';
-import Modal from '../components/Modal';
+import { apiRequest, formatNumber } from '../utils/api';
 
-// Removed hardcoded data
-const PremiumTooltip = ({ active, payload, label }) => {
-  if (!active || !payload?.length) return null;
+const CATEGORIES = ['Supplements', 'Gear & Apparel', 'B2B Equipment', 'Accessories'];
+const MARKET_FLOW = ['Pending', 'Paid', 'Processing', 'Shipped', 'Delivered'];
+
+const Marketplace = () => {
+  const { notify } = useGlobalState();
+  const [tab, setTab] = useState('catalog');
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [analytics, setAnalytics] = useState({ gmvTrend: [], categoryPie: [], kpis: { totalMonthlyGMV: 0, platformCommission: 0, growth: 0 } });
+  const [deliveryFee, setDeliveryFee] = useState('100');
+  const [savingFee, setSavingFee] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [form, setForm] = useState({
+    name: '',
+    price: '',
+    stock: '',
+    category: 'Supplements',
+    isB2BOnly: false,
+    description: '',
+    vendor: '',
+    sku: '',
+    rating: '4.8',
+    soldCount: '0',
+  });
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [prods, ords, stats, fee] = await Promise.all([
+        apiRequest('/market/products').catch(() => []),
+        apiRequest('/market/orders').catch(() => []),
+        apiRequest('/market/admin/analytics').catch(() => null),
+        apiRequest('/admin/settings/MARKETPLACE_DELIVERY_FEE').catch(() => null),
+      ]);
+      setProducts(Array.isArray(prods) ? prods : []);
+      setOrders(Array.isArray(ords) ? ords : []);
+      if (stats?.kpis) setAnalytics(stats);
+      if (fee !== null && !Number.isNaN(Number(fee))) setDeliveryFee(String(fee));
+    } catch (err) {
+      notify(err.message || 'Failed to load marketplace', 'error');
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const openAdd = () => {
+    setEditingId(null);
+    setForm({
+      name: '', price: '', stock: '', category: 'Supplements', isB2BOnly: false,
+      description: '', vendor: '', sku: '', rating: '4.8', soldCount: '0',
+    });
+    setImagePreview(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (p) => {
+    setEditingId(p.id);
+    setForm({
+      name: p.title || '',
+      price: String(p.price ?? ''),
+      stock: String(p.stock ?? ''),
+      category: p.category || 'Supplements',
+      isB2BOnly: Boolean(p.isB2BOnly),
+      description: p.description || '',
+      vendor: p.vendor || '',
+      sku: p.sku || '',
+      rating: String(p.rating ?? 4.8),
+      soldCount: String(p.soldCount ?? 0),
+    });
+    setImagePreview(p.imageUrls?.[0] || null);
+    setModalOpen(true);
+  };
+
+  const handleImageFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onloadend = () => setImagePreview(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const saveProduct = async (e) => {
+    e.preventDefault();
+    if (!form.name.trim() || !form.price) return;
+    try {
+      const path = editingId ? `/market/admin/products/${editingId}` : '/market/admin/products';
+      await apiRequest(path, {
+        method: editingId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: form.name.trim(),
+          description: form.description,
+          price: parseFloat(form.price),
+          stock: parseInt(form.stock, 10) || 0,
+          category: form.category,
+          isB2BOnly: form.isB2BOnly,
+          rating: parseFloat(form.rating) || 4.8,
+          soldCount: parseInt(form.soldCount, 10) || 0,
+          imageUrls: imagePreview ? [imagePreview] : [],
+        }),
+      });
+      setModalOpen(false);
+      notify(editingId ? 'Product updated' : 'Product added');
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Failed to save product', 'error');
+    }
+  };
+
+  const deleteProduct = async (id, title) => {
+    if (!window.confirm(`Delete "${title}"?`)) return;
+    try {
+      await apiRequest(`/market/admin/products/${id}`, { method: 'DELETE' });
+      notify('Product deleted');
+      loadAll();
+    } catch (err) {
+      notify(err.message || 'Failed to delete product', 'error');
+    }
+  };
+
+  const updateOrderStatus = async (orderId, status) => {
+    try {
+      await apiRequest(`/market/admin/orders/${orderId}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
+      setSelectedOrder((prev) => (prev && prev.id === orderId ? { ...prev, status } : prev));
+      window.dispatchEvent(new Event('ordersUpdated'));
+      notify(`Order marked ${status}`);
+    } catch (err) {
+      notify(err.message || 'Failed to update order status', 'error');
+    }
+  };
+
+  const saveDeliveryFee = async () => {
+    setSavingFee(true);
+    try {
+      await apiRequest('/admin/settings/MARKETPLACE_DELIVERY_FEE', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value: String(deliveryFee) }),
+      });
+      notify(`Delivery fee saved (${deliveryFee} ETB)`);
+    } catch (err) {
+      notify(err.message || 'Failed to update delivery fee', 'error');
+    } finally {
+      setSavingFee(false);
+    }
+  };
+
+  const pendingOrdersCount = orders.filter((o) => o.status !== 'Delivered').length;
+  const filteredProducts = products.filter((p) => {
+    const q = search.toLowerCase();
+    return !q || String(p.title || '').toLowerCase().includes(q) || String(p.category || '').toLowerCase().includes(q);
+  });
+  const filteredOrders = orders.filter((o) => {
+    const q = search.toLowerCase();
+    return (
+      !q ||
+      String(o.id || '').toLowerCase().includes(q) ||
+      String(o.customerName || o.buyerId || '').toLowerCase().includes(q) ||
+      String(o.contactPhone || '').toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div className="premium-tooltip">
-      <p className="premium-tooltip-label">{label}</p>
-      {payload.map((p, i) => (
-        <div key={i} className="premium-tooltip-row">
-          <span className="premium-tooltip-dot" style={{ background: p.color }} />
-          <span className="premium-tooltip-name">{p.name}</span>
-          <span className="premium-tooltip-val" style={{ color: p.color }}>{typeof p.value === 'number' ? p.value.toLocaleString() : p.value}</span>
+    <div className="page-wrap">
+      <PageHeader
+        title="Marketplace & Orders"
+        subtitle="Manage catalog inventory, delivery fees, Chapa checkout orders, and GMV analytics."
+        actions={
+          <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, padding: '4px 6px 4px 10px' }}>
+              <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>Delivery (ETB):</span>
+              <input
+                type="number"
+                min="0"
+                value={deliveryFee}
+                onChange={(e) => setDeliveryFee(e.target.value)}
+                style={{ width: 64, border: 'none', background: 'transparent', color: 'var(--text-primary)', fontWeight: 700, outline: 'none' }}
+              />
+              <button type="button" className="btn btn-secondary btn-sm" onClick={saveDeliveryFee} disabled={savingFee}>
+                {savingFee ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={openAdd}>
+              <Plus size={15} />
+              <span>Add Product</span>
+            </button>
+          </>
+        }
+      />
+
+      <div className="metrics-grid">
+        <MetricCard label="Monthly GMV" value={`${formatNumber(analytics.kpis?.totalMonthlyGMV)} ETB`} icon={DollarSign} />
+        <MetricCard label="Pending Orders" value={formatNumber(pendingOrdersCount)} sub={`${formatNumber(orders.length)} total orders`} icon={Package} />
+        <MetricCard label="Platform Commission" value={`${formatNumber(analytics.kpis?.platformCommission)} ETB`} icon={TrendingUp} />
+        <MetricCard label="Active Products" value={formatNumber(products.filter((p) => p.stock > 0).length)} sub={`${formatNumber(products.length)} total SKUs`} icon={ShoppingBag} />
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <SegmentedTabs
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { key: 'catalog', label: `Catalog (${products.length})`, icon: ShoppingBag },
+            { key: 'orders', label: `Orders (${orders.length})`, icon: Package },
+            { key: 'analytics', label: 'Analytics', icon: TrendingUp },
+          ]}
+        />
+        {tab !== 'analytics' && (
+          <SearchField value={search} onChange={setSearch} placeholder={tab === 'catalog' ? 'Search products...' : 'Search customer, phone, or order...'} />
+        )}
+      </div>
+
+      {tab === 'catalog' && (
+        <div className="surface card-pad">
+          {filteredProducts.length === 0 ? (
+            <EmptyState icon={ShoppingBag} title="No products in catalog" subtitle="Add a supplement, apparel item, or B2B equipment SKU." />
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Category</th>
+                    <th>Channel</th>
+                    <th>Price</th>
+                    <th>Stock</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredProducts.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {p.imageUrls?.[0] ? (
+                            <img src={p.imageUrls[0]} alt="" style={{ width: 34, height: 34, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                          ) : (
+                            <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--bg-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <ShoppingBag size={14} color="var(--text-tertiary)" />
+                            </div>
+                          )}
+                          <span style={{ fontWeight: 600 }}>{p.title}</span>
+                        </div>
+                      </td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{p.category}</td>
+                      <td>{p.isB2BOnly ? 'B2B Gyms' : 'Public'}</td>
+                      <td className="tabular" style={{ fontWeight: 600 }}>{formatNumber(p.price)} ETB</td>
+                      <td className="tabular">{p.stock} units</td>
+                      <td><StatusPill status={p.stock > 0 ? 'In Stock' : 'Out of Stock'} tone={p.stock > 0 ? 'ok' : 'danger'} /></td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="button" className="icon-btn" onClick={() => openEdit(p)} title="Edit">
+                            <Edit2 size={14} />
+                          </button>
+                          <button type="button" className="icon-btn" style={{ color: 'var(--danger)' }} onClick={() => deleteProduct(p.id, p.title)} title="Delete">
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      ))}
+      )}
+
+      {tab === 'orders' && (
+        <div className="surface card-pad">
+          {filteredOrders.length === 0 ? (
+            <EmptyState icon={Package} title="No customer orders yet" subtitle="Completed Marketplace checkouts appear here." />
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Phone & Address</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredOrders.map((o) => (
+                    <tr
+                      key={o.id}
+                      className="clickable-row"
+                      onClick={() => setSelectedOrder(o)}
+                    >
+                      <td className="tabular" style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                        #{String(o.id).slice(0, 8).toUpperCase()}
+                      </td>
+                      <td style={{ fontWeight: 600 }}>{o.customerName || o.buyerId || 'Guest'}</td>
+                      <td>
+                        <div>{o.contactPhone || '—'}</div>
+                        {o.shippingAddress && <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{o.shippingAddress}</div>}
+                      </td>
+                      <td>
+                        <OrderItemsPreview
+                          items={o.items}
+                          getName={(it) => it.product?.title || 'Item'}
+                          onOpen={() => setSelectedOrder(o)}
+                        />
+                      </td>
+                      <td className="tabular" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatNumber(o.totalAmount)} ETB</td>
+                      <td style={{ fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                        {o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '—'}
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <StatusPill status={o.status} />
+                          <select
+                            className="input"
+                            style={{ width: 120, padding: '5px 8px', fontSize: 12 }}
+                            value={o.status}
+                            onChange={(e) => updateOrderStatus(o.id, e.target.value)}
+                          >
+                            {MARKET_FLOW.map((st) => (
+                              <option key={st} value={st}>{st}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'analytics' && (
+        <div className="grid-chart-aside">
+          <div className="surface card-pad">
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>GMV Trend</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 14 }}>Gross merchandise volume</div>
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={analytics.gmvTrend || []} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+                <Tooltip content={<ChartTooltip suffix=" ETB" />} />
+                <Area type="monotone" dataKey="gmv" name="GMV" stroke="var(--text-primary)" fill="var(--bg-hover)" strokeWidth={2} dot={false} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="surface card-pad">
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>Sales by Category</div>
+            <ResponsiveContainer width="100%" height={170}>
+              <PieChart>
+                <Pie data={analytics.categoryPie || []} dataKey="value" innerRadius={42} outerRadius={64} paddingAngle={3} stroke="none">
+                  {(analytics.categoryPie || []).map((d, i) => <Cell key={i} fill={d.color} />)}
+                </Pie>
+                <Tooltip content={<ChartTooltip suffix="%" />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              {(analytics.categoryPie || []).map((d) => (
+                <div key={d.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 2, background: d.color }} />
+                    {d.name}
+                  </span>
+                  <span className="tabular" style={{ fontWeight: 600 }}>{d.value}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ModalDialog isOpen={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Product' : 'Add Product'} maxWidth={560}>
+        <form onSubmit={saveProduct} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+            <label
+              style={{
+                width: 96,
+                height: 96,
+                borderRadius: 12,
+                border: '1px dashed var(--border-strong)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                overflow: 'hidden',
+                flexShrink: 0,
+                background: 'var(--bg-subtle)',
+              }}
+            >
+              {imagePreview ? (
+                <img src={imagePreview} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <>
+                  <Upload size={18} color="var(--text-secondary)" />
+                  <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>Image</span>
+                </>
+              )}
+              <input type="file" accept="image/*" onChange={handleImageFile} style={{ display: 'none' }} />
+            </label>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <label className="field-label">Product Name *</label>
+                <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+              </div>
+              <div>
+                <label className="field-label">Category</label>
+                <select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid-2">
+            <div>
+              <label className="field-label">Price (ETB) *</label>
+              <input type="number" step="0.01" className="input" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
+            </div>
+            <div>
+              <label className="field-label">Stock Quantity *</label>
+              <input type="number" className="input" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} required />
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label">Description</label>
+            <textarea className="input" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          </div>
+
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
+            <input type="checkbox" checked={form.isB2BOnly} onChange={(e) => setForm({ ...form, isB2BOnly: e.target.checked })} />
+            <span>Restrict to B2B Gym Owners only</span>
+          </label>
+
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
+            <button type="submit" className="btn btn-primary">{editingId ? 'Save Changes' : 'Create Product'}</button>
+          </div>
+        </form>
+      </ModalDialog>
+
+      <ModalDialog
+        isOpen={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        title={selectedOrder ? `Order #${String(selectedOrder.id).slice(0, 8).toUpperCase()}` : ''}
+        subtitle={selectedOrder?.createdAt ? `Placed ${new Date(selectedOrder.createdAt).toLocaleString()}` : undefined}
+        maxWidth={620}
+      >
+        {selectedOrder && (() => {
+          const items = Array.isArray(selectedOrder.items) ? selectedOrder.items : [];
+          const itemsSubtotal = items.reduce(
+            (sum, it) => sum + Number(it.priceAtPurchase ?? it.product?.price ?? 0) * Number(it.quantity || 1),
+            0,
+          );
+          const deliveryEst = Math.max(0, Number(selectedOrder.totalAmount || 0) - itemsSubtotal);
+          const idx = MARKET_FLOW.indexOf(selectedOrder.status);
+          const nextStatus = idx >= 0 && idx < MARKET_FLOW.length - 1 ? MARKET_FLOW[idx + 1] : null;
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <StatusPill status={selectedOrder.status} />
+                  <span className="pill pill-neutral">{selectedOrder.buyerType || 'User'}</span>
+                  {selectedOrder.referralCode && (
+                    <span className="pill pill-info">Ref: {selectedOrder.referralCode}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="order-step-track">
+                {MARKET_FLOW.map((step, i) => (
+                  <button
+                    key={step}
+                    type="button"
+                    className={`order-step-btn ${selectedOrder.status === step ? 'current' : idx > i ? 'done' : ''}`}
+                    onClick={() => updateOrderStatus(selectedOrder.id, step)}
+                  >
+                    {step}
+                  </button>
+                ))}
+              </div>
+
+              <div className="order-info-grid">
+                <div className="order-info-tile">
+                  <div className="order-info-k" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <Phone size={11} /> Buyer
+                  </div>
+                  <div className="order-info-v">{selectedOrder.customerName || selectedOrder.buyerId || 'Guest'}</div>
+                  {selectedOrder.contactPhone && (
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{selectedOrder.contactPhone}</div>
+                  )}
+                </div>
+
+                <div className="order-info-tile">
+                  <div className="order-info-k" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <MapPin size={11} /> Shipping Address
+                  </div>
+                  <div className="order-info-v">{selectedOrder.shippingAddress || 'Addis Ababa'}</div>
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-secondary)', marginBottom: 8 }}>
+                  Purchased Products ({items.length})
+                </div>
+                <div className="receipt-list">
+                  {items.length === 0 ? (
+                    <div style={{ padding: 18, textAlign: 'center', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      No items found in this order.
+                    </div>
+                  ) : (
+                    items.map((it, i) => {
+                      const unit = Number(it.priceAtPurchase ?? it.product?.price ?? 0);
+                      const qty = Number(it.quantity || 1);
+                      const img = it.product?.imageUrls?.[0];
+                      return (
+                        <div key={it.id || i} className="receipt-row">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                            <span className="receipt-qty">{qty}×</span>
+                            {img && (
+                              <img
+                                src={img}
+                                alt=""
+                                style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover', flexShrink: 0, border: '1px solid var(--border)' }}
+                              />
+                            )}
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                                {it.product?.title || 'Product'}
+                              </div>
+                              {it.product?.category && (
+                                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                                  {it.product.category}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <div className="tabular" style={{ fontSize: 13.5, fontWeight: 700 }}>
+                              {formatNumber(unit * qty)} ETB
+                            </div>
+                            {qty > 1 && (
+                              <div className="tabular" style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                                {formatNumber(unit)} ea
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div className="receipt-summary">
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  <span>Items Subtotal</span>
+                  <span className="tabular">{formatNumber(itemsSubtotal)} ETB</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  <span>Delivery Fee</span>
+                  <span className="tabular">{deliveryEst > 0 ? `${formatNumber(deliveryEst)} ETB` : 'Free'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, fontWeight: 700, paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+                  <span>Total Paid</span>
+                  <span className="tabular">{formatNumber(selectedOrder.totalAmount)} ETB</span>
+                </div>
+              </div>
+
+              <div className="modal-footer" style={{ marginTop: 4 }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setSelectedOrder(null)}>
+                  Close
+                </button>
+                {nextStatus && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => updateOrderStatus(selectedOrder.id, nextStatus)}
+                  >
+                    <span>Mark {nextStatus}</span>
+                    <ArrowRight size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+      </ModalDialog>
     </div>
   );
 };
 
-const GlowDot = ({ cx, cy, fill }) => (
-  <g><circle cx={cx} cy={cy} r={8} fill={fill} opacity={0.15} /><circle cx={cx} cy={cy} r={4} fill={fill} stroke="white" strokeWidth={2} /></g>
-);
-
-const CATEGORIES = ['Supplements', 'Equipment', 'Apparel', 'Accessories', 'Food', 'Hardware', 'Recovery', 'Access Control', 'Wearables', 'General'];
-
-const Marketplace = () => {
-  const { executeAction } = useGlobalState();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [products, setProducts] = useState([]);
-  const [newProduct, setNewProduct] = useState({ name: '', price: '', stock: '', category: 'Supplements', isB2BOnly: false, description: '', vendor: '', sku: '', rating: 4.8, soldCount: 120 });
-  const [imagePreview, setImagePreview] = useState(null);
-  const [imageFile, setImageFile] = useState(null);
-  const [editingProductId, setEditingProductId] = useState(null);
-  const [orders, setOrders] = useState([]);
-  const [isOrdersModalOpen, setIsOrdersModalOpen] = useState(false);
-
-  const [analytics, setAnalytics] = useState({
-    gmvTrend: [],
-    categoryPie: [],
-    kpis: { totalMonthlyGMV: 0, growth: 0, platformCommission: 0 }
-  });
-  
-  const [deliveryFee, setDeliveryFee] = useState(500);
-  const [isUpdatingFee, setIsUpdatingFee] = useState(false);
-
-  React.useEffect(() => {
-    fetchProducts();
-    fetchOrders();
-    fetchAnalytics();
-    
-    fetch(`${import.meta.env.VITE_API_URL}/admin/settings/MARKETPLACE_DELIVERY_FEE`)
-      .then(res => res.text())
-      .then(text => {
-        if (text && !isNaN(Number(text))) setDeliveryFee(Number(text));
-      })
-      .catch(err => console.error('Failed to fetch delivery fee', err));
-  }, []);
-
-  const fetchAnalytics = async () => {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/admin/analytics`);
-      if (res.ok) {
-        const data = await res.json();
-        setAnalytics(data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch analytics', err);
-    }
-  };
-
-  const fetchOrders = async () => {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/orders`);
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch orders', err);
-    }
-  };
-
-  const fetchProducts = async () => {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/products`);
-      if (res.ok) {
-        const data = await res.json();
-        setProducts(data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch products', err);
-    }
-  };
-
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleAddProduct = async (e) => {
-    e.preventDefault();
-    if (!newProduct.name || !newProduct.price) return;
-    const stockNum = parseInt(newProduct.stock) || 0;
-    
-    try {
-      const url = editingProductId 
-        ? `${import.meta.env.VITE_API_URL}/market/admin/products/${editingProductId}` 
-        : `${import.meta.env.VITE_API_URL}/market/admin/products`;
-      const method = editingProductId ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: newProduct.name,
-          description: newProduct.description,
-          price: parseFloat(newProduct.price),
-          stock: parseInt(newProduct.stock),
-          category: newProduct.category,
-          isB2BOnly: newProduct.isB2BOnly,
-          rating: parseFloat(newProduct.rating),
-          soldCount: parseInt(newProduct.soldCount),
-          imageUrls: imagePreview ? [imagePreview] : []
-        })
-      });
-
-      if (res.ok) {
-        fetchProducts();
-        closeModal();
-      }
-    } catch (err) {
-      console.error('Failed to save product', err);
-    }
-  };
-
-  const openEditModal = (p) => {
-    setEditingProductId(p.id);
-    setNewProduct({
-      name: p.title,
-      price: p.price.toString(),
-      stock: p.stock.toString(),
-      category: p.category || 'Supplements',
-      isB2BOnly: !!p.isB2BOnly,
-      description: p.description || '',
-      vendor: p.vendor || '',
-      sku: p.sku || '',
-      rating: p.rating || 4.8,
-      soldCount: p.soldCount || 120
-    });
-    setImagePreview(p.imageUrls && p.imageUrls.length > 0 ? p.imageUrls[0] : null);
-    setImageFile(null);
-    setIsModalOpen(true);
-  };
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setEditingProductId(null);
-    setNewProduct({ name: '', price: '', stock: '', category: 'Supplements', isB2BOnly: false, description: '', vendor: '', sku: '', rating: 4.8, soldCount: 120 });
-    setImagePreview(null);
-    setImageFile(null);
-  };
-
-  const handleDeleteProduct = async (id, name) => {
-    if (!window.confirm(`Delete ${name}?`)) return;
-    try {
-      await fetch(`${import.meta.env.VITE_API_URL}/market/admin/products/${id}`, { method: 'DELETE' });
-      fetchProducts();
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleUpdateOrderStatus = async (orderId, newStatus) => {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/market/admin/orders/${orderId}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus })
-      });
-      if (res.ok) {
-        fetchOrders();
-        window.dispatchEvent(new Event('ordersUpdated'));
-      }
-    } catch (err) {
-      console.error('Failed to update order status', err);
-    }
-  };
-
-  const pendingOrdersCount = orders.filter(o => o.status === 'Pending').length;
-
-  const handleUpdateDeliveryFee = async () => {
-    setIsUpdatingFee(true);
-    try {
-      await fetch(`${import.meta.env.VITE_API_URL}/admin/settings/MARKETPLACE_DELIVERY_FEE`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value: deliveryFee.toString() })
-      });
-      executeAction('Settings Updated', `Marketplace delivery fee updated to ${deliveryFee} ETB`);
-    } catch (err) {
-      console.error(err);
-      alert('Failed to update delivery fee');
-    }
-    setIsUpdatingFee(false);
-  };
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, flex: 1, overflowY: 'auto' }}>
-      <div className="card" style={{ flex: 1 }}>
-        <div className="header-actions">
-          <h2 className="page-title">E-Commerce & Marketplace Oversight</h2>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-canvas)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '4px 8px' }}>
-              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginRight: '8px' }}>Delivery Fee:</span>
-              <input 
-                type="number" 
-                value={deliveryFee}
-                onChange={(e) => setDeliveryFee(e.target.value)}
-                style={{ width: '60px', padding: '4px', border: 'none', background: 'transparent', fontWeight: 700, outline: 'none' }}
-              />
-              <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', marginLeft: '4px', marginRight: '8px' }}>ETB</span>
-              <button 
-                onClick={handleUpdateDeliveryFee} 
-                disabled={isUpdatingFee}
-                style={{ background: 'var(--primary-color)', color: 'white', border: 'none', borderRadius: '4px', padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-              >
-                {isUpdatingFee ? 'Saving...' : 'Save'}
-              </button>
-            </div>
-            <button className="btn-primary" onClick={() => setIsModalOpen(true)}>
-              <ShoppingBag width={18} height={18} /> Add Product
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* KPI Stats */}
-      <div className="ops-kpi-grid">
-        <div className="ops-kpi">
-          <div className="ops-kpi-icon" style={{ background: '#10B98112', color: '#10B981' }}><DollarSign size={18} /></div>
-          <div>
-            <p className="ops-kpi-label">Total Monthly GMV</p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="ops-kpi-value">${analytics.kpis.totalMonthlyGMV.toLocaleString()}</span>
-              {analytics.kpis.growth > 0 && (
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#10B981', display: 'flex', alignItems: 'center', gap: 2 }}><ArrowUpRight size={11} />{analytics.kpis.growth}%</span>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="ops-kpi" onClick={() => setIsOrdersModalOpen(true)} style={{ cursor: 'pointer' }}>
-          <div className="ops-kpi-icon" style={{ background: '#F59E0B12', color: '#F59E0B' }}><Package size={18} /></div>
-          <div>
-            <p className="ops-kpi-label">Pending Orders</p>
-            <span className="ops-kpi-value">{pendingOrdersCount}</span>
-          </div>
-        </div>
-        <div className="ops-kpi">
-          <div className="ops-kpi-icon" style={{ background: '#6D28D912', color: '#6D28D9' }}><TrendingUp size={18} /></div>
-          <div>
-            <p className="ops-kpi-label">Platform Commission</p>
-            <span className="ops-kpi-value">${analytics.kpis.platformCommission.toLocaleString()}</span>
-          </div>
-        </div>
-        <div className="ops-kpi">
-          <div className="ops-kpi-icon" style={{ background: '#0EA5E912', color: '#0EA5E9' }}><ShoppingBag size={18} /></div>
-          <div>
-            <p className="ops-kpi-label">Active Products</p>
-            <span className="ops-kpi-value">{products.filter(p => p.stock > 0).length}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Charts Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 16 }}>
-        <div className="card chart-card chart-card-premium accent-green" style={{ padding: '20px 22px', minWidth: 0, minHeight: 0 }}>
-          <div className="chart-header-premium">
-            <div className="chart-header-left">
-              <div className="chart-header-icon" style={{ background: '#10B98112', color: '#10B981' }}><TrendingUp size={16} /></div>
-              <div className="chart-header-text"><h4>GMV Trend</h4><p>Gross merchandise value · this week</p></div>
-            </div>
-            <div className="period-pills">
-              <button className="period-pill active">W</button>
-              <button className="period-pill">M</button>
-              <button className="period-pill">Q</button>
-            </div>
-          </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <AreaChart data={analytics.gmvTrend} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
-              <defs><linearGradient id="gmvGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#10B981" stopOpacity={0.18} /><stop offset="100%" stopColor="#10B981" stopOpacity={0} /></linearGradient></defs>
-              <CartesianGrid vertical={false} stroke="var(--border-color)" strokeDasharray="3 3" />
-              <XAxis dataKey="day" tick={{ fill: 'var(--text-secondary)', fontSize: 11, fontWeight: 600 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip content={<PremiumTooltip />} />
-              <Area type="monotone" dataKey="gmv" name="GMV" stroke="#10B981" strokeWidth={2.5} fill="url(#gmvGrad)" dot={false} activeDot={<GlowDot fill="#10B981" />} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="card" style={{ padding: '20px 18px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, minHeight: 0 }}>
-          <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>By Category</h4>
-          <div style={{ position: 'relative' }}>
-            <ResponsiveContainer width="100%" height={160}>
-              <PieChart>
-                <Pie data={analytics.categoryPie} dataKey="value" innerRadius={48} outerRadius={68} paddingAngle={4} stroke="none">
-                  {analytics.categoryPie.map((d, i) => <Cell key={i} fill={d.color} />)}
-                </Pie>
-                <Tooltip formatter={v => `${v}%`} contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 12, fontSize: 12, boxShadow: '0 12px 32px rgba(0,0,0,0.12)' }} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="donut-center">
-              <p className="donut-center-value">{analytics.categoryPie.length}</p>
-              <p className="donut-center-label">Categories</p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, width: '100%', marginTop: 4 }}>
-            {analytics.categoryPie.map(d => (
-              <div key={d.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-                <span className="legend-item-premium"><span className="legend-dot-premium" style={{ background: d.color }} />{d.name}</span>
-                <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontFamily: "'Outfit','Inter',sans-serif" }}>{d.value}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Products Table */}
-      <div className="card" style={{ padding: '18px 20px' }}>
-        <h4 style={{ fontSize: 13, fontWeight: 700, marginBottom: 12 }}>Product Catalog</h4>
-        <table className="admin-table" style={{ marginTop: 0 }}>
-          <thead>
-            <tr>
-              <th>Product Name</th>
-              <th>Category</th>
-              <th>B2B / B2C</th>
-              <th>Price</th>
-              <th>Stock Level</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {products.map((p) => (
-              <tr key={p.id}>
-                <td style={{ fontWeight: 600 }}>{p.title}</td>
-                <td>{p.category}</td>
-                <td>{p.isB2BOnly ? 'B2B Only' : 'Public'}</td>
-                <td>${p.price.toFixed(2)}</td>
-                <td>{p.stock} units</td>
-                <td>
-                   <span className={`status-badge ${p.stock > 0 ? 'status-active' : 'status-offline'}`}>{p.stock > 0 ? 'In Stock' : 'Out of Stock'}</span>
-                </td>
-                <td>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="action-btn" title="Edit Product" onClick={() => openEditModal(p)}><Edit2 size={15} /></button>
-                    <button className="action-btn" title="Delete Product" onClick={() => handleDeleteProduct(p.id, p.title)} style={{ color: '#EF4444' }}><Trash2 size={15} /></button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <Modal isOpen={isModalOpen} onClose={closeModal} title="Product Management">
-        <h2>{editingProductId ? 'Edit Product' : 'Add New Product'}</h2>
-        <p style={{ color: 'var(--text-secondary)', marginBottom: 24 }}>{editingProductId ? 'Update product details.' : 'Fill out the details to list a new product in the Haiil Marketplace.'}</p>
-        <form onSubmit={handleAddProduct} style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: '8px 0' }}>
-          {/* Top row: Image + Name/Description */}
-          <div style={{ display: 'flex', gap: 20 }}>
-            <label style={{ width: 140, height: 140, borderRadius: 20, border: '2px dashed var(--border-color)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'var(--bg-main)', flexShrink: 0, overflow: 'hidden', transition: 'all 0.2s ease', position: 'relative' }}>
-              {imagePreview ? (
-                <>
-                  <img src={imagePreview} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 0, transition: 'opacity 0.2s' }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0}>
-                    <span style={{ color: 'white', fontSize: 12, fontWeight: 600 }}>Change Image</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--primary-faint)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
-                    <ImageIcon size={24} color="var(--primary-light)" />
-                  </div>
-                  <span style={{ fontSize: 13, color: 'var(--text-primary)', fontWeight: 600 }}>Upload Image</span>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>PNG, JPG up to 5MB</span>
-                </>
-              )}
-              <input type="file" accept="image/*" onChange={handleImageChange} style={{ display: 'none' }} />
-            </label>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Product Name *</label>
-                <input className="input-field" placeholder="e.g. Mass Gainer 5kg" value={newProduct.name} onChange={e => setNewProduct({...newProduct, name: e.target.value})} required style={{ padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border-color)', background: 'var(--bg-main)', fontSize: 14 }} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Short Description</label>
-                <textarea className="input-field" placeholder="Highlight key features..." value={newProduct.description} onChange={e => setNewProduct({...newProduct, description: e.target.value})} style={{ padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border-color)', background: 'var(--bg-main)', fontSize: 14, minHeight: '60px', resize: 'none' }} />
-              </div>
-            </div>
-          </div>
-
-          {/* Price / Stock / Vendor / SKU grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, background: 'var(--bg-hover)', padding: 20, borderRadius: 16, border: '1px solid var(--border-color)' }}>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Price (ETB) *</label>
-              <div style={{ position: 'relative' }}>
-                <DollarSign size={16} color="var(--text-muted)" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }} />
-                <input type="number" step="0.01" className="input-field" placeholder="0.00" value={newProduct.price} onChange={e => setNewProduct({...newProduct, price: e.target.value})} required style={{ padding: '10px 16px 10px 38px', borderRadius: 10, background: 'var(--bg-card)' }} />
-              </div>
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Initial Stock *</label>
-              <div style={{ position: 'relative' }}>
-                <Package size={16} color="var(--text-muted)" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }} />
-                <input type="number" className="input-field" placeholder="0" value={newProduct.stock} onChange={e => setNewProduct({...newProduct, stock: e.target.value})} required style={{ padding: '10px 16px 10px 38px', borderRadius: 10, background: 'var(--bg-card)' }} />
-              </div>
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Vendor / Brand</label>
-              <input className="input-field" placeholder="e.g. NutriSupply" value={newProduct.vendor} onChange={e => setNewProduct({...newProduct, vendor: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)' }} />
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>SKU / Barcode</label>
-              <input className="input-field" placeholder="e.g. WP-2KG-001" value={newProduct.sku} onChange={e => setNewProduct({...newProduct, sku: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)', fontFamily: 'monospace' }} />
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Rating</label>
-              <input type="number" step="0.1" className="input-field" placeholder="e.g. 4.8" value={newProduct.rating} onChange={e => setNewProduct({...newProduct, rating: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)' }} />
-            </div>
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.5 }}>Sold Count</label>
-              <input type="number" className="input-field" placeholder="e.g. 120" value={newProduct.soldCount} onChange={e => setNewProduct({...newProduct, soldCount: e.target.value})} style={{ padding: '10px 16px', borderRadius: 10, background: 'var(--bg-card)' }} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 20 }}>
-            {/* Category dropdown */}
-            <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-              <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Category</label>
-              <select className="input-field" value={newProduct.category} onChange={e => setNewProduct({...newProduct, category: e.target.value})} style={{ padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border-color)', background: 'var(--bg-main)' }}>
-                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            
-            {/* B2B toggle */}
-            <div className="form-group" style={{ flex: 1, marginBottom: 0, justifyContent: 'flex-end' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', background: newProduct.isB2BOnly ? 'var(--primary-faint)' : 'var(--bg-main)', border: `1px solid ${newProduct.isB2BOnly ? 'var(--primary-color)' : 'var(--border-color)'}`, borderRadius: 12, cursor: 'pointer', transition: 'all 0.2s', margin: 0, height: '43px' }}>
-                <input type="checkbox" checked={newProduct.isB2BOnly} onChange={e => setNewProduct({...newProduct, isB2BOnly: e.target.checked})} style={{ width: 18, height: 18, accentColor: 'var(--primary-color)' }} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: newProduct.isB2BOnly ? 'var(--primary-light)' : 'var(--text-primary)' }}>B2B Wholesale Only</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="modal-actions" style={{ marginTop: 8, padding: '20px 0 0', borderTop: '1px solid var(--border-color)', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary" onClick={closeModal} style={{ padding: '10px 24px', fontWeight: 600 }}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={!newProduct.name || !newProduct.price} style={{ padding: '10px 24px', fontWeight: 600 }}>
-              {editingProductId ? 'Save Changes' : 'Publish Product'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-      <Modal isOpen={isOrdersModalOpen} onClose={() => setIsOrdersModalOpen(false)} title="Manage Orders">
-        {orders.length === 0 ? (
-          <p style={{ color: 'var(--gray-500)', textAlign: 'center', padding: '40px 0' }}>No orders found.</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxHeight: '65vh', overflowY: 'auto', paddingRight: 8 }}>
-            {orders.map(order => (
-              <div key={order.id} style={{ padding: 16, border: '1px solid var(--border-color)', borderRadius: 12, background: 'var(--bg-card)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <div>
-                    <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>Order #{order.id.slice(0,8).toUpperCase()}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>{new Date(order.createdAt).toLocaleDateString()}</div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--primary-color)' }}>{order.totalAmount.toLocaleString()} ETB</div>
-                    <span className={`status-badge ${order.status === 'Pending' ? 'status-offline' : 'status-active'}`}>{order.status}</span>
-                  </div>
-                </div>
-                
-                <details style={{ cursor: 'pointer', background: 'var(--bg-main)', padding: '10px 14px', borderRadius: 8, outline: 'none' }}>
-                  <summary style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', outline: 'none' }}>View Order Details & Items</summary>
-                  <div style={{ marginTop: 12, borderTop: '1px solid var(--border-color)', paddingTop: 12 }}>
-                    <div style={{ fontSize: 13, color: 'var(--text-primary)', marginBottom: 16 }}>
-                      <div style={{ fontWeight: 700, marginBottom: 4, color: 'var(--text-secondary)' }}>Delivery Info:</div>
-                      <div><span style={{fontWeight:600}}>Name:</span> {order.buyerType || 'User'}</div>
-                      <div><span style={{fontWeight:600}}>Phone:</span> {order.contactPhone || 'N/A'}</div>
-                      <div><span style={{fontWeight:600}}>Address:</span> {order.shippingAddress || 'N/A'}</div>
-                    </div>
-
-                    <div style={{ marginBottom: 16 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8, textTransform: 'uppercase' }}>Items:</div>
-                      {order.items?.map((item, idx) => (
-                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6, fontWeight: 500 }}>
-                          <span style={{ color: 'var(--text-primary)' }}>{item.quantity}x {item.product?.title || 'Unknown Product'}</span>
-                          <span style={{ fontWeight: 700 }}>{(item.priceAtPurchase * item.quantity).toLocaleString()} ETB</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </details>
-
-                {order.status === 'Pending' && (
-                  <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
-                    <button className="btn btn-primary" onClick={() => handleUpdateOrderStatus(order.id, 'Delivered')} style={{ padding: '8px 16px', fontSize: 13, fontWeight: 600 }}>
-                      Mark as Delivered <Check size={16} style={{marginLeft: 6}} />
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </Modal>
-
-    </div>
-  );
-}
-
 export default Marketplace;
-

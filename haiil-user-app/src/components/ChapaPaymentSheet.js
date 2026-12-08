@@ -27,6 +27,7 @@ export const ChapaPaymentSheet = ({
   const [checkoutUrl, setCheckoutUrl] = useState(null);
   const [activeItemId, setActiveItemId] = useState(itemId);
   const [manualChecking, setManualChecking] = useState(false);
+  const [chapaMode, setChapaMode] = useState('test');
 
   const slideY = useRef(new Animated.Value(500)).current;
   const pollStopRef = useRef(null);
@@ -47,6 +48,7 @@ export const ChapaPaymentSheet = ({
       setCheckoutUrl(null);
       setActiveItemId(itemId);
       setManualChecking(false);
+      chapaService.getPaymentMode().then((cfg) => setChapaMode(cfg.mode)).catch(() => {});
       Animated.spring(slideY, { toValue: 0, tension: 65, friction: 10, useNativeDriver: true }).start();
     } else {
       stopPolling();
@@ -123,7 +125,11 @@ export const ChapaPaymentSheet = ({
         try { preWin.close(); } catch (e) { }
       }
       console.error('Chapa handlePay error:', err);
-      setErrorMsg(err?.isOffline ? t('common.offlineAlertDefault') : t('payments.initFailed'));
+      setErrorMsg(
+        err?.isOffline
+          ? t('common.offlineAlertDefault')
+          : (err?.message || t('payments.initFailed')),
+      );
       setStep('error');
     }
   };
@@ -160,9 +166,11 @@ export const ChapaPaymentSheet = ({
                   {Number(amount || 0).toLocaleString()} <Text style={[styles.currency, { color: colors.textMuted }]}>{t('common.etb')}</Text>
                 </Text>
               </View>
-              <View style={styles.chapaBadge}>
+              <View style={[styles.chapaBadge, chapaMode === 'test' && { backgroundColor: '#F59E0B' }]}>
                 <Ionicons name="lock-closed" size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
-                <Text style={styles.chapaBadgeText}>{t('payments.securedByChapa')}</Text>
+                <Text style={styles.chapaBadgeText}>
+                  {chapaMode === 'test' ? t('payments.testModeBadge') : t('payments.liveModeBadge')}
+                </Text>
               </View>
             </View>
 

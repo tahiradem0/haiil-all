@@ -1,7 +1,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const { Client } = require('pg');
 
-const RAPIDAPI_KEY = '6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa';
+const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY || '';
 const BASE_URL = 'https://exercisedb.p.rapidapi.com';
 
 async function fetchExercisesByBodyPart(bodyPart) {

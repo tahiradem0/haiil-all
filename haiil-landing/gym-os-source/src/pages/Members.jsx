@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Search, Plus, Smartphone, QrCode, User, MoreVertical, Trash2, Shield, AlertTriangle, X, Dumbbell, Flame, Calendar, RefreshCw } from 'lucide-react';
 import { useGym } from '../context/GymContext';
+import { fetchWithFailover } from '../utils/api';
 
 const Members = () => {
   const location = useLocation();
@@ -43,6 +44,10 @@ const Members = () => {
   const activePlans = subscriptionPlans.filter(p => p.active);
 
   const handleRegisterMember = async () => {
+    if (!adminId) {
+      toast.error('Please log in as a gym administrator first.');
+      return;
+    }
     if (!regName || !regPhone) {
       toast.error('Name and Phone are required.');
       return;
@@ -54,7 +59,7 @@ const Members = () => {
       const planName = plan ? plan.name : 'Basic';
       
       const payload = {
-        gymId: adminId || 'mock-gym-id',
+        gymId: adminId,
         name: regName,
         phone: regPhone,
         email: regEmail || undefined,
@@ -632,20 +637,3 @@ const Members = () => {
 };
 
 export default Members;
-
-
-async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
-  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
-  for (let i = 0; i < servers.length; i++) {
-    const idx = (activeIndex + i) % servers.length;
-    try {
-      const res = await fetch(servers[idx] + endpoint, options);
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
-        localStorage.setItem('activeServerIndex', idx.toString());
-        return res;
-      }
-    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
-  }
-  throw new Error('All servers failed');
-}

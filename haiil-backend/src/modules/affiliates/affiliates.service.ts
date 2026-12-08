@@ -112,8 +112,8 @@ export class AffiliatesService {
 
     if (status === 'Paid' || status === 'Approved') {
       const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
-      const isLive = modeSetting?.value === 'live';
-      const CHAPA_SECRET_KEY = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
+      const isLive = String(modeSetting?.value || '').replace(/"/g, '').trim().toLowerCase() === 'live';
+      const CHAPA_SECRET_KEY = ((isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY) || '').replace(/"/g, '').trim();
       if (!CHAPA_SECRET_KEY) {
         throw new Error('Chapa secret key is not configured in backend.');
       }

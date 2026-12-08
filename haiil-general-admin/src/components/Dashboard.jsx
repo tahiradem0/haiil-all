@@ -1,388 +1,304 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Building2, Users, ArrowUpRight, ArrowDownRight,
-  CheckCircle, AlertCircle, XCircle, Smartphone, ShoppingBag,
-  Server, Cpu, Package, DollarSign, Globe,
-  Wifi, Gift, Store, Utensils,
-  ShoppingCart
+  Building2, Users, DollarSign, ShoppingBag, Package,
+  Utensils, CreditCard, ArrowRight,
 } from 'lucide-react';
 import {
-  AreaChart, Area, BarChart, Bar, LineChart, Line,
-  ResponsiveContainer, Tooltip, XAxis, YAxis, CartesianGrid,
-  PieChart, Pie, Cell, RadialBarChart, RadialBar
+  AreaChart, Area, BarChart, Bar, ResponsiveContainer,
+  Tooltip, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell,
 } from 'recharts';
+import {
+  MetricCard, StatusPill, ChartTooltip, EmptyState,
+} from './AdminPrimitives';
 import { useGlobalState } from '../context/GlobalState';
+import { API_BASE, formatNumber } from '../utils/api';
 
-/* Mock data removed. Now fetching from backend API. */
-const orderSparkData = [{v:18},{v:24},{v:32},{v:28},{v:38},{v:42},{v:35}];
-const deliveryCenterData = [{v:14},{v:16},{v:18},{v:19},{v:21},{v:22},{v:24}];
-
-const C = {ok:'#10B981',warn:'#F59E0B',error:'#EF4444'};
-
-// ── Premium Tooltip ──
-const PremiumTooltip = ({active,payload,label}) => {
-  if (!active||!payload?.length) return null;
-  return (
-    <div className="premium-tooltip">
-      <p className="premium-tooltip-label">{label}</p>
-      {payload.map((p,i)=>(
-        <div key={i} className="premium-tooltip-row">
-          <span className="premium-tooltip-dot" style={{background:p.color}}/>
-          <span className="premium-tooltip-name">{p.name}</span>
-          <span className="premium-tooltip-val" style={{color:p.color}}>{typeof p.value==='number'?p.value.toLocaleString():p.value}</span>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-// ── Custom Cursor for Area Charts ──
-const GlowCursor = ({ points, height }) => {
-  if (!points || !points[0]) return null;
-  return (
-    <line x1={points[0].x} y1={0} x2={points[0].x} y2={height}
-      stroke="var(--primary-color)" strokeWidth={1} strokeDasharray="4 4" opacity={0.5} />
-  );
-};
-
-// ── Custom Active Dot ──
-const GlowDot = ({ cx, cy, fill }) => (
-  <g>
-    <circle cx={cx} cy={cy} r={8} fill={fill} opacity={0.15} />
-    <circle cx={cx} cy={cy} r={4} fill={fill} stroke="white" strokeWidth={2} />
-  </g>
-);
-
-// ── Sparkline Stat Card ──
-const SparkStatCard = ({ label, value, trend, trendUp, icon: Icon, iconColor, sparkData, sparkType, sparkColor }) => (
-  <div className="spark-stat-card">
-    <div className="spark-stat-left">
-      <p className="spark-stat-label">{label}</p>
-      <div className="spark-stat-row">
-        <div className="spark-stat-icon" style={{ background: `${iconColor}12`, color: iconColor }}>
-          <Icon size={18} />
-        </div>
-        <span className="spark-stat-value">{value}</span>
-        {trend && (
-          <span className={`spark-stat-trend ${trendUp ? 'up' : 'down'}`}>
-            {trendUp ? <ArrowUpRight size={11}/> : <ArrowDownRight size={11}/>}{trend}
-          </span>
-        )}
-      </div>
-    </div>
-    <div className="spark-stat-chart">
-      <ResponsiveContainer width="100%" height={48}>
-        {sparkType === 'bar' ? (
-          <BarChart data={sparkData} barSize={5}>
-            <Bar dataKey="v" radius={[3,3,0,0]}>
-              {sparkData.map((_, i) => (
-                <Cell key={i} fill={i === sparkData.length - 1 ? sparkColor : `${sparkColor}50`} />
-              ))}
-            </Bar>
-          </BarChart>
-        ) : sparkType === 'line' ? (
-          <LineChart data={sparkData}>
-            <Line type="monotone" dataKey="v" stroke={sparkColor} strokeWidth={2.5}
-              dot={(props) => props.index === sparkData.length - 1 ?
-                <circle cx={props.cx} cy={props.cy} r={3.5} fill={sparkColor} stroke="white" strokeWidth={2} /> : null} />
-          </LineChart>
-        ) : (
-          <AreaChart data={sparkData}>
-            <defs>
-              <linearGradient id={`spark-${label.replace(/\s/g,'')}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={sparkColor} stopOpacity={0.35} />
-                <stop offset="100%" stopColor={sparkColor} stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <Area type="monotone" dataKey="v" stroke={sparkColor} fill={`url(#spark-${label.replace(/\s/g,'')})`} strokeWidth={2.5} dot={false} />
-          </AreaChart>
-        )}
-      </ResponsiveContainer>
-    </div>
-  </div>
-);
-
-// ── Gradient KPI Card ──
-const GradKPI = ({label,value,trend,trendUp,grad,icon:Icon,sub}) => (
-  <div className="grad-kpi-card" style={{background:grad}}>
-    <div className="grad-kpi-glow g1"/><div className="grad-kpi-glow g2"/>
-    <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',position:'relative',zIndex:1}}>
-      <div className="grad-kpi-icon"><Icon size={18} color="white"/></div>
-      {trend && <span className="grad-kpi-trend">
-        {trendUp?<ArrowUpRight size={11}/>:<ArrowDownRight size={11}/>}{trend}
-      </span>}
-    </div>
-    <div style={{position:'relative',zIndex:1}}>
-      <p className="grad-kpi-label">{label}</p>
-      <p className="grad-kpi-value">{value}</p>
-      {sub && <p className="grad-kpi-sub">{sub}</p>}
-    </div>
-  </div>
-);
-
-const SL = ({children,sub,right}) => (
-  <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:14}}>
-    <div>
-      <h3 style={{fontSize:14,fontWeight:700,color:'var(--text-primary)'}}>{children}</h3>
-      {sub&&<p style={{fontSize:11,color:'var(--text-secondary)',marginTop:1}}>{sub}</p>}
-    </div>
-    {right}
-  </div>
-);
-
-const LivePill = () => (
-  <span className="live-pill"><span className="live-dot"/>LIVE</span>
-);
-
-// ── Main Dashboard ──
 const Dashboard = () => {
-  const { executeAction } = useGlobalState();
-  const [tick, setTick] = useState(0);
+  const navigate = useNavigate();
+  const { chapaMode } = useGlobalState();
   const [data, setData] = useState(null);
+  const [foodEnabled, setFoodEnabled] = useState(false);
 
   useEffect(() => {
-    const t = setInterval(() => setTick(v => v + 1), 5000);
-    return () => clearInterval(t);
-  }, []);
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/admin/dashboard`)
-      .then(res => res.json())
-      .then(res => setData(res))
+    fetch(`${API_BASE}/admin/dashboard`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => setData(res))
       .catch(console.error);
+
+    fetch(`${API_BASE}/nutrition/orders/availability`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => setFoodEnabled(Boolean(res?.enabled)))
+      .catch(() => {});
   }, []);
 
-  if (!data) return <div className="page-loading"><div className="spinner"></div></div>;
+  if (!data) {
+    return (
+      <div className="center-loading">
+        <div className="spinner" />
+        <span>Loading overview...</span>
+      </div>
+    );
+  }
 
-  const { activeGyms, totalGyms, totalAppUsers, mrr, gmv, orders, deliveryCenters, foodOrders, charts } = data;
-  const { apiUsage, revenueFlow, marketPie, activeNow, recentTx } = charts;
+  const {
+    activeGyms = 0,
+    totalGyms = 0,
+    totalAppUsers = 0,
+    mrr = 0,
+    gmv = 0,
+    orders = 0,
+    deliveryCenters = 0,
+    foodOrders = 0,
+    charts = {},
+  } = data;
+
+  const {
+    apiUsage = [],
+    revenueFlow = [],
+    marketPie = [],
+    activeNow = [],
+    recentTx = [],
+  } = charts;
+
+  const weeklyIncome = revenueFlow.reduce((s, r) => s + Number(r.income || 0), 0);
+  const weeklyOutcome = revenueFlow.reduce((s, r) => s + Number(r.outcome || 0), 0);
 
   return (
-    <div className="dashboard-container">
-
-      {/* ── Sparkline Stat Cards ── */}
-      <div className="spark-stats-grid">
-        <SparkStatCard icon={Gift} iconColor="#7C3AED" label="This month order" value="132" trend="↑ 25%" trendUp sparkData={orderSparkData} sparkType="bar" sparkColor="#7C3AED" />
-        <SparkStatCard icon={Store} iconColor="#EC4899" label="Delivery Centers" value="24" trend="↑ 4" trendUp sparkData={deliveryCenterData} sparkType="bar" sparkColor="#EC4899" />
-        <SparkStatCard icon={Utensils} iconColor="#F59E0B" label="Food orders" value="2,847" trend="↑ 18%" trendUp sparkData={[{v:1800},{v:2100},{v:1900},{v:2400},{v:2200},{v:2600},{v:2847}]} sparkType="area" sparkColor="#F59E0B" />
-        <SparkStatCard icon={ShoppingCart} iconColor="#10B981" label="Market sales" value={`${(gmv/1000).toFixed(1)}K`} trend="↑ 21%" trendUp sparkData={[{v:80},{v:95},{v:110},{v:105},{v:125},{v:135},{v:142}]} sparkType="area" sparkColor="#10B981" />
+    <div className="page-wrap">
+      {/* Live Gateway & Service Strip */}
+      <div
+        className="surface"
+        style={{
+          padding: '14px 20px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CreditCard size={15} color="var(--text-secondary)" />
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Chapa Gateway</span>
+            <StatusPill
+              status={chapaMode === 'live' ? 'Live Mode' : 'Test Mode'}
+              tone={chapaMode === 'live' ? 'ok' : 'warn'}
+            />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Utensils size={15} color="var(--text-secondary)" />
+            <span style={{ fontSize: 13, fontWeight: 600 }}>Food Delivery</span>
+            <StatusPill
+              status={foodEnabled ? 'Active' : 'Off (Home Kitchen)'}
+              tone={foodEnabled ? 'ok' : 'neutral'}
+            />
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/food-delivery')}>
+            Food Controls
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate('/settings')}>
+            <span>Payment Settings</span>
+            <ArrowRight size={13} />
+          </button>
+        </div>
       </div>
 
-      {/* ── Hero KPIs ── */}
-      <div className="hero-kpi-grid">
-        <GradKPI icon={Building2} label="Active Gyms" value={activeGyms.toString()} trend="+3 wk" trendUp grad="linear-gradient(135deg,#7C3AED,#A78BFA)" sub={`${activeGyms} of ${totalGyms} online`}/>
-        <GradKPI icon={Users} label="Total App Users" value={totalAppUsers.toLocaleString()} trend="+12%" trendUp grad="linear-gradient(135deg,#0EA5E9,#67E8F9)" sub="↑ 480 this month"/>
-        <GradKPI icon={DollarSign} label="Haiil MRR (ETB)" value={mrr.toLocaleString()} trend="+8%" trendUp grad="linear-gradient(135deg,#10B981,#6EE7B7)" sub="Recurring revenue"/>
-        <GradKPI icon={ShoppingBag} label="Marketplace GMV" value={gmv.toLocaleString()} trend="+21%" trendUp grad="linear-gradient(135deg,#F59E0B,#FDE68A)" sub="30-day volume"/>
+      {/* Primary KPIs */}
+      <div className="metrics-grid">
+        <MetricCard
+          label="Active Gyms"
+          value={formatNumber(activeGyms)}
+          sub={`${formatNumber(totalGyms)} total onboarded`}
+          icon={Building2}
+        />
+        <MetricCard
+          label="App Members"
+          value={formatNumber(totalAppUsers)}
+          sub="Registered Haiil mobile users"
+          icon={Users}
+        />
+        <MetricCard
+          label="Haiil MRR"
+          value={`${formatNumber(mrr)} ETB`}
+          sub="Monthly recurring revenue"
+          icon={DollarSign}
+        />
+        <MetricCard
+          label="Marketplace GMV"
+          value={`${formatNumber(gmv)} ETB`}
+          sub={`${formatNumber(orders)} marketplace orders`}
+          icon={ShoppingBag}
+        />
+        <MetricCard
+          label="Food Delivery Orders"
+          value={formatNumber(foodOrders)}
+          sub={`${formatNumber(deliveryCenters)} active center(s)`}
+          icon={Package}
+        />
       </div>
 
-      {/* ── Charts Row ── */}
-      <div className="charts-row">
-
-        {/* API Usage — Premium Area Chart */}
-        <div className="card chart-card chart-card-premium accent-multi">
-          <SL sub="Requests by service · today" right={<LivePill/>}>API Usage — 24h</SL>
-          <ResponsiveContainer width="100%" height={200}>
-            <AreaChart data={apiUsage} margin={{top:10,right:10,left:-15,bottom:0}}>
-              <defs>
-                {[['gym','#7C3AED'],['app','#10B981'],['market','#F59E0B']].map(([k,c])=>(
-                  <linearGradient key={k} id={`g${k}2`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={c} stopOpacity={0.3}/>
-                    <stop offset="100%" stopColor={c} stopOpacity={0.01}/>
-                  </linearGradient>
-                ))}
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} strokeOpacity={0.5}/>
-              <XAxis dataKey="h" tick={{fontSize:10,fill:'var(--text-secondary)',fontWeight:500}} axisLine={false} tickLine={false}/>
-              <YAxis tick={{fontSize:10,fill:'var(--text-secondary)',fontWeight:500}} axisLine={false} tickLine={false}/>
-              <Tooltip content={<PremiumTooltip/>} cursor={<GlowCursor/>}/>
-              <Area type="monotone" dataKey="app" stroke="#10B981" fill="url(#gapp2)" strokeWidth={2.5} name="App" activeDot={<GlowDot fill="#10B981"/>} dot={false}/>
-              <Area type="monotone" dataKey="gym" stroke="#7C3AED" fill="url(#ggym2)" strokeWidth={2.5} name="Gym OS" activeDot={<GlowDot fill="#7C3AED"/>} dot={false}/>
-              <Area type="monotone" dataKey="market" stroke="#F59E0B" fill="url(#gmarket2)" strokeWidth={2.5} name="Market" activeDot={<GlowDot fill="#F59E0B"/>} dot={false}/>
+      {/* Primary Charts */}
+      <div className="grid-2">
+        <div className="surface card-pad">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>Ecosystem Traffic</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Requests across Gym OS, Mobile App, and Market</div>
+            </div>
+            <StatusPill status="Live" tone="ok" />
+          </div>
+          <ResponsiveContainer width="100%" height={210}>
+            <AreaChart data={apiUsage} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="h" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+              <Tooltip content={<ChartTooltip />} />
+              <Area type="monotone" dataKey="app" name="Mobile App" stroke="#16a34a" fill="rgba(22,163,74,0.08)" strokeWidth={2} dot={false} />
+              <Area type="monotone" dataKey="gym" name="Gym OS" stroke="var(--text-primary)" fill="rgba(128,128,128,0.08)" strokeWidth={2} dot={false} />
+              <Area type="monotone" dataKey="market" name="Marketplace" stroke="#d97706" fill="rgba(217,119,6,0.06)" strokeWidth={2} dot={false} />
             </AreaChart>
           </ResponsiveContainer>
-          <div className="chart-legend">
-            {[['#7C3AED','Gym OS'],['#10B981','App'],['#F59E0B','Market']].map(([c,l])=>(
-              <span key={l} className="legend-item"><span className="legend-dot" style={{background:c}}/>{l}</span>
-            ))}
-          </div>
         </div>
 
-        {/* Income vs Outcome — Premium Bar Chart */}
-        <div className="card chart-card chart-card-premium accent-green">
-          <SL sub="This week · ETB">Income vs Outcome</SL>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={revenueFlow} barGap={4} barSize={16} margin={{top:10,right:10,left:-15,bottom:0}}>
-              <defs>
-                <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10B981" stopOpacity={1}/>
-                  <stop offset="100%" stopColor="#059669" stopOpacity={0.8}/>
-                </linearGradient>
-                <linearGradient id="outcomeGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#F87171" stopOpacity={1}/>
-                  <stop offset="100%" stopColor="#EF4444" stopOpacity={0.7}/>
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" vertical={false} strokeOpacity={0.5}/>
-              <XAxis dataKey="day" tick={{fontSize:10,fill:'var(--text-secondary)',fontWeight:500}} axisLine={false} tickLine={false}/>
-              <YAxis tick={{fontSize:10,fill:'var(--text-secondary)',fontWeight:500}} tickFormatter={v=>`${v/1000}k`} axisLine={false} tickLine={false}/>
-              <Tooltip content={<PremiumTooltip/>}/>
-              <Bar dataKey="income" name="Income" fill="url(#incomeGrad)" radius={[8,8,0,0]}/>
-              <Bar dataKey="outcome" name="Outcome" fill="url(#outcomeGrad)" radius={[8,8,0,0]}/>
+        <div className="surface card-pad">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>Weekly Cash Flow</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                Inflow {formatNumber(weeklyIncome)} ETB · Outflow {formatNumber(weeklyOutcome)} ETB
+              </div>
+            </div>
+          </div>
+          <ResponsiveContainer width="100%" height={210}>
+            <BarChart data={revenueFlow} barGap={4} barSize={14} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="day" tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--text-secondary)' }} tickFormatter={(v) => `${Math.round(v / 1000)}k`} axisLine={false} tickLine={false} />
+              <Tooltip content={<ChartTooltip suffix=" ETB" />} />
+              <Bar dataKey="income" name="Income" fill="#16a34a" radius={[5, 5, 0, 0]} />
+              <Bar dataKey="outcome" name="Expense" fill="var(--text-tertiary)" radius={[5, 5, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-          <div className="income-summary">
-            {[['#10B981','INCOME (WK)','449,000 ETB'],['#EF4444','OUTCOME (WK)','186,000 ETB']].map(([c,l,v])=>(
-              <div key={l} className="income-box" style={{background:`${c}10`,border:`1px solid ${c}25`}}>
-                <p style={{fontSize:9,fontWeight:800,color:c,letterSpacing:0.5}}>{l}</p>
-                <p style={{fontSize:16,fontWeight:800,color:'var(--text-primary)',marginTop:2}}>{v}</p>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
 
-      {/* ── Mid Row ── */}
-      <div className="mid-row">
+      {/* Occupancy, Marketplace Breakdown & Recent Transactions */}
+      <div className="grid-chart-aside">
+        <div className="surface card-pad">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>Recent Ledger</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Latest ecosystem transactions</div>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate('/finance')}>
+              Open Finance
+            </button>
+          </div>
+          {recentTx.length === 0 ? (
+            <EmptyState icon={DollarSign} title="No transactions yet" subtitle="Completed Chapa payments will appear here." />
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Type</th>
+                    <th>Party</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentTx.map((tx) => (
+                    <tr key={tx.id}>
+                      <td className="tabular" style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--text-secondary)' }}>
+                        {tx.id}
+                      </td>
+                      <td style={{ fontWeight: 500 }}>{tx.type}</td>
+                      <td>{tx.user}</td>
+                      <td
+                        className="tabular"
+                        style={{
+                          fontWeight: 600,
+                          color: String(tx.amount).startsWith('+')
+                            ? 'var(--ok)'
+                            : String(tx.amount).startsWith('-')
+                              ? 'var(--danger)'
+                              : 'var(--text-primary)',
+                        }}
+                      >
+                        {tx.amount}
+                      </td>
+                      <td><StatusPill status={tx.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
 
-        {/* Gym Occupancy */}
-        <div className="card" style={{padding:'20px 22px'}}>
-          <SL right={<LivePill/>}>Gym Occupancy — Now</SL>
-          <div style={{display:'flex',flexDirection:'column',gap:14}}>
-            {activeNow.map(g=>{
-              const pct=Math.round((g.users/g.capacity)*100);
-              const col=pct>70?'#EF4444':pct>45?'#F59E0B':'#7C3AED';
-              return (
-                <div key={g.gym}>
-                  <div style={{display:'flex',justifyContent:'space-between',marginBottom:6}}>
-                    <span style={{fontSize:13,fontWeight:600,color:'var(--text-primary)'}}>{g.gym}</span>
-                    <span style={{fontSize:12,color:'var(--text-secondary)'}}>{g.users}/{g.capacity} <b style={{color:col}}>{pct}%</b></span>
-                  </div>
-                  <div className="progress-track">
-                    <div className="progress-fill animated" style={{width:`${pct}%`,background:`linear-gradient(90deg,${col}88,${col})`}}/>
-                  </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="surface card-pad">
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Live Gym Occupancy</div>
+            {activeNow.length === 0 ? (
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>No checked-in gym activity recorded.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {activeNow.map((g) => {
+                  const pct = g.capacity ? Math.min(100, Math.round((g.users / g.capacity) * 100)) : 0;
+                  return (
+                    <div key={g.gym}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 5 }}>
+                        <span style={{ fontWeight: 600 }}>{g.gym}</span>
+                        <span className="tabular" style={{ color: 'var(--text-secondary)' }}>
+                          {g.users}/{g.capacity} ({pct}%)
+                        </span>
+                      </div>
+                      <div style={{ height: 6, borderRadius: 999, background: 'var(--bg-subtle)', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: '100%',
+                            background: pct > 80 ? 'var(--danger)' : 'var(--accent-bg)',
+                            borderRadius: 999,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="surface card-pad">
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 8 }}>Marketplace Category Mix</div>
+            <ResponsiveContainer width="100%" height={140}>
+              <PieChart>
+                <Pie data={marketPie} cx="50%" cy="50%" innerRadius={36} outerRadius={56} dataKey="value" stroke="none" paddingAngle={2}>
+                  {marketPie.map((entry, idx) => (
+                    <Cell key={idx} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip content={<ChartTooltip suffix="%" />} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 6 }}>
+              {marketPie.map((d) => (
+                <div key={d.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 2, background: d.color }} />
+                    {d.name}
+                  </span>
+                  <span className="tabular" style={{ fontWeight: 600 }}>{d.value}%</span>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Market Pie — Premium Donut */}
-        <div className="card chart-card-premium" style={{padding:'20px 16px',alignItems:'center','--chart-accent':'#7C3AED','--chart-accent-end':'#EC4899'}}>
-          <SL sub="By category">Marketplace</SL>
-          <div className="donut-wrapper" style={{width:'100%'}}>
-          <ResponsiveContainer width="100%" height={130}>
-            <PieChart>
-              <defs>
-                {marketPie.map((d,i)=>(
-                  <linearGradient key={i} id={`pie${i}`} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor={d.color} stopOpacity={1}/>
-                    <stop offset="100%" stopColor={d.color} stopOpacity={0.7}/>
-                  </linearGradient>
-                ))}
-              </defs>
-              <Pie data={marketPie} cx="50%" cy="50%" innerRadius={38} outerRadius={58} dataKey="value" strokeWidth={0} paddingAngle={3} cornerRadius={4}>
-                {marketPie.map((d,i)=><Cell key={i} fill={`url(#pie${i})`}/>)}
-              </Pie>
-              <Tooltip formatter={v=>`${v}%`} contentStyle={{background:'var(--bg-card)',border:'1px solid var(--border-color)',borderRadius:12,fontSize:12,boxShadow:'0 8px 24px rgba(0,0,0,0.1)'}}/>
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="donut-center">
-            <p className="donut-center-value">100%</p>
-            <p className="donut-center-label">GMV Split</p>
-          </div>
-          </div>
-          <div style={{display:'flex',flexDirection:'column',gap:5,width:'100%'}}>
-            {marketPie.map(d=>(
-              <div key={d.name} style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                <span style={{fontSize:11,display:'flex',alignItems:'center',gap:6,color:'var(--text-secondary)'}}>
-                  <span style={{width:8,height:8,borderRadius:3,background:d.color,display:'inline-block'}}/>{d.name}
-                </span>
-                <span style={{fontSize:12,fontWeight:700,color:'var(--text-primary)'}}>{d.value}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* API Health */}
-        <div className="card" style={{padding:'20px 22px'}}>
-          <SL sub="p99 latency & requests/sec">Endpoint Health</SL>
-          <div style={{display:'flex',flexDirection:'column',gap:6}}>
-            {[
-              {name:'/gym/check-in',rps:48,p99:'28ms',status:'ok'},
-              {name:'/app/sync',rps:312,p99:'42ms',status:'ok'},
-              {name:'/market/order',rps:91,p99:'65ms',status:'ok'},
-              {name:'/ai/workout-gen',rps:24,p99:'320ms',status:'warn'},
-              {name:'/smart-door/auth',rps:180,p99:'18ms',status:'ok'},
-              {name:'/ai/nutrition-scan',rps:11,p99:'540ms',status:'warn'},
-            ].map(ep=>(
-              <div key={ep.name} className="endpoint-row">
-                <span className="endpoint-dot" style={{background:C[ep.status],boxShadow:`0 0 6px ${C[ep.status]}60`}}/>
-                <span className="endpoint-name">{ep.name}</span>
-                <span className="endpoint-rps">{ep.rps}rps</span>
-                <span className="endpoint-latency" style={{color:ep.status==='warn'?'#F59E0B':'var(--text-secondary)'}}>{ep.p99}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Bottom Row ── */}
-      <div className="bottom-row">
-        <div className="card" style={{padding:'20px 22px'}}>
-          <SL sub="Real-time ledger" right={<LivePill/>}>Recent Transactions</SL>
-          <table className="admin-table" style={{marginTop:0}}>
-            <thead><tr><th>ID</th><th>Type</th><th>Party</th><th>Amount (ETB)</th><th>Status</th><th>When</th></tr></thead>
-            <tbody>
-              {recentTx.map(tx=>(
-                <tr key={tx.id}>
-                  <td style={{fontFamily:'monospace',fontSize:11,color:'var(--text-secondary)'}}>{tx.id}</td>
-                  <td style={{fontSize:12,fontWeight:600}}>{tx.type}</td>
-                  <td style={{fontSize:12}}>{tx.user}</td>
-                  <td style={{fontSize:13,fontWeight:700,color:tx.amount.startsWith('+')?'#10B981':tx.amount.startsWith('-')?'#EF4444':'var(--text-primary)'}}>{tx.amount}</td>
-                  <td><span className={`status-badge ${tx.status==='Pending'?'status-pending':'status-active'}`}>{tx.status}</span></td>
-                  <td>
-                    <button className="btn-secondary" style={{ padding:'6px 12px', fontSize:12 }} onClick={() => executeAction(`Review ${tx.id}`, 'Loading application details...')}>Review</button>
-                  </td>
-                </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div style={{display:'flex',flexDirection:'column',gap:14}}>
-          <div className="card" style={{padding:'18px 20px',flex:1}}>
-            <SL>AI Services</SL>
-            {[
-              {name:'Workout Generator',s:'ok',ms:'318ms'},
-              {name:'Nutrition Scanner',s:'warn',ms:'540ms'},
-              {name:'Form Corrector',s:'ok',ms:'220ms'},
-              {name:'Smart Recommender',s:'ok',ms:'180ms'},
-            ].map(sv=>(
-              <div key={sv.name} className="ai-service-row">
-                <div style={{display:'flex',alignItems:'center',gap:8}}>
-                  {sv.s==='ok'?<CheckCircle size={13} color="#10B981"/>:<AlertCircle size={13} color="#F59E0B"/>}
-                  <span style={{fontSize:12,fontWeight:600,color:'var(--text-primary)'}}>{sv.name}</span>
-                </div>
-                <span style={{fontSize:11,fontWeight:700,color:sv.s==='warn'?'#F59E0B':'var(--text-secondary)'}}>{sv.ms}</span>
-              </div>
-            ))}
-          </div>
-          <div className="card" style={{padding:'18px 20px',flex:1}}>
-            <SL>Active Issues</SL>
-            {[
-              {code:'ERR-501',msg:'API Timeout /gym/check-in',sev:'error'},
-              {code:'WARN-12',msg:'Nutrition AI p99 > 500ms',sev:'warn'},
-              {code:'ERR-498',msg:'Smart Door HW-003 offline',sev:'error'},
-            ].map(e=>(
-              <div key={e.code} className="issue-row">
-                <XCircle size={13} color={e.sev==='error'?'#EF4444':'#F59E0B'} style={{marginTop:2,flexShrink:0}}/>
-                <div>
-                  <span style={{fontSize:11,fontFamily:'monospace',fontWeight:700,color:e.sev==='error'?'#EF4444':'#F59E0B'}}>{e.code}</span>
-                  <p style={{fontSize:11,color:'var(--text-secondary)',marginTop:1}}>{e.msg}</p>
-                </div>
-              </div>
-            ))}
+            </div>
           </div>
         </div>
       </div>

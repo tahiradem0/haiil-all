@@ -545,7 +545,7 @@ void loop() {
         bool authorized = false;
         
         // === FAST PATH: Check offline cache FIRST (instant!) ===
-        if (payload == "MASTER-KEY-123") {
+        if (payload == "<DEVICE_MASTER_KEY>") {
           Serial.println("MASTER KEY DETECTED!");
           authorized = true;
         } else {

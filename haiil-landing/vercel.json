@@ -22,6 +22,8 @@
     { "source": "/affiliate/(.*)", "destination": "/affiliate/index.html" },
     { "source": "/marketplace/(.*)", "destination": "/marketplace/index.html" },
     { "source": "/gym-os/(.*)", "destination": "/gym-os/index.html" },
+    { "source": "/survey-app/assets/(.*)", "destination": "/survey/assets/$1" },
+    { "source": "/survey-app/favicon.svg", "destination": "/survey/favicon.svg" },
     { "source": "/survey/(.*)", "destination": "/survey/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]

@@ -18,7 +18,7 @@ function getAddisDateStr(offsetDays = 0, baseDate = new Date()) {
 function buildDailyToken(appUserId: string, dateStr = getAddisDateStr(0)) {
   const rawData = `${appUserId}:${dateStr}`;
   return crypto
-    .createHmac('sha256', process.env.JWT_SECRET || 'haiil_super_secret_key_2026')
+    .createHmac('sha256', process.env.JWT_SECRET!)
     .update(rawData)
     .digest('hex')
     .substring(0, 10);
@@ -93,7 +93,8 @@ export class HardwareService {
   async validateQr(gymId: string, qrPayload: string) {
     const clean = String(qrPayload || '').trim();
     if (!clean) return { valid: false, authorized: false, message: 'Empty QR payload' };
-    if (clean === 'MASTER-KEY-123') {
+    const masterKey = process.env.DEVICE_MASTER_KEY;
+    if (masterKey && clean === masterKey) {
       return { valid: true, authorized: true, memberName: 'Master Override' };
     }
     const actualUserId = await this.resolveAppUserIdFromToken(gymId, clean);
@@ -270,9 +271,21 @@ export class HardwareService {
     return { status: 'LOCKED' };
   }
 
-  triggerUnlock(gymId: string) {
+  async triggerUnlock(gymId: string, actor?: { id?: string; role?: string }) {
     this.manualUnlockState[gymId] = true;
-    
+
+    try {
+      await this.prisma.adminActionLog.create({
+        data: {
+          adminId: actor?.id || 'unknown',
+          action: 'DOOR_UNLOCK',
+          details: `Manual unlock requested for gym ${gymId}`,
+        },
+      });
+    } catch (e) {
+      this.logger.warn(`Failed to write door unlock audit log for ${gymId}`);
+    }
+
     // Reset after 5 seconds if not picked up by ESP32
     setTimeout(() => {
       this.manualUnlockState[gymId] = false;

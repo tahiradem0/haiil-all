@@ -17,7 +17,7 @@ export default function SimulatorPage() {
     // Assign to Member App state
     const [showAssignModal, setShowAssignModal] = useState(false);
     const [assignLoading, setAssignLoading] = useState(false);
-    const [assignUserId, setAssignUserId] = useState('86aa9553-8c43-4f8b-bb9e-c4217609a1bc'); // Hamza Adem
+    const [assignUserId, setAssignUserId] = useState('');
     const [assignDate, setAssignDate] = useState(new Date().toISOString().split('T')[0]);
     const [usersList, setUsersList] = useState([]);
 

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { fetchWithFailover } from '../utils/api';
 import {
   initialMembers,
   initialEquipment,
@@ -79,9 +80,9 @@ export function GymProvider({ children }) {
   );
 
   const fetchRealMembers = useCallback(async () => {
+    if (!adminId) return;
     try {
-      const gid = adminId || 'mock-gym-id'; // Fallback if no adminId
-      const res = await fetchWithFailover(`/members/gym/${gid}`);
+      const res = await fetchWithFailover(`/members/gym/${adminId}`);
       if (res.ok) {
         const data = await res.json();
         setMembers(data);
@@ -92,9 +93,9 @@ export function GymProvider({ children }) {
   }, [adminId]);
 
   const fetchGymCapacity = useCallback(async () => {
+    if (!adminId) return;
     try {
-      const gid = adminId || 'mock-gym-id';
-      const res = await fetchWithFailover(`/members/gym-profile/${gid}`);
+      const res = await fetchWithFailover(`/members/gym-profile/${adminId}`);
       if (res.ok) {
         const data = await res.json();
         setGymProfile(prev => {
@@ -124,9 +125,9 @@ export function GymProvider({ children }) {
   }, [adminId]);
 
   const fetchRealPlans = useCallback(async () => {
+    if (!adminId) return;
     try {
-      const gid = adminId || 'mock-gym-id';
-      const res = await fetchWithFailover(`/members/plans/${gid}`);
+      const res = await fetchWithFailover(`/members/plans/${adminId}`);
       if (res.ok) {
         const data = await res.json();
         setSubscriptionPlans(data);
@@ -137,9 +138,9 @@ export function GymProvider({ children }) {
   }, [adminId]);
 
   const fetchRealTransactions = useCallback(async () => {
+    if (!adminId) return;
     try {
-      const gid = adminId || 'mock-gym-id';
-      const res = await fetchWithFailover(`/members/transactions/${gid}`);
+      const res = await fetchWithFailover(`/members/transactions/${adminId}`);
       if (res.ok) {
         const data = await res.json();
         setTransactions(data);
@@ -159,8 +160,8 @@ export function GymProvider({ children }) {
       fetchMembersCheckIn();
       fetchRealEquipment();
       fetchEquipmentRequests();
+      fetchSystemEquipment();
     }
-    fetchSystemEquipment();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminId]);
 
@@ -420,12 +421,13 @@ export function GymProvider({ children }) {
   // --- Transactions ---
   const addTransaction = useCallback(
     async (trxData) => {
+      if (!adminId) return;
       try {
         const res = await fetchWithFailover(`/members/transactions/record`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            gymId: adminId || 'mock-gym-id',
+            gymId: adminId,
             memberName: trxData.member,
             phone: trxData.phone,
             planId: trxData.planId,
@@ -468,12 +470,12 @@ export function GymProvider({ children }) {
   // --- Subscription Plans ---
   const addPlan = useCallback(
     async (plan) => {
+      if (!adminId) return false;
       try {
-        const gid = adminId || 'mock-gym-id';
         const res = await fetchWithFailover(`/members/plans/add`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ gymId: gid, ...plan })
+          body: JSON.stringify({ gymId: adminId, ...plan })
         });
         if (res.ok) {
           await fetchRealPlans();
@@ -535,9 +537,9 @@ export function GymProvider({ children }) {
         return next;
       });
 
+      if (!adminId) return false;
       try {
-        const gid = adminId || 'mock-gym-id';
-        const res = await fetchWithFailover(`/members/gym-profile/${gid}`, {
+        const res = await fetchWithFailover(`/members/gym-profile/${adminId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -677,73 +679,106 @@ export function GymProvider({ children }) {
     }
   }, [persist, snapshot, updateGymProfile, gymProfile]);
 
+  const activatePaidState = useCallback(async () => {
+    setHasPaid(true);
+    persist(snapshot({ hasPaid: true }));
+    setGymProfile(prev => {
+      const nextDate = new Date();
+      nextDate.setMonth(nextDate.getMonth() + 1);
+      const updatedProfile = {
+        ...prev,
+        haiilPlan: {
+          ...prev.haiilPlan,
+          nextPayment: nextDate.toISOString().split('T')[0]
+        }
+      };
+      persist(snapshot({ hasPaid: true, gymProfile: updatedProfile }));
+      return updatedProfile;
+    });
+
+    localStorage.removeItem('haiil_selected_plan');
+    localStorage.removeItem('haiil_chapa_tx_ref');
+
+    if (fetchGymCapacity) {
+      await fetchGymCapacity();
+    }
+  }, [persist, snapshot, fetchGymCapacity]);
+
+  const initChapaSubscription = useCallback(async (tier) => {
+    if (!adminId) {
+      throw new Error('Admin session missing. Please log in again.');
+    }
+    const returnUrl = `${window.location.origin}${import.meta.env.BASE_URL}payment-success`;
+    const res = await fetchWithFailover('/auth/init-chapa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminId, tier, returnUrl }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.checkout_url) {
+      throw new Error(data.message || 'Unable to start Chapa checkout.');
+    }
+    localStorage.setItem('haiil_chapa_tx_ref', data.tx_ref);
+    localStorage.setItem('haiil_selected_plan', JSON.stringify({ tier: data.tier || tier, price: data.amount }));
+    return data;
+  }, [adminId]);
+
+  const verifyPaypalSubscription = useCallback(async (orderId, tier) => {
+    try {
+      if (!adminId || !orderId) return false;
+      const res = await fetchWithFailover('/auth/verify-paypal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adminId, orderId, tier }),
+      });
+      const resData = await res.json().catch(() => ({}));
+      if (!res.ok || !resData.success) {
+        throw new Error(resData.message || 'PayPal verification failed');
+      }
+      await activatePaidState();
+      return true;
+    } catch (error) {
+      console.error('PayPal verify Error:', error);
+      return false;
+    }
+  }, [adminId, activatePaidState]);
+
   const processPayment = useCallback(async (txRef = null) => {
     try {
-      if (!adminId) {
-        console.error('No adminId found in context when attempting to mark payment as paid!');
+      if (!adminId || !txRef) {
+        console.error('Missing adminId or transaction reference for payment verification.');
         return false;
       }
 
-      // Read the chosen plan from localStorage (set before Chapa redirect or PayPal approve)
       let selectedPlan = null;
       try {
         const stored = localStorage.getItem('haiil_selected_plan');
         if (stored) selectedPlan = JSON.parse(stored);
       } catch (e) { /* ignore parse errors */ }
-      
-      const endpoint = txRef ? `/auth/verify-payment` : `/auth/mark-paid`;
-      const body = txRef ? { adminId, txRef } : { adminId };
-      
-      // Attach tier and price if we have them
-      if (selectedPlan) {
-        body.tier = selectedPlan.tier;
-        body.price = selectedPlan.price;
-      }
 
-      const res = await fetchWithFailover(endpoint, {
+      const res = await fetchWithFailover('/auth/verify-payment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
+        body: JSON.stringify({
+          adminId,
+          txRef,
+          ...(selectedPlan?.tier ? { tier: selectedPlan.tier } : {}),
+        })
       });
-      
+
       const resData = await res.json();
-      
       if (!res.ok || !resData.success) {
         console.error('Backend payment update failed:', resData.message || res.status);
-        throw new Error(resData.message || 'Payment update failed');
+        throw new Error(resData.message || 'Payment verification failed');
       }
 
-      setHasPaid(true);
-      persist(snapshot({ hasPaid: true }));
-      setGymProfile(prev => {
-        const nextDate = new Date();
-        nextDate.setMonth(nextDate.getMonth() + 1);
-        const updatedProfile = {
-          ...prev,
-          haiilPlan: {
-            ...prev.haiilPlan,
-            nextPayment: nextDate.toISOString().split('T')[0]
-          }
-        };
-        persist(snapshot({ hasPaid: true, gymProfile: updatedProfile }));
-        return updatedProfile;
-      });
-      
-      // Clean up localStorage
-      localStorage.removeItem('haiil_selected_plan');
-      localStorage.removeItem('haiil_chapa_tx_ref');
-      
-      // Refresh gym profile to get updated haiilPlan from backend
-      if (fetchGymCapacity) {
-        await fetchGymCapacity();
-      }
-      
+      await activatePaidState();
       return true;
     } catch (error) {
       console.error('Payment Error:', error);
       return false;
     }
-  }, [persist, snapshot, adminId, fetchGymCapacity]);
+  }, [adminId, activatePaidState]);
 
   const logout = useCallback(() => {
     setIsAuthenticated(false);
@@ -795,7 +830,7 @@ export function GymProvider({ children }) {
     gymFullSignal, appLinkedCount, busyEquipmentCount, idleEquipmentCount,
     monthlyRevenue,
     isAuthenticated, hasPaid,
-    login, signup, processPayment, processManualPayment, logout,
+    login, signup, processPayment, initChapaSubscription, verifyPaypalSubscription, processManualPayment, logout,
     fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions, adminId,
     fetchAttendanceLogs, fetchMembersCheckIn, fetchRealEquipment, fetchSystemEquipment, fetchEquipmentRequests, systemEquipment
   };
@@ -807,23 +842,6 @@ export function useGym() {
   const ctx = useContext(GymContext);
   if (!ctx) throw new Error('useGym must be used within GymProvider');
   return ctx;
-}
-
-
-async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
-  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
-  for (let i = 0; i < servers.length; i++) {
-    const idx = (activeIndex + i) % servers.length;
-    try {
-      const res = await fetch(servers[idx] + endpoint, options);
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
-        localStorage.setItem('activeServerIndex', idx.toString());
-        return res;
-      }
-    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
-  }
-  throw new Error('All servers failed');
 }
 
 

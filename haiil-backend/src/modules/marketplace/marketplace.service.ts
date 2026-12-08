@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, InternalServerErrorException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class MarketplaceService {
@@ -23,6 +24,15 @@ export class MarketplaceService {
     const product = await this.prisma.marketProduct.findUnique({ where: { id } });
     if (!product) throw new NotFoundException('Product not found');
     return product;
+  }
+
+  async getPublicSetting(key: string) {
+    const allowed = ['MARKETPLACE_DELIVERY_FEE'];
+    if (!allowed.includes(key)) {
+      throw new BadRequestException('Unknown setting');
+    }
+    const setting = await this.prisma.systemSetting.findUnique({ where: { key } });
+    return { key, value: setting?.value ?? null };
   }
 
   async createProduct(data: {
@@ -71,9 +81,13 @@ export class MarketplaceService {
     shippingAddress?: string;
     contactPhone?: string;
     referralCode?: string;
+    returnUrl?: string;
   }) {
-    if (!data.buyerId) {
-      throw new Error("buyerId is required to create an order");
+    if (!data?.buyerId) {
+      throw new BadRequestException('buyerId is required to create an order');
+    }
+    if (!Array.isArray(data.items) || data.items.length === 0) {
+      throw new BadRequestException('At least one order item is required');
     }
 
     // Calculate total amount and prepare items
@@ -81,15 +95,19 @@ export class MarketplaceService {
     const orderItemsData: any[] = [];
 
     for (const item of data.items) {
+      const qty = Number(item.quantity);
+      if (!Number.isInteger(qty) || qty <= 0) {
+        throw new BadRequestException('Item quantity must be a positive integer');
+      }
       const product = await this.getProductById(item.productId);
-      if (product.stock < item.quantity) {
+      if (product.stock < qty) {
         throw new BadRequestException(`Not enough stock for product ${product.title}`);
       }
-      totalAmount += product.price * item.quantity;
+      totalAmount += product.price * qty;
       
       orderItemsData.push({
         productId: product.id,
-        quantity: item.quantity,
+        quantity: qty,
         priceAtPurchase: product.price,
       });
 
@@ -127,13 +145,13 @@ export class MarketplaceService {
     });
 
     // Initialize Chapa Payment (Must be under 50 chars)
-    // "m" (1) + "-" (1) + uuid (36) + "-" (1) + random (4) = 43 chars
-    const txRef = `m-${order.id}-${Math.floor(Math.random() * 10000)}`;
+    // "m" (1) + "-" (1) + uuid (36) + "-" (1) + hex (6) = 45 chars
+    const txRef = `m-${order.id}-${crypto.randomBytes(3).toString('hex')}`;
     const CHAPA_URL = "https://api.chapa.co/v1/transaction/initialize";
     const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
-    const isLive = modeSetting?.value === 'live';
+    const isLive = String(modeSetting?.value || '').replace(/"/g, '').trim().toLowerCase() === 'live';
     const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
-    const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
+    const CHAPA_KEY = (rawKey || '').replace(/"/g, '').trim();
 
     let firstName = "Customer";
     let lastName = "Haiil";
@@ -145,6 +163,21 @@ export class MarketplaceService {
       firstName = data.buyerId;
     }
 
+    const marketplaceBase = (
+      process.env.FRONTEND_URL_MARKETPLACE || 'https://haiil.pro.et/marketplace'
+    ).replace(/\/+$/, '');
+    let safeReturnBase = `${marketplaceBase}/verify`;
+    if (data.returnUrl) {
+      try {
+        const parsed = new URL(data.returnUrl);
+        if (['haiil.pro.et', 'www.haiil.pro.et', 'localhost', '127.0.0.1'].includes(parsed.hostname)) {
+          safeReturnBase = parsed.toString().split('?')[0];
+        }
+      } catch {
+        // Use canonical fallback
+      }
+    }
+
     const payload = {
       amount: totalAmount.toString(),
       currency: "ETB",
@@ -154,7 +187,7 @@ export class MarketplaceService {
       phone_number: data.contactPhone,
       tx_ref: txRef,
       callback_url: `${process.env.BACKEND_PUBLIC_URL || 'http://localhost:4000'}/market/checkout/chapa-webhook`,
-      return_url: `${(process.env.FRONTEND_URL_MARKETPLACE || '').includes('vercel.app') ? 'https://haiil.pro.et' : (process.env.FRONTEND_URL_MARKETPLACE || 'http://localhost:3004')}/marketplace/verify?tx_ref=${txRef}`,
+      return_url: `${safeReturnBase}?tx_ref=${txRef}`,
       customization: {
         title: "Haiil Market",
         description: `Payment for Order ${order.id.slice(0, 8).toUpperCase()}`
@@ -178,7 +211,7 @@ export class MarketplaceService {
       }
 
       const dataJson = await response.json();
-      return { order, checkout_url: dataJson.data.checkout_url, tx_ref: txRef };
+      return { order, checkout_url: dataJson.data.checkout_url, tx_ref: txRef, mode: isLive ? 'live' : 'test' };
     } catch (error) {
       console.error('Failed to initialize Chapa for Marketplace:', error);
       
@@ -198,9 +231,9 @@ export class MarketplaceService {
   async verifyChapaPayment(txRef: string) {
     const CHAPA_URL = `https://api.chapa.co/v1/transaction/verify/${txRef}`;
     const modeSetting = await this.prisma.systemSetting.findUnique({ where: { key: 'CHAPA_MODE' } });
-    const isLive = modeSetting?.value === 'live';
+    const isLive = String(modeSetting?.value || '').replace(/"/g, '').trim().toLowerCase() === 'live';
     const rawKey = isLive ? process.env.CHAPA_LIVE_SECRET_KEY : process.env.CHAPA_SECRET_KEY;
-    const CHAPA_KEY = (rawKey || '').replace(/"/g, '');
+    const CHAPA_KEY = (rawKey || '').replace(/"/g, '').trim();
     
     const response = await fetch(CHAPA_URL, {
       method: "GET",
@@ -209,12 +242,14 @@ export class MarketplaceService {
       }
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     
-    if (data.status === 'success') {
-      // Extract order ID from txRef (format: m-{orderId}-{random})
+    if (response.ok && data.status === 'success' && data.data?.status === 'success') {
+      // Extract and validate order ID from txRef (format: m-{orderId}-{random})
+      if (!/^m-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i.test(txRef)) {
+        return { success: false, message: 'Invalid transaction reference format' };
+      }
       const parts = txRef.split('-');
-      // UUID has 5 parts. parts[0] is 'm', parts[1] to parts[5] are UUID, parts[6] is random.
       const orderId = parts.slice(1, 6).join('-');
 
       const order = await this.prisma.marketOrder.findUnique({
@@ -222,20 +257,43 @@ export class MarketplaceService {
         include: { items: true }
       });
 
-      if (order && order.status !== 'Paid') {
-        // Decrement stock since payment is confirmed
+      if (!order) {
+        return { success: false, message: 'Order not found for this transaction' };
+      }
+
+      const paidAmount = Number(data?.data?.amount ?? 0);
+      const currency = String(data?.data?.currency || 'ETB').toUpperCase();
+      if (currency !== 'ETB' || !Number.isFinite(paidAmount) || paidAmount + 1 < order.totalAmount) {
+        return { success: false, message: 'Payment amount or currency does not match order total' };
+      }
+
+      // Atomically claim the order and decrement stock in a transaction so
+      // duplicate webhooks cannot double-decrement inventory or push stock < 0.
+      const alreadyPaid = await this.prisma.$transaction(async (tx) => {
+        const claimed = await tx.marketOrder.updateMany({
+          where: { id: orderId, status: { not: 'Paid' } },
+          data: { status: 'Paid' },
+        });
+        if (claimed.count === 0) return true;
+
         for (const item of order.items) {
-          await this.prisma.marketProduct.update({
-            where: { id: item.productId },
-            data: { stock: { decrement: item.quantity } }
+          await tx.marketProduct.updateMany({
+            where: { id: item.productId, stock: { gte: item.quantity } },
+            data: { stock: { decrement: item.quantity } },
           });
         }
+        return false;
+      });
 
-        const updatedOrder = await this.prisma.marketOrder.update({
-          where: { id: orderId },
-          data: { status: 'Paid' } // Mark as Paid
-        });
+      if (alreadyPaid) {
+        return { success: true, orderId, alreadyPaid: true };
+      }
 
+      const updatedOrder = await this.prisma.marketOrder.findUnique({
+        where: { id: orderId },
+      });
+
+      if (updatedOrder) {
         this.eventEmitter.emit('order.completed', {
           orderId: updatedOrder.id,
           referralCode: updatedOrder.referralCode,

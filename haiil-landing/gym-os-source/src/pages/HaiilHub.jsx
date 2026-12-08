@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search, Eye, Flame, Award, CheckCircle, Clock, XCircle, MapPin, Star, Image as ImageIcon, Upload, ShoppingCart, Target, Plus, X } from 'lucide-react';
 import { useGym } from '../context/GymContext';
+import { fetchWithFailover } from '../utils/api';
 
 const HaiilHub = () => {
   const { members, gymProfile, equipmentRequests, updateGymProfile } = useGym();
@@ -143,12 +144,15 @@ const HaiilHub = () => {
                     <MapPin size={14} /> {gymProfile.address}
                   </p>
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginBottom: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Star size={14} color="var(--warning)" fill="var(--warning)" />
-                      <span style={{ fontWeight: 700, fontSize: '14px' }}>4.8</span>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>(demo)</span>
-                    </div>
-                    <span style={{ color: 'var(--border-color)' }}>·</span>
+                    {Number(gymProfile.haiilRating) > 0 && (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          <Star size={14} color="var(--warning)" fill="var(--warning)" />
+                          <span style={{ fontWeight: 700, fontSize: '14px' }}>{Number(gymProfile.haiilRating).toFixed(1)}</span>
+                        </div>
+                        <span style={{ color: 'var(--border-color)' }}>·</span>
+                      </>
+                    )}
                     <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{gymProfile.openingTime} – {gymProfile.closingTime}</span>
                     <span style={{ color: 'var(--border-color)' }}>·</span>
                     <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Hub Score: {gymProfile.hubScore}</span>
@@ -241,13 +245,31 @@ const HaiilHub = () => {
                       <p style={{ fontSize: '18px', fontWeight: 800, color: 'var(--primary-light)', marginBottom: '16px', marginTop: 'auto' }}>
                         ${product.price.toLocaleString()}
                       </p>
-                      <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => {
-                        // Place mock order
-                        fetchWithFailover('/market/checkout', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ buyerType: 'Gym', buyerId: gymProfile.id, items: [{ productId: product.id, quantity: 1 }] })
-                        }).then(() => toast.success(`${product.title} ordered from HQ!`)).catch(() => toast.error('Checkout failed'));
+                      <button className="btn btn-primary" style={{ width: '100%' }} onClick={async () => {
+                        try {
+                          const res = await fetchWithFailover('/market/checkout', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              buyerType: 'Gym',
+                              buyerId: gymProfile.id,
+                              items: [{ productId: product.id, quantity: 1 }],
+                              returnUrl: `${window.location.origin}/marketplace/verify`,
+                            })
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (!res.ok || data.error) {
+                            toast.error(data.message || data.error || 'Checkout failed');
+                            return;
+                          }
+                          if (data.checkout_url) {
+                            window.location.href = data.checkout_url;
+                          } else {
+                            toast.success(`${product.title} ordered from HQ!`);
+                          }
+                        } catch {
+                          toast.error('Checkout failed');
+                        }
                       }}>
                         <ShoppingCart size={14} /> Buy Now
                       </button>
@@ -347,20 +369,3 @@ const HaiilHub = () => {
 };
 
 export default HaiilHub;
-
-
-async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
-  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
-  for (let i = 0; i < servers.length; i++) {
-    const idx = (activeIndex + i) % servers.length;
-    try {
-      const res = await fetch(servers[idx] + endpoint, options);
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
-        localStorage.setItem('activeServerIndex', idx.toString());
-        return res;
-      }
-    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
-  }
-  throw new Error('All servers failed');
-}

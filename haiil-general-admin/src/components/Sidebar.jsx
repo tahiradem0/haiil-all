@@ -1,120 +1,144 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import HaiilLogo from '../components/HaiilLogo';
 import {
-  LayoutDashboard, Server, Smartphone, ShoppingBag, Database, Package,
-  Cpu, Settings, Users, LogOut, Truck, DollarSign, Utensils, Award, Eye, Receipt, Dumbbell, FileText
+  LayoutDashboard, Building2, Users, ShoppingBag, Utensils,
+  DollarSign, Award, Settings, LogOut, Sun, Moon,
 } from 'lucide-react';
+import HaiilLogo from './HaiilLogo';
+import { API_BASE } from '../utils/api';
 
-const Sidebar = ({ theme, setTheme, onLogout }) => {
+const NAV_ITEMS = [
+  { key: 'overview', label: 'Overview', path: '/', match: ['/'], icon: LayoutDashboard },
+  { key: 'gyms', label: 'Gyms & OS', path: '/gyms', match: ['/gyms', '/gym-os', '/system-equipment', '/hardware'], icon: Building2 },
+  { key: 'members', label: 'Members & App', path: '/members', match: ['/members', '/users-app', '/survey-results'], icon: Users },
+  { key: 'marketplace', label: 'Marketplace', path: '/marketplace', match: ['/marketplace', '/orders'], icon: ShoppingBag },
+  { key: 'food', label: 'Food Delivery', path: '/food-delivery', match: ['/food-delivery', '/food-hub', '/nutrition-orders'], icon: Utensils },
+  { key: 'finance', label: 'Finance', path: '/finance', match: ['/finance', '/invoices'], icon: DollarSign },
+  { key: 'growth', label: 'Growth & Rewards', path: '/growth', match: ['/growth', '/affiliates', '/gamification'], icon: Award },
+  { key: 'settings', label: 'Settings', path: '/settings', match: ['/settings'], icon: Settings },
+];
+
+const Sidebar = ({ theme, setTheme, onLogout, mobileOpen, onCloseMobile }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const [counts, setCounts] = useState({ market: 0, food: 0 });
 
-  const [pendingOrdersCount, setPendingOrdersCount] = React.useState(0);
-
-  React.useEffect(() => {
-    const fetchPendingOrders = async () => {
+  useEffect(() => {
+    const loadCounts = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/market/orders`);
-        if (res.ok) {
-          const data = await res.json();
-          const pending = data.filter(o => o.status !== 'Delivered').length;
-          setPendingOrdersCount(pending);
-        }
-      } catch (err) {
-        console.error(err);
-      }
+        const [mRes, fRes] = await Promise.all([
+          fetch(`${API_BASE}/market/orders`).catch(() => null),
+          fetch(`${API_BASE}/nutrition/orders`).catch(() => null),
+        ]);
+        const marketData = mRes?.ok ? await mRes.json() : [];
+        const foodData = fRes?.ok ? await fRes.json() : [];
+        setCounts({
+          market: Array.isArray(marketData) ? marketData.filter((o) => o.status !== 'Delivered').length : 0,
+          food: Array.isArray(foodData) ? foodData.filter((o) => o.status === 'pending' || o.status === 'preparing').length : 0,
+        });
+      } catch { }
     };
-    fetchPendingOrders();
-    // Refresh every minute
-    const interval = setInterval(fetchPendingOrders, 60000);
-    window.addEventListener('ordersUpdated', fetchPendingOrders);
-    
+    loadCounts();
+    const timer = setInterval(loadCounts, 60000);
+    window.addEventListener('ordersUpdated', loadCounts);
     return () => {
-      clearInterval(interval);
-      window.removeEventListener('ordersUpdated', fetchPendingOrders);
+      clearInterval(timer);
+      window.removeEventListener('ordersUpdated', loadCounts);
     };
   }, []);
 
-  const navItems = [
-    { name: 'Dashboard',    path: '/',               icon: <LayoutDashboard size={20} /> },
-    { name: 'Gym OS',       path: '/gym-os',         icon: <Server size={20} /> },
-    { name: 'Users App',    path: '/users-app',      icon: <Smartphone size={20} /> },
-    { name: 'Marketplace',  path: '/marketplace',    icon: <ShoppingBag size={20} /> },
-    { name: 'Orders',       path: '/orders',         icon: <Package size={20} />,      badge: pendingOrdersCount > 0 ? pendingOrdersCount.toString() : null },
-    { name: 'Affiliates',   path: '/affiliates',     icon: <Users size={20} /> },
-    { name: 'Food Hub',     path: '/food-hub',       icon: <Utensils size={20} /> },
-    { name: 'Nutrition Orders', path: '/nutrition-orders', icon: <Package size={20} /> },
-    { name: 'Gamification', path: '/gamification',   icon: <Award size={20} /> },
-    { name: 'Survey Results', path: '/survey-results', icon: <FileText size={20} /> },
-    { name: 'Content Hub',  path: '/content-hub',    icon: <Database size={20} /> },
-    { name: 'System Equipment', path: '/system-equipment',icon: <Dumbbell size={20} /> },
-    { name: 'AI Vision',    path: '/ai-vision',      icon: <Eye size={20} /> },
-    { name: 'Hardware',     path: '/hardware',       icon: <Cpu size={20} /> },
-    { name: 'Operations',   path: '/operations',     icon: <Truck size={20} /> },
-    { name: 'Finance',      path: '/finance',        icon: <DollarSign size={20} /> },
-    { name: 'Invoices',     path: '/invoices',       icon: <Receipt size={20} /> },
-    { name: 'Settings',     path: '/settings',       icon: <Settings size={20} /> },
-  ];
+  const go = (path) => {
+    navigate(path);
+    if (onCloseMobile) onCloseMobile();
+  };
 
   return (
-    <div className="sidebar">
-      <div className="sidebar-logo" style={{ paddingLeft: 6, marginBottom: 36 }}>
-        <HaiilLogo size={36} showWordmark={true} light={false} />
-      </div>
-
-      <div className="nav-menu">
-        {navItems.map((item) => (
-          <div
-            key={item.name}
-            className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
-            onClick={() => navigate(item.path)}
-          >
-            <div className="nav-item-content">
-              {item.icon}
-              <span>{item.name}</span>
-            </div>
-            {item.badge && <span className="badge">{item.badge}</span>}
-          </div>
-        ))}
-      </div>
-
-      <div className="sidebar-footer">
-        <div className="user-profile">
-          <img src="https://ui-avatars.com/api/?name=Tahir+Adem&background=6D28D9&color=fff" alt="Profile" />
-          <div className="user-info">
-            <h4>Tahir Adem</h4>
-            <p>Super Admin</p>
-          </div>
-        </div>
-
-        <div className="theme-toggle" style={{ marginBottom: 12 }}>
-          <button className={`theme-btn ${theme === 'light' ? 'active' : ''}`} onClick={() => setTheme('light')}>Light</button>
-          <button className={`theme-btn ${theme === 'dark'  ? 'active' : ''}`} onClick={() => setTheme('dark')}>Dark</button>
-        </div>
-
-        <button 
-          onClick={onLogout}
+    <>
+      {mobileOpen && (
+        <div
+          onClick={onCloseMobile}
           style={{
-            width: '100%',
-            padding: '10px',
-            borderRadius: 12,
-            background: 'var(--bg-card)',
-            color: '#EF4444',
-            border: '1px solid var(--border-color)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: 'pointer'
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.45)',
+            zIndex: 850,
           }}
-        >
-          <LogOut size={16} /> Logout
-        </button>
-      </div>
-    </div>
+        />
+      )}
+      <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
+        <div className="sidebar-brand">
+          <HaiilLogo size={28} />
+        </div>
+
+        <nav className="nav-menu">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = item.match.includes(location.pathname);
+            const badge =
+              item.key === 'marketplace' && counts.market > 0
+                ? counts.market
+                : item.key === 'food' && counts.food > 0
+                  ? counts.food
+                  : null;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                className={`nav-item ${active ? 'active' : ''}`}
+                onClick={() => go(item.path)}
+              >
+                <span className="nav-item-left">
+                  <Icon size={16} />
+                  <span>{item.label}</span>
+                </span>
+                {badge !== null && <span className="nav-badge tabular">{badge}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="admin-user-row">
+            <div className="admin-avatar">TA</div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
+                Tahir Adem
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>Super Admin</div>
+            </div>
+          </div>
+
+          <div className="theme-switch">
+            <button
+              type="button"
+              className={`theme-switch-btn ${theme === 'light' ? 'active' : ''}`}
+              onClick={() => setTheme('light')}
+            >
+              <Sun size={13} />
+              <span>Light</span>
+            </button>
+            <button
+              type="button"
+              className={`theme-switch-btn ${theme === 'dark' ? 'active' : ''}`}
+              onClick={() => setTheme('dark')}
+            >
+              <Moon size={13} />
+              <span>Dark</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="btn btn-secondary btn-sm"
+            style={{ width: '100%' }}
+          >
+            <LogOut size={14} />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+    </>
   );
 };
 

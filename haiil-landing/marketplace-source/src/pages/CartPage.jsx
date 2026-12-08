@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAffiliateTracking } from '../hooks/useAffiliateTracking';
+import { fetchWithFailover } from '../utils/api';
 
 export default function CartPage({ cart, setCart, navigate, Icons }) {
   const { getReferralCode } = useAffiliateTracking();
@@ -9,11 +10,13 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
   const [deliveryFeeRate, setDeliveryFeeRate] = useState(500);
 
   useEffect(() => {
-    fetchWithFailover('/admin/settings/MARKETPLACE_DELIVERY_FEE')
-      .then(res => res.text())
-      .then(text => {
-        if (text && !isNaN(Number(text))) {
-          setDeliveryFeeRate(Number(text));
+    fetchWithFailover('/market/settings/MARKETPLACE_DELIVERY_FEE')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        const val = data && typeof data === 'object' ? data.value : data;
+        const num = Number(val);
+        if (val !== null && val !== undefined && Number.isFinite(num)) {
+          setDeliveryFeeRate(num);
         }
       })
       .catch(err => console.error('Failed to fetch delivery fee:', err));
@@ -57,6 +60,7 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
           shippingAddress: deliveryInfo.address,
           contactPhone: deliveryInfo.phone,
           referralCode: getReferralCode() || undefined,
+          returnUrl: `${window.location.origin}/marketplace/verify`,
         })
       });
 
@@ -288,19 +292,3 @@ export default function CartPage({ cart, setCart, navigate, Icons }) {
   );
 }
 
-
-async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
-  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
-  for (let i = 0; i < servers.length; i++) {
-    const idx = (activeIndex + i) % servers.length;
-    try {
-      const res = await fetch(servers[idx] + endpoint, options);
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
-        localStorage.setItem('activeServerIndex', idx.toString());
-        return res;
-      }
-    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
-  }
-  throw new Error('All servers failed');
-}

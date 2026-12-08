@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend build & unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haiil-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test -- --runInBand
+        env:
+          JWT_SECRET: ci-test-secret-do-not-use-in-production
+      - run: node ../scripts/smoke.mjs
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          API_URL: https://haiil-backend-2.onrender.com
+
+  gym-os:
+    name: Gym OS build & lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haiil-landing/gym-os-source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-landing/gym-os-source/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          VITE_API_URL: https://haiil-backend-2.onrender.com
+
+  marketplace:
+    name: Marketplace build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haiil-landing/marketplace-source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-landing/marketplace-source/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          VITE_API_URL: https://haiil-backend-2.onrender.com
+
+  affiliate-portal:
+    name: Affiliate Portal build & lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haiil-landing/affiliate-portal-source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-landing/affiliate-portal-source/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_API_URL: https://haiil-backend-2.onrender.com
+
+  survey:
+    name: Survey Portal build & lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haiil-landing/survey-source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-landing/survey-source/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run build
+
+  general-admin:
+    name: General Admin build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: haiil-general-admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-general-admin/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+        env:
+          VITE_API_URL: https://haiil-backend-2.onrender.com
+
+  nutrition-admin:
+    name: Nutrition Admin syntax & client build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-nutrition-admin/client/package-lock.json
+      - run: node -c haiil-nutrition-admin/server/index.js
+      - run: node -c haiil-nutrition-admin/server/routes/auth.js
+      - run: npm --prefix haiil-nutrition-admin/client ci --no-audit --no-fund
+      - run: npm --prefix haiil-nutrition-admin/client run build
+
+  exercise-admin:
+    name: Exercise Admin syntax & client build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: haiil-exercise-admin/client/package-lock.json
+      - run: node -c haiil-exercise-admin/server/index.js
+      - run: node -c haiil-exercise-admin/server/routes/auth.js
+      - run: npm --prefix haiil-exercise-admin/client ci --no-audit --no-fund
+      - run: npm --prefix haiil-exercise-admin/client run build
+
+  landing-api:
+    name: Landing Serverless API syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node -c haiil-landing/api/cron-daily-post.js
+      - run: node -c haiil-landing/api/generate-article.js

@@ -22,8 +22,16 @@ Preferences preferences;
 #define BUZZER_PIN 15
 
 // --- CONFIG ---
-const char* ssid = "TAHIR";
-const char* password = "12345678";
+// Set these to match DEVICE_API_KEY and DEVICE_MASTER_KEY on the backend.
+// Never commit real credentials; override via build flags or a local header.
+#ifndef DEVICE_API_KEY
+#define DEVICE_API_KEY "REPLACE_WITH_DEVICE_API_KEY"
+#endif
+#ifndef DEVICE_MASTER_QR
+#define DEVICE_MASTER_QR "REPLACE_WITH_DEVICE_MASTER_KEY"
+#endif
+const char* ssid = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
 const char* gymId = "83a775a7-8070-49cf-8561-265d57633904";
 // --- AUTOMATIC FAILOVER: Two Render accounts ---
 // ESP32 will try the primary server first. If it fails, it switches to backup.
@@ -157,7 +165,12 @@ bool syncNow() {
           http.setTimeout(5000);
           http.begin(client, backendUrl + "/door/qr-check-in");
           http.addHeader("Content-Type", "application/json");
-          String json = "{\"gymId\":\"" + String(gymId) + "\",\"userId\":\"" + uId + "\"}";
+          http.addHeader("X-Device-Key", DEVICE_API_KEY);
+          StaticJsonDocument<256> reqDoc;
+          reqDoc["gymId"] = gymId;
+          reqDoc["userId"] = uId;
+          String json;
+          serializeJson(reqDoc, json);
           int httpCode = http.POST(json);
           http.end();
           
@@ -198,6 +211,7 @@ bool syncNow() {
     Serial.println("Syncing cache...");
 
     http.begin(client, url);
+    http.addHeader("X-Device-Key", DEVICE_API_KEY);
     int httpCode = http.GET();
 
     if (httpCode == 200) {
@@ -317,7 +331,12 @@ void logAttendanceTask(void * parameter) {
       http.setTimeout(10000);
       http.begin(client, backendUrl + "/door/qr-check-in");
       http.addHeader("Content-Type", "application/json");
-      String json = "{\"gymId\":\"" + String(gymId) + "\",\"userId\":\"" + userId + "\"}";
+      http.addHeader("X-Device-Key", DEVICE_API_KEY);
+      StaticJsonDocument<256> reqDoc;
+      reqDoc["gymId"] = gymId;
+      reqDoc["userId"] = userId;
+      String json;
+      serializeJson(reqDoc, json);
       int httpCode = http.POST(json);
       Serial.print("Attendance log HTTP Code: ");
       Serial.println(httpCode);
@@ -562,7 +581,10 @@ void loop() {
         bool authorized = false;
         
         // === FAST PATH: Check offline cache FIRST (instant!) ===
-        if (payload == "MASTER-KEY-123") {
+        bool masterKeyConfigured =
+          (String(DEVICE_MASTER_QR) != "REPLACE_WITH_DEVICE_MASTER_KEY") &&
+          (String(DEVICE_MASTER_QR).length() >= 8);
+        if (masterKeyConfigured && payload == DEVICE_MASTER_QR) {
           Serial.println("MASTER KEY DETECTED!");
           authorized = true;
         } else {
@@ -586,12 +608,19 @@ void loop() {
               http.setTimeout(5000);
               http.begin(client, backendUrl + "/door/validate-qr");
               http.addHeader("Content-Type", "application/json");
-              String json = "{\"gymId\":\"" + String(gymId) + "\",\"qrPayload\":\"" + payload + "\"}";
+              http.addHeader("X-Device-Key", DEVICE_API_KEY);
+              StaticJsonDocument<256> reqDoc;
+              reqDoc["gymId"] = gymId;
+              reqDoc["qrPayload"] = payload;
+              String json;
+              serializeJson(reqDoc, json);
               int httpCode = http.POST(json);
               
               if (httpCode == 200) {
                 String response = http.getString();
-                if (response.indexOf("true") >= 0 || response.indexOf("valid") >= 0) {
+                StaticJsonDocument<512> resDoc;
+                DeserializationError resErr = deserializeJson(resDoc, response);
+                if (!resErr && (resDoc["authorized"] == true || resDoc["valid"] == true)) {
                   Serial.println("✅ LIVE SERVER: Authorized!");
                   authorized = true;
                 }

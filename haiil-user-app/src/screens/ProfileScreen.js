@@ -21,6 +21,7 @@ import { EMPTY_USER } from '../data/mockData';
 import { ChapaPaymentSheet } from '../components/ChapaPaymentSheet';
 import { chapaService } from '../services/chapaService';
 import { useNotification } from '../components/NotificationProvider';
+import { useDelivery } from '../components/DeliveryProvider';
 import { useSwipeToDismiss, SheetDragHandle } from '../components/SwipeToDismiss';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -451,6 +452,9 @@ export const ProfileScreen = ({ onLogout }) => {
   const [bioExpanded, setBioExpanded] = useState(false);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [realBills, setRealBills] = useState([]);
+  const [deliveryOrders, setDeliveryOrders] = useState([]);
+  const [showAllDeliveries, setShowAllDeliveries] = useState(false);
+  const { openOrderDetails } = useDelivery();
   const [refreshing, setRefreshing] = useState(false);
   const isFocused = useIsFocused();
 
@@ -535,7 +539,7 @@ export const ProfileScreen = ({ onLogout }) => {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchProfile();
+    await Promise.all([fetchProfile(), fetchBills(), fetchDeliveryHistory()]);
     setRefreshing(false);
   };
 
@@ -696,6 +700,20 @@ export const ProfileScreen = ({ onLogout }) => {
     }
   };
 
+  const fetchDeliveryHistory = async () => {
+    try {
+      const currentContact = userContact || (await AsyncStorage.getItem('@haiil_user_contact'));
+      if (!currentContact) return;
+      const res = await fetchWithFailover(`/nutrition/orders/mine/${encodeURIComponent(currentContact)}`);
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list)) setDeliveryOrders(list);
+      }
+    } catch {
+      // ignore offline
+    }
+  };
+
   useEffect(() => {
     Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: true }),
@@ -703,6 +721,7 @@ export const ProfileScreen = ({ onLogout }) => {
     ]).start();
     fetchProfile();
     fetchBills();
+    fetchDeliveryHistory();
 
     // Listen to AppState (mobile) and window visibility (web) to refresh on foreground
     if (Platform.OS === 'web') {
@@ -710,6 +729,7 @@ export const ProfileScreen = ({ onLogout }) => {
         if (document.visibilityState === 'visible') {
           fetchBills();
           fetchProfile();
+          fetchDeliveryHistory();
         }
       };
       document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -719,16 +739,34 @@ export const ProfileScreen = ({ onLogout }) => {
         if (nextAppState === 'active') {
           fetchBills();
           fetchProfile();
+          fetchDeliveryHistory();
         }
       });
       return () => subscription.remove();
     }
   }, [userContact]);
 
+  const recoverPendingBillPayment = async () => {
+    try {
+      const pending = await chapaService.getPendingPayment();
+      if (pending?.type === 'bill' && pending.txRef) {
+        const res = await chapaService.verifyPayment(pending.txRef, 'bill', pending.id).catch(() => null);
+        if (res?.status === 'success' || res?.success) {
+          await chapaService.clearPendingPayment();
+          showNotification(t('profile.paymentSuccessful'), t('profile.membershipActiveMsg'), 'success');
+          fetchBills();
+          fetchProfile();
+        }
+      }
+    } catch { }
+  };
+
   useEffect(() => {
     if (isFocused) {
       fetchProfile();
       fetchBills();
+      fetchDeliveryHistory();
+      recoverPendingBillPayment();
     }
   }, [isFocused, userContact]);
 
@@ -1015,7 +1053,7 @@ export const ProfileScreen = ({ onLogout }) => {
 
             {/* Billing */}
             <SectionHeader title={t('profile.billing')} subtitle={t('profile.yourInvoices')} />
-            <HaiilCard style={{ padding: 0, overflow: 'hidden' }}>
+            <HaiilCard style={{ padding: 0, overflow: 'hidden', marginBottom: Spacing.xl }}>
 
               {/* Always show the first invoice */}
               {combinedInvoices.slice(0, 1).map((inv, i) => (
@@ -1077,6 +1115,87 @@ export const ProfileScreen = ({ onLogout }) => {
                   <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, textTransform: 'uppercase', letterSpacing: 1 }}>{showAllInvoices ? t('profile.showLess') : t('profile.seeAllInvoices')}</Text>
                   <FontAwesome5 name={showAllInvoices ? 'chevron-up' : 'chevron-down'} size={10} color={colors.black} />
                 </Pressable>
+              )}
+            </HaiilCard>
+
+            {/* Delivery History */}
+            <SectionHeader title={t('delivery.historyTitle')} subtitle={t('delivery.historySub')} />
+            <HaiilCard style={{ padding: 0, overflow: 'hidden', marginBottom: Spacing.xl }}>
+              {deliveryOrders.length === 0 ? (
+                <View style={{ padding: Spacing.lg, alignItems: 'center' }}>
+                  <Text style={{ fontSize: Typography.sm, color: colors.textMuted }}>{t('delivery.noHistory')}</Text>
+                </View>
+              ) : (
+                <>
+                  {(showAllDeliveries ? deliveryOrders : deliveryOrders.slice(0, 2)).map((ord, idx, arr) => {
+                    const ordItems = Array.isArray(ord.items) ? ord.items : [];
+                    const leadName = ordItems[0]?.foodName || t('delivery.itemsOrdered');
+                    const extraCount = ordItems.length > 1 ? ` (+${ordItems.length - 1})` : '';
+                    const s = String(ord.status || 'pending').toLowerCase();
+                    const statusLabel =
+                      s === 'paid' ? t('delivery.statusPaid')
+                        : s === 'preparing' ? t('delivery.statusPreparing')
+                          : (s === 'delivering' || s === 'on_the_way') ? t('delivery.statusDelivering')
+                            : s === 'delivered' ? t('delivery.statusDelivered')
+                              : s === 'cancelled' ? t('delivery.statusCancelled')
+                                : t('delivery.statusPending');
+                    const statusColor =
+                      (s === 'delivered' || s === 'paid') ? colors.success
+                        : s === 'cancelled' ? colors.danger
+                          : (s === 'delivering' || s === 'on_the_way') ? colors.info
+                            : colors.warning;
+                    return (
+                      <Pressable
+                        key={ord.id}
+                        onPress={() => openOrderDetails(ord)}
+                        style={{
+                          padding: Spacing.lg,
+                          borderBottomWidth: idx === arr.length - 1 && deliveryOrders.length <= 2 ? 0 : 1,
+                          borderColor: colors.border,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                        }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }} numberOfLines={1}>
+                            {leadName}{extraCount}
+                          </Text>
+                          <Text style={{ fontSize: Typography.xs, color: colors.textMuted, marginTop: 3 }} numberOfLines={1}>
+                            {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString() : ''}
+                            {ord.deliveryType === 'gym' ? ` · ${t('delivery.gymPickup')}` : (ord.deliveryAddress ? ` · ${ord.deliveryAddress}` : '')}
+                          </Text>
+                          {ord.courierName ? (
+                            <Text style={{ fontSize: Typography.xs, color: colors.textSecondary, marginTop: 2 }} numberOfLines={1}>
+                              {t('delivery.courierPrefix')}: {ord.courierName}{ord.courierPhone ? ` (${ord.courierPhone})` : ''}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                          <Text style={{ fontSize: Typography.base, fontWeight: Typography.bold, color: colors.black }}>
+                            {ord.totalAmount} {t('common.etb')}
+                          </Text>
+                          <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.full, backgroundColor: statusColor + '20' }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: statusColor }}>{statusLabel}</Text>
+                          </View>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+
+                  {deliveryOrders.length > 2 && (
+                    <Pressable
+                      style={{ padding: Spacing.md, backgroundColor: colors.bgSecondary, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6 }}
+                      onPress={() => setShowAllDeliveries(!showAllDeliveries)}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '800', color: colors.black, textTransform: 'uppercase', letterSpacing: 1 }}>
+                        {showAllDeliveries ? t('profile.showLess') : t('delivery.seeAllDeliveries')}
+                      </Text>
+                      <FontAwesome5 name={showAllDeliveries ? 'chevron-up' : 'chevron-down'} size={10} color={colors.black} />
+                    </Pressable>
+                  )}
+                </>
               )}
             </HaiilCard>
 

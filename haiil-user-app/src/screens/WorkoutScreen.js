@@ -16,9 +16,6 @@ import { useTranslation } from 'react-i18next';
 import { Video, ResizeMode } from 'expo-av';
 import { useIsFocused } from '@react-navigation/native';
 
-const API_KEY = process.env.EXPO_PUBLIC_RAPID_API_KEY || '';
-const API_HOST = 'exercisedb.p.rapidapi.com';
-
 // ── Adaptive Rest Timer (Obsidian Studio Recovery) ───────────────────────
 const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
   const { colors } = useGlobalContext();
@@ -174,14 +171,8 @@ const useExerciseGif = (gifUrl) => {
           const result = await FileSystem.downloadAsync(proxyUrl, fileUri);
           if (result.status === 200 && isMounted) {
             setLocalUri(fileUri); setLoading(false);
-          } else {
-            const fallbackUrl = `https://${API_HOST}/image?exerciseId=${match[1]}&resolution=180&ext=.gif&rapidapi-key=${API_KEY}`;
-            const fbRes = await FileSystem.downloadAsync(fallbackUrl, fileUri);
-            if (fbRes.status === 200 && isMounted) {
-              setLocalUri(fileUri); setLoading(false);
-            } else if (isMounted) {
-              setGifFailed(true); setLoading(false);
-            }
+          } else if (isMounted) {
+            setGifFailed(true); setLoading(false);
           }
         }
       } catch (e) {

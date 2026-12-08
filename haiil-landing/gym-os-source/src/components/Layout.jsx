@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { fetchWithFailover } from '../utils/api';
 import { 
-  LayoutDashboard, Users, UserCheck, Dumbbell, Store, 
+  LayoutDashboard, Users, UserCheck, Dumbbell, Store, Utensils,
   CreditCard, Megaphone, Settings, Plus, ChevronDown, Unlock, Lock, Search, QrCode, X
 } from 'lucide-react';
 import { useGym } from '../context/GymContext';
@@ -16,6 +17,7 @@ const navItems = [
   { path: '/members', label: 'Members', icon: Users },
   { path: '/attendance', label: 'Attendance', icon: UserCheck },
   { path: '/programs', label: 'Programs', icon: Store },
+  { path: '/food-orders', label: 'Food Delivery', icon: Utensils },
   { path: '/billing', label: 'Billing', icon: CreditCard },
   { path: '/equipment', label: 'Equipment', icon: Dumbbell },
   { path: '/marketing', label: 'Marketing', icon: Megaphone },
@@ -325,6 +327,10 @@ const AddMemberModal = ({ adminId, subscriptionPlans, onClose, onAddSuccess }) =
   }, [activePlans, formData.plan]);
 
   const handleSubmit = async () => {
+    if (!adminId) {
+      toast.error('Please log in as a gym administrator first.');
+      return;
+    }
     if (!formData.name || !formData.phone) {
       toast.error('Name and Phone are required');
       return;
@@ -339,7 +345,7 @@ const AddMemberModal = ({ adminId, subscriptionPlans, onClose, onAddSuccess }) =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          gymId: adminId || 'mock-gym-id',
+          gymId: adminId,
           name: formData.name,
           phone: formData.phone,
           email: formData.email || undefined,
@@ -473,20 +479,3 @@ const AddMemberModal = ({ adminId, subscriptionPlans, onClose, onAddSuccess }) =
 };
 
 export default Layout;
-
-
-async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
-  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
-  for (let i = 0; i < servers.length; i++) {
-    const idx = (activeIndex + i) % servers.length;
-    try {
-      const res = await fetch(servers[idx] + endpoint, options);
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
-        localStorage.setItem('activeServerIndex', idx.toString());
-        return res;
-      }
-    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
-  }
-  throw new Error('All servers failed');
-}

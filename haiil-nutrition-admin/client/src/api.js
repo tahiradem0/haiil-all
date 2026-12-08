@@ -28,6 +28,9 @@ export const api = {
     // Dashboard & Algorithm
     getStats: () => request('/api/dashboard/stats'),
     getAnalytics: () => request('/api/dashboard/analytics'),
+    getAlgorithmSettings: () => request('/api/algorithm/settings'),
+    updateAlgorithmSettings: (runTime) => request('/api/algorithm/settings', { method: 'PUT', body: { runTime } }),
+    triggerAlgorithmAll: () => request('/api/algorithm/trigger-all', { method: 'POST' }),
     simulateNutrition: (data) => request('/api/algorithm/simulate', { method: 'POST', body: data }),
     assignPlanToUser: (data) => request('/api/algorithm/assign-plan', { method: 'POST', body: data }),
     getAlgorithmUsers: () => request('/api/algorithm/users'),
@@ -99,13 +102,6 @@ export const api = {
     getSubstitutions: () => request('/api/substitutions'),
     createSubstitution: (data) => request('/api/substitutions', { method: 'POST', body: data }),
     deleteSubstitution: (fid, sid) => request(`/api/substitutions/${fid}/${sid}`, { method: 'DELETE' }),
-
-    // Combos
-    getCombos: () => request('/api/combos'),
-    getCombo: (id) => request(`/api/combos/${id}`),
-    createCombo: (data) => request('/api/combos', { method: 'POST', body: data }),
-    updateCombo: (id, data) => request(`/api/combos/${id}`, { method: 'PUT', body: data }),
-    deleteCombo: (id) => request(`/api/combos/${id}`, { method: 'DELETE' }),
 
     // AI
     autoScoreFood: (foodData) => request('/api/ai/score-food', { method: 'POST', body: { foodData } }),

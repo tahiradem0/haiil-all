@@ -13,6 +13,20 @@ const getDefaultReturnUrl = () => {
 
 export const chapaService = {
   /**
+   * Reads system-wide Chapa mode ('test' | 'live') configured in General Admin
+   */
+  getPaymentMode: async () => {
+    try {
+      const res = await fetchWithFailover('/admin/payment-mode');
+      if (res.ok) {
+        const data = await res.json();
+        return { mode: data?.mode === 'live' ? 'live' : 'test', isLive: Boolean(data?.isLive) };
+      }
+    } catch { }
+    return { mode: 'test', isLive: false };
+  },
+
+  /**
    * Initializes a Gym Bill payment
    */
   initBillPayment: async (billId, userId) => {
@@ -31,6 +45,7 @@ export const chapaService = {
         checkout_url: data.checkout_url,
         tx_ref: data.tx_ref,
         item_id: data.bill_id || billId,
+        mode: data.mode || 'test',
       };
     } catch (error) {
       console.error('initBillPayment Error:', error);
@@ -57,6 +72,7 @@ export const chapaService = {
         checkout_url: data.checkout_url,
         tx_ref: data.tx_ref,
         item_id: data.order?.id || orderId,
+        mode: data.mode || 'test',
       };
     } catch (error) {
       console.error('initOrderPayment Error:', error);

@@ -4,7 +4,7 @@ const path = require('path');
 
 const VERIFIED_CATALOG_PATH = path.join(__dirname, '..', '..', 'scratch', 'verified_exercisedb.json');
 const GIF_CACHE_DIR = path.join(__dirname, 'uploads', 'gifs');
-const RAPID_API_KEY = process.env.RAPIDAPI_KEY || '6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa';
+const RAPID_API_KEY = process.env.RAPIDAPI_KEY || '';
 
 // 1. Verified ExerciseDB IDs for the 58 existing PostgreSQL exercises
 const EXISTING_EXERCISE_UPDATES = {

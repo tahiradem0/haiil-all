@@ -33,15 +33,16 @@ const plans = [
 ];
 
 const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
-const CHAPA_PUBLIC_KEY = import.meta.env.VITE_CHAPA_PUBLIC_KEY;
+const PAYMENTS_ENABLED = import.meta.env.VITE_PAYMENTS_ENABLED !== 'false';
+const HAS_PAYPAL = Boolean(PAYPAL_CLIENT_ID);
 
 const Payment = () => {
   const navigate = useNavigate();
-  const { gymProfile, processPayment, hasPaid } = useGym();
+  const { gymProfile, initChapaSubscription, verifyPaypalSubscription, hasPaid } = useGym();
   
   const [selectedPlan, setSelectedPlan] = useState(plans[1]);
   const [paymentMethod, setPaymentMethod] = useState('chapa');
-  const [chapaTxRef] = useState(() => `haiil-tx-${Date.now()}`);
+  const [submitting, setSubmitting] = useState(false);
 
   // Navigate to dashboard ONLY after React has committed hasPaid = true AND subscription is active
   useEffect(() => {
@@ -66,24 +67,27 @@ const Payment = () => {
     }
   }, [hasPaid, gymProfile?.haiilPlan?.nextPayment, navigate]);
 
-  // Store selected plan AND tx_ref in localStorage before Chapa redirect
-  const handleChapaSubmit = () => {
-    localStorage.setItem('haiil_selected_plan', JSON.stringify({
-      tier: selectedPlan.name,
-      price: selectedPlan.priceEtb
-    }));
-    localStorage.setItem('haiil_chapa_tx_ref', chapaTxRef);
+  const handleChapaPay = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const data = await initChapaSubscription(selectedPlan.name);
+      window.location.href = data.checkout_url;
+    } catch (err) {
+      toast.error(err?.message || 'Could not start Chapa payment.');
+      setSubmitting(false);
+    }
   };
 
   // PayPal Handlers
   const handlePayPalApprove = async (data, actions) => {
     const details = await actions.order.capture();
-    toast.success(`Transaction completed by ${details.payer.name.given_name}`);
-    localStorage.setItem('haiil_selected_plan', JSON.stringify({
-      tier: selectedPlan.name,
-      price: selectedPlan.price
-    }));
-    await processPayment();
+    const ok = await verifyPaypalSubscription(details.id, selectedPlan.name);
+    if (ok) {
+      toast.success(`Transaction completed by ${details.payer.name.given_name}`);
+    } else {
+      toast.error('PayPal verification failed. Contact support if charged.');
+    }
   };
 
   return (
@@ -152,13 +156,15 @@ const Payment = () => {
           >
             <Wallet size={18} /> Chapa (ETB)
           </button>
-          <button 
-            className={`btn ${paymentMethod === 'paypal' ? 'btn-primary' : 'btn-outline'}`}
-            style={{ flex: 1, height: '48px', justifyContent: 'center' }}
-            onClick={() => setPaymentMethod('paypal')}
-          >
-            <CreditCard size={18} /> PayPal (USD)
-          </button>
+          {HAS_PAYPAL && (
+            <button 
+              className={`btn ${paymentMethod === 'paypal' ? 'btn-primary' : 'btn-outline'}`}
+              style={{ flex: 1, height: '48px', justifyContent: 'center' }}
+              onClick={() => setPaymentMethod('paypal')}
+            >
+              <CreditCard size={18} /> PayPal (USD)
+            </button>
+          )}
         </div>
 
         <div style={{ padding: '24px', background: 'var(--bg-body)', borderRadius: 'var(--radius-lg)', marginBottom: '32px' }}>
@@ -177,25 +183,21 @@ const Payment = () => {
           </div>
         </div>
 
-        {paymentMethod === 'chapa' ? (
-          <form method="POST" action="https://api.chapa.co/v1/hosted/pay" onSubmit={handleChapaSubmit}>
-            <input type="hidden" name="public_key" value={CHAPA_PUBLIC_KEY} />
-            <input type="hidden" name="tx_ref" value={chapaTxRef} />
-            <input type="hidden" name="amount" value={selectedPlan.priceEtb * 1.15} />
-            <input type="hidden" name="currency" value="ETB" />
-            <input type="hidden" name="email" value={gymProfile?.email || "manager@gym.com"} />
-            <input type="hidden" name="first_name" value={gymProfile?.name || "Gym"} />
-            <input type="hidden" name="last_name" value="Manager" />
-            <input type="hidden" name="title" value={`Haiil OS ${selectedPlan.name} Plan`} />
-            <input type="hidden" name="description" value="Monthly Subscription" />
-            <input type="hidden" name="logo" value="https://chapa.link/asset/images/chapa_swirl.svg" />
-            <input type="hidden" name="return_url" value={`${window.location.origin}${import.meta.env.BASE_URL}payment-success`} />
-            
-            <button type="submit" className="btn btn-primary" style={{ width: '100%', height: '54px', fontSize: '16px', fontWeight: 700, justifyContent: 'center', background: '#32D583', color: '#000', border: 'none' }}>
-              Pay with Chapa
-            </button>
-          </form>
-        ) : (
+        {!PAYMENTS_ENABLED ? (
+          <div style={{ padding: '16px', borderRadius: '12px', background: 'var(--bg-body)', border: '1px solid var(--border-color)', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '14px' }}>
+            Online checkout is disabled for manual onboarding. Contact the Haiil team to activate your subscription.
+          </div>
+        ) : paymentMethod === 'chapa' ? (
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleChapaPay}
+            className="btn btn-primary"
+            style={{ width: '100%', height: '54px', fontSize: '16px', fontWeight: 700, justifyContent: 'center', background: '#32D583', color: '#000', border: 'none', opacity: submitting ? 0.7 : 1 }}
+          >
+            {submitting ? 'Redirecting to Chapa...' : 'Pay with Chapa'}
+          </button>
+        ) : HAS_PAYPAL ? (
           <div style={{ minHeight: '150px' }}>
             <PayPalScriptProvider options={{ "client-id": PAYPAL_CLIENT_ID }}>
                 <PayPalButtons 
@@ -216,7 +218,7 @@ const Payment = () => {
                 />
             </PayPalScriptProvider>
           </div>
-        )}
+        ) : null}
       </div>
 
     </div>

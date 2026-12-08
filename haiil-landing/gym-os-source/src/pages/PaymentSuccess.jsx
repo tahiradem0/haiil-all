@@ -20,9 +20,13 @@ const PaymentSuccess = () => {
       const params = new URLSearchParams(window.location.search);
       const txRef = params.get('trx_id') || params.get('tx_ref') || localStorage.getItem('haiil_chapa_tx_ref');
 
-      // If no tx_ref but we're here, it might be a PayPal payment which was already processed locally,
-      // but for Chapa, we need the tx_ref. The backend endpoint will handle both or we can bypass.
-      // Actually, GymContext processPayment will handle it.
+      if (!txRef) {
+        toast.error('Missing transaction reference.');
+        setFailed(true);
+        setVerifying(false);
+        return;
+      }
+
       const success = await processPayment(txRef);
       if (success) {
         toast.success('Payment verified successfully!');

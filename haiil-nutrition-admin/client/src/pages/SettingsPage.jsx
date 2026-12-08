@@ -15,7 +15,7 @@ export default function SettingsPage() {
 
   const fetchSettings = async () => {
     try {
-      const res = await api.request('/api/algorithm/settings');
+      const res = await api.getAlgorithmSettings();
       setRunTime(res.runTime || '18:00');
     } catch (err) {
       toast(err.message || 'Failed to load settings', 'error');
@@ -31,7 +31,7 @@ export default function SettingsPage() {
     }
     setSaving(true);
     try {
-      await api.request('/api/algorithm/settings', 'PUT', { runTime });
+      await api.updateAlgorithmSettings(runTime);
       toast('Settings saved and scheduler updated!', 'success');
     } catch (err) {
       toast(err.message || 'Failed to save settings', 'error');
@@ -44,7 +44,7 @@ export default function SettingsPage() {
     if (!window.confirm('Are you sure you want to run the algorithm for all users immediately?')) return;
     setTriggering(true);
     try {
-      const res = await api.request('/api/algorithm/trigger-all', 'POST');
+      const res = await api.triggerAlgorithmAll();
       toast(res.message, 'success');
     } catch (err) {
       toast(err.message || 'Failed to trigger algorithm', 'error');

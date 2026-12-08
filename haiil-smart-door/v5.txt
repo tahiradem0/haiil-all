@@ -443,7 +443,7 @@ void loop() {
       bool authorized = false;
       
       // 1. MASTER KEY TEST
-      if (payload == "MASTER-KEY-123") {
+      if (payload == "<DEVICE_MASTER_KEY>") {
         Serial.println("MASTER KEY DETECTED! Bypassing cache...");
         authorized = true;
       } 

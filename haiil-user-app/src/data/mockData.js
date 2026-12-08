@@ -80,10 +80,10 @@ export const MOCK_WORKOUTS = [
         description: 'Lie flat on bench. Lower bar to mid-chest with control. Press up explosively. Keep shoulder blades pinched throughout the movement.',
         equipment: 'Barbell',
         emoji: '🏋️',
-        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0025?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa',
+        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0025',
         alternatives: [
-          { id: 'a1', name: 'Dumbbell Press', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0289?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa' },
-          { id: 'a2', name: 'Push-Ups', equipment: 'None', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0716?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa' },
+          { id: 'a1', name: 'Dumbbell Press', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0289' },
+          { id: 'a2', name: 'Push-Ups', equipment: 'None', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0716' },
         ],
       },
       {
@@ -97,9 +97,9 @@ export const MOCK_WORKOUTS = [
         description: 'Grip bar shoulder-width. Pull from your lats, driving elbows toward your sides. Fully extend at the bottom between reps.',
         equipment: 'Pull-up Bar',
         emoji: '🤸',
-        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0651?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa',
+        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0651',
         alternatives: [
-          { id: 'a3', name: 'Lat Pulldown', equipment: 'Cable Machine', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0198?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa' },
+          { id: 'a3', name: 'Lat Pulldown', equipment: 'Cable Machine', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0198' },
         ],
       },
       {
@@ -113,10 +113,10 @@ export const MOCK_WORKOUTS = [
         description: 'Stand with bar at shoulder height. Press directly overhead until arms are fully locked. Lower with control.',
         equipment: 'Barbell',
         emoji: '💪',
-        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0431?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa',
+        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0431',
         alternatives: [
-          { id: 'a4', name: 'Dumbbell Shoulder Press', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0334?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa' },
-          { id: 'a5', name: 'Arnold Press', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0028?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa' },
+          { id: 'a4', name: 'Dumbbell Shoulder Press', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0334' },
+          { id: 'a5', name: 'Arnold Press', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0028' },
         ],
       },
       {
@@ -130,9 +130,9 @@ export const MOCK_WORKOUTS = [
         description: 'Sit tall and pull the handle to your waist. Squeeze shoulder blades together at peak contraction. Return slowly.',
         equipment: 'Cable Machine',
         emoji: '🔗',
-        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0861?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa',
+        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0861',
         alternatives: [
-          { id: 'a6', name: 'Dumbbell Rows', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0292?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa' },
+          { id: 'a6', name: 'Dumbbell Rows', equipment: 'Dumbbells', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0292' },
         ],
       },
       {
@@ -146,9 +146,9 @@ export const MOCK_WORKOUTS = [
         description: 'Keep elbows pinned to sides. Push rope down and apart at the bottom. Controlled return to start.',
         equipment: 'Cable Machine',
         emoji: '🦾',
-        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0862?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa',
+        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0862',
         alternatives: [
-          { id: 'a7', name: 'Dips', equipment: 'Dip Bars', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0251?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa' },
+          { id: 'a7', name: 'Dips', equipment: 'Dip Bars', gifUrl: 'https://exercisedb.p.rapidapi.com/image/0251' },
         ],
       },
       {
@@ -162,7 +162,7 @@ export const MOCK_WORKOUTS = [
         description: 'Pull rope toward your face at head height. Externally rotate at full range. Essential for shoulder health and posture.',
         equipment: 'Cable Machine',
         emoji: '🎯',
-        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0312?rapidapi-key=6bc4e9f762msh532657643967326p1097b5jsnd5a4249324aa',
+        gifUrl: 'https://exercisedb.p.rapidapi.com/image/0312',
         alternatives: [],
       },
     ],

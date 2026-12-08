@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { fetchWithFailover } from './utils/api';
 import { useAffiliateTracking, ReferralRedirect } from './hooks/useAffiliateTracking';
 import { pricingPlans } from './data/mockData';
 import HomePage from './pages/HomePage';
@@ -111,8 +112,9 @@ function MainContent() {
 
   useEffect(() => {
     fetchWithFailover('/market/products')
-      .then(res => res.json())
+      .then(res => (res.ok ? res.json() : []))
       .then(data => {
+        if (!Array.isArray(data)) return;
         const mappedProducts = data.map(p => ({
           id: p.id,
           name: p.title,
@@ -128,9 +130,10 @@ function MainContent() {
       })
       .catch(err => console.error('Error fetching market products:', err));
 
-    fetchWithFailover('/admin/gyms')
-      .then(res => res.json())
+    fetchWithFailover('/admin/gyms/public')
+      .then(res => (res.ok ? res.json() : []))
       .then(data => {
+        if (!Array.isArray(data)) return;
         const mappedGyms = data.map(g => ({
           id: g.id,
           name: g.gymName,
@@ -356,19 +359,3 @@ export default function App() {
   );
 }
 
-
-async function fetchWithFailover(endpoint, options = {}) {
-  const servers = ['https://haiil-backend-2.onrender.com', 'https://haiil-backend-2.onrender.com'];
-  let activeIndex = parseInt(localStorage.getItem('activeServerIndex') || '0');
-  for (let i = 0; i < servers.length; i++) {
-    const idx = (activeIndex + i) % servers.length;
-    try {
-      const res = await fetch(servers[idx] + endpoint, options);
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
-        localStorage.setItem('activeServerIndex', idx.toString());
-        return res;
-      }
-    } catch (e) { console.warn('Server ' + servers[idx] + ' failed'); }
-  }
-  throw new Error('All servers failed');
-}

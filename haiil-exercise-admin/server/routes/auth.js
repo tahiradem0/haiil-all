@@ -1,17 +1,58 @@
+const crypto = require('crypto');
 const router = require('express').Router();
 require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') });
 
+const attempts = new Map();
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_ATTEMPTS = 10;
+
+function safeEqual(a, b) {
+    const left = Buffer.from(String(a));
+    const right = Buffer.from(String(b));
+    if (left.length !== right.length) return false;
+    return crypto.timingSafeEqual(left, right);
+}
+
 // POST /api/auth/login
 router.post('/login', (req, res) => {
-    const { username, password } = req.body;
-    const adminUser = process.env.ADMIN_USERNAME;
-    const adminPass = process.env.ADMIN_PASSWORD;
+    const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const record = attempts.get(ip) || { count: 0, resetAt: now + WINDOW_MS };
 
-    if (username === adminUser && password === adminPass) {
-        req.session.authenticated = true;
-        req.session.username = username;
-        return res.json({ success: true, message: 'Login successful', username });
+    if (now > record.resetAt) {
+        record.count = 0;
+        record.resetAt = now + WINDOW_MS;
     }
+
+    if (record.count >= MAX_ATTEMPTS) {
+        return res.status(429).json({ error: 'Too many login attempts. Try again later.' });
+    }
+
+    const { username, email, password } = req.body || {};
+    const userInput = username || email;
+    const adminUser = process.env.ADMIN_USERNAME;
+    const adminEmail = process.env.SUPERADMIN_EMAIL;
+    const adminPass = process.env.ADMIN_PASSWORD || process.env.SUPERADMIN_PASSWORD;
+
+    if (!adminPass || (!adminUser && !adminEmail)) {
+        return res.status(503).json({ error: 'Admin credentials are not configured on the server.' });
+    }
+
+    const userMatches =
+        Boolean(userInput) &&
+        ((adminUser && safeEqual(userInput, adminUser)) ||
+            (adminEmail && safeEqual(userInput, adminEmail)));
+    const passMatches = Boolean(password) && safeEqual(password, adminPass);
+
+    if (userMatches && passMatches) {
+        attempts.delete(ip);
+        req.session.authenticated = true;
+        req.session.username = userInput;
+        return res.json({ success: true, message: 'Login successful', username: userInput });
+    }
+
+    record.count += 1;
+    attempts.set(ip, record);
     return res.status(401).json({ error: 'Invalid credentials' });
 });
 
