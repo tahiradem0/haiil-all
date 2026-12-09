@@ -181,7 +181,11 @@ export class FoodFilterService {
       }
 
       if (rLower.some((r: string) => r === 'halal')) {
-        if (lowerName.includes('pork') || lowerName.includes('bacon') || lowerName.includes('ham') || lowerName.includes('lard')) {
+        const nonHalalWord = /\b(pork|bacon|ham|lard|prosciutto|chorizo|pepperoni)\b/.test(lowerName);
+        if (nonHalalWord || lowerName.includes('አሳማ') || lowerAm.includes('አሳማ')) {
+          return false;
+        }
+        if (foodTags.some((t: string) => ['non_halal', 'non-halal', 'pork'].includes(t))) {
           return false;
         }
       }

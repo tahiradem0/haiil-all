@@ -13,14 +13,17 @@
       "backgroundColor": "#07070D"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.haiil.userapp",
+      "buildNumber": "1.0.0"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#07070D"
       },
-      "package": "com.tahir_adem.haiilmobileapp"
+      "package": "com.tahir_adem.haiilmobileapp",
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png",

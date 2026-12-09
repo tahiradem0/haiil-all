@@ -3,14 +3,24 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { json, urlencoded } from 'express';
 import helmet from 'helmet';
+import { assertValidEnv, logEnvWarnings } from './config/env.validation';
 
 async function bootstrap() {
+  // Validate configuration before creating the app so misconfiguration fails
+  // fast and loudly instead of surfacing as a runtime error later.
+  logEnvWarnings();
+  assertValidEnv();
+
   const app = await NestFactory.create(AppModule, { bodyParser: false });
+  app.enableShutdownHooks();
   const httpAdapter = app.getHttpAdapter();
   const instance = httpAdapter?.getInstance?.();
   if (instance?.set) {
     // Respect X-Forwarded-For behind Render/reverse proxies for per-IP rate limiting.
     instance.set('trust proxy', 1);
+  }
+  if (instance?.disable) {
+    instance.disable('x-powered-by');
   }
   
   // Security — allow cross-origin resource loading (e.g. proxied workout GIFs / media)

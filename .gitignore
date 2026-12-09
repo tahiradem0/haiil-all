@@ -55,8 +55,18 @@ typings/
 .yarn-integrity
 
 # dotenv environment variables file
+# Never commit real secrets. Only .env.example files are safe to commit.
 .env
 .env.test
+.env.*
+.env.local
+*.local
+!.env.example
+
+# One-off local/debug scripts that often contain credentials
+scratch/
+test-*.js
+temp-*.js
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache

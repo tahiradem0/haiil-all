@@ -6,6 +6,8 @@
   "scripts": {
     "dev:proxy": "npm --prefix haiil-proxy run dev",
     "dev:backend": "npm --prefix haiil-backend run dev",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "test:security": "node --test scripts/env-check.test.js",
     "smoke": "node scripts/smoke.mjs",
     "test:backend": "npm --prefix haiil-backend test -- --runInBand",
     "build:backend": "npm --prefix haiil-backend run build",
@@ -18,5 +20,8 @@
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
+  },
+  "dependencies": {
+    "haiil-ecosystem": "file:"
   }
 }

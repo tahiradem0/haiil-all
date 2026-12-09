@@ -407,7 +407,22 @@ export class MealGeneratorService {
       }
     }
 
-    return mealItems.map(item => {
+    // Collapse duplicate foods within the same meal (pairing rules and the
+    // candidate pool can both select the same food). The DB enforces
+    // @@unique([mealPlanId, mealType, foodId]).
+    const dedupedById = new Map<string, any>();
+    for (const item of mealItems) {
+      const existing = dedupedById.get(item.foodId);
+      if (existing) {
+        existing.quantity = Number((existing.quantity + item.quantity).toFixed(2));
+        existing.maxQuantity = Math.max(existing.maxQuantity ?? 0, existing.quantity);
+      } else {
+        dedupedById.set(item.foodId, { ...item });
+      }
+    }
+    const finalItems = Array.from(dedupedById.values());
+
+    return finalItems.map(item => {
       const itemProtein = item.protein * item.quantity;
       const itemLeucine = estimateFoodLeucine(item.foodName, itemProtein, item.isAnimal);
       return {

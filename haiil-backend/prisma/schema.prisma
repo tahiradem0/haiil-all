@@ -771,6 +771,10 @@ model MealPlanItem {
   fat         Float    @default(0)
   imageUrl    String?
   vehicleType String?  @default("none") @db.VarChar(50)
+  isEaten     Boolean? @default(false)
+  foodNameAm  String?  @db.VarChar(220)
+  portionNameAm String? @db.VarChar(140)
+  priceEtb    Float?   @default(0)
 
   @@unique([mealPlanId, mealType, foodId])
 }
@@ -972,6 +976,11 @@ model NutritionOrder {
   txRef           String?
   paidAt          DateTime?
   contactPhone    String?
+  distanceMeters  Float      @default(0)
+  courierName     String?
+  courierPhone    String?
+  courierNote     String?
+  messages        Json       @default("[]")
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 

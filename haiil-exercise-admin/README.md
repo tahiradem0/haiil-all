@@ -66,11 +66,11 @@ Create a `.env` file in the root of the project (this serves both the server and
 
 ```env
 # Admin Credentials
-ADMIN_USERNAME=haiil com
-ADMIN_PASSWORD=123
+ADMIN_USERNAME=admin@example.com
+ADMIN_PASSWORD=replace-with-a-strong-12-plus-character-password
 
 # Database
-DATABASE_URL=postgresql://user:password@hostname/dbname?sslmode=require
+DATABASE_URL=postgresql://<user>:<password>@<host>/<database>?sslmode=require
 
 # Cloudinary
 CLOUDINARY_CLOUD_NAME=your_cloud_name
@@ -79,7 +79,7 @@ CLOUDINARY_API_SECRET=your_api_secret
 
 # Server
 PORT=5001
-SESSION_SECRET=a_very_secure_secret_key
+SESSION_SECRET=replace-with-a-random-32-plus-character-secret
 ```
 
 ### 2. Installation & Database Setup

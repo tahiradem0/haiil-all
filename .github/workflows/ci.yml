@@ -6,6 +6,17 @@ on:
   pull_request:
 
 jobs:
+  secret-scan:
+    name: Security checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/check-secrets.mjs
+      - run: node --test scripts/env-check.test.js
+
   backend:
     name: Backend build & unit tests
     runs-on: ubuntu-latest
@@ -28,6 +39,13 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           API_URL: https://haiil-backend-2.onrender.com
+
+  docker-build:
+    name: Backend Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t haiil-backend:ci ./haiil-backend
 
   gym-os:
     name: Gym OS build & lint

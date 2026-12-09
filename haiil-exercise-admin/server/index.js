@@ -6,7 +6,11 @@ const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
 
+const { assertProductionConfig } = require('./env-check');
+assertProductionConfig();
+
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 5001;
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -35,6 +39,9 @@ app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (isProduction) {
+        res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
 });
 app.use(cors({
@@ -129,17 +136,37 @@ app.get('/api/dashboard/stats', requireAuth, async (req, res) => {
             topEffectiveness: topEffectiveness.rows
         });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        res.status(500).json({ error: isProduction ? 'Internal Server Error' : err.message });
     }
 });
 
 // Health check
-app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+app.get('/api/health', async (req, res) => {
+    try {
+        const pool = require('./db');
+        await pool.query('SELECT 1');
+        res.json({ status: 'ok', database: 'up', timestamp: new Date().toISOString() });
+    } catch {
+        res.status(503).json({ status: 'degraded', database: 'down', timestamp: new Date().toISOString() });
+    }
 });
 
 // Start server
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(`\n🚀 Haiil Exercise Admin API running on http://localhost:${PORT}`);
     console.log(`📦 Upload directory: ${uploadsDir}\n`);
 });
+
+server.on('error', (error) => {
+    console.error('❌ Failed to start Exercise Admin API:', error);
+    process.exit(1);
+});
+
+function shutdown(signal) {
+    console.log(`\nReceived ${signal}. Shutting down Exercise Admin API...`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(1), 10000).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
