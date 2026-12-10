@@ -38,6 +38,49 @@ const isValidContactFormat = (raw) => {
   return /^\d{7,15}$/.test(digits);
 };
 
+// ── Contact helpers (phone autofill / auto-format) ────────────────────────
+const phoneDigits = (raw) => String(raw || '').replace(/[^\d]/g, '');
+
+// Accepts 09XXXXXXXX, 9XXXXXXXX, 2519XXXXXXXX and +2519XXXXXXXX, and returns
+// one consistent value the API understands. Email addresses pass through.
+const canonicalContactValue = (raw, type = 'phone') => {
+  const clean = String(raw || '').trim();
+  if (type === 'email' || clean.includes('@')) return clean.toLowerCase();
+  const d = phoneDigits(clean);
+  if (!d) return '';
+  if (d.startsWith('251') && d.length >= 12) return `+${d.slice(0, 12)}`;
+  if (d.startsWith('0')) return d.slice(0, 10);
+  if ((d.startsWith('7') || d.startsWith('9')) && d.length >= 9) return `0${d.slice(0, 9)}`;
+  return d;
+};
+
+// Human-friendly grouping while the field is not focused.
+const formatPhoneDisplay = (raw) => {
+  const value = canonicalContactValue(raw, 'phone');
+  if (!value) return '';
+  if (value.startsWith('+251')) {
+    const rest = value.slice(4);
+    return [`+251`, rest.slice(0, 2), rest.slice(2, 5), rest.slice(5, 9)]
+      .filter(Boolean)
+      .join(' ');
+  }
+  if (value.startsWith('0')) {
+    return [value.slice(0, 4), value.slice(4, 7), value.slice(7, 10)]
+      .filter(Boolean)
+      .join(' ');
+  }
+  return value;
+};
+
+const maskContact = (contact) => {
+  const value = String(contact || '');
+  if (value.includes('@')) {
+    const [name, domain] = value.split('@');
+    return `${name.slice(0, 2)}…@${domain}`;
+  }
+  return formatPhoneDisplay(value) || value;
+};
+
 // Keyboard digit/backspace listener on web so PIN screens support desktop typing.
 const useWebPinKeyboard = (enabled, onDigit, onBackspace) => {
   const handlersRef = useRef({ onDigit, onBackspace });
@@ -115,11 +158,14 @@ export const AuthScreen = ({
   onPinLogin,
 }) => {
   const { t } = useTranslation();
-  const { isAmharic, toggleAmharic, colors } = useGlobalContext();
+  const { isAmharic, toggleAmharic, colors, userContact } = useGlobalContext();
   const [mode, setMode] = useState(initialMode === 'pin' ? 'pin' : 'otp');
-  const [contact, setContact] = useState(initialContact || '');
+  const initialIsEmail = String(initialContact || '').includes('@');
+  const [contact, setContact] = useState(
+    initialIsEmail ? (initialContact || '') : formatPhoneDisplay(initialContact),
+  );
+  const [contactType, setContactType] = useState(initialIsEmail ? 'email' : 'phone');
   const [pin, setPin] = useState('');
-  const [showPin, setShowPin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const pinInputRef = useRef(null);
@@ -127,7 +173,9 @@ export const AuthScreen = ({
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    setContact(initialContact || '');
+    const isEmail = String(initialContact || '').includes('@');
+    setContact(isEmail ? (initialContact || '') : formatPhoneDisplay(initialContact));
+    setContactType(isEmail ? 'email' : 'phone');
   }, [initialContact]);
 
   useEffect(() => {
@@ -146,8 +194,25 @@ export const AuthScreen = ({
     setErrorMsg('');
   };
 
+  const switchContactType = (nextType) => {
+    if (nextType === contactType) return;
+    setContactType(nextType);
+    setContact('');
+    setPin('');
+    setErrorMsg('');
+  };
+
+  const resolvedContact = () => canonicalContactValue(contact, contactType);
+
+  const applySavedContact = () => {
+    if (!userContact) return;
+    setContact(userContact);
+    setContactType(String(userContact).includes('@') ? 'email' : 'phone');
+    setErrorMsg('');
+  };
+
   const sendOtp = async () => {
-    const cleanContact = contact.trim();
+    const cleanContact = resolvedContact();
     if (!cleanContact) {
       setErrorMsg(t('login.errorContactRequired'));
       return;
@@ -175,8 +240,8 @@ export const AuthScreen = ({
   };
 
   const signInWithPin = async () => {
-    const cleanContact = contact.trim();
-    const cleanPin = pin.replace(/[^0-9]/g, '');
+    const cleanContact = resolvedContact();
+    const cleanPin = pin.replace(/[^0-9]/g, '').slice(0, 4);
     if (!cleanContact) {
       setErrorMsg(t('login.errorContactRequired'));
       return;
@@ -185,7 +250,7 @@ export const AuthScreen = ({
       setErrorMsg(t('login.errorInvalidContact'));
       return;
     }
-    if (!/^\d{4,6}$/.test(cleanPin)) {
+    if (!/^\d{4}$/.test(cleanPin)) {
       setErrorMsg(t('login.errorInvalidPin'));
       return;
     }
@@ -208,33 +273,38 @@ export const AuthScreen = ({
     }
   };
 
+  const showSavedContact = Boolean(
+    userContact && userContact !== contact && userContact !== resolvedContact(),
+  );
+
   return (
     <KeyboardAvoidingView
       style={[s.screen, { backgroundColor: colors.white }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={s.scrollCenter}
+        contentContainerStyle={s.authScroll}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <Animated.View style={[s.authCard, { opacity, transform: [{ translateY: slideY }] }]}>
           <View style={s.topHeaderRow}>
-            <HaiilLogo size={50} />
+            <HaiilLogo size={44} />
             <Pressable
               onPress={() => toggleAmharic(!isAmharic)}
-              style={[s.langBtn, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
+              style={[s.langPill, { backgroundColor: colors.bgSecondary }]}
             >
-              <Text style={[s.langBtnText, { color: colors.textPrimary }]}>
+              <Ionicons name="globe-outline" size={14} color={colors.textSecondary} />
+              <Text style={[s.langPillText, { color: colors.textSecondary }]}>
                 {isAmharic ? 'English' : 'አማርኛ'}
               </Text>
             </Pressable>
           </View>
 
-          <Text style={[s.title, { color: colors.textPrimary }]}>{t('login.title')}</Text>
-          <Text style={[s.sub, { color: colors.textTertiary }]}>{t('login.subtitle')}</Text>
+          <Text style={[s.authTitle, { color: colors.textPrimary }]}>{t('login.title')}</Text>
+          <Text style={[s.authSubtitle, { color: colors.textTertiary }]}>{t('login.subtitle')}</Text>
 
-          <View style={[s.modeRow, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+          <View style={[s.segmented, { backgroundColor: colors.bgSecondary }]}>
             {[
               { id: 'otp', label: t('login.modeOtp') },
               { id: 'pin', label: t('login.modePin') },
@@ -244,12 +314,9 @@ export const AuthScreen = ({
                 <Pressable
                   key={tab.id}
                   onPress={() => switchMode(tab.id)}
-                  style={[
-                    s.modeTab,
-                    active && { backgroundColor: colors.black },
-                  ]}
+                  style={[s.segTab, active && { backgroundColor: colors.white }]}
                 >
-                  <Text style={[s.modeTabText, { color: active ? colors.white : colors.textSecondary }]}>
+                  <Text style={[s.segTabText, { color: active ? colors.black : colors.textTertiary }]}>
                     {tab.label}
                   </Text>
                 </Pressable>
@@ -257,57 +324,100 @@ export const AuthScreen = ({
             })}
           </View>
 
-          <Text style={[s.fieldLabel, { color: colors.textSecondary }]}>
-            {t('login.phoneNumberPlaceholder')}
-          </Text>
-          <TextInput
-            style={[s.input, { color: colors.textPrimary, backgroundColor: colors.bgSecondary, borderColor: colors.border }]}
-            value={contact}
-            onChangeText={(val) => {
-              setContact(val);
-              if (errorMsg) setErrorMsg('');
-            }}
-            placeholder={t('login.phoneNumberPlaceholder')}
-            placeholderTextColor={colors.textMuted}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType={mode === 'otp' ? 'send' : 'next'}
-            onSubmitEditing={mode === 'otp' ? sendOtp : () => pinInputRef.current?.focus()}
-          />
+          <View style={s.labelRow}>
+            <Text style={[s.fieldLabel, { color: colors.textSecondary }]}>
+              {contactType === 'phone' ? t('login.phoneNumber') : t('login.emailLabel')}
+            </Text>
+            <Pressable
+              onPress={() => switchContactType(contactType === 'phone' ? 'email' : 'phone')}
+              hitSlop={10}
+            >
+              <Text style={[s.labelAction, { color: colors.textTertiary }]}>
+                {contactType === 'phone' ? t('login.useEmail') : t('login.usePhone')}
+              </Text>
+            </Pressable>
+          </View>
+
+          <View style={[s.inputShell, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+            <Ionicons
+              name={contactType === 'phone' ? 'call-outline' : 'mail-outline'}
+              size={18}
+              color={colors.textMuted}
+              style={{ marginRight: 10 }}
+            />
+            <TextInput
+              style={[s.inputInner, { color: colors.textPrimary }]}
+              value={contact}
+              onChangeText={(val) => {
+                setContact(val);
+                if (errorMsg) setErrorMsg('');
+              }}
+              onBlur={() => {
+                if (contactType === 'phone' && contact) setContact(formatPhoneDisplay(contact));
+              }}
+              placeholder={
+                contactType === 'phone'
+                  ? t('login.phoneOnlyPlaceholder')
+                  : t('login.emailPlaceholder')
+              }
+              placeholderTextColor={colors.textMuted}
+              keyboardType={contactType === 'phone' ? 'phone-pad' : 'email-address'}
+              autoComplete={contactType === 'phone' ? 'tel' : 'email'}
+              textContentType={contactType === 'phone' ? 'telephoneNumber' : 'emailAddress'}
+              inputMode={contactType === 'phone' ? 'tel' : 'email'}
+              name={contactType === 'phone' ? 'tel' : 'email'}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={contactType === 'phone' ? 18 : 120}
+              returnKeyType={mode === 'otp' ? 'send' : 'next'}
+              onSubmitEditing={mode === 'otp' ? sendOtp : () => pinInputRef.current?.focus()}
+            />
+          </View>
+
+          {contactType === 'phone' && (
+            <Text style={[s.fieldHint, { color: colors.textMuted }]}>
+              {t('login.phoneHint')}
+            </Text>
+          )}
+
+          {showSavedContact && (
+            <Pressable
+              onPress={applySavedContact}
+              style={[s.savedRow, { backgroundColor: colors.bgSecondary }]}
+            >
+              <Ionicons name="person-circle-outline" size={18} color={colors.textTertiary} />
+              <Text style={[s.savedText, { color: colors.textSecondary }]} numberOfLines={1}>
+                {t('login.continueAs', { contact: maskContact(userContact) })}
+              </Text>
+              <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
+            </Pressable>
+          )}
 
           {mode === 'pin' && (
-            <View style={{ marginTop: Spacing.md }}>
+            <View style={{ marginTop: Spacing.lg }}>
               <Text style={[s.fieldLabel, { color: colors.textSecondary }]}>
                 {t('login.pinLabel')}
               </Text>
-              <View style={[s.passwordRow, { backgroundColor: colors.bgSecondary, borderColor: colors.border }]}>
+              <View style={[s.pinInputShell, { backgroundColor: colors.bgSecondary }]}>
                 <TextInput
                   ref={pinInputRef}
-                  style={[s.passwordInput, { color: colors.textPrimary }]}
+                  style={[s.pinInput, { color: colors.textPrimary }]}
                   value={pin}
                   onChangeText={(val) => {
-                    setPin(val.replace(/[^0-9]/g, '').slice(0, 6));
+                    setPin(val.replace(/[^0-9]/g, '').slice(0, 4));
                     if (errorMsg) setErrorMsg('');
                   }}
-                  placeholder={t('login.pinPlaceholder')}
+                  placeholder="••••"
                   placeholderTextColor={colors.textMuted}
                   keyboardType="number-pad"
-                  secureTextEntry={!showPin}
-                  maxLength={6}
+                  inputMode="numeric"
+                  secureTextEntry
+                  autoComplete="off"
+                  textContentType="none"
+                  maxLength={4}
                   returnKeyType="done"
                   onSubmitEditing={signInWithPin}
                 />
-                <Pressable
-                  onPress={() => setShowPin((v) => !v)}
-                  style={s.eyeBtn}
-                >
-                  <Ionicons
-                    name={showPin ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color={colors.textMuted}
-                  />
-                </Pressable>
               </View>
             </View>
           )}
@@ -318,7 +428,7 @@ export const AuthScreen = ({
             title={mode === 'otp' ? t('login.loginButton') : t('login.signInWithPinButton')}
             onPress={mode === 'otp' ? sendOtp : signInWithPin}
             loading={loading}
-            style={{ marginTop: Spacing.lg }}
+            style={{ marginTop: Spacing.lg, borderRadius: Radius.lg }}
           />
 
           {mode === 'pin' && (
@@ -326,7 +436,7 @@ export const AuthScreen = ({
               onPress={() => switchMode('otp')}
               style={{ alignItems: 'center', marginTop: Spacing.md, paddingVertical: 6 }}
             >
-              <Text style={[s.linkText, { color: colors.black }]}>{t('login.forgotPinUseOtp')}</Text>
+              <Text style={[s.linkText, { color: colors.textSecondary }]}>{t('login.forgotPinUseOtp')}</Text>
             </Pressable>
           )}
 
@@ -611,12 +721,13 @@ export const PinSetupScreen = ({ onPinSet, onBack }) => {
               onPress={() => (k === '⌫' ? handleBackspace() : handleDigit(k))}
               style={({ pressed }) => [
                 s.key,
-                { backgroundColor: colors.bgSecondary },
-                pressed && { backgroundColor: colors.bgTertiary },
+                pressed && { backgroundColor: colors.bgSecondary },
                 !k && { opacity: 0 },
               ]}
             >
-              <Text style={[s.keyText, { color: colors.black }]}>{k}</Text>
+              {k === '⌫'
+                ? <Ionicons name="backspace-outline" size={24} color={colors.textSecondary} />
+                : <Text style={[s.keyText, { color: colors.textPrimary }]}>{k}</Text>}
             </Pressable>
           ))}
         </View>
@@ -693,7 +804,9 @@ export const PinLoginScreen = ({ contact, onLogin, onForgotPin, onSwitchAccount 
         </Text>
         {Boolean(contact) && (
           <Text style={[s.note, { color: colors.textMuted, marginTop: 0, marginBottom: Spacing.sm }]}>
-            {t('pin.signingInAs', { contact })}
+            {t('pin.signingInAs', {
+              contact: String(contact).includes('@') ? contact : formatPhoneDisplay(contact),
+            })}
           </Text>
         )}
         <Animated.View style={[s.dotsRow, { transform: [{ translateX: shakeX }] }]}>
@@ -708,12 +821,13 @@ export const PinLoginScreen = ({ contact, onLogin, onForgotPin, onSwitchAccount 
               onPress={() => (k === '⌫' ? handleBackspace() : handleDigit(k))}
               style={({ pressed }) => [
                 s.key,
-                { backgroundColor: colors.bgSecondary },
-                pressed && { backgroundColor: colors.bgTertiary },
+                pressed && { backgroundColor: colors.bgSecondary },
                 !k && { opacity: 0 },
               ]}
             >
-              <Text style={[s.keyText, { color: colors.black }]}>{k}</Text>
+              {k === '⌫'
+                ? <Ionicons name="backspace-outline" size={24} color={colors.textSecondary} />
+                : <Text style={[s.keyText, { color: colors.textPrimary }]}>{k}</Text>}
             </Pressable>
           ))}
         </View>
@@ -725,7 +839,7 @@ export const PinLoginScreen = ({ contact, onLogin, onForgotPin, onSwitchAccount 
         )}
 
         <Pressable onPress={onSwitchAccount} style={{ marginTop: Spacing.xs, padding: 8 }}>
-          <Text style={{ color: Colors.primary, fontWeight: Typography.bold }}>
+          <Text style={{ color: colors.textTertiary, fontWeight: Typography.semiBold, fontSize: Typography.sm }}>
             {t('onboarding.switchAccount')}
           </Text>
         </Pressable>
@@ -1072,7 +1186,78 @@ export const OnboardingScreen = ({ onComplete }) => {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.white },
   scrollCenter: { flexGrow: 1, justifyContent: 'center', padding: Spacing.xl },
-  authCard: { width: '100%', maxWidth: 460, alignSelf: 'center', paddingVertical: Spacing.lg },
+  authScroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.xxl,
+  },
+  authCard: { width: '100%', maxWidth: 440, alignSelf: 'center', paddingVertical: Spacing.lg },
+  langPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+  },
+  langPillText: { fontSize: Typography.xs, fontWeight: Typography.semiBold },
+  authTitle: {
+    fontSize: Typography.display,
+    fontWeight: Typography.bold,
+    letterSpacing: -1.2,
+    marginBottom: 6,
+  },
+  authSubtitle: { fontSize: Typography.base, lineHeight: 22, marginBottom: Spacing.xl },
+  segmented: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: Radius.full,
+    marginBottom: Spacing.xl,
+  },
+  segTab: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segTabText: { fontSize: Typography.sm, fontWeight: Typography.semiBold },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  labelAction: { fontSize: Typography.xs, fontWeight: Typography.semiBold },
+  inputShell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 56,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.md,
+    borderWidth: 1,
+  },
+  inputInner: { flex: 1, fontSize: Typography.md, height: '100%' },
+  fieldHint: { fontSize: Typography.xs, marginTop: 6, lineHeight: 16 },
+  savedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 12,
+    borderRadius: Radius.lg,
+  },
+  savedText: { flex: 1, fontSize: Typography.sm, fontWeight: Typography.medium },
+  pinInputShell: { height: 60, borderRadius: Radius.lg, justifyContent: 'center' },
+  pinInput: {
+    fontSize: 24,
+    letterSpacing: 14,
+    textAlign: 'center',
+    height: '100%',
+    paddingLeft: 14,
+  },
   centeredMax: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   footerWrap: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   topHeaderRow: {
@@ -1142,12 +1327,12 @@ const s = StyleSheet.create({
   note: { fontSize: Typography.xs, color: Colors.textMuted, textAlign: 'center', marginTop: Spacing.xl, lineHeight: 18 },
   otpRow: { flexDirection: 'row', justifyContent: 'center', marginBottom: Spacing.md, gap: 10 },
   otpBox: { width: 48, height: 56, backgroundColor: Colors.bgSecondary, borderRadius: Radius.lg, fontSize: Typography.xxl, fontWeight: Typography.bold, color: Colors.black, textAlign: 'center', borderWidth: 1.5, borderColor: Colors.border },
-  pinScreen: { justifyContent: 'center', alignItems: 'center', padding: Spacing.xl },
-  pinContainer: { width: '100%', maxWidth: 420, alignItems: 'center' },
+  pinScreen: { justifyContent: 'center', alignItems: 'center', padding: Spacing.lg },
+  pinContainer: { width: '100%', maxWidth: 380, alignItems: 'center' },
   dotsRow: { flexDirection: 'row', marginVertical: Spacing.xl },
-  keypad: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', width: 300, alignSelf: 'center', marginTop: Spacing.sm },
-  key: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', margin: 8, backgroundColor: Colors.bgSecondary },
-  keyText: { fontSize: Typography.xxl, fontWeight: Typography.medium, color: Colors.black },
+  keypad: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', width: 276, alignSelf: 'center', marginTop: Spacing.sm },
+  key: { width: 76, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center', margin: 8 },
+  keyText: { fontSize: 26, fontWeight: Typography.medium, color: Colors.black },
   progressTrack: { height: 3, backgroundColor: Colors.bgSecondary },
   progressFill: { height: '100%', backgroundColor: Colors.black, borderRadius: Radius.full },
   stepLabel: { fontSize: Typography.xs, color: Colors.textMuted, fontWeight: Typography.semiBold, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: Spacing.md, marginTop: Spacing.sm },

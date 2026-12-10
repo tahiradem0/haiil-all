@@ -1,4 +1,5 @@
-import { fetchWithFailover, getActiveApiBase } from '../utils/apiFailover';
+import { fetchWithFailover } from '../utils/apiFailover';
+import { getExerciseGifUri, prefetchExerciseGifs } from '../utils/exerciseGifCache';
 import { isNetworkError, enqueueOfflineMutation } from '../utils/offlineSync';
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Animated, Modal, Image as RNImage, Platform, ActivityIndicator, PanResponder, Easing, AppState } from 'react-native';
@@ -11,7 +12,6 @@ import { useNotification } from '../components/NotificationProvider';
 import { useSwipeToDismiss, SheetDragHandle } from '../components/SwipeToDismiss';
 import { MuscleMap } from '../components/MuscleMap';
 import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';
-import * as FileSystem from 'expo-file-system/legacy';
 import { useTranslation } from 'react-i18next';
 import { Video, ResizeMode } from 'expo-av';
 import { useIsFocused } from '@react-navigation/native';
@@ -116,6 +116,9 @@ const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
 };
 
 // ── useExerciseGif Hook ──────────────────────────────────────────────────
+// Uses a persistent on-device cache (download once, reuse forever) and tries
+// every configured backend when fetching, so an older/suspended server cannot
+// leave the exercise cards stuck on emojis.
 const useExerciseGif = (gifUrl) => {
   const [gifFailed, setGifFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -127,59 +130,30 @@ const useExerciseGif = (gifUrl) => {
     setLoading(true);
     setLocalUri(null);
 
-    const setupGif = async () => {
-      if (!gifUrl) {
-        if (isMounted) { setGifFailed(true); setLoading(false); }
-        return;
-      }
+    if (!gifUrl) {
+      setGifFailed(true);
+      setLoading(false);
+      return () => { isMounted = false; };
+    }
 
-      // Check if it's a RapidAPI ExerciseDB URL (e.g. https://v2.exercisedb.io/image/0025)
-      const isExerciseDb = gifUrl.includes('exercisedb.io/image/');
-      const match = isExerciseDb ? gifUrl.match(/image\/([0-9a-zA-Z_-]+)/) : null;
-
-      // Non-ExerciseDB URLs (e.g., Cloudinary video/image or direct proxy URL) load directly
-      if (!isExerciseDb) {
-        if (isMounted) {
-          setLocalUri(gifUrl);
+    getExerciseGifUri(gifUrl)
+      .then((uri) => {
+        if (!isMounted) return;
+        if (uri) {
+          setLocalUri(uri);
           setLoading(false);
-        }
-        return;
-      }
-
-      if (!match) {
-        if (isMounted) { setGifFailed(true); setLoading(false); }
-        return;
-      }
-
-      // Route through Haiil backend disk-cached GIF proxy (fast, CORS-safe, never exposes API keys)
-      const proxyUrl = `${getActiveApiBase()}/workout-ai/gif/${match[1]}`;
-
-      if (Platform.OS === 'web') {
-        if (isMounted) {
-          setLocalUri(proxyUrl);
-          setLoading(false);
-        }
-        return;
-      }
-
-      const fileUri = `${FileSystem.documentDirectory}exercise_${match[1]}.gif`;
-      try {
-        const info = await FileSystem.getInfoAsync(fileUri);
-        if (info.exists) {
-          if (isMounted) { setLocalUri(fileUri); setLoading(false); }
         } else {
-          const result = await FileSystem.downloadAsync(proxyUrl, fileUri);
-          if (result.status === 200 && isMounted) {
-            setLocalUri(fileUri); setLoading(false);
-          } else if (isMounted) {
-            setGifFailed(true); setLoading(false);
-          }
+          setGifFailed(true);
+          setLoading(false);
         }
-      } catch (e) {
-        if (isMounted) { setGifFailed(true); setLoading(false); }
-      }
-    };
-    setupGif();
+      })
+      .catch(() => {
+        if (isMounted) {
+          setGifFailed(true);
+          setLoading(false);
+        }
+      });
+
     return () => { isMounted = false; };
   }, [gifUrl]);
 
@@ -3559,10 +3533,24 @@ export const WorkoutScreen = ({ route, navigation }) => {
   const workoutRef = useRef(null);
   const sessionElapsedRef = useRef(0);
   const completedSetsRef = useRef({});
+  const prefetchedGifSigRef = useRef('');
   workoutRef.current = workout;
   hasStartedRef.current = hasStarted;
   sessionElapsedRef.current = sessionElapsedSec;
   completedSetsRef.current = completedSetsMap;
+
+  // Warm the GIF cache as soon as the workout loads, so cards animate instantly
+  // instead of downloading each GIF when they scroll into view.
+  useEffect(() => {
+    const exercises = workout?.exercises;
+    if (!Array.isArray(exercises) || exercises.length === 0) return;
+    const signature = exercises
+      .map((ex) => `${ex?.gifUrl || ''}:${(ex?.alternatives || []).length}`)
+      .join('|');
+    if (signature === prefetchedGifSigRef.current) return;
+    prefetchedGifSigRef.current = signature;
+    prefetchExerciseGifs(exercises);
+  }, [workout]);
 
   useEffect(() => {
     if (mode !== 'player') return;

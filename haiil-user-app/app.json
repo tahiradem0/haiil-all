@@ -29,6 +29,22 @@
       "favicon": "./assets/favicon.png",
       "publicPath": "/user-app/"
     },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Haiil to use the camera to scan gym QR passes."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Haiil to choose a profile photo.",
+          "cameraPermission": "Allow Haiil to take a profile photo."
+        }
+      ],
+      "expo-localization"
+    ],
     "extra": {
       "eas": {
         "projectId": "38a6f6de-5bf5-4ec5-8218-8968e4dd657f"

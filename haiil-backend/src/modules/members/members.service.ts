@@ -365,6 +365,7 @@ export class MembersService {
     if (clean.includes('@')) return clean.toLowerCase();
     const compact = clean.replace(/[\s\-()]/g, '');
     if (/^0[79]\d{8}$/.test(compact)) return `+251${compact.slice(1)}`;
+    if (/^[79]\d{8}$/.test(compact)) return `+251${compact}`;
     if (/^251[79]\d{8}$/.test(compact)) return `+${compact}`;
     return compact;
   }
@@ -380,6 +381,26 @@ export class MembersService {
       clauses.push({ email: { equals: clean, mode: 'insensitive' as const } });
     }
     return clauses;
+  }
+
+  /**
+   * Resolve the app_user that owns a gym member. A member can have a linked
+   * appUserId; when present it is authoritative. Falling back to a phone/email
+   * lookup can be ambiguous when two app_users share a phone (e.g. a local
+   * "0978..." row and a canonical "+251978..." row), which previously made PIN
+   * login depend on arbitrary row order.
+   */
+  private async findAppUserForMember(member: any, orClauses: any[]) {
+    if (member?.appUserId) {
+      const linked = await this.prisma.app_users.findUnique({
+        where: { user_id: member.appUserId },
+      });
+      if (linked) return linked;
+    }
+    return this.prisma.app_users.findFirst({
+      where: { OR: orClauses },
+      orderBy: { created_at: 'asc' },
+    });
   }
 
   async requestOtp(contact: string) {
@@ -510,9 +531,7 @@ export class MembersService {
     }
 
     // Ensure app_user exists so the dashboard immediately shows "On App"
-    let appUser = await this.prisma.app_users.findFirst({
-      where: { OR: orClauses }
-    });
+    let appUser = await this.findAppUserForMember(member, orClauses);
 
     if (!appUser) {
       const dummyPassword = await bcrypt.hash('pending_pin', 10);
@@ -597,8 +616,8 @@ export class MembersService {
       throw new UnauthorizedException('Invalid or expired OTP session.');
     }
 
-    if (!pin || !/^\d{4,6}$/.test(String(pin))) {
-      throw new BadRequestException('PIN must be 4 to 6 digits.');
+    if (!pin || !/^\d{4}$/.test(String(pin))) {
+      throw new BadRequestException('PIN must be exactly 4 digits.');
     }
 
     const orClauses = this.contactOrClauses(cleanContact);
@@ -611,11 +630,9 @@ export class MembersService {
       throw new BadRequestException('Member not found');
     }
 
-    const hashedPassword = await bcrypt.hash(pin, 10);
+    const hashedPassword = await bcrypt.hash(String(pin), 10);
 
-    let appUser = await this.prisma.app_users.findFirst({
-      where: { OR: orClauses }
-    });
+    let appUser = await this.findAppUserForMember(member, orClauses);
 
     if (!appUser) {
       appUser = await this.prisma.app_users.create({
@@ -674,6 +691,10 @@ export class MembersService {
     if (!key) {
       throw new BadRequestException('Phone number or email is required.');
     }
+    const pinValue = String(pin || '').trim();
+    if (!/^\d{4}$/.test(pinValue)) {
+      throw new BadRequestException('PIN must be exactly 4 digits.');
+    }
     const nowMs = Date.now();
     this.pruneRateLimitMaps(nowMs);
     const state = this.pinFailures.get(key);
@@ -693,9 +714,7 @@ export class MembersService {
       throw new BadRequestException('Member not found');
     }
 
-    const appUser = await this.prisma.app_users.findFirst({
-      where: { OR: orClauses }
-    });
+    const appUser = await this.findAppUserForMember(member, orClauses);
 
     if (!appUser || !appUser.password_hash) {
       throw new BadRequestException('PIN not set up');
@@ -706,8 +725,11 @@ export class MembersService {
       throw new BadRequestException('PIN not set up. Please verify via OTP first.');
     }
 
-    const isMatch = await bcrypt.compare(String(pin || ''), appUser.password_hash);
+    const isMatch = await bcrypt.compare(pinValue, appUser.password_hash);
     if (!isMatch) {
+      this.logger.warn(
+        `PIN mismatch for member ${member.id} (app user ${appUser.user_id})`,
+      );
       const count = (state?.count || 0) + 1;
       this.pinFailures.set(key, {
         count,

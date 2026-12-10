@@ -1,9 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Canonical production API. Override at build time with EXPO_PUBLIC_API_URL.
-const PROD_API = (
-  process.env.EXPO_PUBLIC_API_URL || 'https://haiil-backend-2.onrender.com'
-).replace(/\/+$/, '');
+// Accepts a comma-separated list so a build can define its own primary/backups.
+const PROD_FALLBACKS = [
+  'https://haiil-backend-2.onrender.com',
+  'https://haiil-backend.onrender.com',
+];
+
+const parseApiList = (raw) =>
+  String(raw || '')
+    .split(',')
+    .map((value) => value.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+const PROD_SERVERS = Array.from(
+  new Set([...parseApiList(process.env.EXPO_PUBLIC_API_URL), ...PROD_FALLBACKS]),
+);
 
 // Local development is opt-in only; a production build never talks to localhost.
 const DEV_API = (
@@ -11,7 +23,10 @@ const DEV_API = (
 ).replace(/\/+$/, '');
 
 const IS_DEV = typeof __DEV__ !== 'undefined' ? __DEV__ : false;
-const SERVERS = IS_DEV && DEV_API !== PROD_API ? [DEV_API, PROD_API] : [PROD_API];
+const SERVERS =
+  IS_DEV && DEV_API && !PROD_SERVERS.includes(DEV_API)
+    ? [DEV_API, ...PROD_SERVERS]
+    : PROD_SERVERS;
 
 const REQUEST_TIMEOUT_MS = 60000;
 const AUTH_EXEMPT_401 = ['/members/verify', '/members/verify-pin', '/members/set-pin', '/members/request-otp'];
@@ -21,7 +36,12 @@ export const setUnauthorizedHandler = (fn) => {
   onUnauthorizedHandler = typeof fn === 'function' ? fn : null;
 };
 
-export const getActiveApiBase = () => SERVERS[0];
+// Last server that answered successfully. Media URLs (GIF proxies, etc.) use
+// the same host that the API is currently talking to.
+let preferredIndex = 0;
+
+export const getActiveApiBase = () => SERVERS[preferredIndex] || SERVERS[0];
+export const getApiServers = () => SERVERS.slice();
 
 async function withAuthHeader(options) {
   const headers = { ...(options.headers || {}) };
@@ -54,16 +74,21 @@ async function fetchWithTimeout(url, options) {
 export const fetchWithFailover = async (endpoint, options = {}) => {
   const requestOptions = await withAuthHeader(options || {});
 
+  // In development always start with the local API. A previously failed
+  // request (e.g. an old 500) can persist a production index and then serve
+  // stale auth data/PINs, which makes local testing look broken.
   let activeIndex = 0;
-  try {
-    const saved = await AsyncStorage.getItem('activeServerIndex');
-    if (saved) {
-      const parsed = parseInt(saved, 10);
-      if (Number.isInteger(parsed) && parsed >= 0 && parsed < SERVERS.length) {
-        activeIndex = parsed;
+  if (!IS_DEV) {
+    try {
+      const saved = await AsyncStorage.getItem('activeServerIndex');
+      if (saved) {
+        const parsed = parseInt(saved, 10);
+        if (Number.isInteger(parsed) && parsed >= 0 && parsed < SERVERS.length) {
+          activeIndex = parsed;
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
   let last404Response = null;
 
@@ -74,6 +99,7 @@ export const fetchWithFailover = async (endpoint, options = {}) => {
     try {
       const res = await fetchWithTimeout(url, requestOptions);
       if (res.ok) {
+        preferredIndex = serverIndex;
         if (serverIndex !== activeIndex) {
           AsyncStorage.setItem('activeServerIndex', serverIndex.toString()).catch(() => {});
         }
