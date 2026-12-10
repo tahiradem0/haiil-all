@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
-import { getApiServers } from './apiFailover';
+import { getActiveApiBase, getApiServers } from './apiFailover';
+import { resolveExerciseGifUrl } from '../config/exerciseGifMap';
 
 // Exercise GIFs are ~60-150 KB. Anything smaller is an error page / partial file.
 const MIN_GIF_BYTES = 500;
@@ -26,6 +27,11 @@ const isUsableFile = async (fileUri) => {
   }
 };
 
+const looksLikeImage = (result) => {
+  const contentType = result.headers?.['content-type'] || result.headers?.['Content-Type'] || '';
+  return !contentType || /image\//i.test(contentType);
+};
+
 /**
  * Download a GIF once, then reuse the local file forever.
  * Tries every configured backend (primary + fallbacks) before giving up.
@@ -36,15 +42,17 @@ const ensureCachedGif = async (id) => {
   const fileUri = fileUriFor(id);
   if (await isUsableFile(fileUri)) return fileUri;
   if (inflight.has(id)) return inflight.get(id);
+  // Remove partial/corrupt files so the retry starts from a clean slate.
+  try { await FileSystem.deleteAsync(fileUri, { idempotent: true }); } catch (e) {}
 
   const task = (async () => {
-    for (const base of getApiServers()) {
+    // Prefer the server the API is already talking to, then remaining fallbacks.
+    const active = getActiveApiBase();
+    const ordered = [active, ...getApiServers().filter((base) => base !== active)];
+    for (const base of ordered) {
       try {
         const result = await FileSystem.downloadAsync(proxyUrlFor(base, id), fileUri);
-        const contentType =
-          result.headers?.['content-type'] || result.headers?.['Content-Type'] || '';
-        const looksLikeImage = !contentType || /image\//i.test(contentType);
-        if (result.status === 200 && looksLikeImage && (await isUsableFile(fileUri))) {
+        if (result.status === 200 && looksLikeImage(result) && (await isUsableFile(fileUri))) {
           return fileUri;
         }
       } catch (e) {
@@ -65,20 +73,20 @@ const ensureCachedGif = async (id) => {
 };
 
 /**
- * Resolve the image URI for a workout GIF.
+ * Resolve the image URI for a workout exercise.
  * - Native: cached local file when available, otherwise the backend proxy URL.
  * - Web: backend proxy URL (the browser handles HTTP caching).
  */
-export const getExerciseGifUri = async (gifUrl) => {
+export const getExerciseGifUri = async (exercise) => {
+  const gifUrl = resolveExerciseGifUrl(exercise);
   const id = parseExerciseGifId(gifUrl);
   if (!id) return gifUrl || null;
 
-  const servers = getApiServers();
-  if (Platform.OS === 'web') return proxyUrlFor(servers[0], id);
+  if (Platform.OS === 'web') return proxyUrlFor(getActiveApiBase(), id);
 
   const cached = await ensureCachedGif(id);
   if (cached) return cached;
-  return proxyUrlFor(servers[0], id);
+  return proxyUrlFor(getActiveApiBase(), id);
 };
 
 /**
@@ -101,9 +109,9 @@ export const prefetchExerciseGifs = (exercises) => {
   };
 
   for (const exercise of exercises) {
-    add(exercise?.gifUrl);
+    add(resolveExerciseGifUrl(exercise));
     for (const alt of exercise?.alternatives || []) {
-      add(alt?.gifUrl || alt?.gif_url || alt?.media_url);
+      add(resolveExerciseGifUrl(alt) || alt?.gif_url || alt?.media_url);
     }
   }
 

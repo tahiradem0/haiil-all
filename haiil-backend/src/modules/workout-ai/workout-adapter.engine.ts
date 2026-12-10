@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { EXERCISE_GIF_IDS } from './exercise-gif-map';
+
 export function createPrismaPoolShim(prisma) {
   return {
     async query(sql, params = []) {
@@ -978,7 +980,13 @@ function prescribeExercise(ex, bp, logMap, allSafe, altMap = null, pickedIdsSet 
       id: String(alt.exercise_id),
       name: alt.name,
       equipment: parseJsonArray(alt.equipment_required).join(', ') || 'Bodyweight',
-      gifUrl: alt.media_url || alt.gif_url || (alt.exercisedb_id ? `https://v2.exercisedb.io/image/${alt.exercisedb_id}` : null)
+      gifUrl:
+        (alt.media_type === 'video' ? null : alt.media_url) ||
+        (EXERCISE_GIF_IDS[alt.name] ? `https://v2.exercisedb.io/image/${EXERCISE_GIF_IDS[alt.name]}` : null) ||
+        alt.gif_url ||
+        (alt.exercisedb_id ? `https://v2.exercisedb.io/image/${alt.exercisedb_id}` : null) ||
+        alt.media_url ||
+        null
     }));
 
   const cuesText = parseJsonArray(ex.coaching_cues).filter(Boolean).slice(0, 2).join(' • ');
@@ -1002,7 +1010,13 @@ function prescribeExercise(ex, bp, logMap, allSafe, altMap = null, pickedIdsSet 
     description: fullDesc,
     equipment: parseJsonArray(ex.equipment_required).join(', ') || 'Bodyweight',
     emoji: ex.emoji || '🏋️',
-    gifUrl: ex.media_url || ex.gif_url || (ex.exercisedb_id ? `https://v2.exercisedb.io/image/${ex.exercisedb_id}` : null),
+    gifUrl:
+      (ex.media_type === 'video' ? null : ex.media_url) ||
+      (EXERCISE_GIF_IDS[ex.name] ? `https://v2.exercisedb.io/image/${EXERCISE_GIF_IDS[ex.name]}` : null) ||
+      ex.gif_url ||
+      (ex.exercisedb_id ? `https://v2.exercisedb.io/image/${ex.exercisedb_id}` : null) ||
+      ex.media_url ||
+      null,
     mediaType: ex.media_type || 'gif',
     alternatives: catMatches
   };

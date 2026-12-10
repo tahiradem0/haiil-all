@@ -54,6 +54,18 @@ const canonicalContactValue = (raw, type = 'phone') => {
   return d;
 };
 
+// The API is happiest with one canonical international form; sending +251…
+// works on both the current backend and older deployments.
+const toApiContact = (raw, type = 'phone') => {
+  const clean = canonicalContactValue(raw, type);
+  if (!clean || clean.includes('@')) return clean;
+  const d = phoneDigits(clean);
+  if (d.startsWith('251') && d.length >= 12) return `+${d.slice(0, 12)}`;
+  if (d.startsWith('0') && d.length >= 10) return `+251${d.slice(1, 10)}`;
+  if ((d.startsWith('7') || d.startsWith('9')) && d.length >= 9) return `+251${d.slice(0, 9)}`;
+  return clean;
+};
+
 // Human-friendly grouping while the field is not focused.
 const formatPhoneDisplay = (raw) => {
   const value = canonicalContactValue(raw, 'phone');
@@ -202,7 +214,7 @@ export const AuthScreen = ({
     setErrorMsg('');
   };
 
-  const resolvedContact = () => canonicalContactValue(contact, contactType);
+  const resolvedContact = () => toApiContact(contact, contactType);
 
   const applySavedContact = () => {
     if (!userContact) return;

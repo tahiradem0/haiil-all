@@ -1,8 +1,10 @@
 import { fetchWithFailover } from '../utils/apiFailover';
 import { getExerciseGifUri, prefetchExerciseGifs } from '../utils/exerciseGifCache';
+import { resolveExerciseGifUrl } from '../config/exerciseGifMap';
 import { isNetworkError, enqueueOfflineMutation } from '../utils/offlineSync';
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Animated, Modal, Image as RNImage, Platform, ActivityIndicator, PanResponder, Easing, AppState } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Animated, Modal, Platform, ActivityIndicator, PanResponder, Easing, AppState } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
@@ -119,7 +121,8 @@ const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
 // Uses a persistent on-device cache (download once, reuse forever) and tries
 // every configured backend when fetching, so an older/suspended server cannot
 // leave the exercise cards stuck on emojis.
-const useExerciseGif = (gifUrl) => {
+const useExerciseGif = (exercise) => {
+  const gifUrl = resolveExerciseGifUrl(exercise);
   const [gifFailed, setGifFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [localUri, setLocalUri] = useState(null);
@@ -136,7 +139,7 @@ const useExerciseGif = (gifUrl) => {
       return () => { isMounted = false; };
     }
 
-    getExerciseGifUri(gifUrl)
+    getExerciseGifUri(exercise)
       .then((uri) => {
         if (!isMounted) return;
         if (uri) {
@@ -164,10 +167,11 @@ const useExerciseGif = (gifUrl) => {
 const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   const { colors } = useGlobalContext();
   const st = getStyles(colors);
-  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
+  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
 
+  const gifUrl = resolveExerciseGifUrl(exercise);
   const isVideo = exercise.mediaType === 'video';
-  const isCustom = exercise.gifUrl && !exercise.gifUrl.includes('exercisedb');
+  const isCustom = gifUrl && !gifUrl.includes('exercisedb');
 
   if (localUri && !gifFailed) {
     return (
@@ -185,10 +189,12 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
             onError={() => { setGifFailed(true); setLoading(false); }}
           />
         ) : (
-          <RNImage
+          <ExpoImage
             source={{ uri: localUri }}
             style={{ width: '100%', height: '100%' }}
-            resizeMode="contain"
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            autoplay
             onLoad={() => setLoading(false)}
             onError={() => { setGifFailed(true); setLoading(false); }}
           />
@@ -199,7 +205,7 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
 
   return (
     <View style={{ width: size, height: size, borderRadius: 14, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' }}>
-      {loading && exercise.gifUrl && !gifFailed ? (
+      {loading && gifUrl && !gifFailed ? (
         <ActivityIndicator size="small" color={colors.textMuted} />
       ) : (
         <Text style={{ fontSize: size * 0.4 }}>{exercise.emoji || '🏋️'}</Text>
@@ -212,9 +218,10 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
 const ExerciseMediaLarge = ({ exercise }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
-  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
+  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
+  const gifUrl = resolveExerciseGifUrl(exercise);
   const isVideo = exercise.mediaType === 'video';
-  const isCustom = exercise.gifUrl && !exercise.gifUrl.includes('exercisedb');
+  const isCustom = gifUrl && !gifUrl.includes('exercisedb');
 
   return (
     <View
@@ -294,16 +301,18 @@ const ExerciseMediaLarge = ({ exercise }) => {
               onError={() => { setGifFailed(true); setLoading(false); }}
             />
           ) : (
-            <RNImage
+            <ExpoImage
               source={{ uri: localUri }}
               style={{ width: '94%', height: '94%' }}
-              resizeMode="contain"
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              autoplay
               onLoad={() => setLoading(false)}
               onError={() => { setGifFailed(true); setLoading(false); }}
             />
           )}
         </>
-      ) : loading && exercise.gifUrl && !gifFailed ? (
+      ) : loading && gifUrl && !gifFailed ? (
         <ActivityIndicator size="large" color={isCustom ? '#FFFFFF' : colors.textMuted} />
       ) : (
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
@@ -319,11 +328,12 @@ const ExerciseVisual = ({ exercise, active }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
   const st = getStyles(colors);
-  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise.gifUrl);
+  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
+  const gifUrl = resolveExerciseGifUrl(exercise);
   const bounce = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (active && !exercise.gifUrl) {
+    if (active && !gifUrl) {
       Animated.loop(Animated.sequence([
         Animated.timing(bounce, { toValue: -10, duration: 480, useNativeDriver: true }),
         Animated.timing(bounce, { toValue: 0, duration: 480, useNativeDriver: true }),
@@ -379,13 +389,15 @@ const ExerciseVisual = ({ exercise, active }) => {
             <ActivityIndicator size="small" color={colors.textMuted} />
           </View>
         )}
-        <RNImage
+        <ExpoImage
           source={{ uri: localUri }}
           style={{ width: '92%', height: '92%' }}
-          resizeMode="contain"
+          contentFit="contain"
+          cachePolicy="memory-disk"
+          autoplay
           onLoad={() => setLoading(false)}
           onError={(e) => {
-            console.warn('GIF load error:', e.nativeEvent.error || 'Unknown error');
+            console.warn('GIF load error:', e?.error || 'Unknown error');
             setGifFailed(true);
             setLoading(false);
           }}
@@ -426,7 +438,7 @@ const ExerciseVisual = ({ exercise, active }) => {
     );
   }
 
-  if (exercise.gifUrl && loading && !gifFailed) {
+  if (gifUrl && loading && !gifFailed) {
     return (
       <View style={studioStageStyle}>
         <View style={st.gifLoading}>
@@ -3545,7 +3557,7 @@ export const WorkoutScreen = ({ route, navigation }) => {
     const exercises = workout?.exercises;
     if (!Array.isArray(exercises) || exercises.length === 0) return;
     const signature = exercises
-      .map((ex) => `${ex?.gifUrl || ''}:${(ex?.alternatives || []).length}`)
+      .map((ex) => `${resolveExerciseGifUrl(ex) || ''}:${(ex?.alternatives || []).map((a) => resolveExerciseGifUrl(a) || '').join(',')}`)
       .join('|');
     if (signature === prefetchedGifSigRef.current) return;
     prefetchedGifSigRef.current = signature;
@@ -4268,13 +4280,13 @@ export const WorkoutScreen = ({ route, navigation }) => {
                 id: alt.id,
                 name: alt.name,
                 equipment: alt.equipment,
-                gifUrl: alt.gifUrl || currentEx.gifUrl,
+                gifUrl: resolveExerciseGifUrl(alt) || currentEx.gifUrl,
                 // Make the old exercise an alternative!
                 alternatives: currentEx.alternatives.filter(a => a.id !== alt.id).concat({
                   id: currentEx.id,
                   name: currentEx.name,
                   equipment: currentEx.equipment,
-                  gifUrl: currentEx.gifUrl,
+                  gifUrl: resolveExerciseGifUrl(currentEx),
                 }),
               };
               next.exercises = [...next.exercises];
