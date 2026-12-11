@@ -1,6 +1,6 @@
 import { FoodFilterService } from './food-filter.service';
 
-const makeFood = (id: string, goalScore: number, overrides: any = {}) => ({
+const makeFood = (id: string, goalScore = 0, overrides: any = {}) => ({
   food_id: id,
   name: 'Test Dish',
   name_am: 'Test Dish',
