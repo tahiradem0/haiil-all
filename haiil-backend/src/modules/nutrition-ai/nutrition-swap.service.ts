@@ -213,11 +213,11 @@ export class NutritionSwapService {
     if (isEatenVal && targetUserId) {
       await this.prisma.$executeRawUnsafe(
         `INSERT INTO daily_nutrition_logs (log_id, user_id, food_name, meal_type, calories, protein_g, carbs_g, fat_g, logged_at)
-         SELECT gen_random_uuid(), $1::uuid, $2, $3, $4, $5, $6, $7, NOW()
+         SELECT gen_random_uuid(), $1::uuid, $2::text, $3::text, $4, $5, $6, $7, NOW()
          WHERE NOT EXISTS (
            SELECT 1 FROM daily_nutrition_logs
            WHERE user_id = $1::uuid
-             AND LOWER(food_name) = LOWER($2)
+             AND LOWER(food_name) = LOWER($2::text)
              AND (logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date = $8::date
          )`,
         targetUserId,

@@ -1310,6 +1310,27 @@ img {
   color: #fff;
 }
 
+.service-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.service-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid rgba(109, 40, 217, 0.2);
+  white-space: nowrap;
+}
+
 .service-card h3 {
   font-family: var(--font-display);
   font-size: 18px;
@@ -1788,6 +1809,12 @@ img {
 
 .product-card-body {
   padding: 28px;
+}
+
+.product-card-body .product-badge {
+  font-size: 10px;
+  padding: 4px 12px;
+  margin-bottom: 12px;
 }
 
 .product-card-body h3 {

@@ -34,6 +34,11 @@ export class WorkoutAiService {
           ADD COLUMN IF NOT EXISTS external_weight_kg NUMERIC(6,2),
           ADD COLUMN IF NOT EXISTS load_detail JSONB
       `);
+      // Older databases miss this column, and the profile update below needs it.
+      await this.prisma.$executeRawUnsafe(`
+        ALTER TABLE user_profiles
+          ADD COLUMN IF NOT EXISTS readiness_energy VARCHAR(16) DEFAULT 'normal'
+      `);
       this.schemaReady = true;
     } catch (e: any) {
       this.logger.warn('ensureWorkoutSchema note: ' + e?.message);
