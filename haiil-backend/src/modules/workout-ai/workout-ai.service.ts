@@ -30,7 +30,9 @@ export class WorkoutAiService {
           ADD COLUMN IF NOT EXISTS session_status VARCHAR(32) DEFAULT 'completed',
           ADD COLUMN IF NOT EXISTS termination_reason VARCHAR(64),
           ADD COLUMN IF NOT EXISTS planned_sets INT,
-          ADD COLUMN IF NOT EXISTS session_id VARCHAR(64)
+          ADD COLUMN IF NOT EXISTS session_id VARCHAR(64),
+          ADD COLUMN IF NOT EXISTS external_weight_kg NUMERIC(6,2),
+          ADD COLUMN IF NOT EXISTS load_detail JSONB
       `);
       this.schemaReady = true;
     } catch (e: any) {
@@ -66,7 +68,27 @@ export class WorkoutAiService {
     return rows?.[0] || null;
   }
 
-  private async computeLiveStreak(userId: string, storedStreak = 0, totalWorkouts = 0, updatedAt: any = null): Promise<number> {
+  private isRestWeekday(isoDate: string, restDays: string[]): boolean {
+    const name = new Date(`${isoDate}T12:00:00Z`)
+      .toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+      .toLowerCase();
+    const set = new Set((restDays || []).map((d) => String(d).toLowerCase()));
+    return set.has(name) || set.has('rest');
+  }
+
+  private previousIsoDate(isoDate: string): string {
+    const d = new Date(`${isoDate}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().split('T')[0];
+  }
+
+  private async computeLiveStreak(
+    userId: string,
+    storedStreak = 0,
+    totalWorkouts = 0,
+    updatedAt: any = null,
+    restDays: string[] = [],
+  ): Promise<number> {
     const todayIso = this.getAddisDateStr(0);
     const yestIso = this.getAddisDateStr(-1);
     const dateSet = new Set<string>();
@@ -107,17 +129,27 @@ export class WorkoutAiService {
     const curWorkouts = Number(totalWorkouts) || 0;
     const updatedDate = updatedAt ? this.getAddisDateStr(0, new Date(updatedAt)) : null;
 
+    // The chain stays alive until the most recent scheduled training day.
+    let lastTrainingDay = todayIso;
+    for (let i = 0; i < 7 && this.isRestWeekday(lastTrainingDay, restDays); i += 1) {
+      lastTrainingDay = this.previousIsoDate(lastTrainingDay);
+    }
+    const aliveFrom = lastTrainingDay < yestIso ? lastTrainingDay : yestIso;
+
     let liveStreak = 0;
     if (sortedDates.length > 0) {
       const latest = sortedDates[0];
-      if (latest >= yestIso) {
+      if (latest >= aliveFrom) {
         let cursor = latest;
         let count = 0;
-        while (dateSet.has(cursor)) {
+        for (let step = 0; step < 400; step += 1) {
+          if (this.isRestWeekday(cursor, restDays)) {
+            cursor = this.previousIsoDate(cursor);
+            continue;
+          }
+          if (!dateSet.has(cursor)) break;
           count += 1;
-          const base = new Date(`${cursor}T12:00:00Z`);
-          base.setUTCDate(base.getUTCDate() - 1);
-          cursor = base.toISOString().split('T')[0];
+          cursor = this.previousIsoDate(cursor);
         }
         if (latest === todayIso && count === 1 && curStored > 1 && curWorkouts > 1 && updatedDate && updatedDate >= yestIso) {
           liveStreak = curStored;
@@ -186,6 +218,7 @@ export class WorkoutAiService {
       rawProfile.streak || 0,
       rawProfile.total_workouts || 0,
       rawProfile.updated_at || null,
+      rawProfile.rest_days || [],
     );
     const profile = { ...rawProfile, streak: liveStreak };
 
@@ -259,19 +292,42 @@ export class WorkoutAiService {
       const doneSets = Math.max(1, parseInt(ex.completedSets ?? ex.sets, 10) || 1);
       const plannedSets = Math.max(doneSets, parseInt(ex.plannedSets ?? ex.sets, 10) || doneSets);
       const exDurSec = ex.elapsedSec && Number(ex.elapsedSec) > 0 ? Math.round(Number(ex.elapsedSec)) : perExDur;
+
+      // Keep the printed load, the numeric load and the external load separate.
+      const weightText = String(ex.weight || '').trim();
+      const numericWeight = Number(ex.weightKg);
+      const hasNumericWeight = Number.isFinite(numericWeight) && numericWeight > 0;
+      const storedWeight = hasNumericWeight ? `${numericWeight} kg` : (weightText || 'Bodyweight');
+      const externalWeightKg = Number(ex.externalWeightKg) > 0 ? Number(ex.externalWeightKg) : null;
+      const actualSets = (Array.isArray(ex.actualSets) ? ex.actualSets : []).map((s: any, i: number) => ({
+        set: Number(s?.set) || i + 1,
+        weight: String(s?.weight ?? '').slice(0, 40),
+        weightKg: Number(s?.weightKg) || 0,
+        externalWeightKg: Number(s?.externalWeightKg) || 0,
+        reps: String(s?.reps ?? '').slice(0, 20),
+      }));
+      const loadDetail = {
+        text: weightText || null,
+        weightKg: hasNumericWeight ? numericWeight : null,
+        externalWeightKg,
+        actualSets,
+        mode: /each hand/i.test(weightText) ? 'each_hand' : (/bodyweight/i.test(weightText) ? 'bodyweight' : 'total'),
+      };
+
       await this.prisma.$executeRawUnsafe(
         `INSERT INTO workout_logs (
            log_id, user_id, exercise_name, exercise_category,
            sets_done, reps_done, weight_kg, duration_sec,
            calories_burned, logged_at, equipment_used, exercise_id,
-           session_status, termination_reason, planned_sets, session_id
-         ) VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11, $12, $13, $14)`,
+           session_status, termination_reason, planned_sets, session_id,
+           external_weight_kg, load_detail
+         ) VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11, $12, $13, $14, $15, $16::jsonb)`,
         user.user_id,
         ex.name || workoutName || 'Workout Exercise',
         ex.muscleGroup || 'General',
         doneSets,
         String(ex.reps || '10'),
-        String(ex.weight || 'Bodyweight'),
+        storedWeight,
         exDurSec,
         perExCal,
         ex.equipment || 'Bodyweight',
@@ -280,6 +336,8 @@ export class WorkoutAiService {
         normalizedStatus === 'terminated' ? (terminationReason || 'tired') : null,
         plannedSets,
         sessionId,
+        externalWeightKg,
+        JSON.stringify(loadDetail),
       );
     }
 
@@ -303,14 +361,18 @@ export class WorkoutAiService {
     const curStreak = parseInt(cur.streak, 10) || 0;
     const prevUpdatedDate = cur.updated_at ? this.getAddisDateStr(0, new Date(cur.updated_at)) : null;
 
+    const restDays = Array.isArray(cur.rest_days) ? cur.rest_days : [];
     const countChainFrom = (startIso: string) => {
       let cursor = startIso;
       let cnt = 0;
-      while (priorDateSet.has(cursor)) {
+      for (let step = 0; step < 400; step += 1) {
+        if (this.isRestWeekday(cursor, restDays)) {
+          cursor = this.previousIsoDate(cursor);
+          continue;
+        }
+        if (!priorDateSet.has(cursor)) break;
         cnt += 1;
-        const d = new Date(`${cursor}T12:00:00Z`);
-        d.setUTCDate(d.getUTCDate() - 1);
-        cursor = d.toISOString().split('T')[0];
+        cursor = this.previousIsoDate(cursor);
       }
       return cnt;
     };
@@ -389,7 +451,8 @@ export class WorkoutAiService {
       this.prisma.$queryRawUnsafe<any[]>(
         `SELECT log_id, exercise_name, exercise_category, sets_done, reps_done, weight_kg,
                 duration_sec, calories_burned, logged_at, equipment_used,
-                session_status, termination_reason, planned_sets, session_id
+                session_status, termination_reason, planned_sets, session_id,
+                external_weight_kg, load_detail
          FROM workout_logs
          WHERE user_id = $1::uuid
          ORDER BY logged_at DESC
@@ -405,6 +468,7 @@ export class WorkoutAiService {
       profile.streak || 0,
       profile.total_workouts || 0,
       profile.updated_at || null,
+      profile.rest_days || [],
     );
     const bp = analyzeMemberBlueprint(profile, new Date(Date.now() + 3 * 3600 * 1000));
     const telemetry = analyzeWorkoutHistoryTelemetry(logsRows || [], bp, new Date(), profile.updated_at);
@@ -432,6 +496,8 @@ export class WorkoutAiService {
         plannedSets,
         reps: row.reps_done || '10',
         weight: row.weight_kg || 'Bodyweight',
+        externalWeightKg: row.external_weight_kg != null ? Number(row.external_weight_kg) : 0,
+        actualSets: Array.isArray(row.load_detail?.actualSets) ? row.load_detail.actualSets : [],
         durationSec: row.duration_sec || 180,
         calories: row.calories_burned || 50,
         equipment: row.equipment_used || 'Gym',

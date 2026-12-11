@@ -145,20 +145,32 @@ export class NutritionSwapService {
       }
     }
 
+    // Count the rows we really changed, so the app can retry when nothing matched.
+    let matched = 0;
+    const runUpdate = async (sql: string, ...params: any[]) => {
+      const changed = await this.prisma
+        .$executeRawUnsafe(sql, ...params)
+        .catch((error: any) => {
+          this.logger.error(`Nutrition DB write failed: ${error?.message || error}`);
+          return 0;
+        });
+      matched += Number(changed) || 0;
+    };
+
     if (targetUserId) {
       if (itemId) {
-        await this.prisma.$executeRawUnsafe(
+        await runUpdate(
           `UPDATE "MealPlanItem" SET "isEaten" = $1
-           WHERE (id = $2 OR "foodId"::text = $2)
+           WHERE (id::text = $2 OR "foodId"::text = $2)
              AND "mealPlanId" IN (SELECT id FROM "MealPlan" WHERE "userId" = $3::uuid AND date = $4::date)`,
           isEatenVal,
           String(itemId),
           targetUserId,
           targetDate,
-        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
+        );
       }
       if (foodId) {
-        await this.prisma.$executeRawUnsafe(
+        await runUpdate(
           `UPDATE "MealPlanItem" SET "isEaten" = $1
            WHERE "foodId"::text = $2
              AND "mealPlanId" IN (SELECT id FROM "MealPlan" WHERE "userId" = $3::uuid AND date = $4::date)`,
@@ -166,27 +178,27 @@ export class NutritionSwapService {
           String(foodId),
           targetUserId,
           targetDate,
-        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
+        );
       }
     } else if (itemId && mealPlanId) {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE "MealPlanItem" SET "isEaten" = $1 WHERE "mealPlanId" = $2 AND (id = $3 OR "foodId"::text = $3)`,
+      await runUpdate(
+        `UPDATE "MealPlanItem" SET "isEaten" = $1 WHERE "mealPlanId" = $2 AND (id::text = $3 OR "foodId"::text = $3)`,
         isEatenVal,
         String(mealPlanId),
         String(itemId),
-      ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
+      );
     }
     if (foodName && (mealPlanId || targetUserId)) {
       const cleanName = String(foodName).split('(')[0].split('-')[0].trim().toLowerCase();
       if (mealPlanId) {
-        await this.prisma.$executeRawUnsafe(
+        await runUpdate(
           `UPDATE "MealPlanItem" SET "isEaten" = $1 WHERE "mealPlanId" = $2 AND LOWER("foodName") LIKE $3`,
           isEatenVal,
           mealPlanId,
           `%${cleanName}%`,
-        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
+        );
       } else if (targetUserId) {
-        await this.prisma.$executeRawUnsafe(
+        await runUpdate(
           `UPDATE "MealPlanItem" SET "isEaten" = $1
            WHERE "mealPlanId" IN (SELECT id FROM "MealPlan" WHERE "userId" = $2::uuid AND date = $4::date)
              AND LOWER("foodName") LIKE $3`,
@@ -194,14 +206,20 @@ export class NutritionSwapService {
           targetUserId,
           `%${cleanName}%`,
           targetDate,
-        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
+        );
       }
     }
 
     if (isEatenVal && targetUserId) {
       await this.prisma.$executeRawUnsafe(
         `INSERT INTO daily_nutrition_logs (log_id, user_id, food_name, meal_type, calories, protein_g, carbs_g, fat_g, logged_at)
-         VALUES (gen_random_uuid(), $1::uuid, $2, $3, $4, $5, $6, $7, NOW())`,
+         SELECT gen_random_uuid(), $1::uuid, $2, $3, $4, $5, $6, $7, NOW()
+         WHERE NOT EXISTS (
+           SELECT 1 FROM daily_nutrition_logs
+           WHERE user_id = $1::uuid
+             AND LOWER(food_name) = LOWER($2)
+             AND (logged_at AT TIME ZONE 'Africa/Addis_Ababa')::date = $8::date
+         )`,
         targetUserId,
         foodName || 'Meal Item',
         mealType || 'meal',
@@ -209,6 +227,7 @@ export class NutritionSwapService {
         protein ? Number(protein) : 0,
         carbs ? Number(carbs) : 0,
         fat ? Number(fat) : 0,
+        targetDate,
       ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
     } else if (!isEatenVal && targetUserId && foodName) {
       const cleanName = String(foodName).split('(')[0].split('-')[0].trim().toLowerCase();
@@ -222,7 +241,7 @@ export class NutritionSwapService {
       ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
     }
 
-    return { success: true, itemId, eaten: isEatenVal };
+    return { success: matched > 0, matched, itemId, foodId, eaten: isEatenVal };
   }
 
   async swapMeal(body: any, authUser?: any) {
@@ -256,7 +275,7 @@ export class NutritionSwapService {
     if (!newFoodId || !UUID_REGEX.test(newFoodId)) {
       const cleanName = String(newFood.name || '').replace(/\(.*\)/, '').trim().toLowerCase();
       const foodSearch = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT f.food_id, f.name_am, f.price_per_portion_etb, fp.portion_name_am
+        `SELECT f.food_id, f.name_am, f.price_per_portion_etb, f.image_url, fp.portion_name_am
          FROM foods f
          LEFT JOIN LATERAL (SELECT portion_name_am FROM food_portions WHERE food_id = f.food_id ORDER BY is_default DESC LIMIT 1) fp ON true
          WHERE LOWER(f.name) LIKE $1 LIMIT 1`,
@@ -269,7 +288,7 @@ export class NutritionSwapService {
           : crypto.randomUUID();
     } else {
       const foodSearch = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT f.food_id, f.name_am, f.price_per_portion_etb, fp.portion_name_am
+        `SELECT f.food_id, f.name_am, f.price_per_portion_etb, f.image_url, fp.portion_name_am
          FROM foods f
          LEFT JOIN LATERAL (SELECT portion_name_am FROM food_portions WHERE food_id = f.food_id ORDER BY is_default DESC LIMIT 1) fp ON true
          WHERE f.food_id = $1::uuid LIMIT 1`,
@@ -281,6 +300,7 @@ export class NutritionSwapService {
     const resolvedNameAm = newFood.nameAm || newFood.foodNameAm || foodMeta?.name_am || newFood.name;
     const resolvedPortionAm = newFood.portionNameAm || newFood.servingSizeAm || foodMeta?.portion_name_am || newFood.servingSize || newFood.portionName || '1 ሳህን';
     const resolvedPriceEtb = Number(newFood.price || newFood.priceEtb || foodMeta?.price_per_portion_etb || 0);
+    const resolvedImageUrl = newFood.imageUrl || newFood.image_url || foodMeta?.image_url || null;
 
     const cleanPeriod = String(mealPeriod || 'breakfast').toLowerCase();
 
@@ -299,8 +319,8 @@ export class NutritionSwapService {
         Math.round((newFood.fat || 15) * 10) / 10,
       );
       await this.prisma.$executeRawUnsafe(
-        `INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "foodNameAm", "portionName", "portionNameAm", "priceEtb", quantity, calories, protein, carbs, fat, "vehicleType")
-         VALUES ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14)`,
+        `INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "foodNameAm", "portionName", "portionNameAm", "priceEtb", quantity, calories, protein, carbs, fat, "vehicleType", "imageUrl", "isEaten")
+         VALUES ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14, $15, false)`,
         newItemId,
         planId,
         cleanPeriod,
@@ -315,6 +335,7 @@ export class NutritionSwapService {
         Math.round((newFood.carbs || 0) * 10) / 10,
         Math.round((newFood.fat || 0) * 10) / 10,
         newFood.vehicleType || 'none',
+        resolvedImageUrl,
       );
       await this.recordSwapPreference(targetUserId, oldFoodId, oldFoodName, String(newFoodId));
       return {
@@ -359,8 +380,8 @@ export class NutritionSwapService {
     const targetItemId = itemRows?.[0]?.id || crypto.randomUUID();
     if (!itemRows || itemRows.length === 0) {
       await this.prisma.$executeRawUnsafe(
-        `INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "foodNameAm", "portionName", "portionNameAm", "priceEtb", quantity, calories, protein, carbs, fat, "vehicleType")
-         VALUES ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14)`,
+        `INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "foodNameAm", "portionName", "portionNameAm", "priceEtb", quantity, calories, protein, carbs, fat, "vehicleType", "imageUrl", "isEaten")
+         VALUES ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14, $15, false)`,
         targetItemId,
         planId,
         cleanPeriod,
@@ -375,6 +396,7 @@ export class NutritionSwapService {
         Math.round((newFood.carbs || 0) * 10) / 10,
         Math.round((newFood.fat || 0) * 10) / 10,
         newFood.vehicleType || 'none',
+        resolvedImageUrl,
       );
     } else {
       await this.prisma.$executeRawUnsafe(
@@ -389,7 +411,9 @@ export class NutritionSwapService {
              "portionName" = $7,
              "portionNameAm" = $11,
              "priceEtb" = $12,
-             "vehicleType" = $8
+             "vehicleType" = $8,
+             "imageUrl" = $13,
+             "isEaten" = false
          WHERE id = $9`,
         newFoodId,
         newFood.name,
@@ -403,6 +427,7 @@ export class NutritionSwapService {
         resolvedNameAm,
         resolvedPortionAm,
         resolvedPriceEtb,
+        resolvedImageUrl,
       );
     }
 

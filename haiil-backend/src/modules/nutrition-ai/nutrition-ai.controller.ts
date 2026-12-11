@@ -154,6 +154,7 @@ export class NutritionAIController {
                       COALESCE((to_jsonb(f)->>'price_per_portion_etb')::float, 65) AS price_per_portion_etb,
                       COALESCE(NULLIF(to_jsonb(f)->>'spice_level', ''), 'mild') AS spice_level,
                       COALESCE(NULLIF(to_jsonb(f)->>'vehicle_type', ''), 'none') AS vehicle_type,
+                      to_jsonb(f)->>'image_url' AS image_url,
                       fp.portion_name as default_portion_en, fp.portion_name_am as default_portion_am
                FROM foods f
                LEFT JOIN LATERAL (
@@ -217,6 +218,7 @@ export class NutritionAIController {
           foodNameAm: resolvedAm,
           portionNameAm: resolvedPortionAm,
           priceEtb: Number(it.priceEtb) > 0 ? Number(it.priceEtb) : Number(meta?.price_per_portion_etb || 0),
+          imageUrl: it.imageUrl || meta?.image_url || null,
           spiceLevel: meta?.spice_level || 'mild',
           liked: fbAction === 'like' ? true : fbAction === 'dislike' ? false : null,
         };

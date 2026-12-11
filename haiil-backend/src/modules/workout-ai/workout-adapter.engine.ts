@@ -313,6 +313,33 @@ function parseRepMidpoint(repStr) {
 }
 
 /**
+ * Load in kg for one rep of a logged exercise.
+ * Understands "20 kg", "20 kg (each hand)", "Bodyweight", "Bodyweight + 10 kg".
+ */
+function parseLoggedLoadKg(item) {
+  const detail = item?.load_detail;
+  if (detail && Array.isArray(detail.actualSets) && detail.actualSets.length > 0) {
+    const perSet = detail.actualSets.map((s) => {
+      const text = String(s?.weight ?? '');
+      const match = text.match(/(\d+(?:\.\d+)?)\s*kg/i);
+      const kg = match ? parseFloat(match[1]) : Number(s?.weightKg) || 0;
+      const handFactor = /each hand/i.test(text) ? 2 : 1;
+      return kg * handFactor;
+    });
+    const avg = perSet.reduce((a, b) => a + b, 0) / perSet.length;
+    if (avg > 0) return avg;
+  }
+
+  const raw = String(item?.weight_kg ?? '');
+  const nums = [...raw.matchAll(/(\d+(?:\.\d+)?)/g)].map((m) => parseFloat(m[1]));
+  const isBodyweight = /bodyweight/i.test(raw);
+  const base = isBodyweight ? 0 : (nums[0] || 0);
+  const external = Number(item?.external_weight_kg) || (isBodyweight ? (nums[0] || 0) : (nums[1] || 0));
+  const handFactor = /each hand/i.test(raw) ? 2 : 1;
+  return (base + external) * handFactor;
+}
+
+/**
  * Generate an optimal 7-day Monday -> Sunday split tailored to training_style + goal + biometrics.
  */
 function generateWeeklyScheduleForStyle(profile = {}) {
@@ -504,8 +531,7 @@ function analyzeWorkoutHistoryTelemetry(chronologicalLogs: any = [], bp: any = {
       sessPlannedSets += planned;
       sessDurationSec += Math.max(60, parseInt(item.duration_sec, 10) || 180);
 
-      const kgMatch = String(item.weight_kg || '').match(/(\d+(?:\.\d+)?)/);
-      const kg = kgMatch ? parseFloat(kgMatch[1]) : 0;
+      const kg = parseLoggedLoadKg(item);
       const repMid = parseRepMidpoint(item.reps_done);
       const tonnage = kg > 0 ? done * repMid * kg : done * repMid * (bp.weightKg * 0.25);
       sessTonnage += tonnage;

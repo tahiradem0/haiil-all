@@ -735,6 +735,7 @@
     "loadingRecipe": "Loading recipe details...",
     "ingredients": "Ingredients",
     "howToPrepare": "How to Prepare",
+    "preparationUnavailable": "No preparation steps are saved for this dish yet.",
     "pairsWellWith": "Pairs well with",
     "compareAlternatives": "Compare Ethiopian Alternatives",
     "evaluateByMetrics": "Evaluate by Money (ETB) • Nutrition • Prep Time",

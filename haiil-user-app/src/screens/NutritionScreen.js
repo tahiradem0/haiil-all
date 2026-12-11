@@ -1090,6 +1090,12 @@ const FoodModal = ({ food, detailedFood, loadingFood, meal, visible, onClose, on
                       </Text>
                     ) : null}
 
+                    {detailedFood.is_recipe && (!detailedFood.recipe || !detailedFood.recipe.steps || detailedFood.recipe.steps.length === 0) && (
+                      <Text style={{ fontSize: Typography.sm, color: colors.textMuted, fontStyle: 'italic', marginBottom: Spacing.lg }}>
+                        {t('nutrition.preparationUnavailable')}
+                      </Text>
+                    )}
+
                     {detailedFood.is_recipe && detailedFood.recipe && (
                       <>
                         {/* Ingredients */}
@@ -3341,12 +3347,26 @@ export const NutritionScreen = ({ navigation }) => {
             if (eatenPending.length > 0) {
               data.plan.items = data.plan.items.map(it => {
                 const match = eatenPending.find(ep =>
-                  (ep.payload?.itemId && ep.payload.itemId === it.id) ||
+                  (ep.payload?.itemId && (ep.payload.itemId === it.id || ep.payload.itemId === it.foodId)) ||
+                  (ep.payload?.foodId && (ep.payload.foodId === it.foodId || ep.payload.foodId === it.id)) ||
                   (ep.payload?.foodName && ep.payload.foodName === it.foodName)
                 );
                 return match ? { ...it, isEaten: Boolean(match.payload.eaten), eaten: Boolean(match.payload.eaten) } : it;
               });
             }
+          }
+          // Apply the local eaten state over the server copy, so a toggle that
+          // never reached the server is not lost when the plan reloads.
+          const localStateRaw = await AsyncStorage.getItem(`@haiil_eaten_state_${effectiveDate}`);
+          const localState = localStateRaw ? JSON.parse(localStateRaw) : null;
+          if (localState && Array.isArray(data.plan.items)) {
+            data.plan.items = data.plan.items.map(it => {
+              const keys = [it.id, it.foodId, it.foodName].filter(Boolean).map(String);
+              const hit = keys.find(k => Object.prototype.hasOwnProperty.call(localState, k));
+              if (!hit) return it;
+              const value = Boolean(localState[hit]);
+              return { ...it, isEaten: value, eaten: value };
+            });
           }
         } catch { }
         await AsyncStorage.setItem(dateCacheKey, JSON.stringify(data)).catch(() => { });
@@ -3593,7 +3613,7 @@ export const NutritionScreen = ({ navigation }) => {
       if (res && res.ok) {
         const data = await res.json();
         if (data.success && data.food) {
-          setDetailedFood(data.food);
+          setDetailedFood({ ...data.food, image_url: data.food.image_url || food.image || food.imageUrl || null });
           return;
         }
       }
@@ -3716,6 +3736,14 @@ export const NutritionScreen = ({ navigation }) => {
       }
       await AsyncStorage.setItem(key, JSON.stringify(list));
 
+      const stateKey = `@haiil_eaten_state_${effectiveDateStr}`;
+      const stateRaw = await AsyncStorage.getItem(stateKey);
+      const stateMap = stateRaw ? JSON.parse(stateRaw) : {};
+      for (const k of [id1, id2, id3, cleanName]) {
+        if (k) stateMap[k] = nextEatenState;
+      }
+      await AsyncStorage.setItem(stateKey, JSON.stringify(stateMap));
+
       // Also update today's cached plan if on today's view
       if (effectiveDateStr === todayStr) {
         const cachedRaw = await AsyncStorage.getItem('@haiil_nutrition_today');
@@ -3773,6 +3801,11 @@ export const NutritionScreen = ({ navigation }) => {
         body: JSON.stringify(eatenPayload)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const result = await res.json().catch(() => null);
+      // The server matched no meal row. Keep the change in the queue and try again.
+      if (result && result.success === false) {
+        await enqueueOfflineMutation({ type: 'nutrition_eaten', payload: eatenPayload });
+      }
     } catch (e) {
       if (isNetworkError(e)) {
         await enqueueOfflineMutation({ type: 'nutrition_eaten', payload: eatenPayload });

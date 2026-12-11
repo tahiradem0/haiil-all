@@ -735,6 +735,7 @@
     "loadingRecipe": "የምግብ ዝርዝር በመጫን ላይ...",
     "ingredients": "ግብዓቶች",
     "howToPrepare": "አዘገጃጀት",
+    "preparationUnavailable": "ለዚህ ምግብ የአዘገጃጀት ደረጃዎች እስካሁን አልተመዘገቡም።",
     "pairsWellWith": "አብሮ የሚሄድ",
     "compareAlternatives": "የኢትዮጵያ አማራጮችን ያወዳድሩ",
     "evaluateByMetrics": "በዋጋ (ብር) • በንጥረ-ምግብ • በዝግጅት ሰዓት ያወዳድሩ",

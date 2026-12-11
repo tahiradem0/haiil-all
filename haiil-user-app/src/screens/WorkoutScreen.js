@@ -2,6 +2,7 @@ import { fetchWithFailover } from '../utils/apiFailover';
 import { getExerciseGifUri, prefetchExerciseGifs } from '../utils/exerciseGifCache';
 import { resolveExerciseGifUrl } from '../config/exerciseGifMap';
 import { isNetworkError, enqueueOfflineMutation } from '../utils/offlineSync';
+import { parseLoad, adjustLoad } from '../utils/exerciseLoad';
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Animated, Modal, Platform, ActivityIndicator, PanResponder, Easing, AppState } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
@@ -559,7 +560,7 @@ const ExercisePlayer = ({ exercise, setNum, totalSets, onNextSet, onSetCompleted
     );
   }
 
-  const hasKgWeight = /\d+(?:\.\d+)?\s*kg/i.test(String(exercise.weight || '')) && onAdjustWeight;
+  const hasKgWeight = /kg|bodyweight/i.test(String(exercise.weight || '')) && onAdjustWeight;
   const elapsedMins = String(Math.floor(elapsed / 60)).padStart(2, '0');
   const elapsedSecs = String(elapsed % 60).padStart(2, '0');
 
@@ -3545,6 +3546,7 @@ export const WorkoutScreen = ({ route, navigation }) => {
   const workoutRef = useRef(null);
   const sessionElapsedRef = useRef(0);
   const completedSetsRef = useRef({});
+  const setLogsRef = useRef({});
   const prefetchedGifSigRef = useRef('');
   workoutRef.current = workout;
   hasStartedRef.current = hasStarted;
@@ -3883,13 +3885,16 @@ export const WorkoutScreen = ({ route, navigation }) => {
         ...e,
         plannedSets: Math.max(1, parseInt(e.sets, 10) || 3),
         completedSets: Math.max(parseInt(e.sets, 10) || 1, completedSetsRef.current[idx] || parseInt(e.sets, 10) || 1),
+        weightKg: parseLoad(e.weight).totalKg,
+        externalWeightKg: parseLoad(e.weight).externalKg,
+        actualSets: setLogsRef.current[idx] || [],
       }));
       setCompletionMeta({
         sessionStatus: 'completed',
         actualMinutes: workout.duration || actualMin,
         actualCalories: workout.calories || 350,
         exercisesLogged: exercisesWithSets.length,
-        streak: Math.max(1, (workout?.memberProfile?.streak || 0) + (workout?.completedToday ? 0 : 1)),
+        streak: workout?.memberProfile?.streak || 0,
         fitnessLevel: workout?.memberProfile?.fitnessLevel || 4,
       });
       setMode('complete');
@@ -3960,6 +3965,9 @@ export const WorkoutScreen = ({ route, navigation }) => {
       completedSets: idx < exIdx
         ? Math.max(1, completedSetsRef.current[idx] || parseInt(e.sets, 10) || 1)
         : Math.max(1, completedSetsRef.current[idx] || setNum || 1),
+      weightKg: parseLoad(e.weight).totalKg,
+      externalWeightKg: parseLoad(e.weight).externalKg,
+      actualSets: setLogsRef.current[idx] || [],
     }));
     const totalPlannedSets = exList.reduce((acc, e) => acc + (parseInt(e.sets, 10) || 3), 0);
     const doneSetsTotal = loggedExercises.reduce((acc, e) => acc + (parseInt(e.completedSets, 10) || 1), 0);
@@ -3972,7 +3980,7 @@ export const WorkoutScreen = ({ route, navigation }) => {
       actualMinutes: actualMin,
       actualCalories,
       exercisesLogged: loggedExercises.length,
-      streak: Math.max(1, (workout?.memberProfile?.streak || 0) + (workout?.completedToday ? 0 : 1)),
+      streak: workout?.memberProfile?.streak || 0,
       fitnessLevel: workout?.memberProfile?.fitnessLevel || 4,
     };
     setCompletionMeta(baseMeta);
@@ -4251,6 +4259,18 @@ export const WorkoutScreen = ({ route, navigation }) => {
             });
           }}
           onSetCompleted={(finishedSetNum) => {
+            const loggedSet = {
+              set: finishedSetNum,
+              weight: ex?.weight || 'Bodyweight',
+              weightKg: parseLoad(ex?.weight).totalKg,
+              externalWeightKg: parseLoad(ex?.weight).externalKg,
+              reps: ex?.reps || '10',
+            };
+            const prevSets = setLogsRef.current[exIdx] || [];
+            setLogsRef.current = {
+              ...setLogsRef.current,
+              [exIdx]: [...prevSets.filter(s => s.set !== finishedSetNum), loggedSet].sort((a, b) => a.set - b.set),
+            };
             setCompletedSetsMap(prev => {
               const next = { ...prev, [exIdx]: Math.max(prev[exIdx] || 0, finishedSetNum) };
               saveProgress(workout, exIdx, finishedSetNum, true, true, next);
@@ -4263,10 +4283,9 @@ export const WorkoutScreen = ({ route, navigation }) => {
             setWorkout(prev => {
               const next = stampWorkoutDate({ ...prev, exercises: [...prev.exercises] });
               const cur = next.exercises[exIdx];
-              const m = String(cur.weight || '').match(/^(\d+(?:\.\d+)?)\s*kg(.*)$/i);
-              if (!m) return prev;
-              const nextKg = Math.max(2, Number((parseFloat(m[1]) + deltaKg).toFixed(1)));
-              next.exercises[exIdx] = { ...cur, weight: `${nextKg} kg${m[2] || ''}` };
+              const adjusted = adjustLoad(cur.weight, deltaKg);
+              if (adjusted === String(cur.weight || '')) return prev;
+              next.exercises[exIdx] = { ...cur, weight: adjusted };
               AsyncStorage.setItem('@haiil_workout_today', JSON.stringify(next)).catch(() => { });
               return next;
             });

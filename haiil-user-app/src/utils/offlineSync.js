@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchWithFailover } from './apiFailover';
 
 const QUEUE_KEY = '@haiil_offline_sync_queue';
+const MAX_ATTEMPTS = 5;
 let flushInFlight = null;
 
 export function isNetworkError(err) {
@@ -63,6 +64,7 @@ export async function getOfflineQueueCount() {
   return Array.isArray(cur) ? cur.length : 0;
 }
 
+// Returns { ok, permanent }. "permanent" means a retry will not help.
 async function dispatchMutation(item) {
   if (item.type === 'workout_log') {
     const res = await fetchWithFailover('/workout-ai/log', {
@@ -70,7 +72,7 @@ async function dispatchMutation(item) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item.payload),
     });
-    return res.ok;
+    return resultFor(res);
   }
   if (item.type === 'nutrition_eaten') {
     const res = await fetchWithFailover('/nutrition/plan/eaten', {
@@ -78,17 +80,22 @@ async function dispatchMutation(item) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item.payload),
     });
-    return res.ok;
+    if (res.ok) {
+      // The server says success=false when no meal row matched. Keep the item.
+      const data = await res.json().catch(() => null);
+      if (data && data.success === false) return { ok: false, permanent: false };
+    }
+    return resultFor(res);
   }
   if (item.type === 'hydration_log') {
     const contact = item.payload?.contact;
-    if (!contact) return true;
+    if (!contact) return { ok: true, permanent: false };
     const res = await fetchWithFailover(`/members/hydration/log/${encodeURIComponent(contact)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ amount_ml: item.payload?.amount_ml || 250 }),
     });
-    return res.ok;
+    return resultFor(res);
   }
   if (item.type === 'nutrition_swap') {
     const res = await fetchWithFailover('/api/algorithm/swap', {
@@ -96,32 +103,54 @@ async function dispatchMutation(item) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(item.payload),
     });
-    return res.ok;
+    return resultFor(res);
   }
-  return true;
+  return { ok: true, permanent: false };
+}
+
+function resultFor(res) {
+  if (!res) return { ok: false, permanent: false };
+  if (res.ok) return { ok: true, permanent: false };
+  const status = Number(res.status) || 0;
+  // Auth, timeouts and rate limits can work on the next try. Other 4xx cannot.
+  const retryable = status === 401 || status === 408 || status === 429 || status >= 500;
+  return { ok: false, permanent: !retryable };
 }
 
 export async function flushOfflineQueue() {
   if (flushInFlight) return flushInFlight;
   flushInFlight = (async () => {
     const queue = (await readCache(QUEUE_KEY, [])) || [];
-    if (!Array.isArray(queue) || queue.length === 0) return { synced: 0, remaining: 0 };
+    if (!Array.isArray(queue) || queue.length === 0) return { synced: 0, remaining: 0, dropped: 0 };
 
     const remaining = [];
     let synced = 0;
+    let dropped = 0;
 
     for (const item of queue) {
+      const attempts = Number(item.attempts) || 0;
       try {
-        const ok = await dispatchMutation(item);
-        if (ok) synced += 1;
-        else remaining.push(item);
-      } catch {
-        remaining.push(item);
+        const result = await dispatchMutation(item);
+        if (result.ok) {
+          synced += 1;
+        } else if (result.permanent || attempts + 1 >= MAX_ATTEMPTS) {
+          dropped += 1;
+        } else {
+          remaining.push({ ...item, attempts: attempts + 1 });
+        }
+      } catch (err) {
+        if (isNetworkError(err)) {
+          remaining.push(item);
+        } else if (attempts + 1 >= MAX_ATTEMPTS) {
+          dropped += 1;
+        } else {
+          remaining.push({ ...item, attempts: attempts + 1 });
+        }
       }
     }
 
     await writeCache(QUEUE_KEY, remaining);
-    return { synced, remaining: remaining.length };
+    return { synced, remaining: remaining.length, dropped };
   })().finally(() => {
     flushInFlight = null;
   });
