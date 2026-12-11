@@ -204,6 +204,14 @@ export function collectEnvIssues(env: EnvLike = process.env): EnvValidationResul
     errors.push('CHAPA_SECRET_KEY and CHAPA_LIVE_SECRET_KEY must not be the same value');
   }
 
+  // DeepSeek is optional: without a key the nutrition engine uses its
+  // deterministic meal assembler and never calls the network.
+  const deepSeekKey = value(env, 'DEEPSEEK_API_KEY');
+  if (deepSeekKey && isPlaceholder(deepSeekKey)) {
+    warnings.push('DEEPSEEK_API_KEY still contains a placeholder value');
+  }
+  checkUrl(errors, warnings, 'DEEPSEEK_API_URL', value(env, 'DEEPSEEK_API_URL'), prod, true);
+
   return { errors, warnings };
 }
 

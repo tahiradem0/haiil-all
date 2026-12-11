@@ -1,4 +1,5 @@
 // src/modules/nutrition-ai/food-filter.service.ts
+import { CalculatorService } from './calculator.service';
 
 export class FoodFilterService {
   private static extractTags(food: any): string[] {
@@ -218,8 +219,8 @@ export class FoodFilterService {
 
   /**
    * Scores eligible foods using:
-   * - Goal alignment (+0..25)
-   * - User like history (+24) & food_preferences (spiceLevel, mealStyle, favoriteCategories)
+   * - Goal alignment (+0..25, normalised from mixed 0-1 / 0-100 source scales)
+   * - User like history (+24), inferred swap preferences (+/-8..10) & food_preferences (spiceLevel, mealStyle, favoriteCategories)
    * - Micronutrient richness & nutrient density (+0..25)
    * - Leucine trigger & fiber density (+15)
    * - Economic protein-per-Birr efficiency (+0..30)
@@ -250,18 +251,28 @@ export class FoodFilterService {
 
       // 1. Goal Match (+0..25)
       const goalScores = food.food_goal_scores || {};
-      let rawGoal = goal === 'muscle_gain'
+      const rawGoal = goal === 'muscle_gain'
         ? (goalScores.muscle_gain_score ?? 55)
         : goal === 'endurance'
           ? (goalScores.endurance_score ?? 55)
           : (goalScores.fat_loss_score ?? 55);
-      if (rawGoal > 0 && rawGoal <= 1.0) rawGoal *= 100;
-      score += rawGoal * 0.25;
+      // Historic rows use both 0-1 and 0-100 scales; normalise before weighting.
+      score += CalculatorService.normalizeGoalScore(rawGoal) * 0.25;
 
       // 2. Explicit User Like Bonus (+24)
       if (_likedFoodIds instanceof Set && _likedFoodIds.has(food.food_id)) {
         score += 24;
       }
+
+      // 2b. Soft preferences inferred from swaps / meal completion (cold start).
+      const preferredIds = Array.isArray(prefs.preferredFoodIds)
+        ? prefs.preferredFoodIds.map(String)
+        : [];
+      const avoidedIds = Array.isArray(prefs.avoidFoodIds)
+        ? prefs.avoidFoodIds.map(String)
+        : [];
+      if (preferredIds.includes(String(food.food_id))) score += 8;
+      if (avoidedIds.includes(String(food.food_id))) score -= 10;
 
       // 3. Explicit User Food Preferences (spiceLevel, mealStyle, favoriteCategories)
       const foodSpice = String(food.spice_level || 'mild').toLowerCase();

@@ -1,10 +1,18 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma.service';
+import { FoodFilterService } from './food-filter.service';
+import { NutritionCatalogService } from './nutrition-catalog.service';
+import { DeepSeekNutritionService } from './deepseek-nutrition.service';
 
 @Injectable()
 export class NutritionSwapService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(NutritionSwapService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly deepseek: DeepSeekNutritionService,
+  ) {}
 
   private getAddisDateStr(offsetDays = 0): string {
     const addisMs = Date.now() + 3 * 3600 * 1000;
@@ -41,6 +49,62 @@ export class NutritionSwapService {
       { id: 'Loss of Appetite', name: 'Loss of Appetite', amharic: 'የምግብ ፍላጎት ማጣት' },
       { id: 'Muscle Soreness', name: 'Muscle Soreness', amharic: 'የጡንቻ ህመም' },
     ];
+  }
+
+  private static emojiFor(name: string): string {
+    const lower = String(name || '').toLowerCase();
+    if (lower.includes('kinche') || lower.includes('porridge') || lower.includes('genfo') || lower.includes('bula')) return '🥣';
+    if (lower.includes('egg') || lower.includes('enkulal')) return '🍳';
+    if (lower.includes('chechebsa') || lower.includes('pancake')) return '🥞';
+    if (lower.includes('injera') || lower.includes('fitfit') || lower.includes('firfir')) return '🫓';
+    if (lower.includes('salata') || lower.includes('salad') || lower.includes('azifa')) return '🥗';
+    if (lower.includes('gomen') || lower.includes('cabbage')) return '🥬';
+    if (lower.includes('tibs') || lower.includes('meat') || lower.includes('siga') || lower.includes('minchet')) return '🥩';
+    if (lower.includes('doro') || lower.includes('chicken')) return '🍗';
+    if (lower.includes('fish') || lower.includes('asa') || lower.includes('tilapia') || lower.includes('perch')) return '🐟';
+    if (lower.includes('smoothie') || lower.includes('mango') || lower.includes('avocado')) return '🥤';
+    if (lower.includes('kolo') || lower.includes('lupin') || lower.includes('soy')) return '🥜';
+    return '🍲';
+  }
+
+  /**
+   * Cold-start personalisation: a swap-out is a soft dislike, a swap-in is a
+   * soft like. Stored in user_profiles.food_preferences so the main scorer can
+   * use these signals on the next generation.
+   */
+  private async recordSwapPreference(
+    userId: string,
+    swappedOutId: string | undefined,
+    swappedOutName: string | undefined,
+    swappedInId: string | undefined,
+  ): Promise<void> {
+    const preferences = await NutritionCatalogService.loadProfileMeta(this.prisma, userId)
+      .then((meta) => meta.food_preferences || {})
+      .catch(() => ({}));
+    const readIds = (value: any): string[] =>
+      Array.isArray(value) ? value.map(String).filter(Boolean) : [];
+    const avoid = readIds(preferences.avoidFoodIds);
+    const preferred = readIds(preferences.preferredFoodIds);
+
+    if (swappedOutId && !avoid.includes(String(swappedOutId))) avoid.push(String(swappedOutId));
+    if (swappedInId && !preferred.includes(String(swappedInId))) preferred.push(String(swappedInId));
+    if (!swappedOutId && !swappedInId) return;
+
+    const next = {
+      ...preferences,
+      avoidFoodIds: avoid.slice(-12),
+      preferredFoodIds: preferred.slice(-12),
+      lastSwappedOutName: typeof swappedOutName === 'string' ? swappedOutName.slice(0, 120) : undefined,
+    };
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE user_profiles
+          SET food_preferences = COALESCE(food_preferences, '{}'::jsonb) || $2::jsonb
+        WHERE user_id = $1::uuid`,
+      userId,
+      JSON.stringify(next),
+    ).catch((error: any) => {
+      this.logger.error(`Could not persist swap preference for ${userId}: ${error?.message || error}`);
+    });
   }
 
   async handleEatenUpdate(body: any, authUser?: any) {
@@ -91,7 +155,7 @@ export class NutritionSwapService {
           String(itemId),
           targetUserId,
           targetDate,
-        ).catch(() => {});
+        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
       }
       if (foodId) {
         await this.prisma.$executeRawUnsafe(
@@ -102,7 +166,7 @@ export class NutritionSwapService {
           String(foodId),
           targetUserId,
           targetDate,
-        ).catch(() => {});
+        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
       }
     } else if (itemId && mealPlanId) {
       await this.prisma.$executeRawUnsafe(
@@ -110,7 +174,7 @@ export class NutritionSwapService {
         isEatenVal,
         String(mealPlanId),
         String(itemId),
-      ).catch(() => {});
+      ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
     }
     if (foodName && (mealPlanId || targetUserId)) {
       const cleanName = String(foodName).split('(')[0].split('-')[0].trim().toLowerCase();
@@ -120,7 +184,7 @@ export class NutritionSwapService {
           isEatenVal,
           mealPlanId,
           `%${cleanName}%`,
-        ).catch(() => {});
+        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
       } else if (targetUserId) {
         await this.prisma.$executeRawUnsafe(
           `UPDATE "MealPlanItem" SET "isEaten" = $1
@@ -130,7 +194,7 @@ export class NutritionSwapService {
           targetUserId,
           `%${cleanName}%`,
           targetDate,
-        ).catch(() => {});
+        ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
       }
     }
 
@@ -145,7 +209,7 @@ export class NutritionSwapService {
         protein ? Number(protein) : 0,
         carbs ? Number(carbs) : 0,
         fat ? Number(fat) : 0,
-      ).catch(() => {});
+      ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
     } else if (!isEatenVal && targetUserId && foodName) {
       const cleanName = String(foodName).split('(')[0].split('-')[0].trim().toLowerCase();
       await this.prisma.$executeRawUnsafe(
@@ -155,7 +219,7 @@ export class NutritionSwapService {
         targetUserId,
         `%${cleanName}%`,
         targetDate,
-      ).catch(() => {});
+      ).catch((error: any) => this.logger.error(`Nutrition DB write failed: ${error?.message || error}`));
     }
 
     return { success: true, itemId, eaten: isEatenVal };
@@ -252,6 +316,7 @@ export class NutritionSwapService {
         Math.round((newFood.fat || 0) * 10) / 10,
         newFood.vehicleType || 'none',
       );
+      await this.recordSwapPreference(targetUserId, oldFoodId, oldFoodName, String(newFoodId));
       return {
         success: true,
         message: 'Meal plan initialized and dish swapped successfully!',
@@ -361,6 +426,8 @@ export class NutritionSwapService {
       planId,
     );
 
+    await this.recordSwapPreference(targetUserId, oldFoodId, oldFoodName, String(newFoodId));
+
     return {
       success: true,
       message: 'Meal swapped and persisted successfully in PostgreSQL!',
@@ -385,190 +452,123 @@ export class NutritionSwapService {
       throw new ForbiddenException('You can only access your own meal alternatives.');
     }
 
-    let restrictions: string[] = [];
-    let dailyBudget = 'medium';
-    let dislikedFoods: string[] = [];
-    let foodPrefs: any = {};
+    const [profile, meta, feedbackRows] = await Promise.all([
+      targetUserId
+        ? this.prisma.user_profiles.findUnique({ where: { user_id: targetUserId } }).catch((error: any) => {
+            this.logger.error(`Swap profile lookup failed: ${error?.message || error}`);
+            return null;
+          })
+        : Promise.resolve(null),
+      targetUserId ? NutritionCatalogService.loadProfileMeta(this.prisma, targetUserId) : Promise.resolve({}),
+      targetUserId
+        ? this.prisma.user_feedback.findMany({
+            where: { user_id: targetUserId, item_type: 'food' },
+            select: { item_id: true, reaction: true },
+          }).catch((error: any) => {
+            this.logger.error(`Swap feedback lookup failed: ${error?.message || error}`);
+            return [];
+          })
+        : Promise.resolve([]),
+    ]);
+
     const likedIds = new Set<string>();
     const dislikedIds = new Set<string>();
-
-    if (targetUserId) {
-      const [pRows, fbRows] = await Promise.all([
-        this.prisma.$queryRawUnsafe<any[]>(
-          `SELECT restrictions, daily_budget, disliked_foods, food_preferences FROM user_profiles WHERE user_id = $1::uuid`,
-          targetUserId,
-        ).catch(() => []),
-        this.prisma.$queryRawUnsafe<any[]>(
-          `SELECT item_id, reaction FROM user_feedback WHERE user_id = $1::uuid AND item_type = 'food'`,
-          targetUserId,
-        ).catch(() => []),
-      ]);
-      if (Array.isArray(pRows?.[0]?.restrictions)) restrictions = pRows[0].restrictions;
-      if (pRows?.[0]?.daily_budget) dailyBudget = pRows[0].daily_budget;
-      if (Array.isArray(pRows?.[0]?.disliked_foods)) dislikedFoods = pRows[0].disliked_foods;
-      if (pRows?.[0]?.food_preferences) foodPrefs = pRows[0].food_preferences;
-      for (const fb of fbRows || []) {
-        if (fb.reaction === 'like') likedIds.add(fb.item_id);
-        else if (fb.reaction === 'dislike') dislikedIds.add(fb.item_id);
-      }
+    for (const feedback of feedbackRows || []) {
+      if (feedback.reaction === 'like') likedIds.add(String(feedback.item_id));
+      else if (feedback.reaction === 'dislike') dislikedIds.add(String(feedback.item_id));
     }
 
+    const profileForRules: any = {
+      ...(profile || {}),
+      ...(meta || {}),
+      _likedFoodIds: likedIds,
+      _dislikedFoodIds: dislikedIds,
+      food_preferences: (meta as any)?.food_preferences || {},
+    };
+
+    const cleanPeriod = String(mealPeriod || 'lunch').toLowerCase();
     const planDate = date ? new Date(date) : new Date();
+    const isHalal = (profileForRules.restrictions || []).some((r: string) =>
+      String(r).toLowerCase().includes('halal'),
+    );
+    const rLower = (profileForRules.restrictions || []).map((r: string) => String(r).toLowerCase());
     const dow = planDate.getDay();
-    const rLower = restrictions.map((r) => String(r).toLowerCase());
     const isFastingDay =
       (rLower.some((r) => r.includes('tsom') || r.includes('fasting')) && (dow === 3 || dow === 5)) ||
       rLower.some((r) => r.includes('vegan') || r.includes('plant_based') || r.includes('hudadi'));
-    const isHalal = rLower.some((r) => r.includes('halal'));
 
-    const cleanPeriod = String(mealPeriod || 'lunch').toLowerCase();
-    const isBreakfast = cleanPeriod.includes('breakfast');
-    const isSnack = cleanPeriod.includes('snack');
-
-    const allFoods: any[] = [];
-    for (let offset = 0; ; offset += 50) {
-      const chunk = await this.prisma.$queryRawUnsafe<any[]>(`
-        SELECT f.food_id, f.name, f.name_am,
-               f.food_type, f.meal_type, f.budget_tier, f.price_per_portion_etb, f.spice_level, f.vehicle_type, f.image_url,
-               COALESCE(fm.calories_kcal, 150) as calories,
-               COALESCE(fm.protein_g, 5) as protein,
-               COALESCE(fm.carbs_g, 25) as carbs,
-               COALESCE(fm.fat_g, 3) as fat,
-               COALESCE(fp.portion_name, '1 plate (350g)') as portion_name,
-               COALESCE(fp.portion_name_am, '1 ሳህን (350 ግ)') as portion_name_am,
-               COALESCE(fqm.nutrient_density_score, 70) as nutrient_density_score
-        FROM foods f
-        LEFT JOIN food_macronutrients fm ON f.food_id = fm.food_id
-        LEFT JOIN food_quality_metrics fqm ON f.food_id = fqm.food_id
-        LEFT JOIN LATERAL (
-          SELECT portion_name, portion_name_am FROM food_portions WHERE food_id = f.food_id ORDER BY is_default DESC LIMIT 1
-        ) fp ON true
-        WHERE f.is_active = true
-          AND COALESCE(f.food_type, 'cooked') NOT IN ('ingredient', 'spice', 'condiment')
-        ORDER BY f.food_id ASC
-        LIMIT 50 OFFSET ${Number(offset)}
-      `);
-      allFoods.push(...(chunk || []));
-      if (!chunk || chunk.length < 50) break;
-    }
-
-    let candidateFoods = (allFoods || []).filter((f) => {
-      if (dislikedIds.has(f.food_id)) return false;
-      const ln = String(f.name || '').toLowerCase();
-      if (dislikedFoods.some((d) => ln.includes(String(d || '').toLowerCase().trim()))) return false;
-      const price = Number(f.price_per_portion_etb || 0);
-      if (dailyBudget === 'low' && (f.budget_tier === 'high' || price > 160)) return false;
-      return true;
-    });
-
+    const allFoods = await NutritionCatalogService.loadActiveFoods(this.prisma);
+    let eligible = FoodFilterService.filterEligibleFoods(
+      allFoods, profileForRules, cleanPeriod, planDate,
+    );
+    // FoodFilterService already rejects dislikes by ID; also drop the dish being replaced.
     if (foodId) {
-      candidateFoods = candidateFoods.filter(
-        (f) => f.food_id !== foodId && !String(f.name).toLowerCase().includes(String(foodId).toLowerCase()),
+      const currentName = String(foodId).toLowerCase();
+      eligible = eligible.filter((food) =>
+        String(food.food_id) !== String(foodId) && !String(food.name).toLowerCase().includes(currentName),
       );
     }
+    const ranked = FoodFilterService.scoreFoods(eligible, profileForRules, [], cleanPeriod).slice(0, 18);
 
-    if (isBreakfast) {
-      candidateFoods = candidateFoods.filter((f) => {
-        const lower = String(f.name).toLowerCase();
-        return (
-          f.meal_type === 'breakfast' ||
-          ['kinche', 'chechebsa', 'bula', 'firfir', 'fitfit', 'ful', 'enkulal', 'egg', 'genfo', 'dabo', 'oat', 'ergo'].some((kw) =>
-            lower.includes(kw),
-          )
-        );
+    let ordered = ranked;
+    let aiReason: string | undefined;
+    if (DeepSeekNutritionService.isConfigured()) {
+      const originalName = allFoods.find((f) => String(f.food_id) === String(foodId))?.name ||
+        String(foodId || '');
+      const ai = await this.deepseek.rankSwaps({
+        mealPeriod: cleanPeriod,
+        originalName,
+        goal: String(profileForRules.goal || 'maintenance'),
+        budget: String(profileForRules.daily_budget || 'medium'),
+        restrictions: profileForRules.restrictions || [],
+        currentSickness: profileForRules.current_sickness || [],
+        candidates: ranked,
       });
-    } else if (isSnack) {
-      candidateFoods = candidateFoods.filter((f) => {
-        const lower = String(f.name).toLowerCase();
-        return (
-          f.meal_type === 'snack' ||
-          ['kolo', 'lupin', 'gibto', 'soybean', 'nifro', 'ergo', 'yogurt', 'avocado', 'mango', 'banana', 'apple', 'smoothie'].some((kw) =>
-            lower.includes(kw),
-          ) ||
-          Number(f.calories) <= 220
-        );
-      });
-    } else {
-      candidateFoods = candidateFoods.filter((f) => {
-        const lower = String(f.name).toLowerCase();
-        return (
-          f.meal_type === 'lunch' ||
-          f.meal_type === 'dinner' ||
-          ['wot', 'wat', 'tibs', 'shiro', 'misir', 'kik', 'gomen', 'tikil', 'salata', 'fosolia', 'beyaynetu', 'minchet', 'asa', 'azifa', 'kikil'].some(
-            (kw) => lower.includes(kw),
-          )
-        );
-      });
+      if (ai?.orderedIds?.length) {
+        const byId = new Map(ranked.map((food) => [String(food.food_id), food]));
+        const reordered = ai.orderedIds.map((id) => byId.get(id)).filter(Boolean) as any[];
+        const seen = new Set(reordered.map((food) => String(food.food_id)));
+        ordered = [...reordered, ...ranked.filter((food) => !seen.has(String(food.food_id)))];
+        aiReason = ai.reason;
+      }
     }
 
-    if (isFastingDay) {
-      const animalKws = ['meat', 'beef', 'chicken', 'doro', 'siga', 'tibs', 'kitfo', 'kurt', 'qanta', 'egg', 'enkulal', 'milk', 'cheese', 'ayib', 'fish', 'asa', 'yogurt', 'ergo', 'bozena', 'minchet', 'kikil', 'butter', 'kibe'];
-      candidateFoods = candidateFoods.filter((f) => !animalKws.some((kw) => String(f.name).toLowerCase().includes(kw)));
-    }
-    if (isHalal) {
-      const porkKws = ['pork', 'bacon', 'ham', 'swine', 'lard'];
-      candidateFoods = candidateFoods.filter((f) => !porkKws.some((kw) => String(f.name).toLowerCase().includes(kw)));
-    }
-
-    // Score & rank alternatives by user preference + nutrient density + price fit
-    candidateFoods.sort((a, b) => {
-      const rank = (x: any) => {
-        let s = Number(x.nutrient_density_score || 70);
-        if (likedIds.has(x.food_id)) s += 25;
-        if (foodPrefs?.spiceLevel && foodPrefs.spiceLevel !== 'any' && x.spice_level === foodPrefs.spiceLevel) s += 14;
-        if (dailyBudget === 'low' && Number(x.price_per_portion_etb || 0) <= 95) s += 15;
-        return s;
-      };
-      return rank(b) - rank(a);
-    });
-
-    const alternatives = candidateFoods.slice(0, 18).map((f) => {
-      const lower = String(f.name).toLowerCase();
-      let emoji = '🍲';
-      if (lower.includes('kinche') || lower.includes('porridge') || lower.includes('genfo') || lower.includes('bula')) emoji = '🥣';
-      else if (lower.includes('egg') || lower.includes('enkulal')) emoji = '🍳';
-      else if (lower.includes('chechebsa') || lower.includes('pancake')) emoji = '🥞';
-      else if (lower.includes('injera') || lower.includes('fitfit') || lower.includes('firfir')) emoji = '🫓';
-      else if (lower.includes('salata') || lower.includes('salad') || lower.includes('azifa')) emoji = '🥗';
-      else if (lower.includes('gomen') || lower.includes('cabbage')) emoji = '🥬';
-      else if (lower.includes('tibs') || lower.includes('meat') || lower.includes('siga') || lower.includes('minchet')) emoji = '🥩';
-      else if (lower.includes('doro') || lower.includes('chicken')) emoji = '🍗';
-      else if (lower.includes('fish') || lower.includes('asa') || lower.includes('tilapia') || lower.includes('perch')) emoji = '🐟';
-      else if (lower.includes('smoothie') || lower.includes('mango') || lower.includes('avocado')) emoji = '🥤';
-      else if (lower.includes('kolo') || lower.includes('lupin') || lower.includes('soy')) emoji = '🥜';
-
+    const isBreakfast = cleanPeriod.includes('breakfast');
+    const isSnack = cleanPeriod.includes('snack');
+    const alternatives = ordered.map((food, index) => {
+      const lower = String(food.name || '').toLowerCase();
       const serveWithInjera =
-        !isBreakfast &&
-        !isSnack &&
-        (f.vehicle_type === 'injera' || ['wot', 'wat', 'shiro', 'misir', 'tibs', 'kik', 'gomen', 'minchet', 'bozena'].some((kw) => lower.includes(kw))) &&
-        !lower.includes('injera') &&
-        !lower.includes('beyaynetu');
-
-      const formattedName = serveWithInjera ? `${f.name} (Served with Injera)` : f.name;
-      const baseAm = f.name_am || f.name;
-      const formattedNameAm = serveWithInjera && !String(baseAm).includes('እንጀራ')
-        ? `${baseAm} (ከእንጀራ ጋር)`
-        : baseAm;
+        !isBreakfast && !isSnack &&
+        (String(food.vehicle_type) === 'injera' ||
+          ['wot', 'wat', 'shiro', 'misir', 'tibs', 'kik', 'gomen', 'minchet', 'bozena']
+            .some((kw) => lower.includes(kw))) &&
+        !lower.includes('injera') && !lower.includes('beyaynetu');
+      const baseAm = String(food.name_am || food.name);
 
       return {
-        food_id: f.food_id,
-        name: formattedName,
-        nameAm: formattedNameAm,
-        description: f.description || '',
-        descriptionAm: f.description_am || '',
-        calories: Math.round(Number(f.calories)),
-        protein: Math.round(Number(f.protein) * 10) / 10,
-        carbs: Math.round(Number(f.carbs) * 10) / 10,
-        fat: Math.round(Number(f.fat) * 10) / 10,
-        portionName: serveWithInjera ? '1 plate (with 2 Teff Injeras)' : f.portion_name,
-        portionNameAm: serveWithInjera ? '1 ሳህን (ከ2 የጤፍ እንጀራ ጋር)' : (f.portion_name_am || f.portion_name),
-        price: Number(f.price_per_portion_etb) || 65,
-        budget_tier: f.budget_tier || 'low',
-        spiceLevel: f.spice_level || 'mild',
-        vehicleType: serveWithInjera ? 'injera' : (f.vehicle_type || 'none'),
-        liked: likedIds.has(f.food_id) ? true : null,
-        emoji,
-        imageUrl: f.image_url,
+        food_id: food.food_id,
+        name: serveWithInjera ? `${food.name} (Served with Injera)` : food.name,
+        nameAm: serveWithInjera && !baseAm.includes('እንጀራ')
+          ? `${baseAm} (ከእንጀራ ጋር)`
+          : baseAm,
+        description: food.description || '',
+        descriptionAm: food.description_am || food.description || '',
+        calories: Math.round(Number(food.food_macronutrients?.calories_kcal || 150)),
+        protein: Number((food.food_macronutrients?.protein_g || 5).toFixed(1)),
+        carbs: Number((food.food_macronutrients?.carbs_g || 25).toFixed(1)),
+        fat: Number((food.food_macronutrients?.fat_g || 3).toFixed(1)),
+        portionName: serveWithInjera ? '1 plate (with 2 Teff Injeras)' : (food.food_portions?.find((p: any) => p.is_default)?.portion_name || '1 plate (350g)'),
+        portionNameAm: serveWithInjera
+          ? '1 ሳህን (ከ2 የጤፍ እንጀራ ጋር)'
+          : (food.food_portions?.find((p: any) => p.is_default)?.portion_name_am || '1 ሳህን (350 ግ)'),
+        price: Number(food.price_per_portion_etb) || 65,
+        budget_tier: food.budget_tier || 'medium',
+        spiceLevel: food.spice_level || 'mild',
+        vehicleType: serveWithInjera ? 'injera' : (food.vehicle_type || 'none'),
+        liked: likedIds.has(String(food.food_id)) ? true : null,
+        emoji: NutritionSwapService.emojiFor(food.name),
+        imageUrl: food.image_url,
+        aiReason: index === 0 ? aiReason : undefined,
       };
     });
 
@@ -576,6 +576,7 @@ export class NutritionSwapService {
       success: true,
       mealPeriod: cleanPeriod,
       isFastingDay,
+      isHalal,
       alternatives,
     };
   }

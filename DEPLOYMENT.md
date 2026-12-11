@@ -58,8 +58,11 @@ Required:
 - `ALLOWED_ORIGINS` (comma-separated, no `*`)
 - `BACKEND_PUBLIC_URL` (https)
 
-Optional integrations: Cloudinary, Gemini, RapidAPI, Resend, AfroMessage,
-Chapa, frontend URLs. See `haiil-backend/.env.example`.
+Optional integrations: Cloudinary, Gemini, DeepSeek, RapidAPI, Resend,
+AfroMessage, Chapa, frontend URLs. See `haiil-backend/.env.example`.
+
+`DEEPSEEK_API_KEY` is optional. Without it the nutrition engine uses its
+deterministic meal assembler; see `haiil-backend/NUTRITION_AI_V2.md`.
 
 The nutrition and exercise admin servers apply the same production guard via
 `server/env-check.js` (strong `SESSION_SECRET`, strong admin password, explicit

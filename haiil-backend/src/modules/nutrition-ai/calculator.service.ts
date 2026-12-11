@@ -52,10 +52,10 @@ export class CalculatorService {
     goal: string,
     restrictions: string[] = []
   ): { calories: number; protein: number; carbs: number; fat: number } {
-    const isFastingOrVegan = restrictions.some(r => 
+    const isFastingOrVegan = restrictions.some(r =>
       ['fasting', 'vegan', 'plant_based'].includes(r.toLowerCase())
     );
-    
+
     let proteinMultiplier = 1.8; // Default maintenance
     let fatPercentage = 0.25;
 
@@ -91,33 +91,78 @@ export class CalculatorService {
   }
 
   /**
+   * Historic food_goal_scores rows were written on two different scales:
+   * some are 0-1 fractions, others are 0-100 percentages. Normalise every
+   * value to 0-100 before it is used as a scoring bonus.
+   */
+  static normalizeGoalScore(score: number | string | null | undefined): number {
+    if (score === null || score === undefined || score === '') return 50;
+    const numeric = Number(score);
+    if (!Number.isFinite(numeric)) return 50;
+    const normalized = numeric > 0 && numeric <= 1 ? numeric * 100 : numeric;
+    return Math.max(0, Math.min(100, normalized));
+  }
+
+  /**
    * Distributes total macros into individual meals ensuring main meals hit MPS.
+   * Supports 2-6 meals explicitly. Out-of-range values are clamped rather than
+   * silently falling into the old 5-meal branch.
    */
   static calculateMealSplits(totalCalories: number, macros: any, mealsPerDayStr: string) {
-    const mealsPerDay = parseInt(mealsPerDayStr) || 3;
-    let splits: any[] = [];
+    const parsed = parseInt(mealsPerDayStr, 10);
+    const mealsPerDay = Math.min(6, Math.max(2, Number.isFinite(parsed) ? parsed : 3));
+    let splits: { type: string; pct: number }[] = [];
 
-    if (mealsPerDay === 3) {
-      splits = [
-        { type: 'breakfast', pct: 0.30 },
-        { type: 'lunch', pct: 0.40 },
-        { type: 'dinner', pct: 0.30 }
-      ];
-    } else if (mealsPerDay === 4) {
-      splits = [
-        { type: 'breakfast', pct: 0.25 },
-        { type: 'snack', pct: 0.15 },
-        { type: 'lunch', pct: 0.35 },
-        { type: 'dinner', pct: 0.25 }
-      ];
-    } else { // 5 meals
-      splits = [
-        { type: 'breakfast', pct: 0.20 },
-        { type: 'snack_1', pct: 0.10 },
-        { type: 'lunch', pct: 0.30 },
-        { type: 'snack_2', pct: 0.10 },
-        { type: 'dinner', pct: 0.30 }
-      ];
+    switch (mealsPerDay) {
+      case 2:
+        splits = [
+          { type: 'breakfast', pct: 0.40 },
+          { type: 'dinner', pct: 0.60 },
+        ];
+        break;
+      case 3:
+        splits = [
+          { type: 'breakfast', pct: 0.30 },
+          { type: 'lunch', pct: 0.40 },
+          { type: 'dinner', pct: 0.30 },
+        ];
+        break;
+      case 4:
+        splits = [
+          { type: 'breakfast', pct: 0.25 },
+          { type: 'snack', pct: 0.15 },
+          { type: 'lunch', pct: 0.35 },
+          { type: 'dinner', pct: 0.25 },
+        ];
+        break;
+      case 5:
+        splits = [
+          { type: 'breakfast', pct: 0.20 },
+          { type: 'snack_1', pct: 0.10 },
+          { type: 'lunch', pct: 0.30 },
+          { type: 'snack_2', pct: 0.10 },
+          { type: 'dinner', pct: 0.30 },
+        ];
+        break;
+      case 6:
+        splits = [
+          { type: 'breakfast', pct: 0.20 },
+          { type: 'snack_1', pct: 0.10 },
+          { type: 'lunch', pct: 0.25 },
+          { type: 'snack_2', pct: 0.10 },
+          { type: 'dinner', pct: 0.25 },
+          { type: 'supper', pct: 0.10 },
+        ];
+        break;
+      default: {
+        // Defensive branch; unreachable with the clamp above but keeps the
+        // function total-safe if the clamp is ever changed.
+        const pct = 1 / mealsPerDay;
+        splits = Array.from({ length: mealsPerDay }, (_, i) => ({
+          type: i === 0 ? 'breakfast' : i === mealsPerDay - 1 ? 'dinner' : `meal_${i + 1}`,
+          pct,
+        }));
+      }
     }
 
     return splits.map(split => ({

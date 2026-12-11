@@ -1,4 +1,4 @@
-import { Controller, Post, Put, Get, Query, Body, HttpException, HttpStatus, Param, Req, ForbiddenException } from '@nestjs/common';
+import { Controller, Post, Put, Get, Query, Body, HttpException, HttpStatus, Param, Req, ForbiddenException, Logger } from '@nestjs/common';
 import { NutritionAIService } from './nutrition-ai.service';
 import { NutritionSwapService } from './nutrition-swap.service';
 import { PrismaService } from '../../prisma.service';
@@ -9,6 +9,8 @@ const MEMBER_ROLES = ['member', 'gym_admin', 'superadmin'] as const;
 
 @Controller('nutrition')
 export class NutritionAIController {
+  private readonly logger = new Logger(NutritionAIController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly swapService: NutritionSwapService,
@@ -45,7 +47,10 @@ export class NutritionAIController {
    */
   @Roles(...MEMBER_ROLES)
   @Post('generate')
-  async generateWeeklyPlan(@Body() body: { userId?: string; phone?: string; contact?: string }, @Req() req: any) {
+  async generateWeeklyPlan(
+    @Body() body: { userId?: string; phone?: string; contact?: string; regenerate?: boolean | string },
+    @Req() req: any,
+  ) {
     try {
       let finalUserId = body.userId;
       const contactStr = body.contact || body.phone;
@@ -62,7 +67,8 @@ export class NutritionAIController {
         throw new HttpException('User ID or contact is required', HttpStatus.BAD_REQUEST);
       }
 
-      await NutritionAIService.generateWeeklyPlan(this.prisma, finalUserId);
+      const regenerate = body.regenerate === true || String(body.regenerate) === 'true';
+      await NutritionAIService.generateWeeklyPlan(this.prisma, finalUserId, { regenerate });
 
       return {
         success: true,
@@ -143,24 +149,40 @@ export class NutritionAIController {
       const [foodMetaRows, feedbackRows, profRows] = await Promise.all([
         itemFoodIds.length > 0
           ? this.prisma.$queryRawUnsafe<any[]>(
-              `SELECT f.food_id, f.name, f.name_am, f.price_per_portion_etb, f.spice_level, f.vehicle_type,
+              `SELECT f.food_id, f.name,
+                      COALESCE(NULLIF(to_jsonb(f)->>'name_am', ''), f.name) AS name_am,
+                      COALESCE((to_jsonb(f)->>'price_per_portion_etb')::float, 65) AS price_per_portion_etb,
+                      COALESCE(NULLIF(to_jsonb(f)->>'spice_level', ''), 'mild') AS spice_level,
+                      COALESCE(NULLIF(to_jsonb(f)->>'vehicle_type', ''), 'none') AS vehicle_type,
                       fp.portion_name as default_portion_en, fp.portion_name_am as default_portion_am
                FROM foods f
                LEFT JOIN LATERAL (
-                 SELECT portion_name, portion_name_am FROM food_portions WHERE food_id = f.food_id ORDER BY is_default DESC LIMIT 1
+                 SELECT portion_name, COALESCE(NULLIF(to_jsonb(fp)->>'portion_name_am', ''), fp.portion_name) AS portion_name_am
+                    FROM food_portions fp WHERE fp.food_id = f.food_id ORDER BY fp.is_default DESC LIMIT 1
                ) fp ON true
                WHERE f.food_id::text = ANY($1::text[])`,
               itemFoodIds,
-            ).catch(() => [])
+            ).catch((error: any) => {
+              this.logger.error(`Meal plan hydration query failed: ${error?.message || error}`);
+              return [];
+            })
           : Promise.resolve([]),
         this.prisma.user_feedback.findMany({
           where: { user_id: finalUserId, item_type: 'food' },
           select: { item_id: true, reaction: true },
-        }).catch(() => []),
+        }).catch((error: any) => {
+          this.logger.error(`Food feedback lookup failed: ${error?.message || error}`);
+          return [];
+        }),
         this.prisma.$queryRawUnsafe<any[]>(
-          `SELECT daily_budget, restrictions, disliked_foods, food_preferences FROM user_profiles WHERE user_id = $1::uuid LIMIT 1`,
+          `SELECT up.daily_budget, up.restrictions, up.disliked_foods,
+                  COALESCE((to_jsonb(up)->>'food_preferences')::jsonb, '{}'::jsonb) AS food_preferences
+             FROM user_profiles up WHERE up.user_id = $1::uuid LIMIT 1`,
           finalUserId,
-        ).catch(() => []),
+        ).catch((error: any) => {
+          this.logger.error(`Profile metadata lookup failed: ${error?.message || error}`);
+          return [];
+        }),
       ]);
 
       const metaById = new Map<string, any>();

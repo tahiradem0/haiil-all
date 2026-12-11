@@ -314,8 +314,11 @@ model food_usage_stats {
 model foods {
   food_id                                                         String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                                                            String                  @db.VarChar(120)
+  /// Amharic display name. NULL means the app should fall back to `name`.
+  name_am                                                         String?                 @db.VarChar(120)
   scientific_name                                                 String?                 @db.VarChar(120)
   description                                                     String?
+  description_am                                                  String?
   food_culture                                                    String?                 @default("global") @db.VarChar(20)
   food_type                                                       String?                 @default("raw") @db.VarChar(20)
   category_id                                                     String?                 @db.Uuid
@@ -323,6 +326,14 @@ model foods {
   is_active                                                       Boolean?                @default(true)
   image_url                                                       String?
   video_url                                                       String?
+  /// Estimated price per default portion in Ethiopian Birr.
+  price_per_portion_etb                                           Float?                  @default(65)
+  /// low | medium | high — used by the nutrition budget filters.
+  budget_tier                                                     String?                 @default("medium") @db.VarChar(20)
+  /// mild | medium | spicy — used by preference scoring.
+  spice_level                                                     String?                 @default("mild") @db.VarChar(20)
+  /// none | injera | dabo — drives Ethiopian serving suggestions.
+  vehicle_type                                                    String?                 @default("none") @db.VarChar(20)
   created_at                                                      DateTime?               @default(now()) @db.Timestamp(6)
   updated_at                                                      DateTime?               @default(now()) @db.Timestamp(6)
   meal_type                                                       String?                 @default("any") @db.VarChar(20)
@@ -488,6 +499,9 @@ model user_profiles {
   streak                 Int?      @default(0)
   missed_days_this_month Int?      @default(0)
   daily_budget           String?   @db.VarChar(30)
+  /// Soft preferences inferred from likes, swaps and meal completion.
+  /// Shape: { spiceLevel?, mealStyle?, favoriteCategories?, preferredFoodIds?, avoidFoodIds? }
+  food_preferences       Json?     @default("{}")
   meals_today_override   Int?
   current_sickness       String[]  @default([])
   weekly_feedback        Json?
