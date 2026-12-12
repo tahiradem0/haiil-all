@@ -198,8 +198,23 @@ export function GymProvider({ children }) {
     [updateMembers]
   );
 
+  const fetchAttendanceLogs = useCallback(async () => {
+    if (!adminId) return;
+    try {
+      const res = await fetchWithFailover(`/members/gym/${adminId}/attendance-logs`);
+      if (res.ok) {
+        const data = await res.json();
+        setLiveLogs(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch attendance logs:', err);
+    }
+  }, [adminId]);
+
   // Manual check-in is idempotent per Addis day. The backend is the source of
   // truth so a QR scan at the door and a click here share one attendance row.
+  // Keep this after fetchAttendanceLogs: a useCallback dependency list runs
+  // at once, so a later const in the same scope would throw before it exists.
   const toggleCheckIn = useCallback(
     async (id) => {
       try {
@@ -215,19 +230,6 @@ export function GymProvider({ children }) {
     },
     [fetchRealMembers, fetchAttendanceLogs]
   );
-
-  const fetchAttendanceLogs = useCallback(async () => {
-    if (!adminId) return;
-    try {
-      const res = await fetchWithFailover(`/members/gym/${adminId}/attendance-logs`);
-      if (res.ok) {
-        const data = await res.json();
-        setLiveLogs(data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch attendance logs:', err);
-    }
-  }, [adminId]);
 
   const fetchMembersCheckIn = useCallback(async () => {
     if (fetchRealMembers) await fetchRealMembers();
