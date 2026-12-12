@@ -7,6 +7,15 @@ import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { sanitizeAppReturnUrl } from '../../common/utils/return-url.util';
 import {
+  addisDateLabel,
+  addisDateStr,
+  addisDayRange,
+  addisTimeLabel,
+  getTodayCheckedInMemberIds,
+  recordGymCheckIn,
+  resetStaleCheckIns,
+} from '../../common/utils/attendance.util';
+import {
   DAYS_ORDER,
   normalizeWeeklySplit,
   generateWeeklyScheduleForStyle,
@@ -795,6 +804,10 @@ export class MembersService {
       orderBy: { joinDate: 'desc' }
     });
 
+    // A member is "in" only if they have a success log on the current Addis day.
+    await resetStaleCheckIns(this.prisma);
+    const checkedInIds = await getTodayCheckedInMemberIds(this.prisma, targetGymId);
+
     // Check for missing reward logs based on active rules
     const activeRules = await this.prisma.gamificationRule.findMany({
       where: { status: 'Active', OR: [{ gymId: null }, { gymId: targetGymId }] }
@@ -850,9 +863,11 @@ export class MembersService {
         billAmount: latestBill?.amount || 0,
         billPlan: latestBill?.plan || m.plan,
         paidAt: latestBill?.paidAt ? latestBill.paidAt.toISOString().split('T')[0] : null,
-        checkedIn: m.isCheckedIn,
+        checkedIn: checkedInIds.has(m.id),
         lastCheckIn: m.lastCheckIn
-          ? (m.lastCheckIn.toDateString() === new Date().toDateString() ? 'Today' : m.lastCheckIn.toISOString().split('T')[0])
+          ? (addisDateLabel(m.lastCheckIn) === addisDateStr()
+              ? `Today · ${addisTimeLabel(m.lastCheckIn)}`
+              : `${addisDateLabel(m.lastCheckIn)} · ${addisTimeLabel(m.lastCheckIn)}`)
           : '—',
         workoutStats: m.appUser?.user_profiles ? {
           currentStreak: m.appUser.user_profiles.streak,
@@ -868,15 +883,12 @@ export class MembersService {
   // ============================================================
   // CRON JOBS
   // ============================================================
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: 'Africa/Addis_Ababa' })
   async handleMidnightCheckInReset() {
-    this.logger.log('Running daily midnight check-in reset...');
+    this.logger.log('Running daily midnight check-in reset (Africa/Addis_Ababa)...');
     try {
-      const result = await this.prisma.gymMember.updateMany({
-        where: { isCheckedIn: true },
-        data: { isCheckedIn: false }
-      });
-      this.logger.log(`Check-in reset complete. Updated ${result.count} members.`);
+      const count = await resetStaleCheckIns(this.prisma);
+      this.logger.log(`Check-in reset complete. Cleared ${count} stale member flag(s).`);
     } catch (err) {
       this.logger.error('Error during midnight check-in reset:', err);
     }
@@ -2563,140 +2575,50 @@ export class MembersService {
   // ============================================================
   // ATTENDANCE: Toggle check-in and fetch logs
   // ============================================================
+  /**
+   * Gym OS manual check-in. Idempotent per Addis day — repeated clicks or a
+   * prior Smart Door scan never create duplicate attendance rows.
+   */
   async toggleCheckIn(memberId: string, user?: any) {
     const member = await this.prisma.gymMember.findUnique({
       where: { id: memberId },
-      include: { gym: true }
+      include: { gym: true },
     });
     if (!member) throw new NotFoundException('Member not found');
     this.assertGymOwnership(member.gymId, user);
 
-    const newCheckedIn = !member.isCheckedIn;
+    const check = await recordGymCheckIn(
+      this.prisma, member.id, member.gymId, 'Manual Check-in',
+    );
 
-    await this.prisma.gymMember.update({
-      where: { id: memberId },
-      data: {
-        isCheckedIn: newCheckedIn,
-        lastCheckIn: newCheckedIn ? new Date() : member.lastCheckIn
-      }
-    });
+    if (!check.created) {
+      return {
+        memberId,
+        isCheckedIn: true,
+        alreadyCheckedIn: true,
+        method: check.method,
+        time: check.time,
+      };
+    }
 
-    // Create attendance log entry
-    if (newCheckedIn) {
-      await this.prisma.gymAttendanceLog.create({
-        data: {
-          memberId: member.id,
-          gymId: member.gymId,
-          status: 'Success',
-          method: 'Manual Check-in'
-        }
-      });
-
-      // Sync with mobile app attendance
-      const orConditions: any[] = [];
-      if (member.phone) orConditions.push({ phone: member.phone });
-      if (member.email) orConditions.push({ email: member.email });
-
-      if (orConditions.length > 0) {
-        const appUser = await this.prisma.app_users.findFirst({
-          where: { OR: orConditions },
-          include: { user_profiles: true }
-        });
-
-        if (appUser) {
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-          const existing = await this.prisma.attendance_logs.findFirst({
-            where: { user_id: appUser.user_id, attended_date: today }
-          });
-          if (!existing) {
-            await this.prisma.attendance_logs.create({
-              data: { user_id: appUser.user_id, attended_date: today, status: 'attended' }
-            });
-            // Check if streak was broken (with 2 day tolerance)
-            let currentStreak = appUser.user_profiles?.streak || 0;
-            let missedCount = appUser.user_profiles?.missed_days_this_month || 0;
-            const currentMonthStr = `${today.getFullYear()}-${today.getMonth() + 1}`;
-            let lastMissMonth = appUser.user_profiles?.last_miss_month;
-
-            if (lastMissMonth !== currentMonthStr) {
-              missedCount = 0;
-              lastMissMonth = currentMonthStr;
-            }
-
-            const lastAttendance = await this.prisma.attendance_logs.findFirst({
-              where: { user_id: appUser.user_id, attended_date: { lt: today } },
-              orderBy: { attended_date: 'desc' }
-            });
-
-            if (lastAttendance) {
-              const msInDay = 24 * 60 * 60 * 1000;
-              const diffDays = Math.round((today.getTime() - lastAttendance.attended_date.getTime()) / msInDay);
-              const daysMissed = diffDays - 1;
-              if (daysMissed > 0) {
-                missedCount += daysMissed;
-                if (missedCount > 2) {
-                  // Streak broken! Tolerance exceeded
-                  currentStreak = 0;
-                  missedCount = 0;
-                }
-              }
-            }
-
-            const currentTotal = appUser.user_profiles?.total_workouts || 0;
-            const newStreak = currentStreak + 1;
-
-            await this.prisma.user_profiles.upsert({
-              where: { user_id: appUser.user_id },
-              update: {
-                streak: newStreak,
-                total_workouts: currentTotal + 1,
-                missed_days_this_month: missedCount,
-                last_miss_month: lastMissMonth
-              },
-              create: {
-                user_id: appUser.user_id,
-                streak: newStreak,
-                total_workouts: currentTotal + 1,
-                missed_days_this_month: missedCount,
-                last_miss_month: lastMissMonth
-              }
-            });
-
-            // Check if the new streak triggers any active Gamification Rules
-            const activeRules = await this.prisma.gamificationRule.findMany({
-              where: { status: 'Active', targetDays: newStreak }
-            });
-
-            for (const rule of activeRules) {
-              // Ensure this exact user/rule combination hasn't been logged today to prevent duplicates
-              const today = new Date();
-              today.setHours(0, 0, 0, 0);
-
-              const existingLog = await this.prisma.rewardLog.findFirst({
-                where: {
-                  userId: appUser.user_id,
-                  ruleId: rule.id,
-                  issuedAt: { gte: today }
-                }
-              });
-
-              if (!existingLog) {
-                await this.prisma.rewardLog.create({
-                  data: {
-                    userId: appUser.user_id,
-                    gymId: member.gymId,
-                    ruleId: rule.id
-                  }
-                });
-              }
-            }
-          }
-        }
+    // Sync mobile attendance + streak once, on the first check-in of the day.
+    const orConditions: any[] = [];
+    if (member.phone) orConditions.push({ phone: member.phone });
+    if (member.email) orConditions.push({ email: member.email });
+    if (orConditions.length > 0) {
+      const appUser = await this.prisma.app_users.findFirst({ where: { OR: orConditions } });
+      if (appUser) {
+        await this.updateUserStreak(appUser.user_id, member.lastCheckIn, new Date(), member.gymId);
       }
     }
 
-    return { memberId, isCheckedIn: newCheckedIn };
+    return {
+      memberId,
+      isCheckedIn: true,
+      alreadyCheckedIn: false,
+      method: check.method,
+      time: check.time,
+    };
   }
 
   async getGymAttendanceLogs(gymId: string) {
@@ -2706,19 +2628,32 @@ export class MembersService {
     }
     const targetGymId = gym.id;
 
+    const { start, end } = addisDayRange(0);
     const logs = await this.prisma.gymAttendanceLog.findMany({
-      where: { gymId: targetGymId },
+      where: { gymId: targetGymId, time: { gte: start, lt: end } },
       include: { member: { select: { name: true } } },
       orderBy: { time: 'desc' },
-      take: 50
+      take: 100
     });
 
-    return logs.map(log => ({
+    // One row per member per day: a QR scan and a manual click are the same
+    // attendance event, so only the newest successful entry is shown.
+    const byMember = new Map<string, any>();
+    for (const log of logs) {
+      const key = log.memberId;
+      const existing = byMember.get(key);
+      if (!existing || (log.status === 'Success' && existing.status !== 'Success')) {
+        byMember.set(key, log);
+      }
+    }
+
+    return Array.from(byMember.values()).map(log => ({
       id: log.id,
       member: log.member.name,
       method: log.method,
       status: log.status,
-      time: log.time.toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit', hour12: true })
+      date: addisDateLabel(log.time),
+      time: addisTimeLabel(log.time),
     }));
   }
 
@@ -2731,6 +2666,8 @@ export class MembersService {
       targetGymId = first.id;
     }
 
+    await resetStaleCheckIns(this.prisma);
+    const checkedInIds = await getTodayCheckedInMemberIds(this.prisma, targetGymId);
     const members = await this.prisma.gymMember.findMany({
       where: { gymId: targetGymId }
     });
@@ -2743,11 +2680,12 @@ export class MembersService {
       status: (m.status === 'active' && m.dueDate && new Date(m.dueDate) < new Date())
         ? 'Expired'
         : m.status === 'active' ? 'Active' : m.status === 'frozen' ? 'Frozen' : 'Pending',
-      isCheckedIn: m.isCheckedIn,
+      isCheckedIn: checkedInIds.has(m.id),
+      checkedIn: checkedInIds.has(m.id),
       lastCheckIn: m.lastCheckIn
-        ? m.lastCheckIn.toLocaleDateString('en', { month: 'short', day: 'numeric' }) === new Date().toLocaleDateString('en', { month: 'short', day: 'numeric' })
-          ? 'Today'
-          : m.lastCheckIn.toLocaleDateString('en', { month: 'short', day: 'numeric' })
+        ? (addisDateLabel(m.lastCheckIn) === addisDateStr()
+            ? `Today · ${addisTimeLabel(m.lastCheckIn)}`
+            : `${addisDateLabel(m.lastCheckIn)} · ${addisTimeLabel(m.lastCheckIn)}`)
         : '—'
     }));
   }

@@ -1,21 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
+import { addisDateStr, recordGymCheckIn } from '../../common/utils/attendance.util';
 import * as crypto from 'crypto';
 
-function getAddisDateStr(offsetDays = 0, baseDate = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Addis_Ababa',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(baseDate);
-  const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
-  const d = new Date(Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day)));
-  d.setUTCDate(d.getUTCDate() + offsetDays);
-  return d.toISOString().split('T')[0];
-}
-
-function buildDailyToken(appUserId: string, dateStr = getAddisDateStr(0)) {
+function buildDailyToken(appUserId: string, dateStr = addisDateStr(0)) {
   const rawData = `${appUserId}:${dateStr}`;
   return crypto
     .createHmac('sha256', process.env.JWT_SECRET!)
@@ -35,11 +23,11 @@ export class HardwareService {
 
   private isMemberActiveForDoor(member: any, todayDateStr: string) {
     if (!member || member.status !== 'active') return { ok: false, reason: `Membership is ${member?.status || 'inactive'}. Please renew.` };
-    if (member.dueDate && getAddisDateStr(0, new Date(member.dueDate)) < todayDateStr) {
+    if (member.dueDate && addisDateStr(0, new Date(member.dueDate)) < todayDateStr) {
       return { ok: false, reason: 'Subscription expired.' };
     }
     const latestBill = member.bills?.[0];
-    if (latestBill && latestBill.status !== 'paid' && getAddisDateStr(0, new Date(latestBill.dueDate)) < todayDateStr) {
+    if (latestBill && latestBill.status !== 'paid' && addisDateStr(0, new Date(latestBill.dueDate)) < todayDateStr) {
       return { ok: false, reason: 'Overdue payment required.' };
     }
     return { ok: true };
@@ -48,7 +36,7 @@ export class HardwareService {
   private async resolveAppUserIdFromToken(gymId: string, tokenOrUserId: string): Promise<string> {
     const clean = String(tokenOrUserId || '').trim();
     if (clean.length === 10) {
-      const todayStr = getAddisDateStr(0);
+      const todayStr = addisDateStr(0);
       const activeMembers = await this.prisma.gymMember.findMany({
         where: {
           ...(gymId ? { gymId } : {}),
@@ -67,7 +55,7 @@ export class HardwareService {
 
   async getActiveUsers(gymId: string) {
     this.logger.log(`Fetching active users for gym ${gymId}`);
-    const todayStr = getAddisDateStr(0);
+    const todayStr = addisDateStr(0);
 
     const members = await this.prisma.gymMember.findMany({
       where: {
@@ -110,7 +98,7 @@ export class HardwareService {
     if (!member) {
       return { valid: false, authorized: false, message: 'No gym membership found for QR pass' };
     }
-    const check = this.isMemberActiveForDoor(member, getAddisDateStr(0));
+    const check = this.isMemberActiveForDoor(member, addisDateStr(0));
     if (!check.ok) {
       return { valid: false, authorized: false, message: check.reason };
     }
@@ -119,8 +107,8 @@ export class HardwareService {
 
   private async syncDoorStreakAndGamification(appUserId: string, gymId: string) {
     if (!appUserId) return 0;
-    const todayStr = getAddisDateStr(0);
-    const yestStr = getAddisDateStr(-1);
+    const todayStr = addisDateStr(0);
+    const yestStr = addisDateStr(-1);
 
     // Ensure attendance_logs row exists for today (Addis calendar day)
     const todayDateUtc = new Date(`${todayStr}T00:00:00.000Z`);
@@ -200,7 +188,7 @@ export class HardwareService {
 
   async logCheckIn(gymId: string, userId: string) {
     this.logger.log(`Hardware check-in for token/user ${userId} at gym ${gymId || 'auto-detect'}`);
-    const todayStr = getAddisDateStr(0);
+    const todayStr = addisDateStr(0);
     const actualUserId = await this.resolveAppUserIdFromToken(gymId, userId);
 
     const member = await this.prisma.gymMember.findFirst({
@@ -235,19 +223,10 @@ export class HardwareService {
       return { success: false, message: check.reason };
     }
 
-    await this.prisma.gymAttendanceLog.create({
-      data: {
-        memberId: member.id,
-        gymId: member.gymId,
-        status: 'Success',
-        method: 'Smart Door',
-      },
-    });
-
-    await this.prisma.gymMember.update({
-      where: { id: member.id },
-      data: { isCheckedIn: true, lastCheckIn: new Date() },
-    });
+    // Shared with Gym OS manual check-in: one attendance row per Addis day.
+    const attendance = await recordGymCheckIn(
+      this.prisma, member.id, member.gymId, 'Smart Door',
+    );
 
     const streak = member.appUserId
       ? await this.syncDoorStreakAndGamification(member.appUserId, member.gymId)
@@ -258,6 +237,9 @@ export class HardwareService {
       memberName: member.name,
       gymName: member.gym.gymName,
       streak,
+      alreadyCheckedIn: attendance.alreadyCheckedIn,
+      method: attendance.method,
+      time: attendance.time,
     };
   }
 

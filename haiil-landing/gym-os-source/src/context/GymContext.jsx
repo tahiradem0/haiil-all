@@ -198,40 +198,22 @@ export function GymProvider({ children }) {
     [updateMembers]
   );
 
+  // Manual check-in is idempotent per Addis day. The backend is the source of
+  // truth so a QR scan at the door and a click here share one attendance row.
   const toggleCheckIn = useCallback(
     async (id) => {
-      // Find member
-      const member = members.find(m => m.id === id);
-      if (!member) return;
-
-      const isNowCheckedIn = !member.checkedIn;
-      
-      // Update UI optimistically
-      updateMembers((prev) =>
-        prev.map((m) => {
-          if (m.id !== id) return m;
-          return { ...m, checkedIn: isNowCheckedIn, lastCheckIn: isNowCheckedIn ? 'Today' : m.lastCheckIn };
-        })
-      );
-
-      if (isNowCheckedIn) {
-        addLiveLog({
-          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          member: member.name, method: 'Manual Check-in', status: 'Success',
-        });
-      }
-
-      // Call backend toggle
       try {
-        await fetchWithFailover(`/members/${id}/checkin`, {
+        const res = await fetchWithFailover(`/members/${id}/checkin`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' }
         });
+        if (!res.ok) throw new Error(`Check-in failed (${res.status})`);
+        await Promise.all([fetchRealMembers(), fetchAttendanceLogs()]);
       } catch (err) {
-        console.error('Failed to toggle check-in on backend:', err);
+        console.error('Failed to check in on backend:', err);
       }
     },
-    [members, updateMembers]
+    [fetchRealMembers, fetchAttendanceLogs]
   );
 
   const fetchAttendanceLogs = useCallback(async () => {

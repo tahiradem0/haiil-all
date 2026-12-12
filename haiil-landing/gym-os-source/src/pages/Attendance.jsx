@@ -1,9 +1,16 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Clock, Search, CheckSquare, Square, Users, AlertTriangle } from 'lucide-react';
 import { useGym } from '../context/GymContext';
 
 const Attendance = () => {
   const { members, liveLogs, toggleCheckIn, checkedInCount, gymProfile, gymFullSignal, fetchAttendanceLogs, fetchMembersCheckIn } = useGym();
+  const [search, setSearch] = useState('');
+
+  const visibleMembers = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return members;
+    return members.filter(m => String(m.name || '').toLowerCase().includes(term));
+  }, [members, search]);
 
   // Load real attendance data from the backend on mount
   useEffect(() => {
@@ -97,7 +104,14 @@ const Attendance = () => {
             <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>Member Check-in List</h3>
             <div className="search-bar" style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: '16px', top: '16px', color: 'var(--text-secondary)' }} />
-              <input type="text" className="input-field" placeholder="Search member to check in..." style={{ width: '100%', paddingLeft: '44px', borderRadius: '40px' }} />
+              <input
+                type="text"
+                className="input-field"
+                placeholder="Search member to check in..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{ width: '100%', paddingLeft: '44px', borderRadius: '40px' }}
+              />
             </div>
           </div>
 
@@ -112,11 +126,13 @@ const Attendance = () => {
               </tr>
             </thead>
             <tbody>
-              {members.map((m) => (
+              {visibleMembers.map((m) => (
                 <tr key={m.id} style={{ background: m.checkedIn ? 'var(--bg-hover)' : 'transparent' }}>
                   <td style={{ paddingLeft: '32px' }}>
                     <button
-                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: m.checkedIn ? 'var(--success)' : 'var(--text-secondary)' }}
+                      disabled={!!m.checkedIn}
+                      title={m.checkedIn ? 'Already checked in today (QR or manual)' : 'Check in manually'}
+                      style={{ background: 'transparent', border: 'none', cursor: m.checkedIn ? 'default' : 'pointer', color: m.checkedIn ? 'var(--success)' : 'var(--text-secondary)' }}
                       onClick={() => toggleCheckIn(m.id)}
                     >
                       {m.checkedIn ? <CheckSquare size={24} /> : <Square size={24} />}
@@ -164,7 +180,7 @@ const Attendance = () => {
                       <div>
                         <p style={{ fontWeight: 600, fontSize: '14px', color: 'var(--text-primary)' }}>{log.member}</p>
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '2px' }}>
-                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{log.time}</span>
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{log.date ? `${log.date} · ` : ''}{log.time}</span>
                           <span style={{ width: 4, height: 4, borderRadius: 2, background: 'var(--border-color)' }} />
                           <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{log.method}</span>
                         </div>
