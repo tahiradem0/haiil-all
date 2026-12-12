@@ -1,12 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGym } from '../context/GymContext';
 import { AlertTriangle, CreditCard, Wallet } from 'lucide-react';
 
 const SubscriptionExpired = () => {
   const navigate = useNavigate();
-  const { gymProfile } = useGym();
+  const { gymProfile, hasPaid, profileLoaded } = useGym();
   const [loading, setLoading] = useState(false);
+
+  // If the real backend profile says the subscription is still active, don't
+  // strand the user on the expired page (can happen after stale local state).
+  useEffect(() => {
+    if (!profileLoaded || !hasPaid) return;
+    const nextPayment = gymProfile?.haiilPlan?.nextPayment;
+    if (!nextPayment) return;
+    if (new Date() <= new Date(nextPayment)) {
+      navigate('/', { replace: true });
+    }
+  }, [profileLoaded, hasPaid, gymProfile?.haiilPlan?.nextPayment, navigate]);
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-body)', padding: '24px' }}>

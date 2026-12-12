@@ -54,6 +54,9 @@ export function GymProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(persisted?.isAuthenticated ?? false);
   const [hasPaid, setHasPaid] = useState(persisted?.hasPaid ?? false);
   const [adminId, setAdminId] = useState(persisted?.adminId ?? null);
+  // Prevents the expiry guard from using stale localStorage nextPayment before
+  // the real gym profile has been fetched from the backend for this session.
+  const [profileLoaded, setProfileLoaded] = useState(false);
 
   const persist = useCallback((next) => {
     try {
@@ -118,9 +121,12 @@ export function GymProvider({ children }) {
           persist(snapshot({ gymProfile: updated }));
           return updated;
         });
+        setProfileLoaded(true);
       }
     } catch (err) {
       console.error('Failed to fetch gym profile:', err);
+      // Leave profileLoaded false on failure: the guard will not enforce expiry
+      // from stale localStorage, which is safer than blocking active subscribers.
     }
   }, [adminId]);
 
@@ -615,8 +621,15 @@ export function GymProvider({ children }) {
       setHasPaid(data.admin.hasPaid);
       setAdminId(data.admin.id);
       
-      const newGymProfile = { ...gymProfile, name: data.admin.gymName, email: data.admin.email };
+      const newGymProfile = {
+        ...gymProfile,
+        name: data.admin.gymName,
+        email: data.admin.email,
+        // Don't carry stale expiry forward; fetchGymCapacity loads the real one.
+        haiilPlan: { ...(gymProfile?.haiilPlan || {}), nextPayment: null },
+      };
       setGymProfile(newGymProfile);
+      setProfileLoaded(false);
       
       persist(snapshot({ 
         isAuthenticated: true, 
@@ -647,8 +660,16 @@ export function GymProvider({ children }) {
       setHasPaid(data.admin.hasPaid);
       setAdminId(data.admin.id);
       
-      const newGymProfile = { ...gymProfile, name: data.admin.gymName, email: data.admin.email, phone: details.phone };
+      const newGymProfile = {
+        ...gymProfile,
+        name: data.admin.gymName,
+        email: data.admin.email,
+        phone: details.phone,
+        // New signups haven't paid yet; don't reuse a stale expiry from storage.
+        haiilPlan: { ...(gymProfile?.haiilPlan || {}), nextPayment: null },
+      };
       setGymProfile(newGymProfile);
+      setProfileLoaded(false);
       
       persist(snapshot({ 
         isAuthenticated: true, 
@@ -768,6 +789,7 @@ export function GymProvider({ children }) {
     setIsAuthenticated(false);
     setHasPaid(false);
     setAdminId(null);
+    setProfileLoaded(false);
     setGymProfile(initialGymProfile);
     setMembers(initialMembers);
     setEquipment(initialEquipment);
@@ -813,7 +835,7 @@ export function GymProvider({ children }) {
     searchIndex, checkedInCount, maintenanceCount, activeMembers,
     gymFullSignal, appLinkedCount, busyEquipmentCount, idleEquipmentCount,
     monthlyRevenue,
-    isAuthenticated, hasPaid,
+    isAuthenticated, hasPaid, profileLoaded,
     login, signup, processPayment, initChapaSubscription, verifyPaypalSubscription, processManualPayment, logout,
     fetchRealMembers, fetchGymCapacity, fetchRealPlans, fetchRealTransactions, adminId,
     fetchAttendanceLogs, fetchMembersCheckIn, fetchRealEquipment, fetchSystemEquipment, fetchEquipmentRequests, systemEquipment

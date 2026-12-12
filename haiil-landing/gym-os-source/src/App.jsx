@@ -25,7 +25,7 @@ import { useGym } from './context/GymContext';
 import './index.css';
 
 const AuthGuard = ({ children }) => {
-  const { isAuthenticated, hasPaid, gymProfile } = useGym();
+  const { isAuthenticated, hasPaid, profileLoaded, gymProfile } = useGym();
   const location = useLocation();
 
   if (!isAuthenticated) {
@@ -43,10 +43,10 @@ const AuthGuard = ({ children }) => {
     return <Navigate to="/payment" replace />;
   }
 
-  // Only check subscription expiry AFTER the real backend data has loaded
-  // (gymProfile.name is 'Loading...' until fetchGymCapacity returns)
-  const backendLoaded = gymProfile?.name && gymProfile.name !== 'Loading...';
-  if (backendLoaded && gymProfile?.haiilPlan?.nextPayment) {
+  // Only enforce expiry after the real profile (and nextPayment) is loaded from
+  // the backend. This prevents stale localStorage from sending active subscribers
+  // to the expired page on login/refresh.
+  if (profileLoaded && gymProfile?.haiilPlan?.nextPayment) {
     const dueDate = new Date(gymProfile.haiilPlan.nextPayment);
     const now = new Date();
     if (now > dueDate) {
