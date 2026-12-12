@@ -202,6 +202,55 @@ async function findImage(name) {
   return null;
 }
 
+/** The hosted database closes idle connections, so connect again on error. */
+function makeClient() {
+  return new Client({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false },
+    keepAlive: true,
+  });
+}
+
+let client = null;
+async function getClient() {
+  if (!client) {
+    client = makeClient();
+    await client.connect();
+    client.on('error', () => {
+      client = null;
+    });
+  }
+  return client;
+}
+
+async function query(text, params) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      const c = await getClient();
+      return await c.query(text, params);
+    } catch (err) {
+      console.log(`  ! db error (${err.message}) - reconnect, attempt ${attempt}`);
+      try {
+        await client?.end();
+      } catch {
+        // already closed
+      }
+      client = null;
+      await sleep(1500);
+    }
+  }
+  throw new Error('database not reachable');
+}
+
+async function closeDb() {
+  try {
+    await client?.end();
+  } catch {
+    // already closed
+  }
+  client = null;
+}
+
 async function main() {
   const oneArg = args.indexOf('--one');
   if (oneArg >= 0) {
@@ -216,15 +265,18 @@ async function main() {
     return;
   }
 
-  const client = new Client({
-    connectionString: process.env.DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
-  });
-  await client.connect();
+  await getClient();
 
   if (UNDO) {
+    // Use the newest run by file time, not by name: "apply-recovered.jsonl"
+    // sorts after "apply-2026-..." by name but it is older.
     const files = fs.existsSync(RUN_DIR)
-      ? fs.readdirSync(RUN_DIR).filter((f) => f.startsWith('apply-') && f.endsWith('.json')).sort()
+      ? fs
+          .readdirSync(RUN_DIR)
+          .filter((f) => f.startsWith('apply-') && f.endsWith('.jsonl'))
+          .map((f) => ({ f, time: fs.statSync(path.join(RUN_DIR, f)).mtimeMs }))
+          .sort((a, b) => a.time - b.time)
+          .map((x) => x.f)
       : [];
     if (!files.length) {
       console.log('No applied run found in', RUN_DIR);
@@ -232,17 +284,21 @@ async function main() {
       return;
     }
     const file = path.join(RUN_DIR, files[files.length - 1]);
-    const rows = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const rows = fs
+      .readFileSync(file, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
     const ids = rows.map((r) => r.food_id);
-    await client.query('UPDATE foods SET image_url = NULL WHERE food_id = ANY($1::uuid[])', [ids]);
+    await query('UPDATE foods SET image_url = NULL WHERE food_id = ANY($1::uuid[])', [ids]);
     fs.renameSync(file, file + '.undone');
     console.log(`Undo done: ${ids.length} image_url set back to NULL (run file ${path.basename(file)})`);
-    await client.end();
+    await closeDb();
     return;
   }
 
   const limitSql = LIMIT > 0 ? `LIMIT ${LIMIT}` : '';
-  const { rows } = await client.query(
+  const { rows } = await query(
     `SELECT food_id, name, name_am
        FROM foods
       WHERE COALESCE(image_url, '') = ''
@@ -256,8 +312,28 @@ async function main() {
 
   const found = [];
   const missed = [];
-  let db = Promise.resolve();
   let done = 0;
+
+  // Save every match at once, so an interrupted run can still be undone.
+  let runFile = null;
+  let alreadyDone = new Set();
+  if (APPLY) {
+    fs.mkdirSync(RUN_DIR, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    runFile = path.join(RUN_DIR, `apply-${stamp}.jsonl`);
+    const previous = fs.readdirSync(RUN_DIR).filter((f) => f.startsWith('apply-') && f.endsWith('.jsonl')).sort();
+    for (const f of previous) {
+      for (const line of fs.readFileSync(path.join(RUN_DIR, f), 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          alreadyDone.add(JSON.parse(line).food_id);
+        } catch {
+          // ignore a half-written line
+        }
+      }
+    }
+    console.log(`Already filled in earlier runs: ${alreadyDone.size}`);
+  }
 
   async function work(food) {
     let hit = null;
@@ -271,10 +347,13 @@ async function main() {
     if (hit) {
       found.push({ food_id: food.food_id, name: food.name, image_url: hit.url, title: hit.title, provider: hit.provider });
       console.log(`  [${done}/${rows.length}] ok   ${food.name}\n         -> [${hit.provider} ${hit.score.toFixed(2)}] ${hit.title}`);
-      if (APPLY) {
-        db = db.then(() =>
-          client.query('UPDATE foods SET image_url = $1 WHERE food_id = $2', [hit.url, food.food_id]),
-        );
+      if (APPLY && !alreadyDone.has(food.food_id)) {
+        try {
+          await query('UPDATE foods SET image_url = $1 WHERE food_id = $2', [hit.url, food.food_id]);
+          fs.appendFileSync(runFile, JSON.stringify(found[found.length - 1]) + '\n');
+        } catch (err) {
+          console.log(`  ! ${food.name} -> not saved: ${err.message}`);
+        }
       }
     } else {
       missed.push(food);
@@ -290,22 +369,22 @@ async function main() {
     }
   });
   await Promise.all(workers);
-  await db;
 
-  if (found.length) {
+  if (!APPLY && found.length) {
     fs.mkdirSync(RUN_DIR, { recursive: true });
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const file = path.join(RUN_DIR, `${APPLY ? 'apply' : 'dry'}-${stamp}.json`);
+    const file = path.join(RUN_DIR, `dry-${stamp}.json`);
     fs.writeFileSync(file, JSON.stringify(found, null, 2));
     console.log(`\nRun log: ${file}`);
   }
+  if (runFile) console.log(`\nRun log: ${runFile}`);
 
   console.log(
     `\nFound: ${found.length}   Missing: ${missed.length}${APPLY ? '   (written to database)' : '   (nothing written - use --apply)'}`,
   );
   if (missed.length) console.log('Missing foods: ' + missed.map((m) => m.name).join(' | '));
 
-  await client.end();
+  await closeDb();
 }
 
 main().catch((err) => {
