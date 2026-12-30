@@ -1,0 +1,462 @@
+import { FINAL_WEIGHT_SOURCE, type SeedPrepared } from './seed-types';
+
+const dishPortion = (grams: number, servings: number) => [
+  {
+    name: `1 serving (${grams} g cooked)`,
+    name_am: `1 ክፍል (${grams} ግራም የበሰለ)`,
+    type: 'edible' as const,
+    grams,
+    is_default: true,
+  },
+];
+
+export const ethiopianDishes: SeedPrepared[] = [
+  {
+    key: 'misir_wot',
+    name: 'Misir Wot (Red Lentil Stew)',
+    name_am: 'ምስር ወጥ',
+    category: 'Prepared Foods',
+    description:
+      'Slow-cooked red lentils with onion, garlic, ginger, tomato and berbere. Serve 200 g per bowl.',
+    description_am:
+      'በሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብል፣ ቲማቲምና በርበሬ የተዘጋጀ ምስር ወጥ። ለአንድ ሳህን 200 ግራም።',
+    servings: 3,
+    final_weight_g: 600,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 10,
+    cook_time_min: 35,
+    difficulty: 'medium',
+    lines: [
+      { ref: 'lentils_raw', quantity: 150, unit: 'g', grams_equivalent: 150, weight_basis: 'edible', role: 'base' },
+      { ref: 'onion_raw', quantity: 80, unit: 'g', grams_equivalent: 80, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'garlic_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'ginger_raw', quantity: 8, unit: 'g', grams_equivalent: 8, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'tomato_raw', quantity: 60, unit: 'g', grams_equivalent: 60, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'berbere_raw', quantity: 12, unit: 'g', grams_equivalent: 12, weight_basis: 'edible', role: 'spice' },
+      { ref: 'oil', quantity: 25, unit: 'g', grams_equivalent: 25, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Rinse the lentils until the water runs clear; drain. Chop onion, garlic, ginger and tomato.',
+        instruction_am: 'ምስሩን ውሃው ጠራ እስኪሆን ድረስ ያጠቡና ያጠፉ። ሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና ቲማቲም ይከርክሙ።',
+        duration_minutes: 8,
+      },
+      {
+        instruction: 'Heat the oil in a pot and sauté the onion until golden. Add garlic, ginger and berbere; stir for 2 minutes.',
+        instruction_am: 'ዘይቱን በድስት ያሞቁና ሽንኩርቱን እስኪወርቅ ድረስ ይቅበሩ። ነጭ ሽንኩርት፣ ዝንጅብልና በርበሬ ጨምረው 2 ደቂቃ ያማስሉ።',
+        duration_minutes: 5,
+      },
+      {
+        instruction: 'Add the tomato and cook until soft, then add the lentils, salt and 500 ml water.',
+        instruction_am: 'ቲማቲሙን ጨምረው እስኪለሰልስ ያብስሉ፣ ከዚያ ምስሩን፣ ጨውና 500 ሚሊ ሊትር ውሃ ጨምሩ።',
+        duration_minutes: 3,
+      },
+      {
+        instruction: 'Cover and simmer on low heat for 25 minutes, stirring often, until thick and soft.',
+        instruction_am: 'ክደን በዝቅተኛ እሳት 25 ደቂቃ ያብስሉ፤ አዘውትረው ያማስሉ። ውጤቱ ወፍራምና ለስላሳ መሆን አለበት።',
+        duration_minutes: 25,
+      },
+      {
+        instruction: 'Weigh the cooked batch (sample target 600 g) and divide into 3 servings of 200 g.',
+        instruction_am: 'የበሰለውን ሙሉ ሚዛን ይለኩ (ናሙና ግብ 600 ግራም) ከዚያ በ3 ክፍል 200 ግራም ያካፍሉ።',
+        duration_minutes: 2,
+      },
+    ],
+    portions: dishPortion(200, 3),
+  },
+  {
+    key: 'kik_alicha',
+    name: 'Kik Alicha (Yellow Split Pea Stew)',
+    name_am: 'ክክ አልጫ',
+    category: 'Prepared Foods',
+    description:
+      'Gentle split pea stew with onion, garlic, ginger and turmeric. Serve 207 g per bowl.',
+    description_am:
+      'በሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና እርድ የተዘጋጀ የተከፈለ አተር ወጥ። ለአንድ ሳህን 207 ግራም።',
+    servings: 3,
+    final_weight_g: 620,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 8,
+    cook_time_min: 35,
+    difficulty: 'easy',
+    lines: [
+      { ref: 'split_peas_raw', quantity: 150, unit: 'g', grams_equivalent: 150, weight_basis: 'edible', role: 'base' },
+      { ref: 'onion_raw', quantity: 70, unit: 'g', grams_equivalent: 70, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'garlic_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'ginger_raw', quantity: 8, unit: 'g', grams_equivalent: 8, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'turmeric_raw', quantity: 4, unit: 'g', grams_equivalent: 4, weight_basis: 'edible', role: 'spice' },
+      { ref: 'oil', quantity: 20, unit: 'g', grams_equivalent: 20, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Rinse the split peas and drain. Finely chop the onion, garlic and ginger.',
+        instruction_am: 'የተከፈለውን አተር ያጠቡና ያጠፉ። ሽንኩርት፣ ነጭ ሽንኩርትና ዝንጅብል በጥሩ ይከርክሙ።',
+        duration_minutes: 6,
+      },
+      {
+        instruction: 'Heat the oil and cook the onion until soft without browning. Add garlic, ginger and turmeric for 1 minute.',
+        instruction_am: 'ዘይቱን ያሞቁና ሽንኩርቱን ሳይቀያየር እስኪለሰልስ ያብስሉ። ነጭ ሽንኩርት፣ ዝንጅብልና እርድ ጨምረው 1 ደቂቃ ያማስሉ።',
+        duration_minutes: 5,
+      },
+      {
+        instruction: 'Add the split peas, salt and 550 ml water. Bring to a boil.',
+        instruction_am: 'የተከፈለውን አተር፣ ጨውና 550 ሚሊ ሊትር ውሃ ጨምረው እንዲፈላ ያድርጉ።',
+        duration_minutes: 3,
+      },
+      {
+        instruction: 'Simmer covered on low heat for 30 minutes until creamy, stirring occasionally.',
+        instruction_am: 'ክደን በዝቅተኛ እሳት 30 ደቂቃ እስኪለሰልስ ያብስሉ፤ አልፎ አልፎ ያማስሉ።',
+        duration_minutes: 30,
+      },
+      {
+        instruction: 'Rest 5 minutes, weigh the batch (sample target 620 g) and portion into 3 bowls.',
+        instruction_am: '5 ደቂቃ ያሳርፉ፣ ሙሉውን ሚዛን ይለኩ (ናሙና ግብ 620 ግራም) ከዚያ በ3 ሳህን ያካፍሉ።',
+        duration_minutes: 5,
+      },
+    ],
+    portions: dishPortion(207, 3),
+  },
+  {
+    key: 'gomen_dish',
+    name: 'Gomen (Collard Greens with Garlic)',
+    name_am: 'ጎመን',
+    category: 'Prepared Foods',
+    description:
+      'Chopped collard greens stewed with onion, garlic, ginger and green chili. Serve 190 g per bowl.',
+    description_am:
+      'በሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና አረንጓዴ ሚጥሚጣ የተዘጋጀ ጎመን። ለአንድ ሳህን 190 ግራም።',
+    servings: 2,
+    final_weight_g: 380,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 12,
+    cook_time_min: 20,
+    difficulty: 'easy',
+    lines: [
+      { ref: 'collard_greens_raw', quantity: 300, unit: 'g', grams_equivalent: 300, weight_basis: 'edible', role: 'base' },
+      { ref: 'onion_raw', quantity: 80, unit: 'g', grams_equivalent: 80, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'garlic_raw', quantity: 12, unit: 'g', grams_equivalent: 12, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'ginger_raw', quantity: 8, unit: 'g', grams_equivalent: 8, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'green_chili_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'spice' },
+      { ref: 'oil', quantity: 25, unit: 'g', grams_equivalent: 25, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Wash the collard greens well, strip thick stems and chop finely. Chop onion, garlic, ginger and chili.',
+        instruction_am: 'ጎመኑን በደንብ ያጠቡ፣ ወፍራሙን ቅርንጫፍ አስወግደው በጥሩ ይከርክሙ። ሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና ሚጥሚጣ ይከርክሙ።',
+        duration_minutes: 10,
+      },
+      {
+        instruction: 'Heat the oil in a pan and sauté the onion, garlic, ginger and chili until fragrant.',
+        instruction_am: 'ዘይቱን በመጥበሻ ያሞቁና ሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና ሚጥሚጣውን እስኪመዐው ድረስ ይቅበሩ።',
+        duration_minutes: 5,
+      },
+      {
+        instruction: 'Add the greens and salt; stir, cover and cook on medium-low heat for 12–15 minutes until tender.',
+        instruction_am: 'ጎመኑንና ጨው ጨምረው ያቀላቅሉ፣ ክደን በመካከለኛ-ዝቅተኛ እሳት 12–15 ደቂቃ እስኪለሰልስ ያብስሉ።',
+        duration_minutes: 14,
+      },
+      {
+        instruction: 'Uncover, cook off extra liquid, weigh the batch (sample target 380 g) and serve 2 portions.',
+        instruction_am: 'ክድኑን ከፍተው ትርፍ ውሃው እንዲደርቅ ያድርጉ፣ ሙሉውን ሚዛን ይለኩ (ናሙና ግብ 380 ግራም) በ2 ክፍል ያቅርቡ።',
+        duration_minutes: 3,
+      },
+    ],
+    portions: dishPortion(190, 2),
+  },
+  {
+    key: 'atkilt_wot',
+    name: 'Atkilt Wot (Cabbage, Carrot & Potato Stew)',
+    name_am: 'አትክልት ወጥ',
+    category: 'Prepared Foods',
+    description:
+      'Cabbage, carrot and potato stewed with onion, garlic and turmeric. Serve 160 g per bowl.',
+    description_am:
+      'ጥቅል ጎመን፣ ካሮትና ድንች በሽንኩርት፣ ነጭ ሽንኩርትና እርድ ተዘጋጅተው የበሰሉ። ለአንድ ሳህን 160 ግራም።',
+    servings: 3,
+    final_weight_g: 480,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 12,
+    cook_time_min: 22,
+    difficulty: 'easy',
+    lines: [
+      { ref: 'cabbage_raw', quantity: 200, unit: 'g', grams_equivalent: 200, weight_basis: 'edible', role: 'base' },
+      { ref: 'carrot_raw', quantity: 80, unit: 'g', grams_equivalent: 80, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'potato_raw', quantity: 160, unit: 'g', grams_equivalent: 160, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'onion_raw', quantity: 60, unit: 'g', grams_equivalent: 60, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'garlic_raw', quantity: 8, unit: 'g', grams_equivalent: 8, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'turmeric_raw', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'spice' },
+      { ref: 'oil', quantity: 20, unit: 'g', grams_equivalent: 20, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Shred the cabbage, dice the carrot and potato, and chop onion and garlic.',
+        instruction_am: 'ጥቅል ጎመኑን በቀጭኑ ይክርቱ፣ ካሮቱንና ድንቁን ይቅርጡ፣ ሽንኩርትና ነጭ ሽንኩርት ይከርክሙ።',
+        duration_minutes: 10,
+      },
+      {
+        instruction: 'Heat the oil and sauté onion and garlic until soft. Stir in turmeric for 30 seconds.',
+        instruction_am: 'ዘይቱን ያሞቁና ሽንኩርትና ነጭ ሽንኩርቱን እስኪለሰልስ ይቅበሩ። እርዱን ጨምረው 30 ሰከንድ ያማስሉ።',
+        duration_minutes: 4,
+      },
+      {
+        instruction: 'Add potato and carrot with 100 ml water; cover and cook for 8 minutes.',
+        instruction_am: 'ድንቁንና ካሮቱን ከ100 ሚሊ ሊትር ውሃ ጋር ጨምረው ክደን 8 ደቂቃ ያብስሉ።',
+        duration_minutes: 8,
+      },
+      {
+        instruction: 'Add cabbage and salt; cook covered for 10 minutes until all vegetables are tender. Weigh (target 480 g).',
+        instruction_am: 'ጎመኑንና ጨው ጨምረው ክደን 10 ደቂቃ እስኪለሰልስ ያብስሉ። ሚዛን ይለኩ (ግብ 480 ግራም)።',
+        duration_minutes: 10,
+      },
+    ],
+    portions: dishPortion(160, 3),
+  },
+  {
+    key: 'fasolia_dish',
+    name: 'Fasolia (Green Beans & Carrot Stir-Fry)',
+    name_am: 'ፎሶሊያ',
+    category: 'Prepared Foods',
+    description:
+      'Green beans and carrot sautéed with onion, tomato and garlic. Serve 165 g per bowl.',
+    description_am:
+      'አረንጓዴ ባቄላና ካሮት በሽንኩርት፣ ቲማቲምና ነጭ ሽንኩርት የተጠበሱ። ለአንድ ሳህን 165 ግራም።',
+    servings: 2,
+    final_weight_g: 330,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 8,
+    cook_time_min: 12,
+    difficulty: 'easy',
+    lines: [
+      { ref: 'green_beans_raw', quantity: 180, unit: 'g', grams_equivalent: 180, weight_basis: 'edible', role: 'base' },
+      { ref: 'carrot_raw', quantity: 80, unit: 'g', grams_equivalent: 80, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'onion_raw', quantity: 50, unit: 'g', grams_equivalent: 50, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'tomato_raw', quantity: 60, unit: 'g', grams_equivalent: 60, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'garlic_raw', quantity: 8, unit: 'g', grams_equivalent: 8, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'oil', quantity: 18, unit: 'g', grams_equivalent: 18, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 2, unit: 'g', grams_equivalent: 2, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Trim the green beans and cut into short lengths; slice carrot, onion and garlic; chop tomato.',
+        instruction_am: 'የባቄላውን ጫፍ አስወግደው በአጭሩ ይቁረጡ፤ ካሮቱን፣ ሽንኩርቱንና ነጭ ሽንኩርቱን ይቁረጡ፤ ቲማቲሙን ይከርክሙ።',
+        duration_minutes: 6,
+      },
+      {
+        instruction: 'Heat the oil in a pan and sauté onion and garlic for 2 minutes.',
+        instruction_am: 'ዘይቱን በመጥበሻ ያሞቁና ሽንኩርትና ነጭ ሽንኩርቱን 2 ደቂቃ ይቅበሩ።',
+        duration_minutes: 2,
+      },
+      {
+        instruction: 'Add green beans and carrot with 2 tablespoons water; cover and cook for 6 minutes.',
+        instruction_am: 'ባቄላውንና ካሮቱን ከ2 የሾርባ ማንኪያ ውሃ ጋር ጨምረው ክደን 6 ደቂቃ ያብስሉ።',
+        duration_minutes: 6,
+      },
+      {
+        instruction: 'Add tomato and salt; cook uncovered for 3 minutes. Weigh (target 330 g) and serve.',
+        instruction_am: 'ቲማቲሙንና ጨው ጨምረው ክድኑን ከፍተው 3 ደቂቃ ያብስሉ። ሚዛን ይለኩ (ግብ 330 ግራም) አቅርቡ።',
+        duration_minutes: 4,
+      },
+    ],
+    portions: dishPortion(165, 2),
+  },
+  {
+    key: 'doro_wot',
+    name: 'Doro Wot (Chicken Stew with Berbere & Egg)',
+    name_am: 'ዶሮ ወጥ',
+    category: 'Prepared Foods',
+    description:
+      'Chicken breast simmered in berbere, onion, garlic and ginger sauce with boiled egg. Serve 173 g per bowl.',
+    description_am:
+      'የዶሮ ጡት በበርበሬ፣ ሽንኩርት፣ ነጭ ሽንኩርትና ዝንጅብል ሾርባ ከበሰለ እንቁላል ጋር የተበሰለ። ለአንድ ሳህን 173 ግራም።',
+    servings: 3,
+    final_weight_g: 520,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 15,
+    cook_time_min: 35,
+    difficulty: 'medium',
+    lines: [
+      { ref: 'chicken_breast_raw', quantity: 200, unit: 'g', grams_equivalent: 200, weight_basis: 'edible', role: 'protein' },
+      { ref: 'onion_raw', quantity: 100, unit: 'g', grams_equivalent: 100, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'garlic_raw', quantity: 12, unit: 'g', grams_equivalent: 12, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'ginger_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'berbere_raw', quantity: 15, unit: 'g', grams_equivalent: 15, weight_basis: 'edible', role: 'spice' },
+      { ref: 'tomato_raw', quantity: 50, unit: 'g', grams_equivalent: 50, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'egg', quantity: 100, unit: 'g', grams_equivalent: 100, weight_basis: 'edible', role: 'protein' },
+      { ref: 'oil', quantity: 30, unit: 'g', grams_equivalent: 30, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Cut the chicken into bite-size pieces. Chop onion, garlic, ginger and tomato.',
+        instruction_am: 'የዶሮ ጡቱን በአንድ ንክሻ መጠን ይቁረጡ። ሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና ቲማቲም ይከርክሙ።',
+        duration_minutes: 10,
+      },
+      {
+        instruction: 'Heat oil, cook onion until deep golden, then add garlic, ginger and berbere with a splash of water.',
+        instruction_am: 'ዘይቱን ያሞቁ፣ ሽንኩርቱን እስኪወርቅ ድረስ ያብስሉ፣ ከዚያ ነጭ ሽንኩርት፣ ዝንጅብልና በርበሬ ከጥቂት ውሃ ጋር ጨምሩ።',
+        duration_minutes: 8,
+      },
+      {
+        instruction: 'Add tomato and chicken; stir to coat, cover and simmer for 20 minutes, adding water as needed.',
+        instruction_am: 'ቲማቲሙንና ዶሮውን ጨምረው ያቀላቅሉ፣ ክደን እንደ አስፈላጊነቱ ውሃ እየጨመሩ 20 ደቂቃ ያብስሉ።',
+        duration_minutes: 20,
+      },
+      {
+        instruction: 'Add halved boiled eggs and salt; simmer 5 minutes. Weigh (target 520 g) and serve.',
+        instruction_am: 'የተከፈለውን የበሰለ እንቁላልና ጨው ጨምረው 5 ደቂቃ ያብስሉ። ሚዛን ይለኩ (ግብ 520 ግራም) አቅርቡ።',
+        duration_minutes: 5,
+      },
+    ],
+    portions: dishPortion(173, 3),
+  },
+  {
+    key: 'key_wot',
+    name: 'Key Wot (Beef Stew with Berbere)',
+    name_am: 'ቀይ ወጥ (የበሬ ሥጋ)',
+    category: 'Prepared Foods',
+    description:
+      'Lean beef stewed with onion, garlic, ginger and berbere. Serve 133 g per bowl.',
+    description_am:
+      'ቀጭን የበሬ ሥጋ በሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና በርበሬ የተበሰለ። ለአንድ ሳህን 133 ግራም።',
+    servings: 3,
+    final_weight_g: 400,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 12,
+    cook_time_min: 35,
+    difficulty: 'medium',
+    lines: [
+      { ref: 'lean_beef_raw', quantity: 250, unit: 'g', grams_equivalent: 250, weight_basis: 'edible', role: 'protein' },
+      { ref: 'onion_raw', quantity: 100, unit: 'g', grams_equivalent: 100, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'garlic_raw', quantity: 12, unit: 'g', grams_equivalent: 12, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'ginger_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'berbere_raw', quantity: 15, unit: 'g', grams_equivalent: 15, weight_basis: 'edible', role: 'spice' },
+      { ref: 'oil', quantity: 30, unit: 'g', grams_equivalent: 30, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Cube the lean beef, trimming visible fat. Chop onion, garlic and ginger.',
+        instruction_am: 'ቀጭኑን የበሬ ሥጋ አሞት አውጥተው ይቅርጡ። ሽንኩርት፣ ነጭ ሽንኩርትና ዝንጅብል ይከርክሙ።',
+        duration_minutes: 10,
+      },
+      {
+        instruction: 'Brown the beef in hot oil in batches; remove. Cook onion, garlic, ginger and berbere in the same pot for 5 minutes.',
+        instruction_am: 'ሥጋውን በሞቀ ዘይት በተለያዩ ዙር ይጥበሱና ያውጡ። በዚያው ድስት ሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና በርበሬ 5 ደቂቃ ያብስሉ።',
+        duration_minutes: 8,
+      },
+      {
+        instruction: 'Return beef with 200 ml water and salt; cover and simmer 25 minutes until tender.',
+        instruction_am: 'ሥጋውን ከ200 ሚሊ ሊትር ውሃና ጨው ጋር መልሰው ጨምሩ፤ ክደን 25 ደቂቃ እስኪለሰልስ ያብስሉ።',
+        duration_minutes: 25,
+      },
+      {
+        instruction: 'Uncover and reduce sauce to a thick glaze; weigh (target 400 g) and portion into 3 bowls.',
+        instruction_am: 'ክድኑን ከፍተው ሾርባው እስኪወፍር ያብስሉ፤ ሚዛን ይለኩ (ግብ 400 ግራም) በ3 ሳህን ያካፍሉ።',
+        duration_minutes: 5,
+      },
+    ],
+    portions: dishPortion(133, 3),
+  },
+  {
+    key: 'asa_wot',
+    name: 'Asa Wot (Tilapia Fish Stew)',
+    name_am: 'ዓሣ ወጥ (ቲላፒያ)',
+    category: 'Prepared Foods',
+    description:
+      'Tilapia simmered with tomato, onion, garlic, ginger and green chili. Serve 157 g per bowl.',
+    description_am:
+      'ቲላፒያ ከቲማቲም፣ ሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና አረንጓዴ ሚጥሚጣ ጋር የተበሰለ። ለአንድ ሳህን 157 ግራም።',
+    servings: 3,
+    final_weight_g: 470,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 10,
+    cook_time_min: 18,
+    difficulty: 'medium',
+    lines: [
+      { ref: 'tilapia_raw', quantity: 300, unit: 'g', grams_equivalent: 300, weight_basis: 'edible', role: 'protein' },
+      { ref: 'onion_raw', quantity: 90, unit: 'g', grams_equivalent: 90, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'tomato_raw', quantity: 80, unit: 'g', grams_equivalent: 80, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'garlic_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'ginger_raw', quantity: 8, unit: 'g', grams_equivalent: 8, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'green_chili_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'spice' },
+      { ref: 'oil', quantity: 20, unit: 'g', grams_equivalent: 20, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Cut tilapia into large chunks and pat dry. Chop onion, tomato, garlic, ginger and chili.',
+        instruction_am: 'ቲላፒያውን በትልቅ ቁርጥራጭ ቆርጠው ያድርቁ። ሽንኩርት፣ ቲማቲም፣ ነጭ ሽንኩርት፣ ዝንጅብልና ሚጥሚጣ ይከርክሙ።',
+        duration_minutes: 8,
+      },
+      {
+        instruction: 'Sauté onion, garlic, ginger and chili in oil for 4 minutes. Add tomato and cook to a sauce.',
+        instruction_am: 'ሽንኩርት፣ ነጭ ሽንኩርት፣ ዝንጅብልና ሚጥሚጣውን በዘይት 4 ደቂቃ ይቅበሩ። ቲማቲሙን ጨምረው እስኪበስል ያብስሉ።',
+        duration_minutes: 6,
+      },
+      {
+        instruction: 'Add 150 ml water and salt; bring to a gentle simmer, then nestle in the fish.',
+        instruction_am: '150 ሚሊ ሊትር ውሃና ጨው ጨምረው ቀስ ብሎ እንዲፈላ ያድርጉ፣ ከዚያ ዓሣውን ውስጥ ያስገቡ።',
+        duration_minutes: 3,
+      },
+      {
+        instruction: 'Cover and cook 8–10 minutes until fish flakes. Weigh (target 470 g) and serve without breaking the fish.',
+        instruction_am: 'ክደን 8–10 ደቂቃ ዓሣው እስኪበስል ያብስሉ። ሚዛን ይለኩ (ግብ 470 ግራም) ዓሣውን ሳይቀዱ አቅርቡ።',
+        duration_minutes: 10,
+      },
+    ],
+    portions: dishPortion(157, 3),
+  },
+  {
+    key: 'chickpea_spinach_wat',
+    name: 'Chickpea & Spinach Wat',
+    name_am: 'ሽምብራ በስፒናች ወጥ',
+    category: 'Prepared Foods',
+    description:
+      'Chickpeas simmered with spinach, tomato, onion, garlic and turmeric. Serve 213 g per bowl.',
+    description_am:
+      'ሽምብራ ከስፒናች፣ ቲማቲም፣ ሽንኩርት፣ ነጭ ሽንኩርትና እርድ ጋር የተበሰለ። ለአንድ ሳህን 213 ግራም።',
+    servings: 3,
+    final_weight_g: 640,
+    final_weight_source: FINAL_WEIGHT_SOURCE,
+    prep_time_min: 10,
+    cook_time_min: 45,
+    difficulty: 'medium',
+    lines: [
+      { ref: 'chickpeas_raw', quantity: 150, unit: 'g', grams_equivalent: 150, weight_basis: 'edible', role: 'base' },
+      { ref: 'spinach_raw', quantity: 120, unit: 'g', grams_equivalent: 120, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'onion_raw', quantity: 70, unit: 'g', grams_equivalent: 70, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'garlic_raw', quantity: 10, unit: 'g', grams_equivalent: 10, weight_basis: 'edible', role: 'aromatic' },
+      { ref: 'tomato_raw', quantity: 60, unit: 'g', grams_equivalent: 60, weight_basis: 'edible', role: 'vegetable' },
+      { ref: 'turmeric_raw', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'spice' },
+      { ref: 'oil', quantity: 20, unit: 'g', grams_equivalent: 20, weight_basis: 'edible', role: 'fat' },
+      { ref: 'salt', quantity: 3, unit: 'g', grams_equivalent: 3, weight_basis: 'edible', role: 'seasoning' },
+    ],
+    steps: [
+      {
+        instruction: 'Soak chickpeas in plenty of water overnight, then drain. Chop onion, garlic, tomato and spinach.',
+        instruction_am: 'ሽምብራውን ከሌሊቱ በቂ ውሃ ውስጥ አጥርተው ያድርጉ፣ ከዚያ ያጠፉ። ሽንኩርት፣ ነጭ ሽንኩርት፣ ቲማቲምና ስፒናች ይከርክሙ።',
+        duration_minutes: 10,
+      },
+      {
+        instruction: 'Sauté onion, garlic and turmeric in oil for 3 minutes; add tomato and cook 3 minutes.',
+        instruction_am: 'ሽንኩርት፣ ነጭ ሽንኩርትና እርድን በዘይት 3 ደቂቃ ይቅበሩ፤ ቲማቲሙን ጨምረው 3 ደቂቃ ያብስሉ።',
+        duration_minutes: 6,
+      },
+      {
+        instruction: 'Add drained chickpeas and 600 ml water; simmer covered for 35 minutes until soft.',
+        instruction_am: 'የተጠፋውን ሽምብራና 600 ሚሊ ሊትር ውሃ ጨምረው ክደን 35 ደቂቃ እስኪለሰልስ ያብስሉ።',
+        duration_minutes: 35,
+      },
+      {
+        instruction: 'Stir in spinach and salt; cook 4 minutes. Weigh (target 640 g) and serve.',
+        instruction_am: 'ስፒናቹንና ጨው ጨምረው 4 ደቂቃ ያብስሉ። ሚዛን ይለኩ (ግብ 640 ግራም) አቅርቡ።',
+        duration_minutes: 4,
+      },
+    ],
+    portions: dishPortion(213, 3),
+  },
+];

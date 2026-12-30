@@ -23,7 +23,13 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "nutrition:migrate": "node scripts/migrate-nutrition-v3.mjs",
+    "nutrition:calculate": "ts-node -P tsconfig.scripts.json scripts/calculate-recipe-nutrition.ts",
+    "nutrition:calculate:three-level": "ts-node -P tsconfig.scripts.json scripts/calculate-three-level-dishes.ts",
+    "nutrition:seed:suggestions": "ts-node -P tsconfig.scripts.json scripts/seed-suggestion-foods.ts",
+    "nutrition:seed:three-level": "ts-node -P tsconfig.scripts.json scripts/seed-three-level-dishes.ts",
+    "nutrition:site": "ts-node -P tsconfig.scripts.json food-suggestion-site/server.ts"
   },
   "dependencies": {
     "@google/genai": "^2.15.0",

@@ -206,16 +206,30 @@ model food_macro_index {
 
 model food_macronutrients {
   food_id         String @id @db.Uuid
-  calories_kcal   Float? @default(0)
-  protein_g       Float? @default(0)
-  carbs_g         Float? @default(0)
-  fat_g           Float? @default(0)
-  fiber_g         Float? @default(0)
-  sugar_g         Float? @default(0)
-  saturated_fat_g Float? @default(0)
-  trans_fat_g     Float? @default(0)
-  cholesterol_mg  Float? @default(0)
+  calories_kcal   Float?
+  protein_g       Float?
+  carbs_g         Float?
+  fat_g           Float?
+  fiber_g         Float?
+  sugar_g         Float?
+  saturated_fat_g Float?
+  trans_fat_g     Float?
+  cholesterol_mg  Float?
   foods           foods  @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model food_nutrient_sources {
+  source_id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  food_id        String   @db.Uuid
+  nutrient_group String   @db.VarChar(20)
+  source_name    String   @db.VarChar(200)
+  source_ref     String?  @db.VarChar(200)
+  source_date    String?  @db.VarChar(100)
+  created_at     DateTime @default(now()) @db.Timestamp(6)
+  foods          foods    @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([food_id, nutrient_group])
+  @@index([food_id], map: "idx_food_nutrient_sources_food_id")
 }
 
 model food_meal_suitability {
@@ -230,37 +244,45 @@ model food_meal_suitability {
 
 model food_micronutrients {
   food_id         String @id @db.Uuid
-  sodium_mg       Float? @default(0)
-  potassium_mg    Float? @default(0)
-  calcium_mg      Float? @default(0)
-  iron_mg         Float? @default(0)
-  magnesium_mg    Float? @default(0)
-  zinc_mg         Float? @default(0)
-  phosphorus_mg   Float? @default(0)
-  vitamin_a_mcg   Float? @default(0)
-  vitamin_c_mg    Float? @default(0)
-  vitamin_d_iu    Float? @default(0)
-  vitamin_b12_mcg Float? @default(0)
-  folate_mcg      Float? @default(0)
+  sodium_mg       Float?
+  potassium_mg    Float?
+  calcium_mg      Float?
+  iron_mg         Float?
+  magnesium_mg    Float?
+  zinc_mg         Float?
+  phosphorus_mg   Float?
+  vitamin_a_mcg   Float?
+  vitamin_c_mg    Float?
+  vitamin_d_iu    Float?
+  vitamin_b12_mcg Float?
+  folate_mcg      Float?
   foods           foods  @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 model food_portions {
   portion_id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  food_id          String?  @db.Uuid
+  food_id          String   @db.Uuid
   portion_name     String   @db.VarChar(80)
+  portion_name_am  String?  @db.VarChar(80)
+  portion_type     String   @db.VarChar(20)
+  pair_key         String?  @db.VarChar(80)
   grams_equivalent Float
-  is_default       Boolean? @default(false)
-  foods            foods?   @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  is_default       Boolean  @default(false)
+  foods            foods    @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([food_id], map: "idx_food_portions_food_id")
 }
 
 model food_prices {
   price_id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  food_id          String?   @db.Uuid
-  region           String?   @db.VarChar(100)
-  avg_price_per_kg Float?    @default(0)
-  last_updated     DateTime? @default(dbgenerated("CURRENT_DATE")) @db.Date
-  foods            foods?    @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  food_id          String    @db.Uuid
+  region           String    @db.VarChar(100)
+  avg_price_per_kg Float
+  source           String?
+  last_updated     DateTime? @db.Date
+  foods            foods     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([food_id, region])
 }
 
 model food_quality_metrics {
@@ -287,10 +309,13 @@ model food_substitutions {
 }
 
 model food_tag_map {
-  food_id   String    @db.Uuid
-  tag_id    String    @db.Uuid
-  foods     foods     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
-  food_tags food_tags @relation(fields: [tag_id], references: [tag_id], onDelete: Cascade, onUpdate: NoAction)
+  food_id          String    @db.Uuid
+  tag_id           String    @db.Uuid
+  is_verified      Boolean   @default(false)
+  verified_source  String?
+  verified_at      DateTime? @db.Timestamp(6)
+  foods            foods     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  food_tags        food_tags @relation(fields: [tag_id], references: [tag_id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([food_id, tag_id])
 }
@@ -320,20 +345,24 @@ model foods {
   description                                                     String?
   description_am                                                  String?
   food_culture                                                    String?                 @default("global") @db.VarChar(20)
-  food_type                                                       String?                 @default("raw") @db.VarChar(20)
+  /// ingredient | prepared_food | dish
+  food_type                                                       String                  @db.VarChar(20)
   category_id                                                     String?                 @db.Uuid
-  is_recipe                                                       Boolean?                @default(false)
-  is_active                                                       Boolean?                @default(true)
+  is_recipe                                                       Boolean                 @default(false)
+  is_active                                                       Boolean                 @default(true)
   image_url                                                       String?
   video_url                                                       String?
-  /// Estimated price per default portion in Ethiopian Birr.
-  price_per_portion_etb                                           Float?                  @default(65)
+  /// Estimated price/cost per default portion in Ethiopian Birr (NULL = unknown).
+  price_per_portion_etb                                           Float?
   /// low | medium | high — used by the nutrition budget filters.
-  budget_tier                                                     String?                 @default("medium") @db.VarChar(20)
+  budget_tier                                                     String?                 @db.VarChar(20)
   /// mild | medium | spicy — used by preference scoring.
-  spice_level                                                     String?                 @default("mild") @db.VarChar(20)
+  spice_level                                                     String?                 @db.VarChar(20)
   /// none | injera | dabo — drives Ethiopian serving suggestions.
-  vehicle_type                                                    String?                 @default("none") @db.VarChar(20)
+  vehicle_type                                                    String?                 @db.VarChar(20)
+  /// Measured cooked_g / raw_edible_g for cooked-basis pricing (NULL = unknown).
+  cooked_yield_factor                                             Float?
+  cooked_yield_source                                             String?
   created_at                                                      DateTime?               @default(now()) @db.Timestamp(6)
   updated_at                                                      DateTime?               @default(now()) @db.Timestamp(6)
   meal_type                                                       String?                 @default("any") @db.VarChar(20)
@@ -347,6 +376,7 @@ model foods {
   food_macronutrients                                             food_macronutrients?
   food_meal_suitability                                           food_meal_suitability[]
   food_micronutrients                                             food_micronutrients?
+  food_nutrient_sources                                           food_nutrient_sources[]
   food_portions                                                   food_portions[]
   food_prices                                                     food_prices[]
   food_quality_metrics                                            food_quality_metrics?
@@ -361,6 +391,7 @@ model foods {
 
   @@index([category_id], map: "idx_food_category")
   @@index([name], map: "idx_food_name")
+  @@index([food_type], map: "idx_foods_food_type")
 }
 
 model meal_combo_items {
@@ -400,49 +431,60 @@ model meal_types {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model recipe_ingredients {
   ingredient_id    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  recipe_id        String?  @db.Uuid
-  food_id          String?  @db.Uuid
+  recipe_id        String   @db.Uuid
+  food_id          String   @db.Uuid
   quantity         Float
-  unit             String?  @db.VarChar(20)
-  grams_equivalent Float?   @default(0)
-  role             String?  @default("base") @db.VarChar(20)
-  foods            foods?   @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
-  recipes          recipes? @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
+  unit             String   @db.VarChar(20)
+  grams_equivalent Float
+  weight_basis     String   @default("edible") @db.VarChar(20)
+  role             String?  @db.VarChar(20)
+  foods            foods    @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  recipes          recipes  @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([recipe_id], map: "idx_recipe_ingredients_recipe_id")
+  @@index([food_id], map: "idx_recipe_ingredients_food_id")
 }
 
 model recipe_nutrition_summary {
   recipe_id     String  @id @db.Uuid
-  calories_kcal Float?  @default(0)
-  protein_g     Float?  @default(0)
-  carbs_g       Float?  @default(0)
-  fat_g         Float?  @default(0)
-  fiber_g       Float?  @default(0)
-  sugar_g       Float?  @default(0)
-  sodium_mg     Float?  @default(0)
+  calories_kcal Float
+  protein_g     Float
+  carbs_g       Float
+  fat_g         Float
+  fiber_g       Float?
+  sugar_g       Float?
+  sodium_mg     Float?
   recipes       recipes @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 model recipe_steps {
   step_id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  recipe_id        String?  @db.Uuid
+  recipe_id        String   @db.Uuid
   step_number      Int
   instruction      String
-  duration_minutes Int?     @default(0)
-  recipes          recipes? @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
+  instruction_am   String?
+  duration_minutes Int?
+  recipes          recipes  @relation(fields: [recipe_id], references: [recipe_id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model recipes {
   recipe_id                String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  food_id                  String?                   @unique @db.Uuid
-  servings                 Int?                      @default(1)
-  prep_time_min            Int?                      @default(0)
-  cook_time_min            Int?                      @default(0)
-  difficulty               String?                   @default("easy") @db.VarChar(10)
+  food_id                  String                    @unique @db.Uuid
+  servings                 Int                       @default(1)
+  prep_time_min            Int?
+  cook_time_min            Int?
+  difficulty               String?                   @db.VarChar(10)
+  final_weight_g           Float
+  final_weight_source      String?
+  cost_per_serving_etb     Float?
+  cost_total_etb           Float?
+  cost_region              String?                   @db.VarChar(100)
+  cost_calculated_at       DateTime?                 @db.Timestamp(6)
   recipe_ingredients       recipe_ingredients[]
   recipe_nutrition_summary recipe_nutrition_summary?
   recipe_steps             recipe_steps[]
-  foods                    foods?                    @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
+  foods                    foods                     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 model user_ai_plans {

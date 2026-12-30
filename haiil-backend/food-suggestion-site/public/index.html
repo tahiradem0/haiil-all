@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HAIIL Food Suggestions — 5 algorithm picks</title>
+    <meta
+      name="description"
+      content="Five cooked-base plus raw-add-on meal suggestions generated from the live HAIIL nutrition database."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Noto+Sans+Ethiopic:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="page-glow glow-one"></div>
+    <div class="page-glow glow-two"></div>
+
+    <header class="hero">
+      <div class="brand-row">
+        <div class="brand">
+          <span class="brand-mark">H</span>
+          <span class="brand-name">HAIIL</span>
+          <span class="brand-tag">Nutrition Lab</span>
+        </div>
+        <span class="live-pill"><span class="live-dot"></span> Live database</span>
+      </div>
+
+      <div class="hero-copy">
+        <p class="eyebrow">Three-level nutrition · cooked + raw</p>
+        <h1>Five meals, picked by the algorithm.</h1>
+        <p class="hero-sub">
+          The algorithm takes a cooked base from a broad catalog of Ethiopian
+          stews, vegetable, legume, grain, egg and fish dishes, pairs it with
+          ready-to-add fruit, nut, seed, dairy or protein add-ons, then
+          calculates per-serving nutrition, per-100 g values, ingredient cost,
+          allergens and preparation steps from named sources.
+        </p>
+      </div>
+
+      <div class="pipeline" aria-label="How suggestions are generated">
+        <div class="pipeline-step">
+          <span class="pipeline-num">01</span>
+          <div>
+            <strong>Cooked base</strong>
+            <small>Stored recipe with weighed final cooked weight</small>
+          </div>
+        </div>
+        <div class="pipeline-arrow" aria-hidden="true">→</div>
+        <div class="pipeline-step">
+          <span class="pipeline-num">02</span>
+          <div>
+            <strong>Ready-to-add extras</strong>
+            <small>Fruit, nuts, seeds, dairy, avocado, egg & roasted beef</small>
+          </div>
+        </div>
+        <div class="pipeline-arrow" aria-hidden="true">→</div>
+        <div class="pipeline-step">
+          <span class="pipeline-num">03</span>
+          <div>
+            <strong>Recipe engine</strong>
+            <small>Per 100 g, per serving, cost, tags and allergens</small>
+          </div>
+        </div>
+        <div class="pipeline-arrow" aria-hidden="true">→</div>
+        <div class="pipeline-step">
+          <span class="pipeline-num">04</span>
+          <div>
+            <strong>Top 5</strong>
+            <small>Protein-density score spread across dishes, add-ons & food groups</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <label class="region-field">
+          <span>Price region</span>
+          <input id="region" type="text" value="Addis Ababa" spellcheck="false" />
+        </label>
+        <button id="refresh" class="primary-btn" type="button">
+          <span class="btn-icon" aria-hidden="true">↻</span>
+          Generate again
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="seeded-section" aria-labelledby="seeded-title">
+        <div class="seeded-heading">
+          <div>
+            <p class="eyebrow">New three-level seed · testing preview</p>
+            <h2 id="seeded-title">Three seeded dishes</h2>
+            <p class="section-sub">
+              Loaded live from the database for testing. These dishes are
+              <strong>inactive (unapproved)</strong> and stay out of the
+              algorithm recommendations until tasted and approved.
+            </p>
+          </div>
+          <span class="inactive-pill">is_active = false</span>
+        </div>
+        <div id="seeded-dishes" class="seeded-grid">
+          <div class="empty-state">Loading seeded dishes…</div>
+        </div>
+      </section>
+
+      <div class="section-divider"><span>Algorithm-generated suggestions</span></div>
+
+      <div id="status" class="status" role="status">
+        <span class="spinner"></span>
+        Loading suggestions from the live database…
+      </div>
+      <section id="suggestions" class="grid" aria-live="polite"></section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        Values come from the live nutrition database. Unknown values stay empty
+        (—). Prices are ingredient cost estimates for the chosen region, not
+        selling prices. Sample kitchen weights and market prices are demo data
+        and should be verified before production.
+      </p>
+    </footer>
+
+    <template id="card-template">
+      <article class="card"></article>
+    </template>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

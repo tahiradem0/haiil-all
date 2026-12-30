@@ -141,6 +141,7 @@ async function cleanAndReseed() {
           data: {
             food_id: food.food_id,
             portion_name: p.portion_name,
+            portion_type: 'edible',
             grams_equivalent: p.grams_equivalent,
             is_default: p.is_default,
           }

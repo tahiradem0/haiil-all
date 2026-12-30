@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "node16",
+    "moduleResolution": "node16",
+    "isolatedModules": false,
+    "noEmit": true
+  },
+  "ts-node": {
+    "transpileOnly": true
+  }
+}
