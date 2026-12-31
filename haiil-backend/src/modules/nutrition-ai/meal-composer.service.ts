@@ -30,6 +30,7 @@ export interface DatabaseMealRequest {
   optimizePortions?: boolean;
   excludeMainIds?: string[];
   onlyMainIds?: string[];
+  usageCounts?: Record<string, number> | null;
 }
 
 export interface UserMealRequest {
@@ -46,6 +47,7 @@ export interface UserMealRequest {
   optimizePortions?: boolean;
   excludeMainIds?: string[];
   onlyMainIds?: string[];
+  usageCounts?: Record<string, number> | null;
 }
 
 function readStringArray(value: any): string[] {
@@ -93,6 +95,7 @@ export async function composeMealsFromDatabase(
     optimizePortions: input.optimizePortions,
     excludeMainIds: input.excludeMainIds,
     onlyMainIds: input.onlyMainIds,
+    usageCounts: input.usageCounts,
   };
   return composeMealSuggestions(catalog, request);
 }

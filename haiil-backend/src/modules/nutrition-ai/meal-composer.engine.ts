@@ -77,6 +77,12 @@ export interface ComposeMealRequest {
   excludeMainIds?: string[];
   /** When present, only these main food ids may anchor a composed meal. */
   onlyMainIds?: string[];
+  /**
+   * Optional weekly usage counts keyed by food id. Used as a small soft
+   * preference against repeatedly choosing the same add-on; never excludes a
+   * food or changes nutrition/cost values.
+   */
+  usageCounts?: Record<string, number> | null;
 }
 
 export interface ComposerCatalog {
@@ -751,10 +757,26 @@ function mealScore(args: {
   budgetEtb: number | null;
   tier: string | null;
   preferredBonus: number;
+  usagePenalty?: number;
 }): { score: number; gap: number } {
   const gap = targetGap(args.nutrition, args.target);
   const costPenalty = budgetCostPenalty(args.cost, args.budgetEtb, args.tier);
-  return { score: gap + costPenalty + args.preferredBonus, gap };
+  return { score: gap + costPenalty + args.preferredBonus + (args.usagePenalty ?? 0), gap };
+}
+
+function addonUsagePenalty(
+  items: WorkingItem[],
+  usageCounts: Record<string, number> | null | undefined,
+): number {
+  if (!usageCounts) return 0;
+  let total = 0;
+  for (const item of items) {
+    if (item.role !== 'addon') continue;
+    const count = Number(usageCounts[String(item.food.id)] || 0);
+    if (Number.isFinite(count) && count > 0) total += count * 0.08;
+  }
+  // Soft cap: encourages variety without dropping needed add-ons entirely.
+  return Math.min(0.6, total);
 }
 
 function buildMainItem(
@@ -860,6 +882,7 @@ function withTotals(
     tier: string | null;
     profile: MealProfileRules;
     mealPeriod: MealPeriod;
+    usageCounts?: Record<string, number> | null;
   },
 ): BuiltMeal {
   const combined = combineWorkingItems(items);
@@ -871,6 +894,7 @@ function withTotals(
     budgetEtb: args.budgetEtb,
     tier: args.tier,
     preferredBonus: profileBonusForItems(items, args.mealPeriod, args.profile),
+    usagePenalty: addonUsagePenalty(items, args.usageCounts),
   });
   return {
     main: items[0],
@@ -1139,6 +1163,7 @@ export function composeMealSuggestions(
   const tier = request.budget?.tier ?? request.profile?.dailyBudgetTier ?? null;
   const profile = request.profile ?? {};
   const date = request.date ? new Date(request.date) : null;
+  const usageCounts = request.usageCounts ?? null;
   const exclude = new Set((request.excludeMainIds ?? []).map(String));
   const onlyMainIds =
     request.onlyMainIds && request.onlyMainIds.length > 0
@@ -1201,6 +1226,7 @@ export function composeMealSuggestions(
         tier,
         profile,
         mealPeriod,
+        usageCounts,
       };
       let current = withTotals([mainItem], region, baseArgs);
       let currentGap = current.gapScore;

@@ -88,6 +88,7 @@ function ingredient(
     allergens?: string[];
     verified_tags?: string[];
     meal_type?: string;
+    meal_suitability?: Record<string, number> | null;
     menu_role?: string | null;
     requires_cooking?: boolean | null;
     macroExtra?: Record<string, number | null>;
@@ -105,6 +106,7 @@ function ingredient(
     food_type: 'ingredient',
     is_active: true,
     meal_type: options.meal_type ?? 'any',
+    meal_suitability: options.meal_suitability ?? null,
     menu_role: options.menu_role ?? null,
     requires_cooking: options.requires_cooking ?? null,
     macros_per_100g: macros(
@@ -132,9 +134,11 @@ function preparedMain(args: {
   defaultPortionGrams?: number;
   allergens?: string[];
   verified_tags?: string[];
-  menu_role?: string;
+  menu_role?: string | null;
   requires_cooking?: boolean | null;
   meal_type?: string;
+  meal_suitability?: Record<string, number> | null;
+  is_active?: boolean;
   category?: string;
 }): FoodDefinition {
   const servings = args.servings ?? 2;
@@ -143,10 +147,11 @@ function preparedMain(args: {
     name: args.name,
     category: args.category ?? 'Main dishes',
     food_type: 'prepared_food',
-    is_active: true,
+    is_active: args.is_active ?? true,
     is_recipe: true,
     meal_type: args.meal_type ?? 'any',
-    menu_role: args.menu_role ?? 'main_prepared',
+    meal_suitability: args.meal_suitability ?? null,
+    menu_role: args.menu_role === undefined ? 'main_prepared' : args.menu_role,
     requires_cooking: args.requires_cooking ?? null,
     allergens: args.allergens ?? [],
     verified_tags: args.verified_tags ?? [],
@@ -411,6 +416,156 @@ describe('meal composer engine', () => {
     expect(snack.suggestions.map((item) => item.main.foodId)).toEqual(['main-nocook']);
   });
 
+  it('uses verified meal_suitability rows before meal_type and excludes drafts/unclassified foods', () => {
+    const base = baseCatalog();
+    const lentilLine = [{ ref: 'ing-lentil', quantity: 250, unit: 'g', grams_equivalent: 250 }];
+    const breakfastSnackMain = preparedMain({
+      id: 'main-breakfast-snack',
+      name: 'Breakfast Snack Plate',
+      ingredients: lentilLine,
+      servings: 1,
+      finalWeight: 250,
+      meal_type: 'any',
+      meal_suitability: { breakfast: 90, snack: 75 },
+    });
+    const lunchMain = preparedMain({
+      id: 'main-lunch-only',
+      name: 'Lunch Only Plate',
+      ingredients: lentilLine,
+      servings: 1,
+      finalWeight: 250,
+      meal_type: 'any',
+      meal_suitability: { breakfast: 0, lunch: 90 },
+    });
+    const dinnerFallback = preparedMain({
+      id: 'main-dinner-fallback',
+      name: 'Dinner Fallback Plate',
+      ingredients: lentilLine,
+      servings: 1,
+      finalWeight: 250,
+      meal_type: 'dinner',
+      meal_suitability: null,
+    });
+    const inactiveBreakfast = preparedMain({
+      id: 'main-inactive-draft',
+      name: 'Unverified Breakfast Draft',
+      ingredients: lentilLine,
+      servings: 1,
+      finalWeight: 250,
+      is_active: false,
+      meal_suitability: { breakfast: 90 },
+    });
+    const unclassifiedMain = preparedMain({
+      id: 'main-unclassified',
+      name: 'Unclassified Plate',
+      ingredients: lentilLine,
+      servings: 1,
+      finalWeight: 250,
+      menu_role: null,
+      meal_suitability: { breakfast: 90 },
+    });
+    const catalog = buildCatalog([
+      base.lentil,
+      breakfastSnackMain,
+      lunchMain,
+      dinnerFallback,
+      inactiveBreakfast,
+      unclassifiedMain,
+    ]);
+    const idsFor = (mealPeriod: 'breakfast' | 'lunch' | 'dinner' | 'snack') =>
+      composeMealSuggestions(catalog, {
+        mealPeriod,
+        target: { calories: 300, protein: 25 },
+        maxSuggestions: 3,
+      }).suggestions.map((suggestion) => suggestion.main.foodId);
+
+    expect(idsFor('breakfast')).toEqual(['main-breakfast-snack']);
+    expect(idsFor('lunch')).toEqual(['main-lunch-only']);
+    expect(idsFor('dinner')).toEqual(['main-dinner-fallback']);
+    expect(idsFor('snack')).toEqual(['main-breakfast-snack']);
+  });
+
+  it('evaluates low, medium and high numeric ETB budgets against complete meal costs', () => {
+    const { catalog } = baseCatalog();
+    const scenarios: Array<{ tier: 'low' | 'medium' | 'high'; budget: number }> = [
+      { tier: 'low', budget: 25 },
+      { tier: 'medium', budget: 50 },
+      { tier: 'high', budget: 100 },
+    ];
+
+    for (const scenario of scenarios) {
+      const result = composeMealSuggestions(catalog, {
+        mealPeriod: 'lunch',
+        target: { calories: 300, protein: 25 },
+        budget: { mealBudgetEtb: scenario.budget, tier: scenario.tier },
+        maxSuggestions: 3,
+        maxAddons: 2,
+      });
+      expect(result.suggestions.length).toBeGreaterThan(0);
+      for (const suggestion of result.suggestions) {
+        expect(suggestion.budget.mealBudgetEtb).toBe(scenario.budget);
+        expect(suggestion.budget.tier).toBe(scenario.tier);
+        expect(suggestion.cost.known).toBe(true);
+        expect(suggestion.cost.minEtb).not.toBeNull();
+        expect(suggestion.cost.maxEtb).not.toBeNull();
+        expect(suggestion.cost.minEtb!).toBeLessThanOrEqual(suggestion.cost.maxEtb!);
+        expect(suggestion.budget.status).not.toBe('not_evaluated');
+        expect(['within', 'at_risk', 'over']).toContain(suggestion.budget.status);
+      }
+      if (scenario.tier === 'low') {
+        expect(result.suggestions[0].budget.status).toBe('within');
+        expect(result.suggestions[0].cost.maxEtb!).toBeLessThanOrEqual(scenario.budget);
+      }
+    }
+  });
+
+  it('keeps a 7-day rotation under weekly main repetition caps', () => {
+    const base = baseCatalog();
+    const extraMain = preparedMain({
+      id: 'main-extra-lentil',
+      name: 'Extra Lentil Plate',
+      ingredients: [{ ref: 'ing-lentil', quantity: 250, unit: 'g', grams_equivalent: 250 }],
+      servings: 1,
+      finalWeight: 250,
+    });
+    const catalog = buildCatalog([
+      base.chicken,
+      base.oil,
+      base.stew,
+      base.lentil,
+      base.lentilMain,
+      base.banana,
+      base.yogurt,
+      base.almonds,
+      base.milk,
+      base.creamed,
+      extraMain,
+    ]);
+    const usage = new Map<string, number>();
+    const selected: string[] = [];
+    for (let day = 0; day < 7; day += 1) {
+      const capped = [...usage.entries()]
+        .filter(([, count]) => count >= 2)
+        .map(([id]) => id);
+      const result = composeMealSuggestions(catalog, {
+        mealPeriod: 'lunch',
+        target: { calories: 500, protein: 35 },
+        budget: { mealBudgetEtb: 100 },
+        excludeMainIds: capped,
+        maxSuggestions: 1,
+        maxAddons: 2,
+      });
+      expect(result.suggestions).toHaveLength(1);
+      const id = String(result.suggestions[0].main.foodId);
+      expect(capped).not.toContain(id);
+      usage.set(id, (usage.get(id) || 0) + 1);
+      selected.push(id);
+    }
+    expect(selected).toHaveLength(7);
+    expect(new Set(selected).size).toBe(4);
+    for (const count of usage.values()) expect(count).toBeLessThanOrEqual(2);
+  });
+
   it('never evaluates a budget without a numeric cap and never invents price or nutrient values', () => {
     const { catalog } = baseCatalog({ missingBananaPrice: true });
     const noBudget = composeMealSuggestions(catalog, {
@@ -585,6 +740,57 @@ describe('meal composer engine', () => {
     expect(paired.suggestions[0].addons.map((item) => item.foodId)).toContain('addon-pair-b');
     expect(paired.suggestions[0].addons.some((item) => item.foodId === 'addon-pair-a')).toBe(false);
     expect(paired.suggestions[0].reason).toContain('pairing rule');
+  });
+
+  it('gently rotates add-ons using weekly usage counts without changing nutrition or cost', () => {
+    const base = baseCatalog();
+    const addonA = ingredient(
+      'addon-rotate-a',
+      'Rotate A',
+      { calories_kcal: 120, protein_g: 12, carbs_g: 10, fat_g: 3 },
+      {
+        category: 'Fruit',
+        menu_role: 'simple_addon',
+        price: price(100),
+        portions: portionPair('1 serving A', 100, 100),
+      },
+    );
+    const addonB = ingredient(
+      'addon-rotate-b',
+      'Rotate B',
+      { calories_kcal: 120, protein_g: 12, carbs_g: 10, fat_g: 3 },
+      {
+        category: 'Dairy',
+        menu_role: 'simple_addon',
+        price: price(100),
+        portions: portionPair('1 serving B', 100, 100),
+      },
+    );
+    const catalog = buildCatalog([
+      base.chicken,
+      base.oil,
+      base.stew,
+      addonA,
+      addonB,
+    ]);
+    const request = {
+      mealPeriod: 'lunch' as const,
+      target: { calories: 900, protein: 90 },
+      maxSuggestions: 1,
+      maxAddons: 1,
+    };
+    const initial = composeMealSuggestions(catalog, request);
+    expect(initial.suggestions[0].addons.map((item) => item.foodId)).toEqual(['addon-rotate-a']);
+    const rotated = composeMealSuggestions(catalog, {
+      ...request,
+      usageCounts: { 'addon-rotate-a': 4 },
+    });
+    expect(rotated.suggestions[0].addons.map((item) => item.foodId)).toEqual(['addon-rotate-b']);
+    expect(rotated.suggestions[0].cost).toEqual(initial.suggestions[0].cost);
+    expect(rotated.suggestions[0].nutrition.calories).toBeCloseTo(
+      initial.suggestions[0].nutrition.calories!,
+      5,
+    );
   });
 
   it('supports verified drinkables as snacks and restricts meal replacement', () => {

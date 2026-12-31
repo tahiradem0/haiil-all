@@ -352,13 +352,27 @@ export class AuthService {
     }
 
     try {
-      const response = await fetch(`https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(cleanRef)}`, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${CHAPA_KEY}` },
-      });
+      let data: any = null;
+      let httpStatus = 0;
 
-      const data = await response.json();
-      if (data.status === 'success' || data?.data?.status === 'success') {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await fetch(`https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(cleanRef)}`, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${CHAPA_KEY}` },
+        });
+        httpStatus = response.status;
+        data = await response.json().catch(() => ({}));
+
+        const txStatus = String(data?.data?.status || data?.status || '').toLowerCase();
+        if (txStatus === 'success') break;
+        if (attempt === 0 && (txStatus === 'pending' || httpStatus === 404)) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        break;
+      }
+
+      if (data?.status === 'success' || data?.data?.status === 'success') {
         const paidAmount = Number(data?.data?.amount ?? data?.amount ?? 0);
         if (!Number.isFinite(paidAmount) || paidAmount + 1 < plan.etbWithVat) {
           return {
@@ -409,7 +423,17 @@ export class AuthService {
         return { success: true, hasPaid: admin.hasPaid, tier: plan.tier };
       }
 
-      return { success: false, message: 'Payment verification failed' };
+      console.warn('Chapa verify non-success:', {
+        txRef: cleanRef,
+        status: data?.status,
+        txStatus: data?.data?.status,
+        message: data?.message,
+      });
+      return {
+        success: false,
+        message: data?.message || 'Payment verification failed',
+        gatewayStatus: data?.data?.status || data?.status || null,
+      };
     } catch (error) {
       if (error instanceof ForbiddenException) throw error;
       console.error('Chapa verification error:', error);

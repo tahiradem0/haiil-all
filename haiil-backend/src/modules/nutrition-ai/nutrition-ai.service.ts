@@ -235,6 +235,7 @@ export class NutritionAIService {
           maxSuggestions: 3,
           maxAddons: 2,
           optimizePortions: true,
+          usageCounts: Object.fromEntries(weeklyUsage),
         } as const;
 
         let result = composeMealSuggestions(catalog, {
@@ -274,10 +275,12 @@ export class NutritionAIService {
           }
         });
         const selected = result.suggestions[chosenIndex];
-        weeklyUsage.set(
-          String(selected.main.foodId),
-          (weeklyUsage.get(String(selected.main.foodId)) || 0) + 1,
-        );
+        // Track mains and add-ons so later days can gently rotate add-ons as
+        // well as enforce the weekly cap on mains.
+        for (const item of selected.items) {
+          const itemId = String(item.foodId);
+          weeklyUsage.set(itemId, (weeklyUsage.get(itemId) || 0) + 1);
+        }
         usedToday.add(String(selected.main.foodId));
 
         const items = suggestionItemsToMealPlanItems(selected, mealType, foodsById);
