@@ -1636,6 +1636,100 @@ const SmartSwapModal = ({ visible, food, meal, activeDate, onClose, onSelectAlte
   );
 };
 
+// ── One Plate Card (main + add-ons on one plate, drink on the table) ───────
+const PlateCard = ({ plate, meal, onPressComponent }) => {
+  const { colors, isAmharic } = useGlobalContext();
+  const { t } = useTranslation();
+  if (!plate) return null;
+  const plateImage = plate.imageUrl || null;
+  const components = Array.isArray(plate.components) ? plate.components : [];
+  const roleInfo = (role) => {
+    if (role === 'drink') {
+      return { dot: '#7c3aed', where: isAmharic ? 'በጠረጴዛ ላይ' : 'Drink on the same table', tag: isAmharic ? 'መጠጥ' : 'Drink' };
+    }
+    if (role === 'main') {
+      return { dot: '#059669', where: isAmharic ? 'በሳህኑ ላይ' : 'On the plate', tag: isAmharic ? 'ዋና ምግብ' : 'Main' };
+    }
+    return { dot: '#d97706', where: isAmharic ? 'በሳህኑ ላይ' : 'On the same plate', tag: isAmharic ? 'ተጨማሪ' : 'Add-on' };
+  };
+  return (
+    <View style={{
+      backgroundColor: colors.white,
+      borderRadius: Radius.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: 'hidden',
+      marginBottom: Spacing.md,
+      ...Shadow.sm,
+    }}>
+      <View style={{ width: '100%', height: 190, backgroundColor: '#F3F4F6', alignItems: 'center', justifyContent: 'center' }}>
+        {plateImage ? (
+          <Image source={{ uri: plateImage }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        ) : (
+          <View style={{ alignItems: 'center', padding: Spacing.md }}>
+            <Text style={{ fontSize: 44 }}>🍽️</Text>
+            <Text style={{ fontSize: 11, color: colors.textMuted, fontWeight: '600', marginTop: 6, textAlign: 'center' }}>
+              {isAmharic ? 'የሳህኑ ፎቶ አሁን የለም' : 'Plate photo coming soon'}
+            </Text>
+          </View>
+        )}
+        <View style={{
+          position: 'absolute', top: 12, left: 12,
+          backgroundColor: 'rgba(17,24,39,0.78)', borderRadius: Radius.full,
+          paddingHorizontal: 10, paddingVertical: 4,
+        }}>
+          <Text style={{ fontSize: 10, fontWeight: '800', color: colors.white, letterSpacing: 0.4 }}>
+            {isAmharic ? 'አንድ ሳህን' : 'ONE PLATE'}
+          </Text>
+        </View>
+      </View>
+
+      <View style={{ padding: Spacing.md }}>
+        <Text style={{ fontSize: Typography.md, fontWeight: '800', color: colors.black, lineHeight: 22 }}>
+          {plate.title || (isAmharic ? 'የዛሬ ምግብ' : 'Meal plate')}
+        </Text>
+        {plate.servingNote ? (
+          <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 6, lineHeight: 17 }}>
+            {plate.servingNote}
+          </Text>
+        ) : null}
+
+        {components.length > 0 && (
+          <View style={{ marginTop: Spacing.md, gap: 8 }}>
+            {components.map((component, idx) => {
+              const info = roleInfo(component.role);
+              const name = isAmharic ? (component.nameAm || component.name) : component.name;
+              return (
+                <Pressable
+                  key={`${component.foodId || idx}_${component.role || idx}`}
+                  onPress={() => onPressComponent && onPressComponent(component)}
+                  style={{
+                    flexDirection: 'row', alignItems: 'center', gap: 10,
+                    paddingVertical: 8, paddingHorizontal: 10,
+                    borderRadius: Radius.lg,
+                    backgroundColor: colors.bgSecondary || '#F8F9FA',
+                  }}
+                >
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: info.dot }} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: colors.black }} numberOfLines={1}>
+                      {name}
+                    </Text>
+                    <Text style={{ fontSize: 10, color: colors.textMuted, marginTop: 2, fontWeight: '600' }}>
+                      {info.where}{component.portionName ? ` · ${component.portionName}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: info.dot }}>{info.tag}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+};
+
 const FoodCard = ({ food, meal, onPress, onToggleEaten }) => {
   const { colors, isAmharic } = useGlobalContext();
   const { t } = useTranslation();
@@ -2630,6 +2724,7 @@ export const NutritionScreen = ({ navigation }) => {
     // Show the server plan exactly as generated (curated foods, twins, macros,
     // portions and prices are all resolved server-side).
     const allSuggestions = Array.isArray(data.plan.suggestions) ? data.plan.suggestions : [];
+    const planPlates = Array.isArray(data.plan.plates) ? data.plan.plates : [];
     const transformedMeals = uniqueMealTypes.map((type, i) => {
       const periodItems = rawItems.filter(item => mealTypeOf(item) === type);
       const periodSuggestions = allSuggestions.filter(s => mealTypeOf({ mealType: s.mealType }) === type);
@@ -2657,6 +2752,21 @@ export const NutritionScreen = ({ navigation }) => {
         costMinEtb,
         costMaxEtb,
         alternatives: periodSuggestions.map(s => s.payload).filter(Boolean),
+        plate: (() => {
+          const match = planPlates.find(p => String(p?.mealType || '').toLowerCase() === type);
+          if (match && match.key) return match;
+          const first = periodItems[0];
+          if (first && first.plateKey) {
+            return {
+              key: first.plateKey,
+              title: first.plateTitle || null,
+              imageUrl: first.plateImageUrl || null,
+              servingNote: null,
+              components: [],
+            };
+          }
+          return null;
+        })(),
         emoji: emojis[type] || '🍽️',
         time: '12:00',
         items: periodItems.map((item, idx) => {
@@ -2708,6 +2818,9 @@ export const NutritionScreen = ({ navigation }) => {
                 : null,
             fiber: item.fiber !== null && item.fiber !== undefined ? Number(item.fiber) : null,
             itemRole: item.itemRole || null,
+            plateKey: item.plateKey || null,
+            plateTitle: item.plateTitle || null,
+            plateImageUrl: item.plateImageUrl || null,
             nutritionComplete:
               item.nutritionComplete === null || item.nutritionComplete === undefined
                 ? null
@@ -3625,7 +3738,19 @@ export const NutritionScreen = ({ navigation }) => {
           </View>
         )}
 
-        {/* Food list */}
+        {/* One plated meal: main + add-ons on one plate, drink on same table */}
+        <View style={{ marginTop: Spacing.sm }}>
+          <PlateCard
+            plate={activeMeal?.plate}
+            meal={activeMeal}
+            onPressComponent={(component) => {
+              const item = (activeMeal?.items || []).find(it => String(it.foodId) === String(component.foodId));
+              if (item) handleFoodPress(item, activeMeal);
+            }}
+          />
+        </View>
+
+        {/* Parts of the plate */}
         {(activeMeal?.items || []).map(food => (
           <FoodCard key={food.id} food={food} meal={activeMeal} onPress={handleFoodPress} onToggleEaten={handleToggleEaten} />
         ))}

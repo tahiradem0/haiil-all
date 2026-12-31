@@ -6,6 +6,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { assertOwnUserId } from '../../common/utils/ownership.util';
 import { normalizeMealPeriod, type MealPeriod, type MealTarget } from './meal-composer.engine';
+import { buildMealPlate, mealPlateMatchesItems } from './meal-plate';
 import {
   composeMealsForUser,
   composeMealsFromDatabase,
@@ -256,12 +257,73 @@ export class NutritionAIController {
         };
       });
 
+      // One plate per meal: main + add-ons on one plate, drink on the table.
+      // Stored suggestion payloads carry the canonical plate from generation;
+      // older plans fall back to deriving the same descriptor from items.
+      const selectedSuggestionByMeal = new Map<string, any>();
+      for (const suggestion of (plan as any).suggestions || []) {
+        if (suggestion?.selected) {
+          selectedSuggestionByMeal.set(String(suggestion.mealType || ''), suggestion);
+        }
+      }
+      const mealTypes = Array.from(
+        new Set(hydratedItems.map((it: any) => String(it.mealType || ''))),
+      );
+      const plates = mealTypes.map((mealType) => {
+        const periodItems = hydratedItems
+          .filter((it: any) => String(it.mealType || '') === mealType)
+          .map((it: any, index: number) => ({
+            ...it,
+            itemRole: it.itemRole || (index === 0 ? 'main' : 'addon'),
+          }));
+        const storedPlate = selectedSuggestionByMeal.get(mealType)?.payload?.plate;
+        const plateInputs = periodItems.map((it: any, index: number) => {
+          const role =
+            it.itemRole === 'drink' || it.itemRole === 'main' || it.itemRole === 'addon'
+              ? it.itemRole
+              : index === 0
+                ? 'main'
+                : 'addon';
+          return {
+            foodId: String(it.foodId),
+            name: it.foodName || 'Food',
+            nameAm: it.foodNameAm || null,
+            role,
+            drinkable: role === 'drink',
+            portionName: it.portionName || null,
+            servings: Number(it.quantity) || 1,
+          };
+        });
+        // A stored plate is trusted only when it still matches the current
+        // meal items. Any swap or edit forces a fresh plate descriptor.
+        const plate =
+          storedPlate &&
+          typeof storedPlate === 'object' &&
+          mealPlateMatchesItems(storedPlate, plateInputs)
+            ? storedPlate
+            : buildMealPlate(plateInputs, { mealPeriod: mealType });
+        return { mealType, ...plate };
+      });
+      const plateByMeal = new Map(plates.map((plate) => [plate.mealType, plate]));
+      const hydratedItemsWithPlate = hydratedItems.map((it: any) => {
+        const plate = plateByMeal.get(String(it.mealType || ''));
+        return plate
+          ? {
+              ...it,
+              plateKey: plate.key,
+              plateTitle: plate.title,
+              plateImageUrl: plate.imageUrl || null,
+            }
+          : it;
+      });
+
       const prof = profRows?.[0] || {};
       return {
         success: true,
         plan: {
           ...plan,
-          items: hydratedItems,
+          items: hydratedItemsWithPlate,
+          plates,
         },
         preferences: {
           dailyBudget: prof.daily_budget || 'medium',

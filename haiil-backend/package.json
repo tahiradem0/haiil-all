@@ -29,7 +29,8 @@
     "nutrition:calculate:three-level": "ts-node -P tsconfig.scripts.json scripts/calculate-three-level-dishes.ts",
     "nutrition:seed:suggestions": "ts-node -P tsconfig.scripts.json scripts/seed-suggestion-foods.ts",
     "nutrition:seed:three-level": "ts-node -P tsconfig.scripts.json scripts/seed-three-level-dishes.ts",
-    "nutrition:site": "ts-node -P tsconfig.scripts.json food-suggestion-site/server.ts"
+    "nutrition:site": "ts-node -P tsconfig.scripts.json food-suggestion-site/server.ts",
+    "nutrition:demo-users": "ts-node -P tsconfig.scripts.json scripts/seed-nutrition-demo-users.ts"
   },
   "dependencies": {
     "@google/genai": "^2.15.0",

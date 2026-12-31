@@ -12,6 +12,7 @@
 //   - preparation limitations when cooking requirement is known/unknown
 //   - optional numeric budget is checked against the whole meal cost range
 
+import { buildMealPlate, type MealPlate } from './meal-plate';
 import {
   MACRO_KEYS,
   MICRO_KEYS,
@@ -149,6 +150,8 @@ export interface ComposedMealSuggestion {
   main: ComposedMealItem;
   addons: ComposedMealItem[];
   items: ComposedMealItem[];
+  /** One plate containing the main dish, add-ons and any drink. */
+  plate: MealPlate;
   totalGrams: number;
   nutrition: ComposedNutrition;
   cost: CostRange;
@@ -1050,6 +1053,18 @@ export function buildSuggestion(
   const items = meal.items.map(mapWorkingItem);
   const main = items[0];
   const addons = items.slice(1);
+  const plate = buildMealPlate(
+    items.map((item) => ({
+      foodId: item.foodId,
+      name: item.name,
+      nameAm: item.nameAm,
+      role: item.role,
+      drinkable: item.drinkable,
+      portionName: item.portionName,
+      servings: item.servings,
+    })),
+    { mealPeriod: args.mealPeriod },
+  );
   const budget = budgetStatusFor(meal.cost, args.budgetEtb);
   const suitability = suitabilityFor(meal.nutrition, args.target);
   const title = addons.length
@@ -1105,6 +1120,7 @@ export function buildSuggestion(
     main,
     addons,
     items,
+    plate,
     totalGrams: round(meal.items.reduce((sum, item) => sum + item.grams, 0), 1),
     nutrition: {
       ...meal.nutrition,

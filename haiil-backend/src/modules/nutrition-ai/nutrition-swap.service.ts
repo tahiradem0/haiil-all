@@ -25,6 +25,7 @@ import {
   loadUserMealProfile,
   resolveUserMealTarget,
 } from './meal-composer.service';
+import { buildMealPlate } from './meal-plate';
 
 @Injectable()
 export class NutritionSwapService {
@@ -502,6 +503,43 @@ export class NutritionSwapService {
     );
   }
 
+  /**
+   * After a swap, rebuild the selected suggestion's plate from the current
+   * meal items so GET /nutrition/plan serves the right plate image and prompt.
+   */
+  private async refreshSelectedPlate(planId: string, mealType: string): Promise<void> {
+    const suggestion = await this.prisma.mealPlanSuggestion.findFirst({
+      where: { mealPlanId: planId, mealType, selected: true },
+    });
+    if (!suggestion) return;
+    const items = await this.prisma.mealPlanItem.findMany({
+      where: { mealPlanId: planId, mealType },
+    });
+    if (!items.length) return;
+    const plate = buildMealPlate(
+      items.map((it: any, index: number) => ({
+        foodId: String(it.foodId),
+        name: it.foodName || 'Food',
+        nameAm: it.foodNameAm || null,
+        role: it.itemRole || (index === 0 ? 'main' : 'addon'),
+        drinkable: it.itemRole === 'drink',
+        portionName: it.portionName || null,
+        servings: Number(it.quantity) || 1,
+      })),
+      { mealPeriod: mealType },
+    );
+    const payload =
+      suggestion.payload &&
+      typeof suggestion.payload === 'object' &&
+      !Array.isArray(suggestion.payload)
+        ? (suggestion.payload as Record<string, any>)
+        : {};
+    await this.prisma.mealPlanSuggestion.update({
+      where: { id: suggestion.id },
+      data: { payload: { ...payload, plate } as any },
+    });
+  }
+
   private roleForFood(food: any): 'main' | 'addon' | null {
     if (!food) return null;
     if (food.menu_role === 'simple_addon') return 'addon';
@@ -803,6 +841,7 @@ export class NutritionSwapService {
     );
 
     const recalculated = await this.recalculatePlan(plan.id, targetUserId);
+    await this.refreshSelectedPlate(plan.id, currentItem.mealType);
 
     await this.recordSwapPreference(
       targetUserId,
