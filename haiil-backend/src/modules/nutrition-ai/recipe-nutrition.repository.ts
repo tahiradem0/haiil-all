@@ -140,6 +140,19 @@ export async function loadNutritionCatalog(
   const pairingRows: any[] = await prisma.food_pairing_rules
     .findMany()
     .catch(() => []);
+  const suitabilityRows: any[] = await prisma.food_meal_suitability
+    .findMany({ include: { meal_types: true } })
+    .catch(() => []);
+  const suitabilityByFood = new Map<string, Record<string, number>>();
+  for (const row of suitabilityRows) {
+    const period = String(row.meal_types?.name ?? '').trim().toLowerCase();
+    const score = Number(row.suitability_score);
+    if (!period || !Number.isFinite(score) || score <= 0) continue;
+    const key = String(row.food_id);
+    const scores = suitabilityByFood.get(key) ?? {};
+    scores[period] = score;
+    suitabilityByFood.set(key, scores);
+  }
   const rulesByFood = new Map<string, NonNullable<FoodDefinition['pairing_rules']>>();
   for (const rule of pairingRows) {
     const key = String(rule.food_id);
@@ -167,6 +180,7 @@ export async function loadNutritionCatalog(
     is_active: Boolean(food.is_active),
     is_recipe: Boolean(food.is_recipe),
     meal_type: food.meal_type ?? null,
+    meal_suitability: suitabilityByFood.get(String(food.food_id)) ?? null,
     vehicle_type: food.vehicle_type ?? null,
     menu_role: food.menu_role ?? null,
     preparation_type: food.preparation_type ?? null,

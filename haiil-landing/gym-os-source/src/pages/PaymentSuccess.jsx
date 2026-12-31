@@ -18,7 +18,11 @@ const PaymentSuccess = () => {
 
     const verify = async () => {
       const params = new URLSearchParams(window.location.search);
-      const txRef = params.get('trx_id') || params.get('tx_ref') || localStorage.getItem('haiil_chapa_tx_ref');
+      const txRef =
+        params.get('tx_ref') ||
+        params.get('trx_ref') ||
+        localStorage.getItem('haiil_chapa_tx_ref') ||
+        params.get('trx_id');
 
       if (!txRef) {
         toast.error('Missing transaction reference.');

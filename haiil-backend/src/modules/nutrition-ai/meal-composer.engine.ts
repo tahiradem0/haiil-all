@@ -529,6 +529,23 @@ export function weeklyUsageCapForFood(
 }
 
 function periodsFor(food: FoodDefinition): MealPeriod[] {
+  // Per-period suitability rows take precedence over the legacy meal_type
+  // label. A food with explicit suitability rows is only offered in the
+  // periods verified for it (positive score).
+  const suitability = food.meal_suitability ?? null;
+  if (suitability && typeof suitability === 'object') {
+    const periods = new Set<MealPeriod>();
+    for (const [period, score] of Object.entries(suitability)) {
+      if (!Number.isFinite(Number(score)) || Number(score) <= 0) continue;
+      const normalized = normalizeMealPeriod(period);
+      if (periods.has(normalized)) continue;
+      const key = LOWER(period);
+      if (['breakfast', 'lunch', 'dinner', 'snack'].some((item) => key.includes(item))) {
+        periods.add(normalized);
+      }
+    }
+    if (periods.size > 0) return [...periods];
+  }
   const value = LOWER(food.meal_type);
   if (!value || value === 'any' || value === 'all') {
     return ['breakfast', 'lunch', 'dinner', 'snack'];
