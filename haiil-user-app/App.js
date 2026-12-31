@@ -38,6 +38,7 @@ import { MyProgramsScreen } from './src/screens/MyProgramsScreen';
 import { ProgramDetailScreen } from './src/screens/ProgramDetailScreen';
 import { WeeklyScheduleScreen } from './src/screens/WeeklyScheduleScreen';
 import { setUnauthorizedHandler, fetchWithFailover } from './src/utils/apiFailover';
+import { refreshExerciseGifManifest, backfillExerciseGifCache } from './src/utils/exerciseGifCache';
 
 const Tab = createMaterialTopTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -170,6 +171,19 @@ function AppContent() {
   const [contact, setContact] = useState('');
   const [authInitialMode, setAuthInitialMode] = useState('otp');
   const [pendingHasProfile, setPendingHasProfile] = useState(false);
+
+  // Refresh the versioned exercise GIF manifest at boot and backfill any new
+  // remote animations into the persistent, hash-verified cache.
+  useEffect(() => {
+    let cancelled = false;
+    refreshExerciseGifManifest()
+      .then(() => {
+        if (!cancelled) return backfillExerciseGifCache({ limit: 8 });
+        return null;
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   // Load persisted state on boot (require valid member JWT alongside auth state)
   useEffect(() => {

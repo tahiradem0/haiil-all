@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Req } from '@nestjs/common';
 import { GamificationService } from './gamification.service';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { assertOwnUserId } from '../../common/utils/ownership.util';
 
 @Controller('admin/gamification')
 @Roles('superadmin', 'gym_admin')
@@ -45,7 +46,8 @@ export class GamificationController {
 
   @Roles('member', 'gym_admin', 'superadmin', 'affiliate')
   @Get('next-reward/:userId')
-  getNextReward(@Param('userId') userId: string) {
+  getNextReward(@Param('userId') userId: string, @Req() req: any) {
+    assertOwnUserId(req?.user, userId, 'You can only view your own reward progress.');
     return this.gamificationService.getNextRewardForUser(userId);
   }
 }

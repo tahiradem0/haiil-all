@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Clock, Search, CheckSquare, Square, Users, AlertTriangle } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useGym } from '../context/GymContext';
 
 const Attendance = () => {
-  const { members, liveLogs, toggleCheckIn, checkedInCount, gymProfile, gymFullSignal, fetchAttendanceLogs, fetchMembersCheckIn } = useGym();
+  const { members, liveLogs, toggleCheckIn, checkOutMember, checkedInCount, gymProfile, gymFullSignal, fetchAttendanceLogs, fetchMembersCheckIn } = useGym();
   const [search, setSearch] = useState('');
+  const [busyId, setBusyId] = useState(null);
 
   const visibleMembers = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -18,6 +20,24 @@ const Attendance = () => {
     if (fetchMembersCheckIn) fetchMembersCheckIn();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // One box does both: a click checks the member in, a second click checks
+  // them out. The backend keeps one attendance day either way.
+  const handleToggle = async (m) => {
+    if (busyId) return;
+    setBusyId(m.id);
+    try {
+      if (m.checkedIn) {
+        const ok = await checkOutMember(m.id);
+        toast[ok ? 'success' : 'error'](ok ? `${m.name} checked out` : 'Could not check out');
+      } else {
+        await toggleCheckIn(m.id);
+        toast.success(`${m.name} checked in`);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleManualRefresh = () => {
     if (fetchAttendanceLogs) fetchAttendanceLogs();
@@ -123,6 +143,7 @@ const Attendance = () => {
                 <th>Plan</th>
                 <th>Status</th>
                 <th>Last Check-in</th>
+                <th>Check-out</th>
               </tr>
             </thead>
             <tbody>
@@ -130,10 +151,10 @@ const Attendance = () => {
                 <tr key={m.id} style={{ background: m.checkedIn ? 'var(--bg-hover)' : 'transparent' }}>
                   <td style={{ paddingLeft: '32px' }}>
                     <button
-                      disabled={!!m.checkedIn}
-                      title={m.checkedIn ? 'Already checked in today (QR or manual)' : 'Check in manually'}
-                      style={{ background: 'transparent', border: 'none', cursor: m.checkedIn ? 'default' : 'pointer', color: m.checkedIn ? 'var(--success)' : 'var(--text-secondary)' }}
-                      onClick={() => toggleCheckIn(m.id)}
+                      disabled={busyId === m.id}
+                      title={m.checkedIn ? 'Check out this member' : 'Check in manually'}
+                      style={{ background: 'transparent', border: 'none', cursor: busyId === m.id ? 'wait' : 'pointer', color: m.checkedIn ? 'var(--success)' : 'var(--text-secondary)' }}
+                      onClick={() => handleToggle(m)}
                     >
                       {m.checkedIn ? <CheckSquare size={24} /> : <Square size={24} />}
                     </button>
@@ -142,6 +163,9 @@ const Attendance = () => {
                   <td><span className="badge badge-primary" style={{ fontSize: '11px' }}>{m.plan}</span></td>
                   <td><span className={`badge ${m.status === 'Active' ? 'badge-success' : 'badge-warning'}`}>{m.status}</span></td>
                   <td style={{ color: 'var(--text-secondary)' }}>{m.lastCheckIn}</td>
+                  <td style={{ color: 'var(--text-secondary)' }}>
+                    {m.checkedOutAt ? `Out · ${m.checkedOutAt}` : '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -183,6 +207,12 @@ const Attendance = () => {
                           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{log.date ? `${log.date} · ` : ''}{log.time}</span>
                           <span style={{ width: 4, height: 4, borderRadius: 2, background: 'var(--border-color)' }} />
                           <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{log.method}</span>
+                          {log.checkOutTime && (
+                            <>
+                              <span style={{ width: 4, height: 4, borderRadius: 2, background: 'var(--border-color)' }} />
+                              <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Out {log.checkOutTime}</span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>

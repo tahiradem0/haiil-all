@@ -3,6 +3,23 @@ const router = express.Router();
 const pool = require('../db');
 const scheduler = require('../services/scheduler');
 const NutritionEngine = require('../services/nutritionEngine');
+const NutritionBridge = require('../services/nutritionBridge');
+
+// The backend is the single authoritative nutrition engine. The legacy local
+// engine is only available when an operator explicitly opts in for a
+// deployment where admin -> backend networking is unavailable.
+const ALLOW_LEGACY_FALLBACK = process.env.ALLOW_LEGACY_NUTRITION_FALLBACK === 'true';
+
+function backendUnavailable(res, engineError) {
+  if (ALLOW_LEGACY_FALLBACK) return false;
+  res.set('X-Nutrition-Engine', 'unavailable');
+  res.status(503).json({
+    error: engineError?.message || 'Authoritative backend nutrition engine is unreachable.',
+    engine: 'unavailable',
+    hint: 'Start the backend or set ALLOW_LEGACY_NUTRITION_FALLBACK=true to opt into the flagged legacy fallback.',
+  });
+  return true;
+}
 
 // GET /api/algorithm/settings -> fetch cron time
 router.get('/settings', async (req, res) => {
@@ -78,10 +95,22 @@ router.post('/trigger-all', async (req, res) => {
 // POST /api/algorithm/test-user/:userId -> Test generating plan for specific user
 router.post('/test-user/:userId', async (req, res) => {
   try {
-    const result = await NutritionEngine.generateMultiDayPlan(req.params.userId, 1);
+    const result = await NutritionBridge.generatePlan(req.params.userId, req.body?.date || null);
+    res.set('X-Nutrition-Engine', 'backend');
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    if (err.backendRejected) {
+      return res.status(err.httpStatus || 400).json({ error: err.message });
+    }
+    if (backendUnavailable(res, err)) return;
+    console.warn('Authoritative backend unavailable for test-user; using flagged local fallback:', err.message);
+    try {
+      const result = await NutritionEngine.generateMultiDayPlan(req.params.userId, 1);
+      res.set('X-Nutrition-Engine', 'local_fallback');
+      res.json({ ...result, engine: 'local_fallback', warning: err.message });
+    } catch (fallbackErr) {
+      res.status(503).json({ error: fallbackErr.message || err.message });
+    }
   }
 });
 
@@ -105,6 +134,18 @@ router.get('/users', async (req, res) => {
 
 // POST /api/algorithm/simulate -> Simulate meal plan generation for any custom profile
 router.post('/simulate', async (req, res) => {
+  try {
+    const bridged = await NutritionBridge.simulatePlan(req.body || {});
+    res.set('X-Nutrition-Engine', 'backend');
+    return res.json(bridged);
+  } catch (err) {
+    if (err.backendRejected) {
+      return res.status(err.httpStatus || 400).json({ error: err.message });
+    }
+    if (backendUnavailable(res, err)) return;
+    console.warn('Authoritative backend unavailable for simulate; using flagged local fallback:', err.message);
+  }
+  res.set('X-Nutrition-Engine', 'local_fallback');
   const client = await pool.connect();
   try {
     const profile = {
@@ -220,6 +261,8 @@ router.post('/simulate', async (req, res) => {
     }
 
     res.json({
+      engine: 'local_fallback',
+      warning: 'Authoritative backend engine was unreachable; legacy local engine output.',
       profile,
       scientific_metrics: {
         bmr,
@@ -270,6 +313,24 @@ router.post('/assign-plan', async (req, res) => {
 
     const targetDateStr = (date ? (typeof date === 'string' ? date.split('T')[0] : new Date(date).toISOString().split('T')[0]) : new Date().toISOString().split('T')[0]);
 
+    // Authoritative path: regenerate the member's plan with the backend engine.
+    try {
+      await NutritionBridge.generatePlan(targetUserId, targetDateStr);
+      res.set('X-Nutrition-Engine', 'backend');
+      return res.json({
+        success: true,
+        message: 'Meal plan generated and assigned with the authoritative nutrition engine.',
+        engine: 'backend',
+      });
+    } catch (bridged) {
+      if (bridged.backendRejected) {
+        return res.status(bridged.httpStatus || 400).json({ error: bridged.message });
+      }
+      if (backendUnavailable(res, bridged)) return;
+      console.warn('Authoritative backend unavailable for assignment; using flagged local fallback:', bridged.message);
+      res.set('X-Nutrition-Engine', 'local_fallback');
+    }
+
     // Clean existing meal plan for this user and date with exact date precision
     const existing = await client.query(
       `SELECT id FROM "MealPlan" WHERE "userId"::text = $1::text AND date = $2::date`,
@@ -310,7 +371,12 @@ router.post('/assign-plan', async (req, res) => {
       }
     }
 
-    res.json({ success: true, message: 'Meal plan assigned to user successfully!', planId });
+    res.json({
+      success: true,
+      message: 'Meal plan assigned to user successfully!',
+      planId,
+      engine: 'local_fallback',
+    });
   } catch (err) {
     console.error('Error assigning plan:', err);
     res.status(500).json({ error: err.message });
@@ -321,6 +387,18 @@ router.post('/assign-plan', async (req, res) => {
 
 // PUT /api/algorithm/swap -> Persist a food swap directly to the PostgreSQL MealPlan & MealPlanItem
 router.put('/swap', async (req, res) => {
+  try {
+    const bridged = await NutritionBridge.swap(req.body || {});
+    res.set('X-Nutrition-Engine', 'backend');
+    return res.json(bridged);
+  } catch (err) {
+    if (err.backendRejected) {
+      return res.status(err.httpStatus || 400).json({ error: err.message });
+    }
+    if (backendUnavailable(res, err)) return;
+    console.warn('Authoritative backend unavailable for swap; using flagged local fallback:', err.message);
+    res.set('X-Nutrition-Engine', 'local_fallback');
+  }
   const client = await pool.connect();
   try {
     const { userId, contact, date, mealPeriod, oldFoodId, oldFoodName, newFood } = req.body;
@@ -354,7 +432,9 @@ router.put('/swap', async (req, res) => {
       if (foodSearch.rows[0]?.food_id && UUID_REGEX.test(foodSearch.rows[0].food_id)) {
         newFoodId = foodSearch.rows[0].food_id;
       } else {
-        newFoodId = require('crypto').randomUUID();
+        return res.status(400).json({
+          error: 'No valid swap: selected food is not part of the active verified catalog.',
+        });
       }
     }
 
@@ -532,6 +612,18 @@ router.put('/swap', async (req, res) => {
 
 // GET /api/algorithm/swap-options -> Dynamically fetch culturally authentic swap alternatives from PostgreSQL
 router.get('/swap-options', async (req, res) => {
+  try {
+    const bridged = await NutritionBridge.swapOptions(req.query || {});
+    res.set('X-Nutrition-Engine', 'backend');
+    return res.json(bridged);
+  } catch (err) {
+    if (err.backendRejected) {
+      return res.status(err.httpStatus || 400).json({ error: err.message });
+    }
+    if (backendUnavailable(res, err)) return;
+    console.warn('Authoritative backend unavailable for swap-options; using flagged local fallback:', err.message);
+    res.set('X-Nutrition-Engine', 'local_fallback');
+  }
   const client = await pool.connect();
   try {
     const { mealPeriod, foodId, contact, userId, date } = req.query;
@@ -566,18 +658,19 @@ router.get('/swap-options', async (req, res) => {
         f.budget_tier,
         f.price_per_portion_etb,
         f.image_url,
-        COALESCE(fm.calories_kcal, 150) as calories,
-        COALESCE(fm.protein_g, 5) as protein,
-        COALESCE(fm.carbs_g, 25) as carbs,
-        COALESCE(fm.fat_g, 3) as fat,
-        COALESCE(fp.portion_name, '1 plate (350g)') as portion_name
+        fm.calories_kcal as calories,
+        fm.protein_g as protein,
+        fm.carbs_g as carbs,
+        fm.fat_g as fat,
+        fp.portion_name as portion_name
       FROM foods f
       LEFT JOIN food_macronutrients fm ON f.food_id = fm.food_id
       LEFT JOIN (
-        SELECT DISTINCT ON (food_id) food_id, portion_name 
+        SELECT DISTINCT ON (food_id) food_id, portion_name
         FROM food_portions
       ) fp ON f.food_id = fp.food_id
       WHERE f.is_active = true
+        AND to_jsonb(f)->>'menu_role' IN ('main_prepared','simple_addon','drinkable')
       ORDER BY f.name ASC
     `;
 
@@ -650,8 +743,10 @@ router.get('/swap-options', async (req, res) => {
         carbs: Math.round(Number(f.carbs) * 10) / 10,
         fat: Math.round(Number(f.fat) * 10) / 10,
         portionName: f.portion_name,
-        price: Number(f.price_per_portion_etb) || 45,
-        budget_tier: f.budget_tier || 'budget_friendly',
+        price: f.price_per_portion_etb !== null && f.price_per_portion_etb !== undefined
+          ? Number(f.price_per_portion_etb)
+          : null,
+        budget_tier: f.budget_tier || null,
         emoji,
         imageUrl: f.image_url
       };
@@ -659,6 +754,7 @@ router.get('/swap-options', async (req, res) => {
 
     res.json({
       success: true,
+      engine: 'local_fallback',
       mealPeriod: cleanPeriod,
       isFastingDay: isFastingDay || isVegan,
       alternatives

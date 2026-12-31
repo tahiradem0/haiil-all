@@ -1,18 +1,36 @@
-import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
-import * as crypto from 'crypto';
+﻿import { Injectable, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma.service';
-import { FoodFilterService } from './food-filter.service';
 import { NutritionCatalogService } from './nutrition-catalog.service';
-import { DeepSeekNutritionService } from './deepseek-nutrition.service';
+import { resolveCuratedCatalog, ResolvedCuratedFood, servingMacros } from './curated-catalog';
+import { isFastingOrVeganDay } from './curated-planner.service';
+import {
+  findCuratedFood,
+  listSwapAlternatives,
+  normalizeText,
+  validateRequestedSwap,
+  type SwapCandidateContext,
+} from './curated-swap.helper';
+import {
+  buildComposedFoodCandidate,
+  composeMealSuggestions,
+  isFoodAllowedForProfile,
+  normalizeMealPeriod,
+  type ComposedMealItem,
+  type ComposerCatalog,
+  type MealPeriod,
+  type MealTarget,
+} from './meal-composer.engine';
+import {
+  loadComposerCatalog,
+  loadUserMealProfile,
+  resolveUserMealTarget,
+} from './meal-composer.service';
 
 @Injectable()
 export class NutritionSwapService {
   private readonly logger = new Logger(NutritionSwapService.name);
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly deepseek: DeepSeekNutritionService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   private getAddisDateStr(offsetDays = 0): string {
     const addisMs = Date.now() + 3 * 3600 * 1000;
@@ -38,6 +56,242 @@ export class NutritionSwapService {
     return rows?.[0]?.user_id || null;
   }
 
+  private assertOwnMember(authUser: any, targetUserId: string | null, action: string) {
+    if (authUser?.role === 'member' && authUser?.id) {
+      if (targetUserId && String(targetUserId) !== String(authUser.id)) {
+        throw new ForbiddenException(`You can only ${action} your own meal plan.`);
+      }
+      if (!targetUserId) {
+        throw new ForbiddenException(`You can only ${action} your own meal plan.`);
+      }
+    }
+  }
+
+  /** Parses a date/ISO string as an Addis calendar day, returning UTC midnight. */
+  private parseAddisDate(input: any): { dateStr: string; date: Date } {
+    let dateStr = this.getAddisDateStr(0);
+    if (input) {
+      if (typeof input === 'string') {
+        const trimmed = input.trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) dateStr = trimmed.slice(0, 10);
+        else {
+          const parsed = new Date(trimmed);
+          if (!Number.isNaN(parsed.getTime())) {
+            // Convert to Addis local date before taking YYYY-MM-DD.
+            const addis = new Date(parsed.getTime() + 3 * 3600 * 1000);
+            dateStr = addis.toISOString().slice(0, 10);
+          }
+        }
+      } else {
+        const parsed = new Date(input);
+        if (!Number.isNaN(parsed.getTime())) {
+          const addis = new Date(parsed.getTime() + 3 * 3600 * 1000);
+          dateStr = addis.toISOString().slice(0, 10);
+        }
+      }
+    }
+    return { dateStr, date: new Date(`${dateStr}T00:00:00.000Z`) };
+  }
+
+  private mealMatches(itemMealType: any, period: any): boolean {
+    const a = String(itemMealType || '').toLowerCase().trim();
+    const b = String(period || '').toLowerCase().trim();
+    if (!b) return true;
+    if (a === b) return true;
+    if (b === 'snack' && a.startsWith('snack')) return true;
+    if (a === 'snack' && b.startsWith('snack')) return true;
+    return false;
+  }
+
+  private async findPlanForDate(userId: string, date: Date) {
+    const start = new Date(date);
+    start.setUTCHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 1);
+    return this.prisma.mealPlan.findFirst({
+      where: { userId, date: { gte: start, lt: end } },
+      include: { items: true },
+      orderBy: { date: 'asc' },
+    });
+  }
+
+  private async loadProfileContext(targetUserId?: string | null) {
+    const [profile, meta, feedbackRows] = await Promise.all([
+      targetUserId
+        ? this.prisma.user_profiles.findUnique({ where: { user_id: targetUserId } }).catch((error: any) => {
+            this.logger.error(`Swap profile lookup failed: ${error?.message || error}`);
+            return null;
+          })
+        : Promise.resolve(null),
+      targetUserId
+        ? NutritionCatalogService.loadProfileMeta(this.prisma, targetUserId)
+        : Promise.resolve({}),
+      targetUserId
+        ? this.prisma.user_feedback.findMany({
+            where: { user_id: targetUserId, item_type: 'food' },
+            select: { item_id: true, reaction: true },
+          }).catch((error: any) => {
+            this.logger.error(`Swap feedback lookup failed: ${error?.message || error}`);
+            return [];
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const likedIds = new Set<string>();
+    const dislikedIds = new Set<string>();
+    for (const feedback of feedbackRows || []) {
+      if (feedback.reaction === 'like') likedIds.add(String(feedback.item_id));
+      else if (feedback.reaction === 'dislike') dislikedIds.add(String(feedback.item_id));
+    }
+
+    const profileForRules: any = {
+      ...(profile || {}),
+      ...(meta || {}),
+      _likedFoodIds: likedIds,
+      _dislikedFoodIds: dislikedIds,
+      food_preferences: (meta as any)?.food_preferences || {},
+    };
+    return { profileForRules, likedIds };
+  }
+
+  private findPlanItem(
+    items: any[],
+    params: { foodId?: any; foodName?: any },
+    mealPeriod: string,
+    catalog: ResolvedCuratedFood[],
+  ): any | null {
+    const scoped = (items || []).filter((item) => this.mealMatches(item.mealType, mealPeriod));
+    const { foodId, foodName } = params;
+    const idStr = foodId !== undefined && foodId !== null ? String(foodId) : '';
+
+    if (idStr) {
+      const byId = scoped.find(
+        (item) => String(item.id) === idStr || String(item.foodId) === idStr,
+      );
+      if (byId) return byId;
+    }
+
+    const curatedByName = foodName ? findCuratedFood(catalog, foodName) : null;
+    if (foodName) {
+      const wanted = normalizeText(foodName);
+      const byName = scoped.find((item) => {
+        const itemNorm = normalizeText(item.foodName);
+        if (itemNorm === wanted) return true;
+        if (itemNorm && wanted && (itemNorm.includes(wanted) || wanted.includes(itemNorm))) return true;
+        if (curatedByName) {
+          const itemCurated =
+            findCuratedFood(catalog, item.foodId) || findCuratedFood(catalog, item.foodName);
+          if (itemCurated && itemCurated.slug === curatedByName.slug) return true;
+        }
+        return false;
+      });
+      if (byName) return byName;
+    }
+
+    if (idStr) {
+      const idCurated = findCuratedFood(catalog, idStr);
+      if (idCurated) {
+        const byCuratedId = scoped.find((item) => {
+          const itemCurated =
+            findCuratedFood(catalog, item.foodId) || findCuratedFood(catalog, item.foodName);
+          return itemCurated && itemCurated.slug === idCurated.slug;
+        });
+        if (byCuratedId) return byCuratedId;
+      }
+    }
+    return null;
+  }
+
+  private buildSwapContext(params: {
+    catalog: ResolvedCuratedFood[];
+    plan: any;
+    currentItem: any | null;
+    mealPeriod: string;
+    currentFood: ResolvedCuratedFood | null;
+    profile: any;
+    date: Date;
+    likedIds: Set<string>;
+    queryFoodId?: any;
+    queryFoodName?: any;
+  }): SwapCandidateContext {
+    const {
+      catalog, plan, currentItem, mealPeriod, currentFood, profile, date, likedIds,
+      queryFoodId, queryFoodName,
+    } = params;
+    const allItems: any[] = plan?.items || [];
+
+    const companions: ResolvedCuratedFood[] = [];
+    const companionSlugs = new Set<string>();
+    if (currentItem) {
+      for (const item of allItems) {
+        if (item.id === currentItem.id) continue;
+        if (!this.mealMatches(item.mealType, currentItem.mealType)) continue;
+        const curated =
+          findCuratedFood(catalog, item.foodId) ||
+          findCuratedFood(catalog, item.foodName);
+        if (curated && !companionSlugs.has(curated.slug)) {
+          companionSlugs.add(curated.slug);
+          companions.push(curated);
+        }
+      }
+    }
+
+    const usedSlugs = new Set<string>();
+    const usedFoodIds = new Set<string>();
+    const usedNames = new Set<string>();
+    for (const item of allItems) {
+      if (currentItem && item.id === currentItem.id) continue;
+      if (item.foodId) usedFoodIds.add(String(item.foodId));
+      if (item.foodName) usedNames.add(String(item.foodName));
+      const curated =
+        findCuratedFood(catalog, item.foodId) ||
+        findCuratedFood(catalog, item.foodName);
+      if (curated) {
+        usedSlugs.add(curated.slug);
+        usedFoodIds.add(curated.dbFoodId);
+        usedNames.add(curated.name);
+      }
+    }
+    // Never offer the food currently being replaced as its own alternative.
+    if (currentFood) {
+      usedSlugs.delete(currentFood.slug);
+      usedFoodIds.delete(currentFood.dbFoodId);
+    }
+
+    const serving = currentFood ? servingMacros(currentFood) : null;
+    const oldItem = {
+      foodId: currentItem?.foodId || queryFoodId || currentFood?.dbFoodId,
+      foodName: currentItem?.foodName || queryFoodName || currentFood?.name,
+      mealPeriod: currentItem?.mealType || mealPeriod,
+      calories: Number(currentItem?.calories) > 0
+        ? Number(currentItem.calories)
+        : serving?.calories,
+      protein: Number(currentItem?.protein) > 0
+        ? Number(currentItem.protein)
+        : serving?.protein,
+      carbs: Number(currentItem?.carbs) > 0
+        ? Number(currentItem.carbs)
+        : serving?.carbs,
+      fat: Number(currentItem?.fat) > 0
+        ? Number(currentItem.fat)
+        : serving?.fat,
+    };
+
+    return {
+      catalog,
+      currentFood,
+      oldItem,
+      companions,
+      usedSlugs: Array.from(usedSlugs),
+      usedFoodIds: Array.from(usedFoodIds),
+      usedNames: Array.from(usedNames),
+      profile,
+      date,
+      likedIds,
+      limit: 12,
+    };
+  }
+
   getSicknessOptions() {
     return [
       { id: 'Fever', name: 'Fever', amharic: 'ትኩሳት' },
@@ -49,22 +303,6 @@ export class NutritionSwapService {
       { id: 'Loss of Appetite', name: 'Loss of Appetite', amharic: 'የምግብ ፍላጎት ማጣት' },
       { id: 'Muscle Soreness', name: 'Muscle Soreness', amharic: 'የጡንቻ ህመም' },
     ];
-  }
-
-  private static emojiFor(name: string): string {
-    const lower = String(name || '').toLowerCase();
-    if (lower.includes('kinche') || lower.includes('porridge') || lower.includes('genfo') || lower.includes('bula')) return '🥣';
-    if (lower.includes('egg') || lower.includes('enkulal')) return '🍳';
-    if (lower.includes('chechebsa') || lower.includes('pancake')) return '🥞';
-    if (lower.includes('injera') || lower.includes('fitfit') || lower.includes('firfir')) return '🫓';
-    if (lower.includes('salata') || lower.includes('salad') || lower.includes('azifa')) return '🥗';
-    if (lower.includes('gomen') || lower.includes('cabbage')) return '🥬';
-    if (lower.includes('tibs') || lower.includes('meat') || lower.includes('siga') || lower.includes('minchet')) return '🥩';
-    if (lower.includes('doro') || lower.includes('chicken')) return '🍗';
-    if (lower.includes('fish') || lower.includes('asa') || lower.includes('tilapia') || lower.includes('perch')) return '🐟';
-    if (lower.includes('smoothie') || lower.includes('mango') || lower.includes('avocado')) return '🥤';
-    if (lower.includes('kolo') || lower.includes('lupin') || lower.includes('soy')) return '🥜';
-    return '🍲';
   }
 
   /**
@@ -244,365 +482,540 @@ export class NutritionSwapService {
     return { success: matched > 0, matched, itemId, foodId, eaten: isEatenVal };
   }
 
+  private findCatalogFood(catalog: ComposerCatalog, ref: any) {
+    if (ref === null || ref === undefined || ref === '') return null;
+    const raw = String(ref).trim().toLowerCase();
+    const norm = (value: any) =>
+      String(value ?? '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    const rawNorm = norm(ref);
+    return (
+      catalog.foods.find((food) => String(food.id).toLowerCase() === raw) ||
+      catalog.foods.find(
+        (food) =>
+          norm(food.name) === rawNorm ||
+          (food.name_am ? norm(food.name_am) === rawNorm : false),
+      ) ||
+      null
+    );
+  }
+
+  private roleForFood(food: any): 'main' | 'addon' | null {
+    if (!food) return null;
+    if (food.menu_role === 'simple_addon') return 'addon';
+    if (food.menu_role === 'main_prepared' || food.menu_role === 'drinkable') return 'main';
+    return null;
+  }
+
+  private itemToAlternative(item: ComposedMealItem, food: any, tier: string | null) {
+    const round2 = (value: number | null) =>
+      value === null || value === undefined ? null : Math.round(value * 100) / 100;
+    return {
+      food_id: item.foodId,
+      foodId: item.foodId,
+      slug: item.foodId,
+      name: item.name,
+      nameAm: item.nameAm || item.name,
+      description: food?.description || '',
+      descriptionAm: food?.description || '',
+      category: item.category || '',
+      kind: item.menuRole || item.role,
+      isBase: false,
+      calories: item.calories === null ? null : Math.round(item.calories),
+      protein: item.protein === null ? null : Math.round(item.protein * 10) / 10,
+      carbs: item.carbs === null ? null : Math.round(item.carbs * 10) / 10,
+      fat: item.fat === null ? null : Math.round(item.fat * 10) / 10,
+      fiber: item.fiber === null ? null : Math.round(item.fiber * 10) / 10,
+      quantity: item.servings,
+      portionName: item.portionName,
+      portionNameAm: item.portionName,
+      price: item.cost.known ? round2(item.cost.maxEtb) : null,
+      priceMinEtb: item.cost.known ? round2(item.cost.minEtb) : null,
+      priceMaxEtb: item.cost.known ? round2(item.cost.maxEtb) : null,
+      budget_tier: tier,
+      vehicleType: food?.vehicle_type || 'none',
+      liked: null,
+      emoji: '',
+      imageUrl: item.imageUrl,
+      servedWith: [] as string[],
+      role: item.role,
+      menuRole: item.menuRole,
+      allergens: item.allergens,
+      costKnown: item.cost.known,
+    };
+  }
+
+  private async recalculatePlan(
+    planId: string,
+    userId: string,
+  ): Promise<{ dailyTotals: any; costMin: number | null; costMax: number | null; budgetStatus: string }> {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT calories, protein, carbs, fat, fiber,
+              COALESCE("priceMinEtb", "priceEtb") AS price_min,
+              COALESCE("priceMaxEtb", "priceEtb") AS price_max
+         FROM "MealPlanItem"
+        WHERE "mealPlanId" = $1`,
+      planId,
+    );
+    const num = (value: any) => {
+      if (value === null || value === undefined) return null;
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    const sum = (pick: (row: any) => number | null): number | null => {
+      let total = 0;
+      for (const row of rows || []) {
+        const value = pick(row);
+        if (value === null) return null;
+        total += value;
+      }
+      return total;
+    };
+    const totalCalories = sum((row) => num(row.calories));
+    const totalProtein = sum((row) => num(row.protein));
+    const totalCarbs = sum((row) => num(row.carbs));
+    const totalFat = sum((row) => num(row.fat));
+    const dailyTotals = {
+      calories: totalCalories === null ? null : Math.round(totalCalories),
+      protein: totalProtein === null ? null : Math.round(totalProtein * 10) / 10,
+      carbs: totalCarbs === null ? null : Math.round(totalCarbs * 10) / 10,
+      fat: totalFat === null ? null : Math.round(totalFat * 10) / 10,
+    };
+    const rawMin = sum((row) => num(row.price_min));
+    const rawMax = sum((row) => num(row.price_max));
+    const costMin = rawMin === null ? null : Math.round(rawMin * 100) / 100;
+    const costMax = rawMax === null ? null : Math.round(rawMax * 100) / 100;
+
+    const profile = await loadUserMealProfile(this.prisma, userId);
+    const dailyBudgetEtb = profile.dailyBudgetEtb;
+    let budgetStatus = 'not_evaluated';
+    if (dailyBudgetEtb && dailyBudgetEtb > 0) {
+      if (costMin === null || costMax === null) budgetStatus = 'cost_unknown';
+      else if (costMax <= dailyBudgetEtb + 1e-9) budgetStatus = 'within';
+      else if (costMin > dailyBudgetEtb + 1e-9) budgetStatus = 'over';
+      else budgetStatus = 'at_risk';
+    }
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE "MealPlan"
+          SET "totalCalories" = $1, "totalProtein" = $2, "totalCarbs" = $3, "totalFat" = $4,
+              "estimatedCostMinEtb" = $5, "estimatedCostMaxEtb" = $6,
+              "budgetEtb" = $7, "budgetStatus" = $8, "updatedAt" = NOW()
+        WHERE id = $9`,
+      dailyTotals.calories,
+      dailyTotals.protein,
+      dailyTotals.carbs,
+      dailyTotals.fat,
+      costMin,
+      costMax,
+      dailyBudgetEtb,
+      budgetStatus,
+      planId,
+    );
+    return { dailyTotals, costMin, costMax, budgetStatus };
+  }
+
+  /**
+   * Server-authoritative swap using the same active, database-backed nutrition
+   * catalog and recipe engine as plan generation. Client-sent nutrition values
+   * are ignored; portions, macros and cost ranges are recomputed on the server.
+   */
   async swapMeal(body: any, authUser?: any) {
     const { userId, contact, date, mealPeriod, oldFoodId, oldFoodName, newFood } = body || {};
-    if (!newFood) throw new BadRequestException('newFood payload is required');
+    if (!newFood) throw new BadRequestException('No valid swap: newFood payload is required.');
 
     let targetUserId = await this.resolveUserId(userId, contact);
     if (!targetUserId && authUser?.role === 'member' && authUser?.id) {
       targetUserId = authUser.id;
     }
-    if (authUser?.role === 'member' && targetUserId && authUser.id && targetUserId !== authUser.id) {
-      throw new ForbiddenException('You can only modify your own meal plan.');
-    }
+    this.assertOwnMember(authUser, targetUserId, 'modify');
     if (!targetUserId) throw new BadRequestException('User ID or Contact required');
 
-    const targetDateStr = date
-      ? typeof date === 'string'
-        ? date.split('T')[0]
-        : new Date(date).toISOString().split('T')[0]
-      : this.getAddisDateStr(0);
+    const { dateStr, date: planDate } = this.parseAddisDate(date);
+    const mealPeriodValue: MealPeriod = normalizeMealPeriod(mealPeriod || 'breakfast');
 
-    const planRows = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT id FROM "MealPlan" WHERE "userId"::text = $1::text AND date = $2::date LIMIT 1`,
-      targetUserId,
-      targetDateStr,
+    const [plan, { catalog }, context] = await Promise.all([
+      this.findPlanForDate(targetUserId, planDate),
+      loadComposerCatalog(this.prisma),
+      loadUserMealProfile(this.prisma, targetUserId),
+    ]);
+    if (!plan) {
+      throw new BadRequestException(
+        `No valid swap: no meal plan exists for ${dateStr}. Generate a plan first.`,
+      );
+    }
+
+    const mealItems = (plan.items || []).filter((item: any) =>
+      this.mealMatches(item.mealType, mealPeriodValue),
+    );
+    const idStr = oldFoodId !== undefined && oldFoodId !== null ? String(oldFoodId) : '';
+    let currentItem =
+      (idStr &&
+        mealItems.find(
+          (item: any) => String(item.id) === idStr || String(item.foodId) === idStr,
+        )) ||
+      null;
+    if (!currentItem && oldFoodName) {
+      const wanted = String(oldFoodName).trim().toLowerCase();
+      currentItem =
+        mealItems.find((item: any) => String(item.foodName || '').trim().toLowerCase() === wanted) ||
+        mealItems.find((item: any) =>
+          String(item.foodName || '').toLowerCase().includes(wanted.split('(')[0].trim()),
+        ) ||
+        null;
+    }
+    if (!currentItem) currentItem = mealItems[0] || null;
+    if (!currentItem) {
+      throw new BadRequestException(
+        `No valid swap: no meal item found for "${mealPeriodValue}" on ${dateStr}.`,
+      );
+    }
+
+    const currentFood =
+      this.findCatalogFood(catalog, currentItem.foodId) ||
+      this.findCatalogFood(catalog, currentItem.foodName);
+    const oldRole: 'main' | 'addon' =
+      currentItem.itemRole === 'addon' || currentItem.itemRole === 'main'
+        ? currentItem.itemRole
+        : this.roleForFood(currentFood) || 'main';
+
+    const refs = [
+      newFood.foodId,
+      newFood.food_id,
+      newFood.slug,
+      newFood.id,
+      newFood.name,
+      newFood.foodName,
+    ];
+    let candidateFood: any = null;
+    for (const ref of refs) {
+      const found = this.findCatalogFood(catalog, ref);
+      if (found) {
+        candidateFood = found;
+        break;
+      }
+    }
+    if (!candidateFood) {
+      throw new BadRequestException(
+        'No valid swap: selected food is not part of the active verified meal catalog.',
+      );
+    }
+    if (String(candidateFood.id) === String(currentItem.foodId)) {
+      throw new BadRequestException('No valid swap: that is already the current food.');
+    }
+    const candidateRole = this.roleForFood(candidateFood);
+    if (!candidateRole || candidateRole !== oldRole) {
+      throw new BadRequestException(
+        `No valid swap: ${candidateFood.name} cannot replace this ${oldRole} item.`,
+      );
+    }
+    const candidateCalc = catalog.calculation.items[candidateFood.id];
+    if (!candidateCalc) {
+      throw new BadRequestException(
+        `No valid swap: ${candidateFood.name} has no verified nutrition calculation.`,
+      );
+    }
+    if (!isFoodAllowedForProfile(candidateFood, candidateCalc, context.profile, mealPeriodValue, planDate)) {
+      throw new BadRequestException(
+        `No valid swap: ${candidateFood.name} is excluded by your meal period, restrictions, allergies, dislikes or preparation settings.`,
+      );
+    }
+    if (
+      candidateRole === 'main' &&
+      candidateFood.menu_role === 'drinkable' &&
+      mealPeriodValue !== 'snack' &&
+      candidateFood.meal_replacement_allowed !== true
+    ) {
+      throw new BadRequestException(
+        `No valid swap: ${candidateFood.name} is a drink and cannot replace a full meal.`,
+      );
+    }
+    if (candidateRole === 'main' && candidateFood.menu_role !== 'drinkable' && !candidateCalc.recipe) {
+      throw new BadRequestException(
+        `No valid swap: ${candidateFood.name} has no verified recipe/serving data.`,
+      );
+    }
+
+    const factor = 1;
+    const candidate = buildComposedFoodCandidate(catalog, candidateFood, candidateRole, factor);
+    if (!candidate) {
+      throw new BadRequestException(
+        `No valid swap: ${candidateFood.name} has no verified serving or cost data.`,
+      );
+    }
+
+    const replaced = {
+      id: currentItem.id,
+      foodId: currentItem.foodId,
+      foodName: currentItem.foodName,
+    };
+    const priceEtb = candidate.cost.known ? candidate.cost.maxEtb : null;
+    const priceMin = candidate.cost.known ? candidate.cost.minEtb : null;
+    const priceMax = candidate.cost.known ? candidate.cost.maxEtb : null;
+    const nutritionComplete = Object.values(candidate.nutrients.macros).every(
+      (value) => value !== null && value !== undefined,
+    ) && Object.values(candidate.nutrients.micros).every(
+      (value) => value !== null && value !== undefined,
     );
 
-    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    let newFoodId = newFood.foodId || newFood.food_id || newFood.id;
-    let foodMeta: any = null;
-    if (!newFoodId || !UUID_REGEX.test(newFoodId)) {
-      const cleanName = String(newFood.name || '').replace(/\(.*\)/, '').trim().toLowerCase();
-      const foodSearch = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT f.food_id, f.name_am, f.price_per_portion_etb, f.image_url, fp.portion_name_am
-         FROM foods f
-         LEFT JOIN LATERAL (SELECT portion_name_am FROM food_portions WHERE food_id = f.food_id ORDER BY is_default DESC LIMIT 1) fp ON true
-         WHERE LOWER(f.name) LIKE $1 LIMIT 1`,
-        `%${cleanName}%`,
-      ).catch(() => []);
-      if (foodSearch?.[0]) foodMeta = foodSearch[0];
-      newFoodId =
-        foodSearch?.[0]?.food_id && UUID_REGEX.test(foodSearch[0].food_id)
-          ? foodSearch[0].food_id
-          : crypto.randomUUID();
-    } else {
-      const foodSearch = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT f.food_id, f.name_am, f.price_per_portion_etb, f.image_url, fp.portion_name_am
-         FROM foods f
-         LEFT JOIN LATERAL (SELECT portion_name_am FROM food_portions WHERE food_id = f.food_id ORDER BY is_default DESC LIMIT 1) fp ON true
-         WHERE f.food_id = $1::uuid LIMIT 1`,
-        newFoodId,
-      ).catch(() => []);
-      if (foodSearch?.[0]) foodMeta = foodSearch[0];
-    }
-
-    const resolvedNameAm = newFood.nameAm || newFood.foodNameAm || foodMeta?.name_am || newFood.name;
-    const resolvedPortionAm = newFood.portionNameAm || newFood.servingSizeAm || foodMeta?.portion_name_am || newFood.servingSize || newFood.portionName || '1 ሳህን';
-    const resolvedPriceEtb = Number(newFood.price || newFood.priceEtb || foodMeta?.price_per_portion_etb || 0);
-    const resolvedImageUrl = newFood.imageUrl || newFood.image_url || foodMeta?.image_url || null;
-
-    const cleanPeriod = String(mealPeriod || 'breakfast').toLowerCase();
-
-    if (!planRows || planRows.length === 0) {
-      const planId = crypto.randomUUID();
-      const newItemId = crypto.randomUUID();
-      await this.prisma.$executeRawUnsafe(
-        `INSERT INTO "MealPlan" (id, "userId", date, "totalCalories", "totalProtein", "totalCarbs", "totalFat", "createdAt", "updatedAt")
-         VALUES ($1, $2::uuid, $3::date, $4, $5, $6, $7, NOW(), NOW())`,
-        planId,
-        targetUserId,
-        targetDateStr,
-        Math.round(newFood.calories || 500),
-        Math.round((newFood.protein || 20) * 10) / 10,
-        Math.round((newFood.carbs || 60) * 10) / 10,
-        Math.round((newFood.fat || 15) * 10) / 10,
-      );
-      await this.prisma.$executeRawUnsafe(
-        `INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "foodNameAm", "portionName", "portionNameAm", "priceEtb", quantity, calories, protein, carbs, fat, "vehicleType", "imageUrl", "isEaten")
-         VALUES ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14, $15, false)`,
-        newItemId,
-        planId,
-        cleanPeriod,
-        newFoodId,
-        newFood.name,
-        resolvedNameAm,
-        newFood.servingSize || newFood.portionName || '1 plate',
-        resolvedPortionAm,
-        resolvedPriceEtb,
-        Math.round(newFood.calories || 0),
-        Math.round((newFood.protein || 0) * 10) / 10,
-        Math.round((newFood.carbs || 0) * 10) / 10,
-        Math.round((newFood.fat || 0) * 10) / 10,
-        newFood.vehicleType || 'none',
-        resolvedImageUrl,
-      );
-      await this.recordSwapPreference(targetUserId, oldFoodId, oldFoodName, String(newFoodId));
-      return {
-        success: true,
-        message: 'Meal plan initialized and dish swapped successfully!',
-        planId,
-        updatedItemId: newItemId,
-        dailyTotals: {
-          calories: Math.round(newFood.calories || 0),
-          protein: Math.round((newFood.protein || 0) * 10) / 10,
-          carbs: Math.round((newFood.carbs || 0) * 10) / 10,
-          fat: Math.round((newFood.fat || 0) * 10) / 10,
-        },
-      };
-    }
-
-    const planId = planRows[0].id;
-    let itemRows: any[] = [];
-    if (oldFoodId) {
-      itemRows = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT id FROM "MealPlanItem" WHERE "mealPlanId" = $1 AND LOWER("mealType") = $2 AND (id = $3 OR "foodId"::text = $3) LIMIT 1`,
-        planId,
-        cleanPeriod,
-        String(oldFoodId),
-      );
-    } else if (oldFoodName) {
-      itemRows = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT id FROM "MealPlanItem" WHERE "mealPlanId" = $1 AND LOWER("mealType") = $2 AND LOWER("foodName") LIKE $3 LIMIT 1`,
-        planId,
-        cleanPeriod,
-        `%${String(oldFoodName).toLowerCase().trim()}%`,
-      );
-    }
-    if (itemRows.length === 0) {
-      itemRows = await this.prisma.$queryRawUnsafe<any[]>(
-        `SELECT id FROM "MealPlanItem" WHERE "mealPlanId" = $1 AND LOWER("mealType") = $2 LIMIT 1`,
-        planId,
-        cleanPeriod,
-      );
-    }
-
-    const targetItemId = itemRows?.[0]?.id || crypto.randomUUID();
-    if (!itemRows || itemRows.length === 0) {
-      await this.prisma.$executeRawUnsafe(
-        `INSERT INTO "MealPlanItem" (id, "mealPlanId", "mealType", "foodId", "foodName", "foodNameAm", "portionName", "portionNameAm", "priceEtb", quantity, calories, protein, carbs, fat, "vehicleType", "imageUrl", "isEaten")
-         VALUES ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $14, $15, false)`,
-        targetItemId,
-        planId,
-        cleanPeriod,
-        newFoodId,
-        newFood.name,
-        resolvedNameAm,
-        newFood.servingSize || newFood.portionName || '1 plate (350g)',
-        resolvedPortionAm,
-        resolvedPriceEtb,
-        Math.round(newFood.calories || 0),
-        Math.round((newFood.protein || 0) * 10) / 10,
-        Math.round((newFood.carbs || 0) * 10) / 10,
-        Math.round((newFood.fat || 0) * 10) / 10,
-        newFood.vehicleType || 'none',
-        resolvedImageUrl,
-      );
-    } else {
-      await this.prisma.$executeRawUnsafe(
-        `UPDATE "MealPlanItem"
-         SET "foodId" = $1::uuid,
-             "foodName" = $2,
-             "foodNameAm" = $10,
-             calories = $3,
-             protein = $4,
-             carbs = $5,
-             fat = $6,
-             "portionName" = $7,
-             "portionNameAm" = $11,
-             "priceEtb" = $12,
-             "vehicleType" = $8,
-             "imageUrl" = $13,
-             "isEaten" = false
-         WHERE id = $9`,
-        newFoodId,
-        newFood.name,
-        Math.round(newFood.calories || 0),
-        Math.round((newFood.protein || 0) * 10) / 10,
-        Math.round((newFood.carbs || 0) * 10) / 10,
-        Math.round((newFood.fat || 0) * 10) / 10,
-        newFood.servingSize || newFood.portionName || '1 plate (350g)',
-        newFood.vehicleType || 'none',
-        targetItemId,
-        resolvedNameAm,
-        resolvedPortionAm,
-        resolvedPriceEtb,
-        resolvedImageUrl,
-      );
-    }
-
-    const totalsRows = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT COALESCE(SUM(calories), 0) as total_cals,
-              COALESCE(SUM(protein), 0) as total_p,
-              COALESCE(SUM(carbs), 0) as total_c,
-              COALESCE(SUM(fat), 0) as total_f
-       FROM "MealPlanItem" WHERE "mealPlanId" = $1`,
-      planId,
-    );
-    const totals = totalsRows?.[0] || { total_cals: 0, total_p: 0, total_c: 0, total_f: 0 };
     await this.prisma.$executeRawUnsafe(
-      `UPDATE "MealPlan"
-       SET "totalCalories" = $1, "totalProtein" = $2, "totalCarbs" = $3, "totalFat" = $4, "updatedAt" = NOW()
-       WHERE id = $5`,
-      Math.round(parseFloat(totals.total_cals)),
-      Math.round(parseFloat(totals.total_p) * 10) / 10,
-      Math.round(parseFloat(totals.total_c) * 10) / 10,
-      Math.round(parseFloat(totals.total_f) * 10) / 10,
-      planId,
+      `UPDATE "MealPlanItem"
+       SET "foodId" = $1::uuid,
+           "foodName" = $2,
+           "foodNameAm" = $3,
+           "portionName" = $4,
+           "portionNameAm" = $5,
+           "priceEtb" = $6,
+           "vehicleType" = $7,
+           quantity = $8,
+           calories = $9,
+           protein = $10,
+           carbs = $11,
+           fat = $12,
+           "imageUrl" = $13,
+           "itemRole" = $14,
+           fiber = $15,
+           "priceMinEtb" = $16,
+           "priceMaxEtb" = $17,
+           "nutritionComplete" = $18,
+           "isEaten" = false
+       WHERE id = $19`,
+      candidate.foodId,
+      candidate.name,
+      candidate.nameAm,
+      candidate.portionName,
+      candidate.portionName,
+      priceEtb,
+      (candidateFood as any).vehicle_type || 'none',
+      factor,
+      candidate.calories,
+      candidate.protein,
+      candidate.carbs,
+      candidate.fat,
+      candidate.imageUrl,
+      candidate.drinkable ? 'drink' : candidateRole,
+      candidate.fiber,
+      priceMin,
+      priceMax,
+      nutritionComplete,
+      currentItem.id,
     );
 
-    await this.recordSwapPreference(targetUserId, oldFoodId, oldFoodName, String(newFoodId));
+    const recalculated = await this.recalculatePlan(plan.id, targetUserId);
+
+    await this.recordSwapPreference(
+      targetUserId,
+      currentItem.foodId ? String(currentItem.foodId) : undefined,
+      currentItem.foodName ? String(currentItem.foodName) : undefined,
+      candidate.foodId,
+    );
+
+    const alternative = this.itemToAlternative(candidate, candidateFood, context.profile.dailyBudgetTier ?? null);
+    const item = {
+      id: currentItem.id,
+      mealPlanId: plan.id,
+      mealType: currentItem.mealType,
+      foodId: candidate.foodId,
+      foodName: candidate.name,
+      foodNameAm: candidate.nameAm,
+      portionName: candidate.portionName,
+      portionNameAm: candidate.portionName,
+      priceEtb,
+      priceMinEtb: priceMin,
+      priceMaxEtb: priceMax,
+      vehicleType: (candidateFood as any).vehicle_type || 'none',
+      quantity: factor,
+      calories: candidate.calories,
+      protein: candidate.protein,
+      carbs: candidate.carbs,
+      fat: candidate.fat,
+      fiber: candidate.fiber,
+      itemRole: candidate.drinkable ? 'drink' : candidateRole,
+      nutritionComplete,
+      imageUrl: candidate.imageUrl,
+      isEaten: false,
+    };
 
     return {
       success: true,
-      message: 'Meal swapped and persisted successfully in PostgreSQL!',
-      planId,
-      updatedItemId: targetItemId,
-      dailyTotals: {
-        calories: Math.round(parseFloat(totals.total_cals)),
-        protein: Math.round(parseFloat(totals.total_p) * 10) / 10,
-        carbs: Math.round(parseFloat(totals.total_c) * 10) / 10,
-        fat: Math.round(parseFloat(totals.total_f) * 10) / 10,
-      },
+      message: 'Meal swapped and persisted successfully.',
+      planId: plan.id,
+      updatedItemId: currentItem.id,
+      item,
+      alternative,
+      replacedItem: replaced,
+      dailyTotals: recalculated.dailyTotals,
+      estimatedCostMinEtb: recalculated.costMin,
+      estimatedCostMaxEtb: recalculated.costMax,
+      budgetStatus: recalculated.budgetStatus,
     };
   }
 
   async getSwapAlternatives(query: any, authUser?: any) {
-    const { mealPeriod, foodId, contact, userId, date } = query || {};
+    const { mealPeriod, foodId, foodName, contact, userId, date } = query || {};
     let targetUserId = await this.resolveUserId(userId, contact);
     if (!targetUserId && authUser?.role === 'member' && authUser?.id) {
       targetUserId = authUser.id;
     }
-    if (authUser?.role === 'member' && targetUserId && authUser.id && targetUserId !== authUser.id) {
-      throw new ForbiddenException('You can only access your own meal alternatives.');
-    }
+    this.assertOwnMember(authUser, targetUserId, 'access');
 
-    const [profile, meta, feedbackRows] = await Promise.all([
+    const mealPeriodValue: MealPeriod = normalizeMealPeriod(mealPeriod || 'lunch');
+    const { dateStr, date: planDate } = this.parseAddisDate(date);
+
+    const [plan, { catalog }, context] = await Promise.all([
+      targetUserId ? this.findPlanForDate(targetUserId, planDate) : Promise.resolve(null),
+      loadComposerCatalog(this.prisma),
       targetUserId
-        ? this.prisma.user_profiles.findUnique({ where: { user_id: targetUserId } }).catch((error: any) => {
-            this.logger.error(`Swap profile lookup failed: ${error?.message || error}`);
-            return null;
-          })
-        : Promise.resolve(null),
-      targetUserId ? NutritionCatalogService.loadProfileMeta(this.prisma, targetUserId) : Promise.resolve({}),
-      targetUserId
-        ? this.prisma.user_feedback.findMany({
-            where: { user_id: targetUserId, item_type: 'food' },
-            select: { item_id: true, reaction: true },
-          }).catch((error: any) => {
-            this.logger.error(`Swap feedback lookup failed: ${error?.message || error}`);
-            return [];
-          })
-        : Promise.resolve([]),
+        ? loadUserMealProfile(this.prisma, targetUserId)
+        : Promise.resolve({
+            profile: { restrictions: [] as string[] } as any,
+            mealBudgetEtb: null as number | null,
+            dailyBudgetEtb: null as number | null,
+          }),
     ]);
 
-    const likedIds = new Set<string>();
-    const dislikedIds = new Set<string>();
-    for (const feedback of feedbackRows || []) {
-      if (feedback.reaction === 'like') likedIds.add(String(feedback.item_id));
-      else if (feedback.reaction === 'dislike') dislikedIds.add(String(feedback.item_id));
+    const currentItem = plan
+      ? (plan.items || []).find(
+          (item: any) =>
+            this.mealMatches(item.mealType, mealPeriodValue) &&
+            ((foodId && (String(item.id) === String(foodId) || String(item.foodId) === String(foodId))) ||
+              (foodName &&
+                String(item.foodName || '').toLowerCase().includes(
+                  String(foodName).split('(')[0].trim().toLowerCase(),
+                ))),
+        ) ||
+        (plan.items || []).find((item: any) => this.mealMatches(item.mealType, mealPeriodValue)) ||
+        null
+      : null;
+
+    const currentFood =
+      (currentItem
+        ? this.findCatalogFood(catalog, currentItem.foodId) ||
+          this.findCatalogFood(catalog, currentItem.foodName)
+        : null) ||
+      this.findCatalogFood(catalog, foodId) ||
+      this.findCatalogFood(catalog, foodName);
+    const oldRole: 'main' | 'addon' =
+      currentItem?.itemRole === 'addon' || currentItem?.itemRole === 'main'
+        ? currentItem.itemRole
+        : this.roleForFood(currentFood) || 'main';
+
+    let target: MealTarget = { calories: 500, protein: 25 };
+    let share = 0.3;
+    if (targetUserId) {
+      try {
+        const resolved = await resolveUserMealTarget(this.prisma, targetUserId, mealPeriodValue);
+        target = resolved.target;
+        share = resolved.dailyBudgetShare;
+      } catch {
+        // No profile: use neutral target above.
+      }
     }
+    const mealBudgetEtb =
+      context.mealBudgetEtb ??
+      (context.dailyBudgetEtb !== null ? context.dailyBudgetEtb * share : null);
 
-    const profileForRules: any = {
-      ...(profile || {}),
-      ...(meta || {}),
-      _likedFoodIds: likedIds,
-      _dislikedFoodIds: dislikedIds,
-      food_preferences: (meta as any)?.food_preferences || {},
-    };
+    const alternatives: any[] = [];
+    const mealSuggestions: any[] = [];
 
-    const cleanPeriod = String(mealPeriod || 'lunch').toLowerCase();
-    const planDate = date ? new Date(date) : new Date();
-    const isHalal = (profileForRules.restrictions || []).some((r: string) =>
-      String(r).toLowerCase().includes('halal'),
-    );
-    const rLower = (profileForRules.restrictions || []).map((r: string) => String(r).toLowerCase());
-    const dow = planDate.getDay();
-    const isFastingDay =
-      (rLower.some((r) => r.includes('tsom') || r.includes('fasting')) && (dow === 3 || dow === 5)) ||
-      rLower.some((r) => r.includes('vegan') || r.includes('plant_based') || r.includes('hudadi'));
-
-    const allFoods = await NutritionCatalogService.loadActiveFoods(this.prisma);
-    let eligible = FoodFilterService.filterEligibleFoods(
-      allFoods, profileForRules, cleanPeriod, planDate,
-    );
-    // FoodFilterService already rejects dislikes by ID; also drop the dish being replaced.
-    if (foodId) {
-      const currentName = String(foodId).toLowerCase();
-      eligible = eligible.filter((food) =>
-        String(food.food_id) !== String(foodId) && !String(food.name).toLowerCase().includes(currentName),
-      );
-    }
-    const ranked = FoodFilterService.scoreFoods(eligible, profileForRules, [], cleanPeriod).slice(0, 18);
-
-    let ordered = ranked;
-    let aiReason: string | undefined;
-    if (DeepSeekNutritionService.isConfigured()) {
-      const originalName = allFoods.find((f) => String(f.food_id) === String(foodId))?.name ||
-        String(foodId || '');
-      const ai = await this.deepseek.rankSwaps({
-        mealPeriod: cleanPeriod,
-        originalName,
-        goal: String(profileForRules.goal || 'maintenance'),
-        budget: String(profileForRules.daily_budget || 'medium'),
-        restrictions: profileForRules.restrictions || [],
-        currentSickness: profileForRules.current_sickness || [],
-        candidates: ranked,
+    if (oldRole === 'main') {
+      const composeResult = composeMealSuggestions(catalog, {
+        mealPeriod: mealPeriodValue,
+        target,
+        budget: {
+          mealBudgetEtb,
+          tier: context.profile.dailyBudgetTier ?? null,
+        },
+        profile: context.profile,
+        date: planDate,
+        maxSuggestions: 3,
+        maxAddons: 0,
+        optimizePortions: true,
+        excludeMainIds: currentFood ? [String(currentFood.id)] : [],
       });
-      if (ai?.orderedIds?.length) {
-        const byId = new Map(ranked.map((food) => [String(food.food_id), food]));
-        const reordered = ai.orderedIds.map((id) => byId.get(id)).filter(Boolean) as any[];
-        const seen = new Set(reordered.map((food) => String(food.food_id)));
-        ordered = [...reordered, ...ranked.filter((food) => !seen.has(String(food.food_id)))];
-        aiReason = ai.reason;
+      for (const suggestion of composeResult.suggestions) {
+        const food = catalog.foods.find((f) => String(f.id) === String(suggestion.main.foodId));
+        alternatives.push(
+          this.itemToAlternative(
+            suggestion.main,
+            food,
+            context.profile.dailyBudgetTier ?? null,
+          ),
+        );
+        mealSuggestions.push(suggestion);
+      }
+    } else {
+      const usedToday = new Set<string>();
+      for (const item of plan?.items || []) {
+        if (currentItem && item.id === currentItem.id) continue;
+        if (item.foodId) usedToday.add(String(item.foodId));
+      }
+      const currentCategory = currentFood?.category ?? null;
+      const candidateRows: Array<{ item: ComposedMealItem; food: any }> = [];
+      for (const food of catalog.foods) {
+        if (food.menu_role !== 'simple_addon') continue;
+        if (currentFood && String(food.id) === String(currentFood.id)) continue;
+        if (usedToday.has(String(food.id))) continue;
+        const calc = catalog.calculation.items[food.id];
+        if (!calc) continue;
+        if (!isFoodAllowedForProfile(food, calc, context.profile, mealPeriodValue, planDate)) {
+          continue;
+        }
+        const built = buildComposedFoodCandidate(catalog, food, 'addon', 1);
+        if (!built) continue;
+        candidateRows.push({ item: built, food });
+      }
+      candidateRows.sort((a, b) => {
+        const aSame = currentCategory && a.food.category === currentCategory ? 0 : 1;
+        const bSame = currentCategory && b.food.category === currentCategory ? 0 : 1;
+        if (aSame !== bSame) return aSame - bSame;
+        const aCost = a.item.cost.known ? a.item.cost.maxEtb ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
+        const bCost = b.item.cost.known ? b.item.cost.maxEtb ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
+        if (aCost !== bCost) return aCost - bCost;
+        return a.food.name.localeCompare(b.food.name);
+      });
+      for (const row of candidateRows.slice(0, 8)) {
+        alternatives.push(
+          this.itemToAlternative(
+            row.item,
+            row.food,
+            context.profile.dailyBudgetTier ?? null,
+          ),
+        );
       }
     }
 
-    const isBreakfast = cleanPeriod.includes('breakfast');
-    const isSnack = cleanPeriod.includes('snack');
-    const alternatives = ordered.map((food, index) => {
-      const lower = String(food.name || '').toLowerCase();
-      const serveWithInjera =
-        !isBreakfast && !isSnack &&
-        (String(food.vehicle_type) === 'injera' ||
-          ['wot', 'wat', 'shiro', 'misir', 'tibs', 'kik', 'gomen', 'minchet', 'bozena']
-            .some((kw) => lower.includes(kw))) &&
-        !lower.includes('injera') && !lower.includes('beyaynetu');
-      const baseAm = String(food.name_am || food.name);
+    const profileForRules: any = { restrictions: context.profile.restrictions ?? [] };
+    const isFastingDay = isFastingOrVeganDay(profileForRules, planDate);
+    const isHalal = (profileForRules.restrictions || []).some((restriction: string) =>
+      String(restriction).toLowerCase().includes('halal'),
+    );
 
-      return {
-        food_id: food.food_id,
-        name: serveWithInjera ? `${food.name} (Served with Injera)` : food.name,
-        nameAm: serveWithInjera && !baseAm.includes('እንጀራ')
-          ? `${baseAm} (ከእንጀራ ጋር)`
-          : baseAm,
-        description: food.description || '',
-        descriptionAm: food.description_am || food.description || '',
-        calories: Math.round(Number(food.food_macronutrients?.calories_kcal || 150)),
-        protein: Number((food.food_macronutrients?.protein_g || 5).toFixed(1)),
-        carbs: Number((food.food_macronutrients?.carbs_g || 25).toFixed(1)),
-        fat: Number((food.food_macronutrients?.fat_g || 3).toFixed(1)),
-        portionName: serveWithInjera ? '1 plate (with 2 Teff Injeras)' : (food.food_portions?.find((p: any) => p.is_default)?.portion_name || '1 plate (350g)'),
-        portionNameAm: serveWithInjera
-          ? '1 ሳህን (ከ2 የጤፍ እንጀራ ጋር)'
-          : (food.food_portions?.find((p: any) => p.is_default)?.portion_name_am || '1 ሳህን (350 ግ)'),
-        price: Number(food.price_per_portion_etb) || 65,
-        budget_tier: food.budget_tier || 'medium',
-        spiceLevel: food.spice_level || 'mild',
-        vehicleType: serveWithInjera ? 'injera' : (food.vehicle_type || 'none'),
-        liked: likedIds.has(String(food.food_id)) ? true : null,
-        emoji: NutritionSwapService.emojiFor(food.name),
-        imageUrl: food.image_url,
-        aiReason: index === 0 ? aiReason : undefined,
-      };
-    });
+    const currentDto = currentFood
+      ? {
+          slug: currentFood.id,
+          foodId: currentFood.id,
+          name: currentFood.name,
+          nameAm: currentFood.name_am || currentFood.name,
+          isBase: false,
+          menuRole: currentFood.menu_role,
+        }
+      : null;
 
     return {
       success: true,
-      mealPeriod: cleanPeriod,
+      mealPeriod: mealPeriodValue,
+      date: dateStr,
       isFastingDay,
       isHalal,
+      current: currentDto,
       alternatives,
+      mealSuggestions,
+      message:
+        alternatives.length > 0
+          ? undefined
+          : 'No valid swap available for this meal today. Try another meal or regenerate your plan.',
     };
   }
 }

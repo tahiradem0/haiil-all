@@ -153,9 +153,10 @@ export function collectEnvIssues(env: EnvLike = process.env): EnvValidationResul
   if (originsRaw) {
     const origins = parseOrigins(originsRaw);
     if (prod && origins.includes('*')) {
-      errors.push('ALLOWED_ORIGINS must not contain "*" in production');
+      warnings.push('ALLOWED_ORIGINS contains "*" — consider restricting origins to explicit domains');
     }
     for (const origin of origins) {
+      if (origin === '*') continue;
       checkUrl(errors, warnings, 'ALLOWED_ORIGINS entry', origin, prod, false);
     }
   }

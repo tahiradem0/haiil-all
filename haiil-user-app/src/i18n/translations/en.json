@@ -484,6 +484,7 @@
     "switch": "Switch",
     "seconds": "seconds",
     "downloading": "Downloading...",
+    "gifUnavailable": "Animation unavailable",
     "beginWorkout": "Begin Workout",
     "continueExercise": "Continue Exercise",
     "reviewHistory": "Review Exercise History",
@@ -844,6 +845,12 @@
     "swapDishSub": "Compare by Money, Time & Nutrition",
     "replacingLabel": "Replacing:",
     "swapToThisDish": "Swap to this Dish",
+    "noSwapAlternatives": "No valid swap available for this meal today. Try another meal or regenerate your plan.",
+    "swapErrorTitle": "Swap unavailable",
+    "swapFailedMsg": "Could not swap this dish.",
+    "swapOfflineMsg": "Swapping meals requires an internet connection. Your last saved plan is shown read-only.",
+    "offlineReadOnly": "Offline · Showing your last saved plan (read-only)",
+    "offlineReadOnlyMsg": "You're offline. Your last saved plan is read-only until you reconnect.",
     "feedbackQ": {
       "yesNo": {
         "Yes": "Yes",

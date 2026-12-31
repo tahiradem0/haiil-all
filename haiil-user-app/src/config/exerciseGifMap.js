@@ -49,7 +49,8 @@ export const EXERCISE_GIF_IDS = {
   'Elliptical Cross-Trainer': '2141',
   'Incline Power Treadmill Walk': '3666',
   'Mountain Climbers': '0630',
-  'Rowing Machine': '0861',
+  // ExerciseDB has no rowing-machine animation; keep Rowing Machine unmapped
+  // instead of reusing the Seated Cable Row 0861 animation.
   'Stationary Bike Aerobic Spin': '2138',
   'Treadmill Running': '0684',
 
@@ -76,7 +77,6 @@ export const EXERCISE_GIF_IDS = {
   'Band Hip Thrust (Glute Focus)': '3236',
   'Cable Kickback': '0860',
   'Glute Bridge': '1409',
-  'Hip Thrust': '3236',
   'Sumo Deadlift': '0117',
 
   // Legs
@@ -122,10 +122,23 @@ export const EXERCISE_GIF_IDS = {
   'Spine Mobility Stretch': '1363',
 };
 
+// Aliases share one ExerciseDB animation with another canonical entry so the
+// generated manifest contains a single asset per ExerciseDB id.
+export const EXERCISE_GIF_ALIASES = {
+  'Hip Thrust': 'Band Hip Thrust (Glute Focus)',
+};
+
 const CDN_BASE = 'https://v2.exercisedb.io/image/';
 
+export const gifIdForExerciseName = (name) => {
+  if (!name) return null;
+  if (EXERCISE_GIF_IDS[name]) return EXERCISE_GIF_IDS[name];
+  const alias = EXERCISE_GIF_ALIASES[name];
+  return alias ? (EXERCISE_GIF_IDS[alias] || null) : null;
+};
+
 export const gifUrlForExerciseName = (name) => {
-  const id = name ? EXERCISE_GIF_IDS[name] : null;
+  const id = gifIdForExerciseName(name);
   return id ? CDN_BASE + id : null;
 };
 

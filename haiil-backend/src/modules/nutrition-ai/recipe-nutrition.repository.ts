@@ -104,9 +104,18 @@ function mapRecipe(food: any): FoodDefinition['recipe'] {
   };
 }
 
+export interface LoadNutritionCatalogOptions {
+  /**
+   * Include only active foods plus the recipe-reference closure they depend on.
+   * Inactive draft records are then never validated or recommended.
+   */
+  activeOnly?: boolean;
+}
+
 export async function loadNutritionCatalog(
   prisma: any,
   region?: string | null,
+  options: LoadNutritionCatalogOptions = {},
 ): Promise<CatalogInput> {
   const rows = await prisma.foods.findMany({
     include: {
@@ -128,16 +137,47 @@ export async function loadNutritionCatalog(
     orderBy: { name: 'asc' },
   });
 
+  const pairingRows: any[] = await prisma.food_pairing_rules
+    .findMany()
+    .catch(() => []);
+  const rulesByFood = new Map<string, NonNullable<FoodDefinition['pairing_rules']>>();
+  for (const rule of pairingRows) {
+    const key = String(rule.food_id);
+    const list = rulesByFood.get(key) ?? [];
+    list.push({
+      rule_type: rule.rule_type,
+      related_food_id: rule.related_food_id ?? null,
+      related_category_id: rule.related_category_id ?? null,
+      meal_period: rule.meal_period ?? null,
+      source: rule.source ?? null,
+    });
+    rulesByFood.set(key, list);
+  }
+
   const foods: FoodDefinition[] = rows.map((food: any) => ({
     id: food.food_id,
     name: food.name,
     name_am: food.name_am ?? null,
     category: food.food_categories?.name ?? null,
+    category_id: food.category_id ?? food.food_categories?.category_id ?? null,
     description: food.description ?? null,
     description_am: food.description_am ?? null,
+    image_url: food.image_url ?? null,
     food_type: food.food_type as FoodType,
     is_active: Boolean(food.is_active),
     is_recipe: Boolean(food.is_recipe),
+    meal_type: food.meal_type ?? null,
+    vehicle_type: food.vehicle_type ?? null,
+    menu_role: food.menu_role ?? null,
+    preparation_type: food.preparation_type ?? null,
+    requires_cooking: food.requires_cooking ?? null,
+    serving_unit: food.serving_unit ?? null,
+    serving_volume_ml:
+      food.serving_volume_ml === null || food.serving_volume_ml === undefined
+        ? null
+        : Number(food.serving_volume_ml),
+    meal_replacement_allowed: food.meal_replacement_allowed ?? null,
+    max_per_week: food.max_per_week ?? null,
     macros_per_100g: mapMacros(food.food_macronutrients),
     micros_per_100g: mapMicros(food.food_micronutrients),
     sources: mapSources(food.food_nutrient_sources),
@@ -159,6 +199,14 @@ export async function loadNutritionCatalog(
         price.avg_price_per_kg === null || price.avg_price_per_kg === undefined
           ? null
           : Number(price.avg_price_per_kg),
+      min_price_per_kg:
+        price.min_price_per_kg === null || price.min_price_per_kg === undefined
+          ? null
+          : Number(price.min_price_per_kg),
+      max_price_per_kg:
+        price.max_price_per_kg === null || price.max_price_per_kg === undefined
+          ? null
+          : Number(price.max_price_per_kg),
       source: price.source ?? null,
       last_updated:
         price.last_updated instanceof Date
@@ -171,9 +219,33 @@ export async function loadNutritionCatalog(
         : Number(food.cooked_yield_factor),
     cooked_yield_source: food.cooked_yield_source ?? null,
     recipe: mapRecipe(food),
+    pairing_rules: rulesByFood.get(String(food.food_id)) ?? [],
   }));
 
-  return { foods, region: region ?? null };
+  if (!options.activeOnly) {
+    return { foods, region: region ?? null };
+  }
+
+  const byId = new Map(foods.map((food) => [food.id, food]));
+  const included = new Set(foods.filter((food) => food.is_active).map((food) => food.id));
+  const queue = [...included];
+  while (queue.length > 0) {
+    const food = byId.get(queue.pop()!);
+    for (const line of food?.recipe?.ingredients ?? []) {
+      if (!included.has(line.ref)) {
+        const dependency = byId.get(line.ref);
+        if (dependency) {
+          included.add(line.ref);
+          queue.push(line.ref);
+        }
+      }
+    }
+  }
+
+  return {
+    foods: foods.filter((food) => included.has(food.id)),
+    region: region ?? null,
+  };
 }
 
 function sqlPlaceholders(start: number, count: number): string {

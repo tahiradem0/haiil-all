@@ -15,6 +15,9 @@ import { MembersService } from './members.service';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { DeviceKeyGuard } from '../../common/guards/device-key.guard';
+import { assertOwnContact } from '../../common/utils/ownership.util';
+
+const OWN_ACCOUNT_MSG = 'You can only access your own account.';
 
 const MEMBER_ROLES = ['member', 'gym_admin', 'superadmin'] as const;
 const GYM_ROLES = ['gym_admin', 'superadmin'] as const;
@@ -31,7 +34,8 @@ export class MembersController {
 
   @Roles(...MEMBER_ROLES)
   @Get('qr-pass/:contact')
-  async generateQrPass(@Param('contact') contact: string) {
+  async generateQrPass(@Param('contact') contact: string, @Req() req?: any) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.generateQrPass(contact);
   }
 
@@ -132,7 +136,9 @@ export class MembersController {
   async saveOnboardingProfile(
     @Body('contact') contact: string,
     @Body('profile') profile: any,
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.saveOnboardingProfile(contact, profile);
   }
 
@@ -150,7 +156,8 @@ export class MembersController {
 
   @Roles(...MEMBER_ROLES)
   @Get('bills/:phone')
-  async getBillsByPhone(@Param('phone') phone: string) {
+  async getBillsByPhone(@Param('phone') phone: string, @Req() req?: any) {
+    assertOwnContact(req?.user, phone, OWN_ACCOUNT_MSG);
     return this.membersService.getPendingBillsByPhone(phone);
   }
 
@@ -263,7 +270,8 @@ export class MembersController {
 
   @Roles(...MEMBER_ROLES)
   @Get('mobile-profile/:contact')
-  async getMobileUserProfile(@Param('contact') contact: string) {
+  async getMobileUserProfile(@Param('contact') contact: string, @Req() req?: any) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.getMobileUserProfile(contact);
   }
 
@@ -272,7 +280,9 @@ export class MembersController {
   async updateMobileUserProfile(
     @Param('contact') contact: string,
     @Body() body: any,
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.updateMobileUserProfile(contact, body || {});
   }
 
@@ -280,8 +290,10 @@ export class MembersController {
   @Put('biometrics/:contact')
   async updateBiometrics(
     @Param('contact') contact: string,
-    @Body() data: { weight?: number, height?: number, waist?: number, chest?: number, bodyFat?: number, goal?: string }
+    @Body() data: { weight?: number, height?: number, waist?: number, chest?: number, bodyFat?: number, goal?: string },
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.updateBiometrics(contact, data);
   }
 
@@ -289,8 +301,10 @@ export class MembersController {
   @Put('hydration-factors/:contact')
   async updateHydrationFactors(
     @Param('contact') contact: string,
-    @Body('hydration_factors') hydration_factors: string[]
+    @Body('hydration_factors') hydration_factors: string[],
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.updateHydrationFactors(contact, hydration_factors || []);
   }
 
@@ -298,8 +312,10 @@ export class MembersController {
   @Post('hydration/log/:contact')
   async logHydration(
     @Param('contact') contact: string,
-    @Body('amount_ml') amount_ml: number
+    @Body('amount_ml') amount_ml: number,
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.logHydration(contact, amount_ml);
   }
 
@@ -307,8 +323,10 @@ export class MembersController {
   @Put('schedule/:contact')
   async updateWeeklySchedule(
     @Param('contact') contact: string,
-    @Body() schedule: any
+    @Body() schedule: any,
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.updateWeeklySchedule(contact, schedule);
   }
 
@@ -318,7 +336,9 @@ export class MembersController {
     @Param('contact') contact: string,
     @Query('style') style?: string,
     @Query('goal') goal?: string,
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.compareWeeklySchedule(contact, style, goal);
   }
 
@@ -326,8 +346,10 @@ export class MembersController {
   @Put('birthday/:contact')
   async updateBirthday(
     @Param('contact') contact: string,
-    @Body('dateOfBirth') dateOfBirth: string
+    @Body('dateOfBirth') dateOfBirth: string,
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.updateBirthday(contact, dateOfBirth);
   }
 
@@ -335,8 +357,10 @@ export class MembersController {
   @Put('avatar-color/:contact')
   async updateAvatarColor(
     @Param('contact') contact: string,
-    @Body('avatarColor') avatarColor: string
+    @Body('avatarColor') avatarColor: string,
+    @Req() req?: any,
   ) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.updateAvatarColor(contact, avatarColor);
   }
 
@@ -394,7 +418,8 @@ export class MembersController {
 
   @Roles(...MEMBER_ROLES)
   @Get('attendance/:contact')
-  async getAttendanceLogs(@Param('contact') contact: string) {
+  async getAttendanceLogs(@Param('contact') contact: string, @Req() req?: any) {
+    assertOwnContact(req?.user, contact, OWN_ACCOUNT_MSG);
     return this.membersService.getAttendanceLogs(contact);
   }
 
@@ -402,6 +427,12 @@ export class MembersController {
   @Post(':id/checkin')
   async toggleCheckIn(@Param('id') id: string, @Req() req: any) {
     return this.membersService.toggleCheckIn(id, req.user);
+  }
+
+  @Roles(...GYM_ROLES)
+  @Post(':id/checkout')
+  async checkOutMember(@Param('id') id: string, @Req() req: any) {
+    return this.membersService.checkOutMember(id, req.user);
   }
 
   @Roles(...GYM_ROLES)

@@ -1,23 +1,29 @@
-import { Controller, Post, Get, Query, Res, Body, Param, Req } from '@nestjs/common';
+import { Controller, Post, Get, Query, Res, Body, Param, Req, Header } from '@nestjs/common';
 import type { Response } from 'express';
-import * as fs from 'fs';
-import * as path from 'path';
 import { WorkoutAiService } from './workout-ai.service';
+import { ExerciseGifStorageService } from './exercise-gif-storage.service';
+import {
+  EXERCISE_GIF_IDS,
+  EXERCISE_GIF_ALIASES,
+  exerciseGifIdForName,
+} from './exercise-gif-map';
+import {
+  EXERCISE_GIF_ENTRIES,
+  EXERCISE_GIF_MANIFEST_GENERATED_AT,
+  EXERCISE_GIF_MANIFEST_VERSION,
+} from './exercise-gif-manifest.generated';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import fetch from 'node-fetch';
+import { assertOwnContact } from '../../common/utils/ownership.util';
+
+const OWN_WORKOUT_MSG = 'You can only access your own workout plan.';
 
 @Controller('workout-ai')
 export class WorkoutAiController {
-  private readonly gifCacheDir = path.join(process.cwd(), 'uploads', 'gif-cache');
-
-  constructor(private readonly workoutAiService: WorkoutAiService) {
-    try {
-      fs.mkdirSync(this.gifCacheDir, { recursive: true });
-    } catch {
-      // Ignore if directory already exists or read-only
-    }
-  }
+  constructor(
+    private readonly workoutAiService: WorkoutAiService,
+    private readonly gifStorage: ExerciseGifStorageService,
+  ) {}
 
   @Roles('member', 'gym_admin', 'superadmin')
   @Post('generate')
@@ -26,21 +32,27 @@ export class WorkoutAiController {
     @Body('contact') bodyContact?: string,
     @Req() req?: any,
   ) {
-    return this.workoutAiService.generateWorkout(contact || bodyContact || req?.user?.contact || '');
+    const resolvedContact = contact || bodyContact || req?.user?.contact || '';
+    assertOwnContact(req?.user, resolvedContact, OWN_WORKOUT_MSG);
+    return this.workoutAiService.generateWorkout(resolvedContact);
   }
 
   @Roles('member', 'gym_admin', 'superadmin')
   @Get('today')
   async getTodayWorkout(@Query('contact') contact: string, @Req() req?: any) {
-    return this.workoutAiService.getTodayWorkout(contact || req?.user?.contact || '');
+    const resolvedContact = contact || req?.user?.contact || '';
+    assertOwnContact(req?.user, resolvedContact, OWN_WORKOUT_MSG);
+    return this.workoutAiService.getTodayWorkout(resolvedContact);
   }
 
   @Roles('member', 'gym_admin', 'superadmin')
   @Post('log')
   async logWorkout(@Body() body: any, @Req() req?: any) {
+    const resolvedContact = body?.contact || req?.user?.contact || undefined;
+    assertOwnContact(req?.user, resolvedContact, OWN_WORKOUT_MSG);
     const payload = {
       ...(body || {}),
-      contact: body?.contact || (req?.user?.role === 'member' ? req?.user?.contact : undefined),
+      contact: resolvedContact,
     };
     return this.workoutAiService.logWorkout(payload);
   }
@@ -48,7 +60,38 @@ export class WorkoutAiController {
   @Roles('member', 'gym_admin', 'superadmin')
   @Get('history')
   async getWorkoutHistory(@Query('contact') contact: string, @Req() req?: any) {
-    return this.workoutAiService.getHistory(contact || req?.user?.contact || '');
+    const resolvedContact = contact || req?.user?.contact || '';
+    assertOwnContact(req?.user, resolvedContact, OWN_WORKOUT_MSG);
+    return this.workoutAiService.getHistory(resolvedContact);
+  }
+
+  /**
+   * Versioned manifest of bundled/known exercise GIFs + durable proxy URLs.
+   * Clients fetch it to discover animations added after the app shipped.
+   */
+  @Public()
+  @Get('gifs/manifest')
+  @Header('Cache-Control', 'public, max-age=3600')
+  getGifManifest() {
+    const names: Record<string, string> = {};
+    for (const [name, id] of Object.entries(EXERCISE_GIF_IDS)) {
+      names[name] = id;
+    }
+    for (const alias of Object.keys(EXERCISE_GIF_ALIASES)) {
+      const id = exerciseGifIdForName(alias);
+      if (id && !names[alias]) names[alias] = id;
+    }
+    const entries: Record<string, { sha256: string; bytes: number; url: string }> = {};
+    for (const [id, meta] of Object.entries(EXERCISE_GIF_ENTRIES)) {
+      entries[id] = { ...meta, url: `/workout-ai/gif/${id}` };
+    }
+    return {
+      version: EXERCISE_GIF_MANIFEST_VERSION,
+      generatedAt: EXERCISE_GIF_MANIFEST_GENERATED_AT,
+      names,
+      aliases: EXERCISE_GIF_ALIASES,
+      entries,
+    };
   }
 
   @Public()
@@ -69,45 +112,22 @@ export class WorkoutAiController {
 
     const sendGifBuffer = (buf: Buffer) => {
       res.setHeader('Content-Type', 'image/gif');
-      res.setHeader('Cache-Control', 'public, max-age=604800');
+      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader('Access-Control-Allow-Origin', '*');
       return res.send(buf);
     };
 
     try {
-      const localPath = path.join(this.gifCacheDir, `${cleanId}.gif`);
-      if (fs.existsSync(localPath) && fs.statSync(localPath).size > 500) {
-        const cached = fs.readFileSync(localPath);
-        return sendGifBuffer(cached);
-      }
+      // 1. Durable storage first (Cloudinary / persistent directory).
+      const durable = await this.gifStorage.getDurable(cleanId);
+      if (durable) return sendGifBuffer(durable);
 
-      const rapidKey = (process.env.RAPIDAPI_KEY || '').trim();
-      if (rapidKey) {
-        const rapidUrl = `https://exercisedb.p.rapidapi.com/image?exerciseId=${encodeURIComponent(cleanId)}&resolution=180&ext=.gif`;
-        const upstream = await fetch(rapidUrl, {
-          headers: {
-            'x-rapidapi-key': rapidKey,
-            'x-rapidapi-host': 'exercisedb.p.rapidapi.com',
-          },
-        }).catch(() => null);
-        if (upstream && upstream.ok) {
-          const buf = Buffer.from(await upstream.arrayBuffer());
-          if (buf.length > 500) {
-            try { fs.writeFileSync(localPath, buf); } catch {}
-            return sendGifBuffer(buf);
-          }
-        }
-      }
-
-      // Secondary public ExerciseDB CDN fallback
-      const cdnRes = await fetch(`https://v2.exercisedb.io/image/${encodeURIComponent(cleanId)}`).catch(() => null);
-      if (cdnRes && cdnRes.ok) {
-        const buf = Buffer.from(await cdnRes.arrayBuffer());
-        if (buf.length > 500) {
-          try { fs.writeFileSync(localPath, buf); } catch {}
-          return sendGifBuffer(buf);
-        }
+      // 2. Origin fill from RapidAPI only, then persist before serving.
+      const origin = await this.gifStorage.fetchOrigin(cleanId);
+      if (origin) {
+        await this.gifStorage.storeDurable(cleanId, origin);
+        return sendGifBuffer(origin);
       }
 
       return res.status(404).send('GIF unavailable');

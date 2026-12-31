@@ -8,6 +8,11 @@ import { useGym } from '../context/GymContext';
 const PAYPAL_CLIENT_ID = import.meta.env.VITE_PAYPAL_CLIENT_ID;
 const PAYMENTS_ENABLED = import.meta.env.VITE_PAYMENTS_ENABLED !== 'false';
 
+// <input type="time"> only accepts HH:mm. Placeholder values such as '--:--'
+// make the browser warn, so fall back to an empty value.
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const toTimeValue = (value, fallback) => (TIME_PATTERN.test(String(value || '')) ? value : fallback);
+
 const Settings = () => {
   const { gymProfile, updateGymProfile, fetchGymCapacity, adminId, subscriptionPlans, addPlan, updatePlan, deletePlan, initChapaSubscription, verifyPaypalSubscription, logout } = useGym();
   const [activeSection, setActiveSection] = useState('profile');
@@ -32,8 +37,8 @@ const Settings = () => {
     name: gymProfile.name || '',
     phone: gymProfile.phone || '',
     address: gymProfile.address || '',
-    openingTime: gymProfile.openingTime || '06:00',
-    closingTime: gymProfile.closingTime || '22:00',
+    openingTime: toTimeValue(gymProfile.openingTime, '06:00'),
+    closingTime: toTimeValue(gymProfile.closingTime, '22:00'),
     maxCapacity: gymProfile.maxCapacity || 80,
     logoUrl: gymProfile.logoUrl || '',
     additionalPhones: gymProfile.additionalPhones ? gymProfile.additionalPhones.join(', ') : '',
@@ -49,8 +54,8 @@ const Settings = () => {
         name: gymProfile.name || '',
         phone: gymProfile.phone || '',
         address: gymProfile.address || '',
-        openingTime: gymProfile.openingTime || '06:00',
-        closingTime: gymProfile.closingTime || '22:00',
+        openingTime: toTimeValue(gymProfile.openingTime, '06:00'),
+        closingTime: toTimeValue(gymProfile.closingTime, '22:00'),
         maxCapacity: gymProfile.maxCapacity || 80,
         logoUrl: gymProfile.logoUrl || '',
         additionalPhones: gymProfile.additionalPhones ? gymProfile.additionalPhones.join(', ') : '',

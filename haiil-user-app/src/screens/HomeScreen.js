@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Typography, Radius, Shadow, Spacing } from '../theme';
 import { HaiilButton, HaiilCard, SectionHeader, Tag } from '../components/UIComponents';
-import { EMPTY_USER } from '../data/mockData';
+import { EMPTY_USER } from '../data/emptyUser';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import { useGlobalContext } from '../context/GlobalContext';

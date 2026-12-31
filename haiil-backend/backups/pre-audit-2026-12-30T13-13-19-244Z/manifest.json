@@ -1,0 +1,565 @@
+{
+  "createdAt": "2026-12-30T13:12:43.300Z",
+  "schemas": [
+    "joy_bingo",
+    "nutrition_legacy",
+    "public"
+  ],
+  "enums": 4,
+  "domains": 0,
+  "sequences": 3,
+  "views": 0,
+  "tables": [
+    {
+      "schema": "joy_bingo",
+      "table": "Card",
+      "rows": 0
+    },
+    {
+      "schema": "joy_bingo",
+      "table": "Game",
+      "rows": 0
+    },
+    {
+      "schema": "joy_bingo",
+      "table": "Settings",
+      "rows": 0
+    },
+    {
+      "schema": "joy_bingo",
+      "table": "Transaction",
+      "rows": 0
+    },
+    {
+      "schema": "joy_bingo",
+      "table": "User",
+      "rows": 0
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "_archive_manifest",
+      "rows": 25
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "allergens",
+      "rows": 19
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_allergens",
+      "rows": 79
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_availability",
+      "rows": 3
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_categories",
+      "rows": 16
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_goal_scores",
+      "rows": 268
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_interactions",
+      "rows": 39
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_macro_index",
+      "rows": 102
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_macronutrients",
+      "rows": 268
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_meal_suitability",
+      "rows": 258
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_micronutrients",
+      "rows": 268
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_portions",
+      "rows": 268
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_prices",
+      "rows": 3
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_quality_metrics",
+      "rows": 268
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_substitutions",
+      "rows": 0
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_tag_map",
+      "rows": 726
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_tags",
+      "rows": 22
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "food_usage_stats",
+      "rows": 4
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "foods",
+      "rows": 268
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "meal_combo_items",
+      "rows": 2
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "meal_combos",
+      "rows": 1
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "meal_types",
+      "rows": 14
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "recipe_ingredients",
+      "rows": 130
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "recipe_nutrition_summary",
+      "rows": 21
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "recipe_steps",
+      "rows": 105
+    },
+    {
+      "schema": "nutrition_legacy",
+      "table": "recipes",
+      "rows": 21
+    },
+    {
+      "schema": "public",
+      "table": "AdminActionLog",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "Affiliate",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "AffiliateCampaign",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "AffiliateClick",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "AffiliateCommission",
+      "rows": 5
+    },
+    {
+      "schema": "public",
+      "table": "AffiliateConversion",
+      "rows": 5
+    },
+    {
+      "schema": "public",
+      "table": "AffiliateMarketingMaterial",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "AffiliateWithdrawal",
+      "rows": 3
+    },
+    {
+      "schema": "public",
+      "table": "CommissionRule",
+      "rows": 2
+    },
+    {
+      "schema": "public",
+      "table": "EquipmentRequest",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "GamificationRule",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "GymAdmin",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "GymAttendanceLog",
+      "rows": 162
+    },
+    {
+      "schema": "public",
+      "table": "GymEquipment",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "GymMember",
+      "rows": 5
+    },
+    {
+      "schema": "public",
+      "table": "GymPlan",
+      "rows": 3
+    },
+    {
+      "schema": "public",
+      "table": "GymProgram",
+      "rows": 2
+    },
+    {
+      "schema": "public",
+      "table": "GymTrainer",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "GymTransaction",
+      "rows": 5
+    },
+    {
+      "schema": "public",
+      "table": "MarketOrder",
+      "rows": 19
+    },
+    {
+      "schema": "public",
+      "table": "MarketOrderItem",
+      "rows": 19
+    },
+    {
+      "schema": "public",
+      "table": "MarketProduct",
+      "rows": 9
+    },
+    {
+      "schema": "public",
+      "table": "MealPlan",
+      "rows": 97
+    },
+    {
+      "schema": "public",
+      "table": "MealPlanItem",
+      "rows": 944
+    },
+    {
+      "schema": "public",
+      "table": "MemberBill",
+      "rows": 5
+    },
+    {
+      "schema": "public",
+      "table": "NutritionOrder",
+      "rows": 6
+    },
+    {
+      "schema": "public",
+      "table": "NutritionOrderItem",
+      "rows": 20
+    },
+    {
+      "schema": "public",
+      "table": "ProgramEnrollment",
+      "rows": 2
+    },
+    {
+      "schema": "public",
+      "table": "ProgramSession",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "ProgramSessionAttendance",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "RewardLog",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "ScheduledPost",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "SurveyResponse",
+      "rows": 6
+    },
+    {
+      "schema": "public",
+      "table": "SystemEquipment",
+      "rows": 12
+    },
+    {
+      "schema": "public",
+      "table": "SystemExpense",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "SystemSetting",
+      "rows": 5
+    },
+    {
+      "schema": "public",
+      "table": "WorkoutAlternative",
+      "rows": 271
+    },
+    {
+      "schema": "public",
+      "table": "WorkoutExercise",
+      "rows": 137
+    },
+    {
+      "schema": "public",
+      "table": "WorkoutPlan",
+      "rows": 24
+    },
+    {
+      "schema": "public",
+      "table": "allergens",
+      "rows": 8
+    },
+    {
+      "schema": "public",
+      "table": "app_users",
+      "rows": 9
+    },
+    {
+      "schema": "public",
+      "table": "attendance_logs",
+      "rows": 4
+    },
+    {
+      "schema": "public",
+      "table": "daily_nutrition_logs",
+      "rows": 21
+    },
+    {
+      "schema": "public",
+      "table": "exercise_alternatives",
+      "rows": 180
+    },
+    {
+      "schema": "public",
+      "table": "exercise_categories",
+      "rows": 14
+    },
+    {
+      "schema": "public",
+      "table": "exercise_media",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "exercises",
+      "rows": 91
+    },
+    {
+      "schema": "public",
+      "table": "food_allergens",
+      "rows": 25
+    },
+    {
+      "schema": "public",
+      "table": "food_availability",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "food_categories",
+      "rows": 12
+    },
+    {
+      "schema": "public",
+      "table": "food_goal_scores",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "food_interactions",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "food_macro_index",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "food_macronutrients",
+      "rows": 113
+    },
+    {
+      "schema": "public",
+      "table": "food_meal_suitability",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "food_micronutrients",
+      "rows": 113
+    },
+    {
+      "schema": "public",
+      "table": "food_nutrient_sources",
+      "rows": 226
+    },
+    {
+      "schema": "public",
+      "table": "food_portions",
+      "rows": 208
+    },
+    {
+      "schema": "public",
+      "table": "food_prices",
+      "rows": 93
+    },
+    {
+      "schema": "public",
+      "table": "food_quality_metrics",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "food_substitutions",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "food_tag_map",
+      "rows": 481
+    },
+    {
+      "schema": "public",
+      "table": "food_tags",
+      "rows": 14
+    },
+    {
+      "schema": "public",
+      "table": "food_usage_stats",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "foods",
+      "rows": 113
+    },
+    {
+      "schema": "public",
+      "table": "hydration_logs",
+      "rows": 43
+    },
+    {
+      "schema": "public",
+      "table": "meal_combo_items",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "meal_combos",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "meal_templates",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "meal_types",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "recipe_ingredients",
+      "rows": 137
+    },
+    {
+      "schema": "public",
+      "table": "recipe_nutrition_summary",
+      "rows": 20
+    },
+    {
+      "schema": "public",
+      "table": "recipe_steps",
+      "rows": 81
+    },
+    {
+      "schema": "public",
+      "table": "recipes",
+      "rows": 20
+    },
+    {
+      "schema": "public",
+      "table": "user_ai_plans",
+      "rows": 0
+    },
+    {
+      "schema": "public",
+      "table": "user_feedback",
+      "rows": 1
+    },
+    {
+      "schema": "public",
+      "table": "user_profiles",
+      "rows": 9
+    },
+    {
+      "schema": "public",
+      "table": "workout_logs",
+      "rows": 23
+    }
+  ],
+  "notes": "Logical SQL backup generated with node-postgres; data inserted before constraints and indexes.",
+  "file": {
+    "path": "C:\\Tahir\\haiil-all\\haiil-backend\\backups\\pre-audit-2026-12-30T13-13-19-244Z\\backup.sql",
+    "bytes": 3794292,
+    "sha256": "6c5b2fb4219f33ff4aa074ccd3b0188a6b1c3b7a2cf96a8d1727b98c9b6abf52"
+  }
+}

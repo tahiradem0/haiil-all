@@ -2,18 +2,9 @@ import { Controller, Get, Post, Put, Body, Param, Query, Header, Req, ForbiddenE
 import { NutritionOrdersService } from './nutrition-orders.service';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { assertOwnContact } from '../../common/utils/ownership.util';
 
 const MEMBER_ROLES = ['member', 'gym_admin', 'superadmin'] as const;
-
-function canonicalContact(raw: unknown): string {
-  const clean = String(raw || '').trim();
-  if (!clean) return '';
-  if (clean.includes('@')) return clean.toLowerCase();
-  const compact = clean.replace(/[\s\-()]/g, '');
-  if (/^0[79]\d{8}$/.test(compact)) return `+251${compact.slice(1)}`;
-  if (/^251[79]\d{8}$/.test(compact)) return `+${compact}`;
-  return compact;
-}
 
 @Controller('nutrition/orders')
 export class NutritionOrdersController {
@@ -28,18 +19,19 @@ export class NutritionOrdersController {
   @Roles(...MEMBER_ROLES)
   @Post()
   async createOrder(@Body() data: any, @Req() req: any) {
+    assertOwnContact(req.user, data?.contact, 'You can only create orders for your own account.');
     if (
       req.user?.role === 'member' &&
-      data?.contact &&
-      req.user?.contact &&
-      canonicalContact(data.contact) !== canonicalContact(req.user.contact)
+      data?.appUserId &&
+      req.user?.id &&
+      String(data.appUserId) !== String(req.user.id)
     ) {
       throw new ForbiddenException('You can only create orders for your own account.');
     }
     const payload = {
       ...data,
       contact: data?.contact || req.user?.contact,
-      appUserId: data?.appUserId || (req.user?.role === 'member' ? req.user?.sub : undefined),
+      appUserId: data?.appUserId || (req.user?.role === 'member' ? req.user?.id : undefined),
     };
     return this.ordersService.createOrder(payload);
   }
@@ -157,9 +149,6 @@ export class NutritionOrdersController {
   }
 
   private assertContact(req: any, contact: string) {
-    if (req.user?.role === 'superadmin' || req.user?.role === 'gym_admin') return;
-    if (!req.user?.contact || canonicalContact(req.user.contact) !== canonicalContact(contact)) {
-      throw new ForbiddenException('You can only access your own orders.');
-    }
+    assertOwnContact(req.user, contact, 'You can only access your own orders.');
   }
 }

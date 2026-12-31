@@ -32,14 +32,15 @@ describe('environment validation', () => {
     );
   });
 
-  it('rejects wildcard CORS in production', () => {
+  it('warns on wildcard CORS in production without failing startup', () => {
     const result = collectEnvIssues({
       ...base,
       NODE_ENV: 'production',
       ALLOWED_ORIGINS: '*',
     });
-    expect(result.errors).toEqual(
-      expect.arrayContaining([expect.stringContaining('must not contain "*"')]),
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual(
+      expect.arrayContaining([expect.stringContaining('ALLOWED_ORIGINS contains "*"')]),
     );
   });
 

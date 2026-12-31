@@ -484,6 +484,7 @@
     "switch": "ቀይር",
     "seconds": "ሰከንዶች",
     "downloading": "በማውረድ ላይ...",
+    "gifUnavailable": "እንቅስቃሴው አልተገኘም",
     "beginWorkout": "ስልጠና ጀምር",
     "continueExercise": "ስልጠና ቀጥል",
     "reviewHistory": "የስልጠና ታሪክ ይመልከቱ",
@@ -844,6 +845,12 @@
     "swapDishSub": "በገንዘብ፣ በጊዜ እና በንጥረ-ምግብ ያወዳድሩ",
     "replacingLabel": "የሚቀየረው:",
     "swapToThisDish": "ለዚህ ምግብ ቀይር",
+    "noSwapAlternatives": "ለዚህ ምግብ ዛሬ ተገቢ ምትክ አልተገኘም። ሌላ ምግብ ይሞክሩ ወይም እቅድዎን በአዲስ ያመነጩ።",
+    "swapErrorTitle": "መቀየር አልተቻለም",
+    "swapFailedMsg": "ይህን ምግብ መቀየር አልተቻለም።",
+    "swapOfflineMsg": "ምግብ ለመቀየር የኢንተርኔት ግንኙነት ያስፈልጋል። የመጨረሻው ዕቅድዎ በንባብ ብቻ ታይቷል።",
+    "offlineReadOnly": "ከኢንተርኔት ውጪ · የመጨረሻው ዕቅድ በንባብ ብቻ",
+    "offlineReadOnlyMsg": "ከኢንተርኔት ውጪ ነዎት። የመጨረሻው ዕቅድዎ እስኪገናኙ ድረስ በንባብ ብቻ ነው።",
     "feedbackQ": {
       "yesNo": {
         "Yes": "አዎ",

@@ -1,0 +1,2674 @@
+[
+  {
+    "food": {
+      "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+      "name": "Almonds, raw",
+      "scientific_name": null,
+      "description": "Ready to eat; wash or peel as needed, then add to the dish.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "19baf566-c11f-4809-b4c5-e08fecbc7d42",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "አልሞንድ (ጥሬ)",
+      "description_am": "አልሞንድ (ጥሬ)፤ ለመብላት ዝግጁ ነው፤ እንደ አስፈላጊነቱ ያጠቡና ጨምሩ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Nuts & Seeds"
+    },
+    "macro": {
+      "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+      "calories_kcal": 579,
+      "protein_g": 21.15,
+      "carbs_g": 21.55,
+      "fat_g": 49.93,
+      "fiber_g": 12.5,
+      "sugar_g": 4.35,
+      "saturated_fat_g": 3.802,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+      "sodium_mg": 1,
+      "potassium_mg": 733,
+      "calcium_mg": 269,
+      "iron_mg": 3.71,
+      "magnesium_mg": 270,
+      "zinc_mg": 3.12,
+      "phosphorus_mg": 481,
+      "vitamin_a_mcg": 0,
+      "vitamin_c_mg": 0,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 44
+    },
+    "sources": [
+      {
+        "source_id": "fa61e3b1-8b9a-4692-9a9c-751cd609cab4",
+        "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "51abca50-b5a0-40ac-af70-086da26a93b3",
+        "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "a551081d-82e2-4028-b639-c20a4d7edc8f",
+        "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+        "portion_name": "1 handful almonds (28 g) (as bought)",
+        "grams_equivalent": 28,
+        "is_default": false,
+        "portion_name_am": "1 እፍኝ አልሞንድ (28 ግ) (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "almonds_raw_default"
+      },
+      {
+        "portion_id": "7ee2122f-69ec-4949-92ed-a210dbaf7bb0",
+        "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+        "portion_name": "1 handful almonds (28 g)",
+        "grams_equivalent": 28,
+        "is_default": true,
+        "portion_name_am": "1 እፍኝ አልሞንድ (28 ግ)",
+        "portion_type": "edible",
+        "pair_key": "almonds_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_brown",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:37:20.360Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:37:20.566Z"
+      },
+      {
+        "name": "suggestion_addon",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:37:20.156Z"
+      }
+    ],
+    "allergens": [
+      {
+        "name": "tree_nuts"
+      }
+    ],
+    "prices": [
+      {
+        "price_id": "1fc10b8a-05b4-4ff1-8861-62e16ad2a52a",
+        "food_id": "5ac10bdb-7e3c-4de9-8547-cf13e8216722",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 700,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+      "name": "Anchote root, raw",
+      "scientific_name": null,
+      "description": "Ethiopian anchote (Coccinia abyssinica) tuber; peel and cook thoroughly before eating.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "9ba8852a-61b1-4040-9f27-fc6ce4f911c4",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "አንጮቴ",
+      "description_am": "የኢትዮጵያ አንጮቴ ስር፤ አጥፍተው በደንብ አብስለው ይመገቡ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Starchy Roots"
+    },
+    "macro": {
+      "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+      "calories_kcal": 105,
+      "protein_g": 1.8,
+      "carbs_g": 24,
+      "fat_g": 0.3,
+      "fiber_g": 3.5,
+      "sugar_g": null,
+      "saturated_fat_g": 0.1,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+      "sodium_mg": 20,
+      "potassium_mg": 320,
+      "calcium_mg": 60,
+      "iron_mg": 1.5,
+      "magnesium_mg": 25,
+      "zinc_mg": 0.3,
+      "phosphorus_mg": 50,
+      "vitamin_a_mcg": 5,
+      "vitamin_c_mg": 8,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": null
+    },
+    "sources": [
+      {
+        "source_id": "7df1c366-a059-4677-b1f8-8636b5b3230a",
+        "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+        "nutrient_group": "macros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "ff72c3d3-a987-4c60-a8b1-e5b0ab71d924",
+        "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+        "nutrient_group": "micros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "bdb83ca6-f0bb-4cdd-abf5-d50be4b3e3e4",
+        "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 125,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "anchote_raw_default"
+      },
+      {
+        "portion_id": "128fed26-0db0-4c51-b5cc-136e40a187f1",
+        "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "anchote_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_brown",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:53.228Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:53.429Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:53.023Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "3a639225-61c4-4397-8752-3a1dd26976c4",
+        "food_id": "5b75cc4b-597a-403d-a368-3f964bbd8101",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 60,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+      "name": "Apple, with skin, raw",
+      "scientific_name": null,
+      "description": "Ready to eat; wash or peel as needed, then add to the dish.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "8434aeef-d38b-4453-8935-b1a738a2164e",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ፖም",
+      "description_am": "ፖም፤ ለመብላት ዝግጁ ነው፤ እንደ አስፈላጊነቱ ያጠቡና ጨምሩ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Fruits"
+    },
+    "macro": {
+      "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+      "calories_kcal": 52,
+      "protein_g": 0.26,
+      "carbs_g": 13.81,
+      "fat_g": 0.17,
+      "fiber_g": 2.4,
+      "sugar_g": 10.39,
+      "saturated_fat_g": 0.028,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+      "sodium_mg": 1,
+      "potassium_mg": 107,
+      "calcium_mg": 6,
+      "iron_mg": 0.12,
+      "magnesium_mg": 5,
+      "zinc_mg": 0.04,
+      "phosphorus_mg": 11,
+      "vitamin_a_mcg": 3,
+      "vitamin_c_mg": 4.6,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 3
+    },
+    "sources": [
+      {
+        "source_id": "208ff253-b502-4b7c-8af1-7232ad64796b",
+        "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "b70beef4-5517-4c75-a950-b8028bf7f61b",
+        "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "57328e9d-b677-4d7e-8b6f-f6c48716167f",
+        "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+        "portion_name": "1 medium apple, cored (as bought)",
+        "grams_equivalent": 200,
+        "is_default": false,
+        "portion_name_am": "1 መካከለኛ ፖም (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "apple_raw_default"
+      },
+      {
+        "portion_id": "be2490cc-bcbc-4cc4-9488-ee360e11d993",
+        "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+        "portion_name": "1 medium apple, cored",
+        "grams_equivalent": 182,
+        "is_default": true,
+        "portion_name_am": "1 መካከለኛ ፖም",
+        "portion_type": "edible",
+        "pair_key": "apple_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_red",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:14.824Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:15.035Z"
+      },
+      {
+        "name": "suggestion_addon",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:14.624Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "ea04d929-7572-4ff9-8a08-c911083ae5ee",
+        "food_id": "4410dcac-7e82-48d4-9eae-273737a0a4a5",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 180,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+      "name": "Avocado, Hass, raw",
+      "scientific_name": null,
+      "description": "Ripe Hass avocado; peel and slice. Serve raw.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "bb61d8ce-9b00-4ed0-9511-edb8e6bd7365",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "አቮካዶ (ሃስ)",
+      "description_am": "የበሰለ አቮካዶ፤ ልጫልች አድርገው ጥሬውን ያቅርቡ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Vegetables"
+    },
+    "macro": {
+      "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+      "calories_kcal": 160,
+      "protein_g": 2,
+      "carbs_g": 8.52,
+      "fat_g": 14.66,
+      "fiber_g": 6.7,
+      "sugar_g": 0.66,
+      "saturated_fat_g": 2.13,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+      "sodium_mg": 7,
+      "potassium_mg": 485,
+      "calcium_mg": 12,
+      "iron_mg": 0.55,
+      "magnesium_mg": 29,
+      "zinc_mg": 0.64,
+      "phosphorus_mg": 52,
+      "vitamin_a_mcg": 7,
+      "vitamin_c_mg": 10,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 81
+    },
+    "sources": [
+      {
+        "source_id": "dc3b61d3-0a10-4028-bd1e-7dfebebfe233",
+        "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "da53b92c-0d7d-44f8-9fb8-599bf90a407a",
+        "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "9a816888-e548-4786-bbb3-72cfc5f7933b",
+        "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+        "portion_name": "½ avocado, as bought",
+        "grams_equivalent": 100,
+        "is_default": false,
+        "portion_name_am": "½ አቮካዶ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "avocado_half"
+      },
+      {
+        "portion_id": "0bda6d30-f5b3-4580-9673-2e9d578ae058",
+        "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+        "portion_name": "½ avocado, flesh",
+        "grams_equivalent": 70,
+        "is_default": true,
+        "portion_name_am": "½ አቮካዶ",
+        "portion_type": "edible",
+        "pair_key": "avocado_half"
+      },
+      {
+        "portion_id": "52f8c702-6d9c-4b27-b07b-259cf5fabf87",
+        "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+        "portion_name": "1 cup, cubed",
+        "grams_equivalent": 150,
+        "is_default": false,
+        "portion_name_am": "1 ኩባያ (የተቀላቀለ)",
+        "portion_type": "edible",
+        "pair_key": null
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_green",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:41.952Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:42.150Z"
+      },
+      {
+        "name": "suggestion_addon",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:41.751Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "66b597ed-5e68-407e-aaab-b3012aef920a",
+        "food_id": "d9cfa898-8742-42f3-854e-3e8683ac3207",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 180,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+      "name": "Ayib, fresh cottage cheese",
+      "scientific_name": null,
+      "description": "Fresh Ethiopian ayib cheese; crumble over the warm dish.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "46942f7e-0775-401d-ab92-d1cc35758ffb",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "አይብ",
+      "description_am": "ትኩስ የኢትዮጵያ አይብ፤ ቀጣፍ አድርገው በሞቀው ምግብ ላይ ይጨምሩ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Dairy"
+    },
+    "macro": {
+      "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+      "calories_kcal": 123,
+      "protein_g": 10.8,
+      "carbs_g": 3.2,
+      "fat_g": 7.5,
+      "fiber_g": 0,
+      "sugar_g": 3.2,
+      "saturated_fat_g": 4.8,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 25
+    },
+    "micro": {
+      "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+      "sodium_mg": 340,
+      "potassium_mg": 100,
+      "calcium_mg": 320,
+      "iron_mg": 0.5,
+      "magnesium_mg": 12,
+      "zinc_mg": 0.6,
+      "phosphorus_mg": 200,
+      "vitamin_a_mcg": 15,
+      "vitamin_c_mg": 0,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0.5,
+      "folate_mcg": 10
+    },
+    "sources": [
+      {
+        "source_id": "a9c44622-a9d7-4cc8-a47a-ee9ab04d112e",
+        "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+        "nutrient_group": "macros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "601705fa-bb15-4841-b622-dabfc0f41706",
+        "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+        "nutrient_group": "micros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "9944bbc8-88de-4837-be58-06868b1724b9",
+        "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+        "portion_name": "1/2 cup crumbled ayib (as bought)",
+        "grams_equivalent": 65,
+        "is_default": false,
+        "portion_name_am": "½ ኩባያ የተፈጨ አይብ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "ayib_default"
+      },
+      {
+        "portion_id": "446cfa0f-4bb5-48a3-889d-d2e6a9f2e93a",
+        "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+        "portion_name": "1/2 cup crumbled ayib",
+        "grams_equivalent": 60,
+        "is_default": true,
+        "portion_name_am": "½ ኩባያ የተፈጨ አይብ",
+        "portion_type": "edible",
+        "pair_key": "ayib_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_white",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:07.570Z"
+      },
+      {
+        "name": "suggestion_addon",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      }
+    ],
+    "allergens": [
+      {
+        "name": "milk"
+      }
+    ],
+    "prices": [
+      {
+        "price_id": "318fd6d9-db33-4278-8987-546c0fecd691",
+        "food_id": "dfad807f-97ea-4202-9325-f9522cecd7f9",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 300,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+      "name": "Banana, raw",
+      "scientific_name": null,
+      "description": "Ready to eat; wash or peel as needed, then add to the dish.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "8434aeef-d38b-4453-8935-b1a738a2164e",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ሙዝ",
+      "description_am": "ሙዝ፤ ለመብላት ዝግጁ ነው፤ እንደ አስፈላጊነቱ ያጠቡና ጨምሩ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Fruits"
+    },
+    "macro": {
+      "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+      "calories_kcal": 89,
+      "protein_g": 1.09,
+      "carbs_g": 22.84,
+      "fat_g": 0.33,
+      "fiber_g": 2.6,
+      "sugar_g": 12.23,
+      "saturated_fat_g": 0.112,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+      "sodium_mg": 1,
+      "potassium_mg": 358,
+      "calcium_mg": 5,
+      "iron_mg": 0.26,
+      "magnesium_mg": 27,
+      "zinc_mg": 0.15,
+      "phosphorus_mg": 22,
+      "vitamin_a_mcg": 3,
+      "vitamin_c_mg": 8.7,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 20
+    },
+    "sources": [
+      {
+        "source_id": "186763b2-69c9-4aab-aaac-d2b336ef5eca",
+        "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "f6cc69d6-769d-4271-b514-e767ef19e310",
+        "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "1f056e2a-3395-454e-b4cf-4401f07fd305",
+        "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+        "portion_name": "1 medium banana, peeled (as bought)",
+        "grams_equivalent": 150,
+        "is_default": false,
+        "portion_name_am": "1 መካከለኛ ሙዝ (የተጣለ) (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "banana_raw_default"
+      },
+      {
+        "portion_id": "74efd015-52de-412d-bc9a-c2ee4e87a69b",
+        "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+        "portion_name": "1 medium banana, peeled",
+        "grams_equivalent": 118,
+        "is_default": true,
+        "portion_name_am": "1 መካከለኛ ሙዝ (የተጣለ)",
+        "portion_type": "edible",
+        "pair_key": "banana_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_yellow",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:46.259Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:46.455Z"
+      },
+      {
+        "name": "suggestion_addon",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:46.054Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "8af8ceb7-ef3c-4f47-9b17-80109a7c6918",
+        "food_id": "0c68b6fa-64d4-494c-8cd7-57d491851507",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 90,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+      "name": "Barley, hulled, raw",
+      "scientific_name": null,
+      "description": "Raw barley, hulled, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "cf638f6e-9aa3-480b-918f-9398eba36ab8",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ገብስ (ጥሬ)",
+      "description_am": "ገብስ (ጥሬ)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Grains & Starches"
+    },
+    "macro": {
+      "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+      "calories_kcal": 354,
+      "protein_g": 12.48,
+      "carbs_g": 73.48,
+      "fat_g": 2.3,
+      "fiber_g": 17.3,
+      "sugar_g": 0.8,
+      "saturated_fat_g": 0.482,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+      "sodium_mg": 12,
+      "potassium_mg": 452,
+      "calcium_mg": 33,
+      "iron_mg": 3.6,
+      "magnesium_mg": 133,
+      "zinc_mg": 2.77,
+      "phosphorus_mg": 264,
+      "vitamin_a_mcg": 0,
+      "vitamin_c_mg": 0,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 19
+    },
+    "sources": [
+      {
+        "source_id": "e7716ddc-d7b4-4edb-92b1-a8941aa1839e",
+        "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "5eb11e5c-352e-49a5-9967-ea379a0ed9ac",
+        "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "b4192f2b-4388-43f2-84b1-7c1569b75c6d",
+        "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 100,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "barley_raw_default"
+      },
+      {
+        "portion_id": "cd87fca7-6b09-4381-94f5-21ca13a9ab47",
+        "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "barley_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_beige",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:29.161Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:28.933Z"
+      }
+    ],
+    "allergens": [
+      {
+        "name": "gluten"
+      }
+    ],
+    "prices": [
+      {
+        "price_id": "4e996257-25ae-4143-ab49-bb15b4f7ae43",
+        "food_id": "2a71b1dc-4661-4344-ac94-ee9edf35581a",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 75,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+      "name": "Basil, fresh",
+      "scientific_name": null,
+      "description": "Raw basil, fresh; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "b6bc684a-559f-41c2-9814-9c5aef4e056f",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ባዚል (ትኩስ)",
+      "description_am": "ባዚል (ትኩስ)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Herbs & Spices"
+    },
+    "macro": {
+      "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+      "calories_kcal": 23,
+      "protein_g": 3.15,
+      "carbs_g": 2.65,
+      "fat_g": 0.64,
+      "fiber_g": 1.6,
+      "sugar_g": 0.3,
+      "saturated_fat_g": 0.041,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+      "sodium_mg": 4,
+      "potassium_mg": 295,
+      "calcium_mg": 177,
+      "iron_mg": 3.17,
+      "magnesium_mg": 64,
+      "zinc_mg": 0.81,
+      "phosphorus_mg": 56,
+      "vitamin_a_mcg": 264,
+      "vitamin_c_mg": 18,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 68
+    },
+    "sources": [
+      {
+        "source_id": "6e6b1f91-0cf7-4372-8ce3-33592b2e3fbe",
+        "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "79749e15-fc21-4b52-8527-14c8e3f476bb",
+        "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "a2833eff-0931-40b7-adbc-89da54ff78fd",
+        "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+        "portion_name": "1/4 cup fresh basil leaves (as bought)",
+        "grams_equivalent": 9,
+        "is_default": false,
+        "portion_name_am": "¼ ኩባያ ትኩስ ባዚል (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "basil_raw_default"
+      },
+      {
+        "portion_id": "abdae52f-0c32-40c0-9638-161028c4e66c",
+        "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+        "portion_name": "1/4 cup fresh basil leaves",
+        "grams_equivalent": 6,
+        "is_default": true,
+        "portion_name_am": "¼ ኩባያ ትኩስ ባዚል",
+        "portion_type": "edible",
+        "pair_key": "basil_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_green",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:28.657Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:28.867Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:28.355Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "43c0a7a0-6781-43c0-938c-fdb34e05e5ac",
+        "food_id": "17d502d8-0578-4637-bc34-87d6bb37d01b",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 300,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+      "name": "Beef liver, raw",
+      "scientific_name": null,
+      "description": "Raw beef liver, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "c79a3cd4-aef5-444d-8012-3f14383447a5",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "የበሬ ጉበት (ጥሬ)",
+      "description_am": "የበሬ ጉበት (ጥሬ)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Protein Foods"
+    },
+    "macro": {
+      "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+      "calories_kcal": 135,
+      "protein_g": 20.36,
+      "carbs_g": 3.89,
+      "fat_g": 3.63,
+      "fiber_g": 0,
+      "sugar_g": 0,
+      "saturated_fat_g": 1.405,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 275
+    },
+    "micro": {
+      "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+      "sodium_mg": 69,
+      "potassium_mg": 313,
+      "calcium_mg": 5,
+      "iron_mg": 4.9,
+      "magnesium_mg": 18,
+      "zinc_mg": 4,
+      "phosphorus_mg": 387,
+      "vitamin_a_mcg": 4970,
+      "vitamin_c_mg": 1.3,
+      "vitamin_d_iu": 15,
+      "vitamin_b12_mcg": 59.3,
+      "folate_mcg": 290
+    },
+    "sources": [
+      {
+        "source_id": "f0132413-34be-452a-ad08-8a6ecfd6f264",
+        "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "0fc7d2f7-f4de-4867-b4c1-eb62944f2017",
+        "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "10aba4dc-80e9-49b2-b7eb-1fcbf7bd6a7a",
+        "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 105.3,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "liver_raw_default"
+      },
+      {
+        "portion_id": "ebec18bf-5575-442f-a85e-16e455cf4329",
+        "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "liver_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_red",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:37:49.734Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "7ef4d2a5-7161-40c4-b9d3-6f478023f20f",
+        "food_id": "7004e672-a8f5-4ce6-98d2-0e2e4fb22db4",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 500,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+      "name": "Beef, lean, raw",
+      "scientific_name": null,
+      "description": "Raw beef, lean, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "c79a3cd4-aef5-444d-8012-3f14383447a5",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "የበሬ ሥጋ (ቀጭን፣ ጥሬ)",
+      "description_am": "የበሬ ሥጋ (ቀጭን፣ ጥሬ)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Protein Foods"
+    },
+    "macro": {
+      "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+      "calories_kcal": 137,
+      "protein_g": 21.38,
+      "carbs_g": 0,
+      "fat_g": 5.5,
+      "fiber_g": 0,
+      "sugar_g": 0,
+      "saturated_fat_g": 2,
+      "trans_fat_g": 0.1,
+      "cholesterol_mg": 59
+    },
+    "micro": {
+      "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+      "sodium_mg": 55,
+      "potassium_mg": 330,
+      "calcium_mg": 18,
+      "iron_mg": 2.6,
+      "magnesium_mg": 22,
+      "zinc_mg": 4.8,
+      "phosphorus_mg": 200,
+      "vitamin_a_mcg": 0,
+      "vitamin_c_mg": 0,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 2.1,
+      "folate_mcg": 9
+    },
+    "sources": [
+      {
+        "source_id": "404238a7-6ac7-4441-a8bf-f2cf33266d57",
+        "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "884494e2-8cbd-45eb-bf61-cfc944b5960a",
+        "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "57230a56-f5bb-4075-94ca-497c9e2e2c3a",
+        "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 108.7,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "lean_beef_raw_default"
+      },
+      {
+        "portion_id": "03e3da2f-fd77-4659-bf57-ab8e74349c39",
+        "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "lean_beef_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_red",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:37:45.350Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "949d9b26-0ee0-497d-bd4e-d8998e9beac4",
+        "food_id": "38bea81c-3df3-4134-a567-a5a7bed70fc6",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 1200,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+      "name": "Beef, roasted",
+      "scientific_name": null,
+      "description": "Lean roasted beef, sliced; serve warm or at room temperature.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "c79a3cd4-aef5-444d-8012-3f14383447a5",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "የተጠበሰ የበሬ ሥጋ",
+      "description_am": "የተጠበሰ የበሬ ሥጋ፤ ቀጭን ቁርጥራጭ አድርገው ያቅርቡ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": 0.7,
+      "cooked_yield_source": "HAIIL sample cooked yield, Dec 2026 (verify with scale)",
+      "category_name": "Protein Foods"
+    },
+    "macro": {
+      "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+      "calories_kcal": 201,
+      "protein_g": 29.2,
+      "carbs_g": 0,
+      "fat_g": 8.7,
+      "fiber_g": 0,
+      "sugar_g": 0,
+      "saturated_fat_g": 3.4,
+      "trans_fat_g": 0.3,
+      "cholesterol_mg": 86
+    },
+    "micro": {
+      "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+      "sodium_mg": 60,
+      "potassium_mg": 318,
+      "calcium_mg": 14,
+      "iron_mg": 2.4,
+      "magnesium_mg": 22,
+      "zinc_mg": 6,
+      "phosphorus_mg": 210,
+      "vitamin_a_mcg": 0,
+      "vitamin_c_mg": 0,
+      "vitamin_d_iu": 7,
+      "vitamin_b12_mcg": 2.4,
+      "folate_mcg": 8
+    },
+    "sources": [
+      {
+        "source_id": "ad71c558-9ec9-44d6-b5ed-85d7f833c06b",
+        "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "6635dd6a-609b-4f19-b625-8ed287a92b38",
+        "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "d6398dba-4d3e-4c0c-b043-8b6265e76223",
+        "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+        "portion_name": "107 g raw, as bought",
+        "grams_equivalent": 107.25,
+        "is_default": false,
+        "portion_name_am": "107 ግራም ጥሬ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "beef_serving"
+      },
+      {
+        "portion_id": "23d9f6c8-cd66-4191-bd0c-803091bc356f",
+        "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+        "portion_name": "75 g roasted serving",
+        "grams_equivalent": 75,
+        "is_default": true,
+        "portion_name_am": "75 ግራም የተጠበሰ",
+        "portion_type": "edible",
+        "pair_key": "beef_serving"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_brown",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:48.018Z"
+      },
+      {
+        "name": "suggestion_addon",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "608436bd-dde1-4b58-97b7-da4e948b83f7",
+        "food_id": "51a452e2-620a-4bb5-99fe-721d867854f7",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 1200,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+      "name": "Beetroot, raw",
+      "scientific_name": null,
+      "description": "Raw beetroot, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "bb61d8ce-9b00-4ed0-9511-edb8e6bd7365",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ቀይ ስር",
+      "description_am": "ቀይ ስር፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Vegetables"
+    },
+    "macro": {
+      "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+      "calories_kcal": 43,
+      "protein_g": 1.61,
+      "carbs_g": 9.56,
+      "fat_g": 0.17,
+      "fiber_g": 2.8,
+      "sugar_g": 6.76,
+      "saturated_fat_g": 0.027,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+      "sodium_mg": 78,
+      "potassium_mg": 325,
+      "calcium_mg": 16,
+      "iron_mg": 0.8,
+      "magnesium_mg": 23,
+      "zinc_mg": 0.35,
+      "phosphorus_mg": 40,
+      "vitamin_a_mcg": 2,
+      "vitamin_c_mg": 4.9,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 109
+    },
+    "sources": [
+      {
+        "source_id": "c92234d4-a64d-4258-89e8-58bb9d27175b",
+        "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "80dcd6ff-ba94-4d81-8037-b40472895e51",
+        "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "5f75e129-311a-4d7e-aa7c-6ea4d96ecdd8",
+        "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 125,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "beetroot_raw_default"
+      },
+      {
+        "portion_id": "2412c635-1148-4867-b09c-6a5bda499e5c",
+        "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "beetroot_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_red",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:15.231Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:15.436Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:15.026Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "ca14af88-c762-41af-91f4-fe8271ee4103",
+        "food_id": "0ccc2bc4-ab5d-4da8-bc5a-20a3bf69d720",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 45,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+      "name": "Berbere spice blend",
+      "scientific_name": null,
+      "description": "Raw berbere spice blend; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "b6bc684a-559f-41c2-9814-9c5aef4e056f",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "በርበሬ (የቅመማ ቅመም ውህደት)",
+      "description_am": "በርበሬ (የቅመማ ቅመም ውህደት)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Herbs & Spices"
+    },
+    "macro": {
+      "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+      "calories_kcal": 320,
+      "protein_g": 14,
+      "carbs_g": 45,
+      "fat_g": 12,
+      "fiber_g": 20,
+      "sugar_g": 8,
+      "saturated_fat_g": 2,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+      "sodium_mg": 40,
+      "potassium_mg": 1100,
+      "calcium_mg": 160,
+      "iron_mg": 22,
+      "magnesium_mg": 150,
+      "zinc_mg": 3.5,
+      "phosphorus_mg": 300,
+      "vitamin_a_mcg": 60,
+      "vitamin_c_mg": 10,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 20
+    },
+    "sources": [
+      {
+        "source_id": "4ad26685-7e1a-4d3c-a85a-1230f91a72d7",
+        "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+        "nutrient_group": "macros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "0ebd8dd8-655c-477a-96f9-bfdc41a98373",
+        "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+        "nutrient_group": "micros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "fe53729c-6af0-4968-a297-8ab6380ed2dd",
+        "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+        "portion_name": "1 tablespoon berbere (as bought)",
+        "grams_equivalent": 7,
+        "is_default": false,
+        "portion_name_am": "1 የሾርባ ማንኪያ በርበሬ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "berbere_raw_default"
+      },
+      {
+        "portion_id": "4a983b6a-719b-48bb-a610-f795aa721bab",
+        "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+        "portion_name": "1 tablespoon berbere",
+        "grams_equivalent": 7,
+        "is_default": true,
+        "portion_name_am": "1 የሾርባ ማንኪያ በርበሬ",
+        "portion_type": "edible",
+        "pair_key": "berbere_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_red",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:39.202Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:39.415Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:39.004Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "572f14bd-1918-4062-9c56-e2945871b0a5",
+        "food_id": "4561e7ac-d962-4f10-a372-7679c3988fbd",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 600,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+      "name": "Black cumin seeds (tikur azmud)",
+      "scientific_name": null,
+      "description": "Raw black cumin seeds (tikur azmud); prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "b6bc684a-559f-41c2-9814-9c5aef4e056f",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ጥቁር አዝሙድ",
+      "description_am": "ጥቁር አዝሙድ፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Herbs & Spices"
+    },
+    "macro": {
+      "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+      "calories_kcal": 375,
+      "protein_g": 16,
+      "carbs_g": 44,
+      "fat_g": 15,
+      "fiber_g": 10,
+      "sugar_g": null,
+      "saturated_fat_g": 2.5,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+      "sodium_mg": 50,
+      "potassium_mg": 900,
+      "calcium_mg": 200,
+      "iron_mg": 8,
+      "magnesium_mg": 300,
+      "zinc_mg": 4,
+      "phosphorus_mg": 500,
+      "vitamin_a_mcg": 20,
+      "vitamin_c_mg": 2,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": null
+    },
+    "sources": [
+      {
+        "source_id": "f8cc2e62-8e9a-4e3b-a668-2ee9c72d66c6",
+        "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+        "nutrient_group": "macros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "3777223e-f09f-4939-b04e-d3213724d9a2",
+        "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+        "nutrient_group": "micros",
+        "source_name": "Ethiopian Food Composition Table",
+        "source_ref": "EFCT / HAIIL legacy reference (seed subset - verify before production)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "e5521ed9-7160-4f65-b5ac-f44fa4535bb3",
+        "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+        "portion_name": "1 teaspoon black cumin (as bought)",
+        "grams_equivalent": 3,
+        "is_default": false,
+        "portion_name_am": "1 የሻይ ማንኪያ ጥቁር አዝሙድ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "black_cumin_raw_default"
+      },
+      {
+        "portion_id": "c134bd75-9587-4fc1-925a-0edff0ad1f0c",
+        "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+        "portion_name": "1 teaspoon black cumin",
+        "grams_equivalent": 3,
+        "is_default": true,
+        "portion_name_am": "1 የሻይ ማንኪያ ጥቁር አዝሙድ",
+        "portion_type": "edible",
+        "pair_key": "black_cumin_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_black",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:26.104Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:26.308Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:38:25.800Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "fbb7f1bd-e7db-4bef-bb02-72fa40e31467",
+        "food_id": "5f7cee20-87c3-4ee8-b8ae-6d647bdedb05",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 450,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+      "name": "Broccoli, raw",
+      "scientific_name": null,
+      "description": "Raw broccoli, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "bb61d8ce-9b00-4ed0-9511-edb8e6bd7365",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ብሮኮሊ",
+      "description_am": "ብሮኮሊ፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Vegetables"
+    },
+    "macro": {
+      "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+      "calories_kcal": 34,
+      "protein_g": 2.82,
+      "carbs_g": 6.64,
+      "fat_g": 0.37,
+      "fiber_g": 2.6,
+      "sugar_g": 1.7,
+      "saturated_fat_g": 0.039,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+      "sodium_mg": 33,
+      "potassium_mg": 316,
+      "calcium_mg": 47,
+      "iron_mg": 0.73,
+      "magnesium_mg": 21,
+      "zinc_mg": 0.41,
+      "phosphorus_mg": 66,
+      "vitamin_a_mcg": 31,
+      "vitamin_c_mg": 89.2,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 63
+    },
+    "sources": [
+      {
+        "source_id": "5bce0e08-ca22-4000-a7ea-aa34b0492f27",
+        "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "27e3ad95-13be-47ba-807b-6c1231337946",
+        "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "b67882fe-9b1d-470d-8cf0-fcbd70034397",
+        "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 142.9,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "broccoli_raw_default"
+      },
+      {
+        "portion_id": "4713a653-b073-44d2-8d69-c1437e8032bb",
+        "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "broccoli_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_green",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:26.378Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:26.572Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:26.189Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "c19bdb99-73ee-4397-a4f2-d5d5fc7ea49e",
+        "food_id": "08238643-4c7e-4e86-aa7a-f7e12b4791c8",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 140,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+      "name": "Brown rice, long-grain, raw",
+      "scientific_name": null,
+      "description": "Raw brown rice, long-grain, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "cf638f6e-9aa3-480b-918f-9398eba36ab8",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ቡናማ ሩዝ (ጥሬ)",
+      "description_am": "ቡናማ ሩዝ (ጥሬ)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Grains & Starches"
+    },
+    "macro": {
+      "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+      "calories_kcal": 370,
+      "protein_g": 7.54,
+      "carbs_g": 76.25,
+      "fat_g": 2.92,
+      "fiber_g": 3.6,
+      "sugar_g": 0.66,
+      "saturated_fat_g": 0.584,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+      "sodium_mg": 5,
+      "potassium_mg": 223,
+      "calcium_mg": 9,
+      "iron_mg": 1.47,
+      "magnesium_mg": 116,
+      "zinc_mg": 2.02,
+      "phosphorus_mg": 264,
+      "vitamin_a_mcg": 0,
+      "vitamin_c_mg": 0,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 9
+    },
+    "sources": [
+      {
+        "source_id": "200f0a0c-5a1b-44bd-8a36-ecccbd984b06",
+        "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "c81d1eff-79a3-45f2-acfb-7482eaa457b8",
+        "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "aef31662-3b12-49a7-997d-b9c2768cad0c",
+        "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 100,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "brown_rice_raw_default"
+      },
+      {
+        "portion_id": "748afe93-7f3b-431a-82bc-df169b4f3224",
+        "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "brown_rice_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_brown",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:42.165Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:42.370Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:36:41.961Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "a3553a74-8285-4142-8f7f-1668f850e949",
+        "food_id": "b40f2cff-a8b6-42f0-a279-801623b309aa",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 220,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+      "name": "Cabbage, green, raw",
+      "scientific_name": null,
+      "description": "Raw cabbage, green, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "bb61d8ce-9b00-4ed0-9511-edb8e6bd7365",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ጥቅል ጎመን",
+      "description_am": "ጥቅል ጎመን፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Vegetables"
+    },
+    "macro": {
+      "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+      "calories_kcal": 25,
+      "protein_g": 1.28,
+      "carbs_g": 5.8,
+      "fat_g": 0.1,
+      "fiber_g": 2.5,
+      "sugar_g": 1.9,
+      "saturated_fat_g": 0.034,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+      "sodium_mg": 18,
+      "potassium_mg": 170,
+      "calcium_mg": 40,
+      "iron_mg": 0.47,
+      "magnesium_mg": 12,
+      "zinc_mg": 0.18,
+      "phosphorus_mg": 26,
+      "vitamin_a_mcg": 5,
+      "vitamin_c_mg": 36.6,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 43
+    },
+    "sources": [
+      {
+        "source_id": "1462d618-06b4-4bf2-8ee6-cbf0e7734416",
+        "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "e34d8973-b200-4d24-a611-cd5c9997779b",
+        "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "5c8ed5dc-c2a9-40dc-9d98-44c107e36c4d",
+        "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 125,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "cabbage_raw_default"
+      },
+      {
+        "portion_id": "0da4fd8f-9d2e-4e02-831a-2530f8ce7ea6",
+        "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "cabbage_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_green",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:59.053Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:59.256Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:58.847Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "5e84498f-e823-44b4-8688-2dc58cf2eadc",
+        "food_id": "ee91a01d-8cdc-41c9-8460-62d0fe4d42fb",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 40,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+      "name": "Carrot, raw",
+      "scientific_name": null,
+      "description": "Fresh carrot; peel and dice before cooking.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "bb61d8ce-9b00-4ed0-9511-edb8e6bd7365",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "ካሮት",
+      "description_am": "ትኩስ ካሮት፤ አጥፍተው በትንሹ ይቅርጡ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Vegetables"
+    },
+    "macro": {
+      "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+      "calories_kcal": 41,
+      "protein_g": 0.93,
+      "carbs_g": 9.58,
+      "fat_g": 0.24,
+      "fiber_g": 2.8,
+      "sugar_g": 4.74,
+      "saturated_fat_g": 0.037,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+      "sodium_mg": 69,
+      "potassium_mg": 320,
+      "calcium_mg": 33,
+      "iron_mg": 0.3,
+      "magnesium_mg": 12,
+      "zinc_mg": 0.24,
+      "phosphorus_mg": 35,
+      "vitamin_a_mcg": 835,
+      "vitamin_c_mg": 5.9,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 19
+    },
+    "sources": [
+      {
+        "source_id": "26ab1bce-61e7-420b-8aa8-de4bb6dabecd",
+        "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "6c99ff4a-76b4-4a52-86f4-003b2d049604",
+        "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "a8825e03-c124-4885-ae9e-a19126232233",
+        "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+        "portion_name": "1 medium carrot, as bought",
+        "grams_equivalent": 73,
+        "is_default": false,
+        "portion_name_am": "1 መካከለኛ ካሮት (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "carrot_medium"
+      },
+      {
+        "portion_id": "afa8d6b5-ff3a-4dae-91ab-5c293a7ca81f",
+        "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+        "portion_name": "1 medium carrot, peeled",
+        "grams_equivalent": 61,
+        "is_default": true,
+        "portion_name_am": "1 መካከለኛ ካሮት (የተጣራ)",
+        "portion_type": "edible",
+        "pair_key": "carrot_medium"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_orange",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:30.278Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:30.482Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:34:30.070Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "1ace7d19-329d-40cf-bf95-922836b709d4",
+        "food_id": "6b8111ee-f782-4a7a-bfdb-0179230d967e",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 80,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+      "name": "Cauliflower, raw",
+      "scientific_name": null,
+      "description": "Raw cauliflower, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "bb61d8ce-9b00-4ed0-9511-edb8e6bd7365",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "አበባ ጎመን (ካሊፍላወር)",
+      "description_am": "አበባ ጎመን (ካሊፍላወር)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Vegetables"
+    },
+    "macro": {
+      "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+      "calories_kcal": 25,
+      "protein_g": 1.92,
+      "carbs_g": 4.97,
+      "fat_g": 0.28,
+      "fiber_g": 2,
+      "sugar_g": 1.91,
+      "saturated_fat_g": 0.13,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 0
+    },
+    "micro": {
+      "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+      "sodium_mg": 30,
+      "potassium_mg": 299,
+      "calcium_mg": 22,
+      "iron_mg": 0.42,
+      "magnesium_mg": 15,
+      "zinc_mg": 0.27,
+      "phosphorus_mg": 44,
+      "vitamin_a_mcg": 0,
+      "vitamin_c_mg": 48.2,
+      "vitamin_d_iu": 0,
+      "vitamin_b12_mcg": 0,
+      "folate_mcg": 57
+    },
+    "sources": [
+      {
+        "source_id": "3da7da6c-6b7a-4ec1-b48f-198e91e540b0",
+        "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "6909007a-812c-403c-b882-f55ee54f1cfb",
+        "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "3cbc66ed-39e3-4cc4-807d-20d52078d72d",
+        "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 153.8,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "cauliflower_raw_default"
+      },
+      {
+        "portion_id": "fda95df6-157a-4ba1-b104-ad71d298c685",
+        "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "cauliflower_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_white",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "fasting_friendly",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:28.959Z"
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:29.153Z"
+      },
+      {
+        "name": "vegan",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:35:28.749Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "5ea799f7-17aa-4ca4-a7af-96614882c260",
+        "food_id": "fb526067-a105-441d-97a1-2cf3b69a97bd",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 110,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  },
+  {
+    "food": {
+      "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+      "name": "Chicken breast, skinless, raw",
+      "scientific_name": null,
+      "description": "Raw chicken breast, skinless, raw; prepare as directed in the recipe.",
+      "food_culture": "ethiopian",
+      "food_type": "ingredient",
+      "category_id": "c79a3cd4-aef5-444d-8012-3f14383447a5",
+      "is_recipe": false,
+      "is_active": true,
+      "image_url": null,
+      "video_url": null,
+      "created_at": "2026-12-30T08:34:23.277Z",
+      "updated_at": "2026-12-30T08:34:23.277Z",
+      "meal_type": "any",
+      "in_season_months": [],
+      "name_am": "የዶሮ ጡት ሥጋ (ጥሬ)",
+      "description_am": "የዶሮ ጡት ሥጋ (ጥሬ)፤ ጥሬ ንጥረ ነገር ነው፤ በምግብ አሰራሩ መሠረት ያዘጋጁ።",
+      "price_per_portion_etb": null,
+      "budget_tier": null,
+      "spice_level": null,
+      "vehicle_type": null,
+      "cooked_yield_factor": null,
+      "cooked_yield_source": null,
+      "category_name": "Protein Foods"
+    },
+    "macro": {
+      "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+      "calories_kcal": 120,
+      "protein_g": 22.5,
+      "carbs_g": 0,
+      "fat_g": 2.62,
+      "fiber_g": 0,
+      "sugar_g": 0,
+      "saturated_fat_g": 0.563,
+      "trans_fat_g": 0,
+      "cholesterol_mg": 73
+    },
+    "micro": {
+      "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+      "sodium_mg": 45,
+      "potassium_mg": 256,
+      "calcium_mg": 5,
+      "iron_mg": 0.37,
+      "magnesium_mg": 29,
+      "zinc_mg": 0.68,
+      "phosphorus_mg": 213,
+      "vitamin_a_mcg": 6,
+      "vitamin_c_mg": 0,
+      "vitamin_d_iu": 9,
+      "vitamin_b12_mcg": 0.21,
+      "folate_mcg": 9
+    },
+    "sources": [
+      {
+        "source_id": "e7e086bb-ec44-490c-b1b0-ab7421a4436a",
+        "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+        "nutrient_group": "macros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      },
+      {
+        "source_id": "2c18a778-b296-41cb-b882-d23f98cde761",
+        "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+        "nutrient_group": "micros",
+        "source_name": "USDA FoodData Central",
+        "source_ref": "USDA SR Legacy reference values (seed subset)",
+        "source_date": "2026-12-30",
+        "created_at": "2026-12-30T08:34:23.277Z"
+      }
+    ],
+    "portions": [
+      {
+        "portion_id": "ce450ae1-426f-415d-981a-8b3ac9c2137d",
+        "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+        "portion_name": "100 g edible, as bought",
+        "grams_equivalent": 105.3,
+        "is_default": false,
+        "portion_name_am": "100 ግራም የሚበላ (የተገዛ)",
+        "portion_type": "as_bought",
+        "pair_key": "chicken_breast_raw_default"
+      },
+      {
+        "portion_id": "8344c4dd-0bfc-467b-a7d9-ab89bf7e0618",
+        "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+        "portion_name": "100 g edible",
+        "grams_equivalent": 100,
+        "is_default": true,
+        "portion_name_am": "100 ግራም የሚበላ",
+        "portion_type": "edible",
+        "pair_key": "chicken_breast_raw_default"
+      }
+    ],
+    "tags": [
+      {
+        "name": "color_pink",
+        "is_verified": false,
+        "verified_source": null,
+        "verified_at": null
+      },
+      {
+        "name": "gluten_free",
+        "is_verified": true,
+        "verified_source": "Seed dataset tag review, Dec 2026",
+        "verified_at": "2026-12-30T11:37:43.098Z"
+      }
+    ],
+    "allergens": [],
+    "prices": [
+      {
+        "price_id": "79dceca3-8c2e-4b74-b833-b1984b437cf9",
+        "food_id": "68e64a48-81bb-4bc8-a08a-83d443a49528",
+        "region": "Addis Ababa",
+        "avg_price_per_kg": 700,
+        "last_updated": "2026-12-29T21:00:00.000Z",
+        "source": "HAIIL sample estimate - Addis Ababa market, Dec 2026 (verify before production)"
+      }
+    ]
+  }
+]

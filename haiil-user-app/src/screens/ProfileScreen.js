@@ -17,7 +17,7 @@ import { useGlobalContext } from '../context/GlobalContext';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { HaiilButton, HaiilCard, SectionHeader, Divider, SmoothCollapsible } from '../components/UIComponents';
 import { FontAwesome5, Ionicons } from '@expo/vector-icons';
-import { EMPTY_USER } from '../data/mockData';
+import { EMPTY_USER } from '../data/emptyUser';
 import { ChapaPaymentSheet } from '../components/ChapaPaymentSheet';
 import { chapaService } from '../services/chapaService';
 import { useNotification } from '../components/NotificationProvider';

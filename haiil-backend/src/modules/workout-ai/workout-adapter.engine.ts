@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { EXERCISE_GIF_IDS } from './exercise-gif-map';
+import { exerciseGifIdForName } from './exercise-gif-map';
 
 export function createPrismaPoolShim(prisma) {
   return {
@@ -1008,10 +1008,10 @@ function prescribeExercise(ex, bp, logMap, allSafe, altMap = null, pickedIdsSet 
       equipment: parseJsonArray(alt.equipment_required).join(', ') || 'Bodyweight',
       gifUrl:
         (alt.media_type === 'video' ? null : alt.media_url) ||
-        (EXERCISE_GIF_IDS[alt.name] ? `https://v2.exercisedb.io/image/${EXERCISE_GIF_IDS[alt.name]}` : null) ||
+        (exerciseGifIdForName(alt.name) ? `https://v2.exercisedb.io/image/${exerciseGifIdForName(alt.name)}` : null) ||
         alt.gif_url ||
         (alt.exercisedb_id ? `https://v2.exercisedb.io/image/${alt.exercisedb_id}` : null) ||
-        alt.media_url ||
+        (alt.media_type === 'video' ? null : alt.media_url) ||
         null
     }));
 
@@ -1038,12 +1038,12 @@ function prescribeExercise(ex, bp, logMap, allSafe, altMap = null, pickedIdsSet 
     emoji: ex.emoji || '🏋️',
     gifUrl:
       (ex.media_type === 'video' ? null : ex.media_url) ||
-      (EXERCISE_GIF_IDS[ex.name] ? `https://v2.exercisedb.io/image/${EXERCISE_GIF_IDS[ex.name]}` : null) ||
+      (exerciseGifIdForName(ex.name) ? `https://v2.exercisedb.io/image/${exerciseGifIdForName(ex.name)}` : null) ||
       ex.gif_url ||
-      (ex.exercisedb_id ? `https://v2.exercisedb.io/image/${ex.exercisedb_id}` : null) ||
-      ex.media_url ||
+      (ex.exercisedb_id && ex.media_type !== 'video' ? `https://v2.exercisedb.io/image/${ex.exercisedb_id}` : null) ||
+      (ex.media_type === 'video' ? null : ex.media_url) ||
       null,
-    mediaType: ex.media_type || 'gif',
+    mediaType: 'gif',
     alternatives: catMatches
   };
 }
@@ -1464,7 +1464,7 @@ function adaptWorkoutForProfile(profile = {}, dateObj = new Date()) {
   const fallbackExercises = [
     { id: '1', name: 'Barbell Bench Press', sets: 4, reps: '8-10', weight: `${roundWeight(bp.weightKg * 0.75 * bp.fitnessScale)} kg`, restSeconds: 90, muscleGroup: 'Chest', isHighCorePressure: false, met: 5, description: 'Lower barbell to mid-chest with control and press up.', equipment: 'Barbell', emoji: '🏋️', gifUrl: 'https://v2.exercisedb.io/image/0025', alternatives: [] },
     { id: '18', name: 'Dumbbell Shoulder Press', sets: 3, reps: '10-12', weight: `${roundWeight(bp.weightKg * 0.2 * bp.fitnessScale)} kg`, restSeconds: 75, muscleGroup: 'Shoulders', isHighCorePressure: false, met: 4.5, description: 'Press dumbbells overhead smoothly.', equipment: 'Dumbbells', emoji: '💪', gifUrl: 'https://v2.exercisedb.io/image/0405', alternatives: [] },
-    { id: '5', name: 'Cable Chest Fly', sets: 3, reps: '12-15', weight: `${roundWeight(bp.weightKg * 0.18 * bp.fitnessScale)} kg`, restSeconds: 60, muscleGroup: 'Chest', isHighCorePressure: false, met: 4, description: 'Bring handles together squeezing chest.', equipment: 'Cable Machine', emoji: '🦅', gifUrl: 'https://v2.exercisedb.io/image/0151', alternatives: [] },
+    { id: '5', name: 'Cable Chest Fly', sets: 3, reps: '12-15', weight: `${roundWeight(bp.weightKg * 0.18 * bp.fitnessScale)} kg`, restSeconds: 60, muscleGroup: 'Chest', isHighCorePressure: false, met: 4, description: 'Bring handles together squeezing chest.', equipment: 'Cable Machine', emoji: '🦅', gifUrl: 'https://v2.exercisedb.io/image/0227', alternatives: [] },
     { id: '47', name: 'Hanging Leg Raise', sets: 3, reps: '15', weight: 'Bodyweight', restSeconds: 60, muscleGroup: 'Core', isHighCorePressure: true, met: 4.5, description: 'Raise legs controlled without swinging.', equipment: 'Pull-up Bar', emoji: '🤸', gifUrl: 'https://v2.exercisedb.io/image/0472', alternatives: [] }
   ];
 

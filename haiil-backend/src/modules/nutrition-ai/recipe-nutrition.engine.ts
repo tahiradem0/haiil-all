@@ -90,6 +90,8 @@ export interface PortionInput {
 export interface PriceInput {
   region: string;
   avg_price_per_kg: number | null;
+  min_price_per_kg?: number | null;
+  max_price_per_kg?: number | null;
   source?: string | null;
   last_updated?: string | null;
 }
@@ -127,11 +129,28 @@ export interface FoodDefinition {
   name_am?: string | null;
   /** Optional catalog category name used by suggestion variety rules. */
   category?: string | null;
+  /** Catalog category id used to match category-level pairing rules. */
+  category_id?: string | null;
   description?: string | null;
   description_am?: string | null;
+  image_url?: string | null;
   food_type: FoodType;
   is_active: boolean;
   is_recipe?: boolean;
+  /** Meal-period suitability label (breakfast | lunch | dinner | snack | any). */
+  meal_type?: string | null;
+  /** Optional per-period suitability scores from food_meal_suitability. */
+  meal_suitability?: Record<string, number> | null;
+  /** Display-only serving metadata; never used for nutrient calculations. */
+  vehicle_type?: string | null;
+  /** Menu classification kept separate from food_type and nutritional role. */
+  menu_role?: 'main_prepared' | 'simple_addon' | 'drinkable' | string | null;
+  preparation_type?: string | null;
+  requires_cooking?: boolean | null;
+  serving_unit?: 'g' | 'ml' | string | null;
+  serving_volume_ml?: number | null;
+  meal_replacement_allowed?: boolean | null;
+  max_per_week?: number | null;
   /** Direct per-100-g values for ingredients (and foods without a recipe). */
   macros_per_100g?: Partial<Record<MacroKey, number | null>> | null;
   micros_per_100g?: Partial<Record<MicroKey, number | null>> | null;
@@ -146,6 +165,14 @@ export interface FoodDefinition {
   cooked_yield_factor?: number | null;
   cooked_yield_source?: string | null;
   recipe?: RecipeInput | null;
+  /** Verified optional pairing rules from food_pairing_rules. */
+  pairing_rules?: Array<{
+    rule_type: 'pair' | 'avoid' | string;
+    related_food_id?: string | null;
+    related_category_id?: string | null;
+    meal_period?: string | null;
+    source?: string | null;
+  }>;
 }
 
 export interface CatalogInput {
@@ -206,6 +233,8 @@ export interface RecipeLineBreakdown {
   /** As-bought grams used for pricing (null for nested recipes). */
   purchased_grams: number | null;
   price_etb: number | null;
+  price_min_etb: number | null;
+  price_max_etb: number | null;
 }
 
 export interface RecipeNutritionSummary {
@@ -222,6 +251,11 @@ export interface RecipePrice {
   region: string;
   total_etb: number;
   per_serving_etb: number;
+  min_total_etb: number;
+  max_total_etb: number;
+  min_per_serving_etb: number;
+  max_per_serving_etb: number;
+  range_kind: 'range' | 'single_point';
 }
 
 export interface RecipeCalculation {
@@ -382,6 +416,8 @@ interface Outcome {
   result: CalculatedFood;
   /** Whole-recipe ingredient cost for this food when a region was supplied. */
   totalCostEtb: number | null;
+  totalCostMinEtb: number | null;
+  totalCostMaxEtb: number | null;
   recipeFinalWeightG: number | null;
 }
 
@@ -517,6 +553,8 @@ class CatalogCalculator {
     return {
       result,
       totalCostEtb: null,
+      totalCostMinEtb: null,
+      totalCostMaxEtb: null,
       recipeFinalWeightG: null,
     };
   }
@@ -707,7 +745,7 @@ class CatalogCalculator {
     food: FoodDefinition,
     region: string,
     path: string[],
-  ): number {
+  ): { avg: number; min: number; max: number } {
     const wanted = region.trim().toLowerCase();
     const row = (food.prices ?? []).find(
       (price) => String(price.region ?? '').trim().toLowerCase() === wanted,
@@ -719,11 +757,39 @@ class CatalogCalculator {
         path,
       );
     }
-    return assertFiniteNumber(
+    const avg = assertFiniteNumber(
       row.avg_price_per_kg,
       `average price per kg for "${food.name}"`,
       path,
     );
+    const rawMin =
+      row.min_price_per_kg === null || row.min_price_per_kg === undefined
+        ? avg
+        : assertFiniteNumber(
+            row.min_price_per_kg,
+            `minimum price per kg for "${food.name}"`,
+            path,
+          );
+    const rawMax =
+      row.max_price_per_kg === null || row.max_price_per_kg === undefined
+        ? avg
+        : assertFiniteNumber(
+            row.max_price_per_kg,
+            `maximum price per kg for "${food.name}"`,
+            path,
+          );
+    if (rawMin <= 0 || rawMax <= 0 || rawMin > rawMax) {
+      throw new NutritionCalculationError(
+        'INVALID_INPUT',
+        `Invalid price range for "${food.name}"`,
+        path,
+      );
+    }
+    return {
+      avg,
+      min: Math.min(rawMin, rawMax, avg),
+      max: Math.max(rawMin, rawMax, avg),
+    };
   }
 
   private priceLeafLine(
@@ -732,7 +798,12 @@ class CatalogCalculator {
     basis: WeightBasis,
     region: string,
     path: string[],
-  ): { purchasedGrams: number; priceEtb: number } {
+  ): {
+    purchasedGrams: number;
+    priceEtb: number;
+    priceMinEtb: number;
+    priceMaxEtb: number;
+  } {
     const pricePerKg = this.resolvePricePerKg(food, region, path);
     let purchasedGrams: number;
 
@@ -772,7 +843,9 @@ class CatalogCalculator {
 
     return {
       purchasedGrams,
-      priceEtb: (pricePerKg * purchasedGrams) / 1000,
+      priceEtb: (pricePerKg.avg * purchasedGrams) / 1000,
+      priceMinEtb: (pricePerKg.min * purchasedGrams) / 1000,
+      priceMaxEtb: (pricePerKg.max * purchasedGrams) / 1000,
     };
   }
 
@@ -824,6 +897,8 @@ class CatalogCalculator {
     const colorTags = new Set<string>();
     const sourceTrace: SourceTraceEntry[] = [];
     let totalCost = 0;
+    let totalCostMin = 0;
+    let totalCostMax = 0;
 
     recipe.ingredients.forEach((line, index) => {
       const linePath = [...path, `ingredient[${index}]`];
@@ -886,9 +961,15 @@ class CatalogCalculator {
 
       let purchasedGrams: number | null = null;
       let linePriceEtb: number | null = null;
+      let linePriceMinEtb: number | null = null;
+      let linePriceMaxEtb: number | null = null;
       if (this.region) {
         if (referenced.result.recipe && referenced.recipeFinalWeightG !== null) {
-          if (referenced.totalCostEtb === null) {
+          if (
+            referenced.totalCostEtb === null ||
+            referenced.totalCostMinEtb === null ||
+            referenced.totalCostMaxEtb === null
+          ) {
             throw new NutritionCalculationError(
               'MISSING_PRICE',
               `Missing calculated cost for nested recipe "${referenced.result.name}"`,
@@ -897,6 +978,12 @@ class CatalogCalculator {
           }
           linePriceEtb =
             (referenced.totalCostEtb * line.grams_equivalent) /
+            referenced.recipeFinalWeightG;
+          linePriceMinEtb =
+            (referenced.totalCostMinEtb * line.grams_equivalent) /
+            referenced.recipeFinalWeightG;
+          linePriceMaxEtb =
+            (referenced.totalCostMaxEtb * line.grams_equivalent) /
             referenced.recipeFinalWeightG;
         } else {
           const referencedFood = this.foodsById.get(line.ref)!;
@@ -909,8 +996,12 @@ class CatalogCalculator {
           );
           purchasedGrams = priced.purchasedGrams;
           linePriceEtb = priced.priceEtb;
+          linePriceMinEtb = priced.priceMinEtb;
+          linePriceMaxEtb = priced.priceMaxEtb;
         }
         totalCost += linePriceEtb;
+        totalCostMin += linePriceMinEtb;
+        totalCostMax += linePriceMaxEtb;
       }
 
       lines.push({
@@ -924,6 +1015,8 @@ class CatalogCalculator {
         nutrients: lineNutrients,
         purchased_grams: purchasedGrams,
         price_etb: linePriceEtb,
+        price_min_etb: linePriceMinEtb,
+        price_max_etb: linePriceMaxEtb,
       });
 
       for (const allergen of referenced.result.allergens) allergens.add(allergen);
@@ -987,6 +1080,14 @@ class CatalogCalculator {
               region: this.region,
               total_etb: totalCost,
               per_serving_etb: totalCost / recipe.servings,
+              min_total_etb: totalCostMin,
+              max_total_etb: totalCostMax,
+              min_per_serving_etb: totalCostMin / recipe.servings,
+              max_per_serving_etb: totalCostMax / recipe.servings,
+              range_kind:
+                Math.abs(totalCostMax - totalCostMin) > 1e-9
+                  ? 'range'
+                  : 'single_point',
             }
           : null,
       },
@@ -999,6 +1100,8 @@ class CatalogCalculator {
     return {
       result,
       totalCostEtb: this.region ? totalCost : null,
+      totalCostMinEtb: this.region ? totalCostMin : null,
+      totalCostMaxEtb: this.region ? totalCostMax : null,
       recipeFinalWeightG: finalWeight,
     };
   }

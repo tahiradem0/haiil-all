@@ -1,10 +1,21 @@
-import { EXERCISE_GIF_IDS, exerciseGifUrlForName } from './exercise-gif-map';
+import { EXERCISE_GIF_IDS, exerciseGifIdForName, exerciseGifUrlForName } from './exercise-gif-map';
 
 describe('exercise gif map', () => {
   it('resolves known exercises to an ExerciseDB image URL', () => {
     expect(exerciseGifUrlForName('Barbell Bench Press')).toBe('https://v2.exercisedb.io/image/0025');
     expect(exerciseGifUrlForName('Cable Chest Fly')).toBe('https://v2.exercisedb.io/image/0227');
     expect(exerciseGifUrlForName('Hip Thrust')).toBe('https://v2.exercisedb.io/image/3236');
+    expect(exerciseGifIdForName('Hip Thrust')).toBe(exerciseGifIdForName('Band Hip Thrust (Glute Focus)'));
+  });
+
+  it('does not map Rowing Machine to the Seated Cable Row animation', () => {
+    expect(exerciseGifUrlForName('Rowing Machine')).toBeNull();
+    expect(exerciseGifUrlForName('Seated Cable Row')).toBe('https://v2.exercisedb.io/image/0861');
+  });
+
+  it('never stores the same ExerciseDB id for two different canonical names', () => {
+    const ids = Object.values(EXERCISE_GIF_IDS);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('returns null for unknown or empty names', () => {

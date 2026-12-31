@@ -51,6 +51,42 @@ export function addisDateLabel(value: Date | string | null | undefined): string 
   }).format(new Date(value));
 }
 
+export const CHECKOUT_STATUS = 'Check-out';
+
+function isSuccessLog(log: any): boolean {
+  return log?.status === 'Success';
+}
+
+/** All attendance rows for one member on an Addis day, oldest first. */
+export async function getTodayMemberLogs(
+  prisma: any,
+  memberId: string,
+  baseDate: Date = new Date(),
+): Promise<any[]> {
+  const { start, end } = addisDayRange(0, baseDate);
+  return prisma.gymAttendanceLog.findMany({
+    where: { memberId, time: { gte: start, lt: end } },
+    orderBy: { time: 'asc' },
+  });
+}
+
+/**
+ * Today's state for one member. The member is inside when the newest row of
+ * the day is a successful check-in; a later check-out row closes the visit.
+ * The check-in row is never deleted, so attendance and streak stay counted.
+ */
+export async function getTodayMemberState(
+  prisma: any,
+  memberId: string,
+  baseDate: Date = new Date(),
+): Promise<{ checkIn: any | null; checkedIn: boolean; lastCheckOut: any | null }> {
+  const logs = await getTodayMemberLogs(prisma, memberId, baseDate);
+  const checkIn = logs.find(isSuccessLog) || null;
+  const newest = logs[logs.length - 1] || null;
+  const lastCheckOut = [...logs].reverse().find((log) => log.status === CHECKOUT_STATUS) || null;
+  return { checkIn, checkedIn: Boolean(newest && isSuccessLog(newest)), lastCheckOut };
+}
+
 export async function findTodayCheckIn(
   prisma: any,
   memberId: string,
@@ -74,10 +110,18 @@ export async function getTodayCheckedInMemberIds(
 ): Promise<Set<string>> {
   const { start, end } = addisDayRange(0, baseDate);
   const rows = await prisma.gymAttendanceLog.findMany({
-    where: { gymId, status: 'Success', time: { gte: start, lt: end } },
-    select: { memberId: true },
+    where: { gymId, time: { gte: start, lt: end } },
+    select: { memberId: true, status: true, time: true },
+    orderBy: { time: 'asc' },
   });
-  return new Set(rows.map((row: any) => row.memberId));
+  // A member who checked out later in the day is no longer inside.
+  const newestStatus = new Map<string, string>();
+  for (const row of rows) newestStatus.set(row.memberId, row.status);
+  return new Set(
+    Array.from(newestStatus.entries())
+      .filter(([, status]) => status === 'Success')
+      .map(([memberId]) => memberId),
+  );
 }
 
 /**
@@ -92,12 +136,15 @@ export async function recordGymCheckIn(
   method: string,
   baseDate: Date = new Date(),
 ): Promise<{ created: boolean; alreadyCheckedIn: boolean; method: string; log: any; time: Date }> {
-  const existing = await findTodayCheckIn(prisma, memberId, baseDate);
+  const state = await getTodayMemberState(prisma, memberId, baseDate);
+  const existing = state.checkIn;
   const now = baseDate instanceof Date ? baseDate : new Date(baseDate);
   let log = existing;
   let created = false;
 
-  if (!existing) {
+  // No check-in yet, or the member already checked out and came back: open a
+  // new successful row. An open visit only gets its method label extended.
+  if (!existing || !state.checkedIn) {
     log = await prisma.gymAttendanceLog.create({
       data: { memberId, gymId, status: 'Success', method, time: now },
     });
@@ -120,6 +167,52 @@ export async function recordGymCheckIn(
     method: log?.method || method,
     log,
     time: log?.time || now,
+  };
+}
+
+/**
+ * Manual check-out. Adds a check-out row and clears the live flag. The day's
+ * check-in row stays, so the member keeps today's attendance and streak.
+ */
+export async function recordGymCheckOut(
+  prisma: any,
+  memberId: string,
+  gymId: string,
+  method = 'Manual Check-out',
+  baseDate: Date = new Date(),
+): Promise<{
+  checkedOut: boolean;
+  reason: 'checked-out' | 'no-check-in' | 'already-checked-out';
+  time: Date | null;
+  checkInTime: Date | null;
+}> {
+  const state = await getTodayMemberState(prisma, memberId, baseDate);
+  if (!state.checkIn) {
+    return { checkedOut: false, reason: 'no-check-in', time: null, checkInTime: null };
+  }
+  if (!state.checkedIn) {
+    return {
+      checkedOut: false,
+      reason: 'already-checked-out',
+      time: state.lastCheckOut?.time || null,
+      checkInTime: state.checkIn.time || null,
+    };
+  }
+
+  const now = baseDate instanceof Date ? baseDate : new Date(baseDate);
+  const log = await prisma.gymAttendanceLog.create({
+    data: { memberId, gymId, status: CHECKOUT_STATUS, method, time: now },
+  });
+  await prisma.gymMember.update({
+    where: { id: memberId },
+    data: { isCheckedIn: false },
+  });
+
+  return {
+    checkedOut: true,
+    reason: 'checked-out',
+    time: log?.time || now,
+    checkInTime: state.checkIn.time || null,
   };
 }
 

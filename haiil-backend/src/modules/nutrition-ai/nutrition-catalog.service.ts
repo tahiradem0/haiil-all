@@ -27,10 +27,10 @@ export class NutritionCatalogService {
              COALESCE(NULLIF(to_jsonb(f)->>'description_am', ''), f.description) AS description_am,
              f.food_culture, f.food_type, f.meal_type,
              f.is_active, f.is_recipe, f.image_url, f.in_season_months,
-             COALESCE((to_jsonb(f)->>'price_per_portion_etb')::float, 65) AS price_per_portion_etb,
-             COALESCE(NULLIF(to_jsonb(f)->>'budget_tier', ''), 'medium') AS budget_tier,
-             COALESCE(NULLIF(to_jsonb(f)->>'spice_level', ''), 'mild') AS spice_level,
-             COALESCE(NULLIF(to_jsonb(f)->>'vehicle_type', ''), 'none') AS vehicle_type,
+             (to_jsonb(f)->>'price_per_portion_etb')::float AS price_per_portion_etb,
+             NULLIF(to_jsonb(f)->>'budget_tier', '') AS budget_tier,
+             NULLIF(to_jsonb(f)->>'spice_level', '') AS spice_level,
+             NULLIF(to_jsonb(f)->>'vehicle_type', '') AS vehicle_type,
              c.name AS category_name,
              (SELECT json_agg(json_build_object('allergens', json_build_object('name', a.name)))
                 FROM food_allergens fa JOIN allergens a ON fa.allergen_id = a.allergen_id

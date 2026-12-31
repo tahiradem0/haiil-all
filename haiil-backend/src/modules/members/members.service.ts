@@ -11,8 +11,11 @@ import {
   addisDateStr,
   addisDayRange,
   addisTimeLabel,
+  CHECKOUT_STATUS,
   getTodayCheckedInMemberIds,
+  getTodayMemberLogs,
   recordGymCheckIn,
+  recordGymCheckOut,
   resetStaleCheckIns,
 } from '../../common/utils/attendance.util';
 import {
@@ -2334,17 +2337,9 @@ export class MembersService {
     if (!member) throw new NotFoundException('Member not found');
     this.assertMemberRecordAccess(member, user);
 
-    const orConditions: any[] = [];
-    if (member.phone) orConditions.push({ phone: member.phone });
-    if (member.email) orConditions.push({ email: member.email });
-
-    const appUser = await this.prisma.app_users.findFirst({
-      where: { OR: orConditions },
-      include: { user_profiles: true }
-    });
-
-    if (appUser) {
-      await this.updateUserStreak(appUser.user_id, member.lastCheckIn, new Date());
+    const appUserId = await this.resolveAppUserId(member);
+    if (appUserId) {
+      await this.updateUserStreak(appUserId, member.lastCheckIn, new Date(), member.gymId);
     }
 
     await this.prisma.gymMember.update({
@@ -2602,14 +2597,9 @@ export class MembersService {
     }
 
     // Sync mobile attendance + streak once, on the first check-in of the day.
-    const orConditions: any[] = [];
-    if (member.phone) orConditions.push({ phone: member.phone });
-    if (member.email) orConditions.push({ email: member.email });
-    if (orConditions.length > 0) {
-      const appUser = await this.prisma.app_users.findFirst({ where: { OR: orConditions } });
-      if (appUser) {
-        await this.updateUserStreak(appUser.user_id, member.lastCheckIn, new Date(), member.gymId);
-      }
+    const appUserId = await this.resolveAppUserId(member);
+    if (appUserId) {
+      await this.updateUserStreak(appUserId, member.lastCheckIn, new Date(), member.gymId);
     }
 
     return {
@@ -2618,7 +2608,42 @@ export class MembersService {
       alreadyCheckedIn: false,
       method: check.method,
       time: check.time,
+      appUserUpdated: Boolean(appUserId),
     };
+  }
+
+  /**
+   * Manual check-out from Gym OS. Only the live flag changes: today's check-in
+   * row stays, so the member keeps the attendance day and the streak in the app.
+   */
+  async checkOutMember(memberId: string, user?: any) {
+    const member = await this.prisma.gymMember.findUnique({ where: { id: memberId } });
+    if (!member) throw new NotFoundException('Member not found');
+    this.assertGymOwnership(member.gymId, user);
+
+    const result = await recordGymCheckOut(
+      this.prisma, member.id, member.gymId, 'Manual Check-out',
+    );
+
+    return {
+      memberId,
+      isCheckedIn: false,
+      alreadyCheckedOut: result.reason === 'already-checked-out',
+      noCheckIn: result.reason === 'no-check-in',
+      time: result.time,
+      checkInTime: result.checkInTime,
+    };
+  }
+
+  /** The app account that receives attendance and streak. Direct link first. */
+  private async resolveAppUserId(member: any): Promise<string | null> {
+    if (member?.appUserId) return member.appUserId;
+    const orConditions: any[] = [];
+    if (member?.phone) orConditions.push({ phone: member.phone });
+    if (member?.email) orConditions.push({ email: member.email });
+    if (orConditions.length === 0) return null;
+    const appUser = await this.prisma.app_users.findFirst({ where: { OR: orConditions } });
+    return appUser?.user_id || null;
   }
 
   async getGymAttendanceLogs(gymId: string) {
@@ -2637,24 +2662,44 @@ export class MembersService {
     });
 
     // One row per member per day: a QR scan and a manual click are the same
-    // attendance event, so only the newest successful entry is shown.
+    // attendance event. The check-out time closes that single visit.
     const byMember = new Map<string, any>();
     for (const log of logs) {
-      const key = log.memberId;
-      const existing = byMember.get(key);
-      if (!existing || (log.status === 'Success' && existing.status !== 'Success')) {
-        byMember.set(key, log);
+      const entry = byMember.get(log.memberId) || {
+        id: log.id,
+        member: log.member.name,
+        method: log.method,
+        status: 'Success',
+        time: null,
+        checkOutTime: null,
+      };
+      if (log.status === 'Success') {
+        if (!entry.time) {
+          entry.time = log.time;
+          entry.method = log.method;
+          entry.id = log.id;
+        }
+        // Checked in again after a check-out: the member is inside again.
+        entry.checkOutTime = null;
+      } else if (log.status === CHECKOUT_STATUS) {
+        entry.checkOutTime = log.time;
       }
+      byMember.set(log.memberId, entry);
     }
 
-    return Array.from(byMember.values()).map(log => ({
-      id: log.id,
-      member: log.member.name,
-      method: log.method,
-      status: log.status,
-      date: addisDateLabel(log.time),
-      time: addisTimeLabel(log.time),
-    }));
+    return Array.from(byMember.values())
+      .filter((entry) => entry.time)
+      .sort((a, b) => b.time.getTime() - a.time.getTime())
+      .map((entry) => ({
+        id: entry.id,
+        member: entry.member,
+        method: entry.method,
+        status: 'Success',
+        date: addisDateLabel(entry.time),
+        time: addisTimeLabel(entry.time),
+        checkOutTime: entry.checkOutTime ? addisTimeLabel(entry.checkOutTime) : null,
+        checkedIn: !entry.checkOutTime,
+      }));
   }
 
   async getGymMembersWithCheckIn(gymId: string) {
@@ -2667,7 +2712,25 @@ export class MembersService {
     }
 
     await resetStaleCheckIns(this.prisma);
-    const checkedInIds = await getTodayCheckedInMemberIds(this.prisma, targetGymId);
+    const { start, end } = addisDayRange(0);
+    const todayLogs = await this.prisma.gymAttendanceLog.findMany({
+      where: { gymId: targetGymId, time: { gte: start, lt: end } },
+      select: { memberId: true, status: true, time: true },
+      orderBy: { time: 'asc' },
+    });
+    // Newest row per member decides who is inside; a check-out keeps the time.
+    const todayByMember = new Map<string, { checkedIn: boolean; checkOutTime: Date | null }>();
+    for (const log of todayLogs) {
+      const entry = todayByMember.get(log.memberId) || { checkedIn: false, checkOutTime: null };
+      if (log.status === 'Success') {
+        entry.checkedIn = true;
+        entry.checkOutTime = null;
+      } else if (log.status === CHECKOUT_STATUS) {
+        entry.checkedIn = false;
+        entry.checkOutTime = log.time;
+      }
+      todayByMember.set(log.memberId, entry);
+    }
     const members = await this.prisma.gymMember.findMany({
       where: { gymId: targetGymId }
     });
@@ -2680,8 +2743,11 @@ export class MembersService {
       status: (m.status === 'active' && m.dueDate && new Date(m.dueDate) < new Date())
         ? 'Expired'
         : m.status === 'active' ? 'Active' : m.status === 'frozen' ? 'Frozen' : 'Pending',
-      isCheckedIn: checkedInIds.has(m.id),
-      checkedIn: checkedInIds.has(m.id),
+      isCheckedIn: Boolean(todayByMember.get(m.id)?.checkedIn),
+      checkedIn: Boolean(todayByMember.get(m.id)?.checkedIn),
+      checkedOutAt: todayByMember.get(m.id)?.checkOutTime
+        ? addisTimeLabel(todayByMember.get(m.id)!.checkOutTime)
+        : null,
       lastCheckIn: m.lastCheckIn
         ? (addisDateLabel(m.lastCheckIn) === addisDateStr()
             ? `Today · ${addisTimeLabel(m.lastCheckIn)}`

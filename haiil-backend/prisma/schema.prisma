@@ -278,6 +278,8 @@ model food_prices {
   food_id          String    @db.Uuid
   region           String    @db.VarChar(100)
   avg_price_per_kg Float
+  min_price_per_kg Float?
+  max_price_per_kg Float?
   source           String?
   last_updated     DateTime? @db.Date
   foods            foods     @relation(fields: [food_id], references: [food_id], onDelete: Cascade, onUpdate: NoAction)
@@ -360,6 +362,17 @@ model foods {
   spice_level                                                     String?                 @db.VarChar(20)
   /// none | injera | dabo — drives Ethiopian serving suggestions.
   vehicle_type                                                    String?                 @db.VarChar(20)
+  /// Menu use, separate from food_type and nutritional role.
+  /// main_prepared | simple_addon | drinkable
+  menu_role                                                       String?                 @db.VarChar(30)
+  /// ready_to_eat | boil | cook | blend | assemble (NULL = unknown)
+  preparation_type                                                String?                 @db.VarChar(30)
+  requires_cooking                                                Boolean?
+  /// Serving unit and measured volume for drinkable foods (NULL = unknown).
+  serving_unit                                                    String?                 @db.VarChar(10)
+  serving_volume_ml                                               Float?
+  meal_replacement_allowed                                        Boolean?
+  max_per_week                                                    Int?
   /// Measured cooked_g / raw_edible_g for cooked-basis pricing (NULL = unknown).
   cooked_yield_factor                                             Float?
   cooked_yield_source                                             String?
@@ -541,6 +554,9 @@ model user_profiles {
   streak                 Int?      @default(0)
   missed_days_this_month Int?      @default(0)
   daily_budget           String?   @db.VarChar(30)
+  daily_budget_etb       Float?
+  meal_budget_etb        Float?
+  prep_limitations       String[]  @default([])
   /// Soft preferences inferred from likes, swaps and meal completion.
   /// Shape: { spiceLevel?, mealStyle?, favoriteCategories?, preferredFoodIds?, avoidFoodIds? }
   food_preferences       Json?     @default("{}")
@@ -799,19 +815,44 @@ model EquipmentRequest {
 }
 
 model MealPlan {
-  id            String         @id @default(uuid())
-  userId        String         @db.Uuid
-  date          DateTime       @db.Date
-  totalCalories Float          @default(0)
-  totalProtein  Float          @default(0)
-  totalCarbs    Float          @default(0)
-  totalFat      Float          @default(0)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  user          app_users      @relation(fields: [userId], references: [user_id], onDelete: Cascade)
-  items         MealPlanItem[]
+  id                      String                @id @default(uuid())
+  userId                  String                @db.Uuid
+  date                    DateTime              @db.Date
+  totalCalories           Float?                @default(0)
+  totalProtein            Float?                @default(0)
+  totalCarbs              Float?                @default(0)
+  totalFat                Float?                @default(0)
+  estimatedCostMinEtb     Float?
+  estimatedCostMaxEtb     Float?
+  budgetEtb               Float?
+  budgetStatus            String?               @db.VarChar(30)
+  nutritionCompleteness   String?               @db.VarChar(30)
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  user                    app_users             @relation(fields: [userId], references: [user_id], onDelete: Cascade)
+  items                   MealPlanItem[]
+  suggestions             MealPlanSuggestion[]
 
   @@unique([userId, date])
+}
+
+model MealPlanSuggestion {
+  id                  String   @id @default(uuid())
+  mealPlanId          String
+  mealPlan            MealPlan @relation(fields: [mealPlanId], references: [id], onDelete: Cascade)
+  mealType            String   @db.VarChar(50)
+  rank                Int
+  selected            Boolean  @default(false)
+  suggestionKey       String   @db.VarChar(120)
+  payload             Json
+  estimatedCostMinEtb Float?
+  estimatedCostMaxEtb Float?
+  budgetStatus        String?  @db.VarChar(30)
+  nutritionStatus     String?  @db.VarChar(30)
+  createdAt           DateTime @default(now())
+
+  @@unique([mealPlanId, mealType, rank])
+  @@index([mealPlanId])
 }
 
 model MealPlanItem {
@@ -823,18 +864,37 @@ model MealPlanItem {
   foodName    String   @db.VarChar(200)
   portionName String   @db.VarChar(100)
   quantity    Float
-  calories    Float    @default(0)
-  protein     Float    @default(0)
-  carbs       Float    @default(0)
-  fat         Float    @default(0)
+  calories    Float?   @default(0)
+  protein     Float?   @default(0)
+  carbs       Float?   @default(0)
+  fat         Float?   @default(0)
   imageUrl    String?
   vehicleType String?  @default("none") @db.VarChar(50)
   isEaten     Boolean? @default(false)
   foodNameAm  String?  @db.VarChar(220)
   portionNameAm String? @db.VarChar(140)
   priceEtb    Float?   @default(0)
+  itemRole            String?  @db.VarChar(20)
+  fiber               Float?
+  priceMinEtb         Float?
+  priceMaxEtb         Float?
+  nutritionComplete   Boolean?
 
   @@unique([mealPlanId, mealType, foodId])
+}
+
+model food_pairing_rules {
+  rule_id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  food_id             String    @db.Uuid
+  related_food_id     String?   @db.Uuid
+  related_category_id String?   @db.Uuid
+  rule_type           String    @db.VarChar(10)
+  meal_period         String?   @db.VarChar(20)
+  source              String?
+  created_at          DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([food_id])
+  @@index([related_food_id])
 }
 
 model hydration_logs {

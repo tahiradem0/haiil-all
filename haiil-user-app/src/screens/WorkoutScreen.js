@@ -1,5 +1,10 @@
 import { fetchWithFailover } from '../utils/apiFailover';
-import { getExerciseGifUri, prefetchExerciseGifs } from '../utils/exerciseGifCache';
+import {
+  prefetchExerciseGifs,
+  resolveExerciseGifId,
+  getExerciseGifSourceSync,
+  resolveExerciseGifSource,
+} from '../utils/exerciseGifCache';
 import { resolveExerciseGifUrl } from '../config/exerciseGifMap';
 import { isNetworkError, enqueueOfflineMutation } from '../utils/offlineSync';
 import { parseLoad, adjustLoad } from '../utils/exerciseLoad';
@@ -16,7 +21,6 @@ import { useSwipeToDismiss, SheetDragHandle } from '../components/SwipeToDismiss
 import { MuscleMap } from '../components/MuscleMap';
 import { Feather, FontAwesome5, Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { Video, ResizeMode } from 'expo-av';
 import { useIsFocused } from '@react-navigation/native';
 
 // ── Adaptive Rest Timer (Obsidian Studio Recovery) ───────────────────────
@@ -118,33 +122,119 @@ const RestTimer = ({ baseSeconds, intensity, onComplete }) => {
   );
 };
 
-// ── useExerciseGif Hook ──────────────────────────────────────────────────
-// Uses a persistent on-device cache (download once, reuse forever) and tries
-// every configured backend when fetching, so an older/suspended server cannot
-// leave the exercise cards stuck on emojis.
-const useExerciseGif = (exercise) => {
-  const gifUrl = resolveExerciseGifUrl(exercise);
-  const [gifFailed, setGifFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [localUri, setLocalUri] = useState(null);
+// ── Exercise GIF Placeholder (branded, no emoji fallback) ─────────────────
+const ExerciseGifPlaceholder = ({ style, loading = false, compact = false, borderRadius = 12 }) => {
+  const { colors } = useGlobalContext();
+  const { t } = useTranslation();
+  const pulse = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
-    let isMounted = true;
-    setGifFailed(false);
-    setLoading(true);
-    setLocalUri(null);
+    if (!loading) return undefined;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.75, duration: 850, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.35, duration: 850, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [loading]);
 
-    if (!gifUrl) {
+  if (loading) {
+    return (
+      <View
+        style={[
+          {
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.bgSecondary,
+            borderRadius,
+            overflow: 'hidden',
+          },
+          style,
+        ]}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.borderStrong, opacity: pulse }}
+        />
+        {!compact ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={[
+        {
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.bgSecondary,
+          borderRadius,
+          borderWidth: 1,
+          borderColor: colors.border,
+          paddingHorizontal: compact ? 4 : 12,
+        },
+        style,
+      ]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 3 : 6 }}>
+        <FontAwesome5 name="dumbbell" size={compact ? 11 : 17} color={colors.textMuted} />
+        {!compact ? (
+          <Text style={{ fontSize: 10, fontWeight: '800', letterSpacing: 2.4, color: colors.textMuted }}>
+            HAIIL
+          </Text>
+        ) : null}
+      </View>
+      {!compact ? (
+        <Text style={{ fontSize: 10, fontWeight: '600', color: colors.textMuted, marginTop: 6, textAlign: 'center' }}>
+          {t('workout.gifUnavailable', { defaultValue: 'Animation unavailable' })}
+        </Text>
+      ) : null}
+    </View>
+  );
+};
+
+// ── useExerciseGif Hook ──────────────────────────────────────────────────
+// Bundled GIFs resolve synchronously from the generated manifest (no network
+// request, no per-card URL parsing); remote-only GIFs fall back to the
+// persistent, hash-verified cache. Video media is intentionally ignored.
+const useExerciseGif = (exercise) => {
+  const sync = getExerciseGifSourceSync(exercise);
+  const [asyncUri, setAsyncUri] = useState(null);
+  const [gifFailed, setGifFailed] = useState(false);
+  const [loading, setLoading] = useState(sync.kind === 'pending');
+
+  const syncId = sync.id || '';
+  const syncUri = sync.uri || '';
+  const syncKind = sync.kind;
+  const exerciseKey = `${exercise?.name || exercise?.exerciseName || ''}|${exercise?.gifUrl || exercise?.gif_url || exercise?.mediaUrl || exercise?.media_url || ''}|${exercise?.mediaType || ''}`;
+
+  useEffect(() => {
+    let mounted = true;
+
+    if (syncUri) {
+      setAsyncUri(null);
+      setGifFailed(false);
+      setLoading(false);
+      return () => { mounted = false; };
+    }
+    if (syncKind === 'none') {
+      setAsyncUri(null);
       setGifFailed(true);
       setLoading(false);
-      return () => { isMounted = false; };
+      return () => { mounted = false; };
     }
 
-    getExerciseGifUri(exercise)
-      .then((uri) => {
-        if (!isMounted) return;
-        if (uri) {
-          setLocalUri(uri);
+    setGifFailed(false);
+    setLoading(true);
+    setAsyncUri(null);
+
+    resolveExerciseGifSource(exercise)
+      .then((src) => {
+        if (!mounted) return;
+        if (src?.uri) {
+          setAsyncUri(src.uri);
           setLoading(false);
         } else {
           setGifFailed(true);
@@ -152,46 +242,57 @@ const useExerciseGif = (exercise) => {
         }
       })
       .catch(() => {
-        if (isMounted) {
-          setGifFailed(true);
-          setLoading(false);
-        }
+        if (!mounted) return;
+        setGifFailed(true);
+        setLoading(false);
       });
 
-    return () => { isMounted = false; };
-  }, [gifUrl]);
+    return () => { mounted = false; };
+  }, [syncId, syncUri, syncKind, exerciseKey]);
 
-  return { localUri, loading, gifFailed, setLoading, setGifFailed };
+  const uri = syncUri || asyncUri;
+  return {
+    id: sync.id,
+    uri,
+    isCustom: Boolean(sync.isCustom),
+    loading: loading && !uri,
+    gifFailed,
+    setLoading,
+    setGifFailed,
+  };
 };
 
 // ── Exercise Thumbnail ──────────────────────────────────────────────────
 const ExerciseThumbnail = ({ exercise, size = 56 }) => {
   const { colors } = useGlobalContext();
-  const st = getStyles(colors);
-  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
+  const { uri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
+  const showImage = Boolean(uri) && !gifFailed;
 
-  const gifUrl = resolveExerciseGifUrl(exercise);
-  const isVideo = exercise.mediaType === 'video';
-  const isCustom = gifUrl && !gifUrl.includes('exercisedb');
-
-  if (localUri && !gifFailed) {
-    return (
-      <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: isCustom ? '#000000' : colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', shadowColor: colors.black, shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 }}>
-        {loading && <ActivityIndicator size="small" color={colors.textMuted} style={{ position: 'absolute' }} />}
-        {isVideo ? (
-          <Video
-            source={{ uri: localUri }}
-            style={{ width: '100%', height: '100%' }}
-            resizeMode={ResizeMode.CONTAIN}
-            shouldPlay
-            isLooping
-            isMuted
-            onLoad={() => setLoading(false)}
-            onError={() => { setGifFailed(true); setLoading(false); }}
-          />
-        ) : (
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 12,
+        backgroundColor: colors.bgSecondary,
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: colors.border,
+        shadowColor: colors.black,
+        shadowOpacity: 0.05,
+        shadowRadius: 5,
+        elevation: 2,
+      }}
+    >
+      {showImage ? (
+        <>
+          {loading ? (
+            <ActivityIndicator size="small" color={colors.textMuted} style={{ position: 'absolute', zIndex: 1 }} />
+          ) : null}
           <ExpoImage
-            source={{ uri: localUri }}
+            source={{ uri }}
             style={{ width: '100%', height: '100%' }}
             contentFit="contain"
             cachePolicy="memory-disk"
@@ -199,17 +300,11 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
             onLoad={() => setLoading(false)}
             onError={() => { setGifFailed(true); setLoading(false); }}
           />
-        )}
-      </View>
-    );
-  }
-
-  return (
-    <View style={{ width: size, height: size, borderRadius: 14, backgroundColor: colors.bgSecondary, alignItems: 'center', justifyContent: 'center' }}>
-      {loading && gifUrl && !gifFailed ? (
-        <ActivityIndicator size="small" color={colors.textMuted} />
+        </>
+      ) : loading ? (
+        <ExerciseGifPlaceholder loading compact borderRadius={0} style={{ width: '100%', height: '100%' }} />
       ) : (
-        <Text style={{ fontSize: size * 0.4 }}>{exercise.emoji || '🏋️'}</Text>
+        <ExerciseGifPlaceholder compact borderRadius={0} style={{ width: '100%', height: '100%' }} />
       )}
     </View>
   );
@@ -219,10 +314,8 @@ const ExerciseThumbnail = ({ exercise, size = 56 }) => {
 const ExerciseMediaLarge = ({ exercise }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
-  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
-  const gifUrl = resolveExerciseGifUrl(exercise);
-  const isVideo = exercise.mediaType === 'video';
-  const isCustom = gifUrl && !gifUrl.includes('exercisedb');
+  const { uri, loading, gifFailed, isCustom, setLoading, setGifFailed } = useExerciseGif(exercise);
+  const showImage = Boolean(uri) && !gifFailed;
 
   return (
     <View
@@ -285,40 +378,25 @@ const ExerciseMediaLarge = ({ exercise }) => {
         </View>
       )}
 
-      {localUri && !gifFailed ? (
+      {showImage ? (
         <>
-          {loading && (
+          {loading ? (
             <ActivityIndicator size="large" color={isCustom ? '#FFFFFF' : colors.black} style={{ position: 'absolute', zIndex: 2 }} />
-          )}
-          {isVideo ? (
-            <Video
-              source={{ uri: localUri }}
-              style={{ width: '92%', height: '92%' }}
-              resizeMode={ResizeMode.CONTAIN}
-              shouldPlay
-              isLooping
-              isMuted
-              onLoad={() => setLoading(false)}
-              onError={() => { setGifFailed(true); setLoading(false); }}
-            />
-          ) : (
-            <ExpoImage
-              source={{ uri: localUri }}
-              style={{ width: '94%', height: '94%' }}
-              contentFit="contain"
-              cachePolicy="memory-disk"
-              autoplay
-              onLoad={() => setLoading(false)}
-              onError={() => { setGifFailed(true); setLoading(false); }}
-            />
-          )}
+          ) : null}
+          <ExpoImage
+            source={{ uri }}
+            style={{ width: '94%', height: '94%' }}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            autoplay
+            onLoad={() => setLoading(false)}
+            onError={() => { setGifFailed(true); setLoading(false); }}
+          />
         </>
-      ) : loading && gifUrl && !gifFailed ? (
-        <ActivityIndicator size="large" color={isCustom ? '#FFFFFF' : colors.textMuted} />
+      ) : loading ? (
+        <ExerciseGifPlaceholder loading borderRadius={18} style={{ width: '100%', height: '100%' }} />
       ) : (
-        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 64 }}>{exercise.emoji || '🏋️'}</Text>
-        </View>
+        <ExerciseGifPlaceholder borderRadius={18} style={{ width: '100%', height: '100%' }} />
       )}
     </View>
   );
@@ -328,21 +406,8 @@ const ExerciseMediaLarge = ({ exercise }) => {
 const ExerciseVisual = ({ exercise, active }) => {
   const { colors } = useGlobalContext();
   const { t } = useTranslation();
-  const st = getStyles(colors);
-  const { localUri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
-  const gifUrl = resolveExerciseGifUrl(exercise);
-  const bounce = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (active && !gifUrl) {
-      Animated.loop(Animated.sequence([
-        Animated.timing(bounce, { toValue: -10, duration: 480, useNativeDriver: true }),
-        Animated.timing(bounce, { toValue: 0, duration: 480, useNativeDriver: true }),
-      ])).start();
-    } else {
-      bounce.stopAnimation(); bounce.setValue(0);
-    }
-  }, [active]);
+  const { uri, loading, gifFailed, setLoading, setGifFailed } = useExerciseGif(exercise);
+  const showImage = Boolean(uri) && !gifFailed;
 
   const studioStageStyle = {
     width: '100%',
@@ -382,28 +447,27 @@ const ExerciseVisual = ({ exercise, active }) => {
     </View>
   );
 
-  if (localUri && !gifFailed) {
+  if (showImage) {
     return (
       <View style={studioStageStyle}>
-        {loading && (
+        {loading ? (
           <View style={st.gifLoading}>
             <ActivityIndicator size="small" color={colors.textMuted} />
           </View>
-        )}
+        ) : null}
         <ExpoImage
-          source={{ uri: localUri }}
+          source={{ uri }}
           style={{ width: '92%', height: '92%' }}
           contentFit="contain"
           cachePolicy="memory-disk"
           autoplay
           onLoad={() => setLoading(false)}
-          onError={(e) => {
-            console.warn('GIF load error:', e?.error || 'Unknown error');
+          onError={() => {
             setGifFailed(true);
             setLoading(false);
           }}
         />
-        {!loading && (
+        {!loading ? (
           <>
             <View style={{
               position: 'absolute',
@@ -434,28 +498,19 @@ const ExerciseVisual = ({ exercise, active }) => {
             </View>
             {renderMusclePill()}
           </>
-        )}
-      </View>
-    );
-  }
-
-  if (gifUrl && loading && !gifFailed) {
-    return (
-      <View style={studioStageStyle}>
-        <View style={st.gifLoading}>
-          <ActivityIndicator size="small" color={colors.textMuted} />
-          <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 8 }}>{t('workout.downloading')}</Text>
-        </View>
+        ) : null}
       </View>
     );
   }
 
   return (
     <View style={studioStageStyle}>
-      <Animated.View style={[st.exVisual, { marginBottom: 0, transform: [{ translateY: bounce }] }]}>
-        <Text style={st.exEmoji}>{exercise.emoji}</Text>
-      </Animated.View>
-      {renderMusclePill()}
+      <ExerciseGifPlaceholder
+        loading={loading}
+        borderRadius={20}
+        style={{ width: '100%', height: '100%' }}
+      />
+      {!loading ? renderMusclePill() : null}
     </View>
   );
 };
@@ -3559,7 +3614,7 @@ export const WorkoutScreen = ({ route, navigation }) => {
     const exercises = workout?.exercises;
     if (!Array.isArray(exercises) || exercises.length === 0) return;
     const signature = exercises
-      .map((ex) => `${resolveExerciseGifUrl(ex) || ''}:${(ex?.alternatives || []).map((a) => resolveExerciseGifUrl(a) || '').join(',')}`)
+      .map((ex) => `${resolveExerciseGifId(ex) || ''}:${(ex?.alternatives || []).map((a) => resolveExerciseGifId(a) || '').join(',')}`)
       .join('|');
     if (signature === prefetchedGifSigRef.current) return;
     prefetchedGifSigRef.current = signature;

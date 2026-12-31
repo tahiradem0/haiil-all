@@ -83,7 +83,8 @@ function ProgramManagement({ gymId }) {
     apiFetch(`/group-programs/gym/${gymId}/programs`)
       .then(res => res.json())
       .then(data => {
-        setPrograms(data || []);
+        // A failed request returns an error object, not a list. Keep an array.
+        setPrograms(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch(err => {
@@ -189,7 +190,8 @@ function CalendarTab({ gymId }) {
     apiFetch(`/group-programs/gym/${gymId}/programs`)
       .then(res => res.json())
       .then(data => {
-        setPrograms(data || []);
+        // A failed request returns an error object, not a list. Keep an array.
+        setPrograms(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch(err => {
@@ -268,8 +270,8 @@ function AnalyticsTab({ gymId }) {
       apiFetch(`/group-programs/gym/${gymId}/programs`).then(r => r.json()),
       apiFetch(`/group-programs/gym/${gymId}/trainers`).then(r => r.json())
     ]).then(([programsData, trainersData]) => {
-      const progs = programsData || [];
-      const trainers = trainersData || [];
+      const progs = Array.isArray(programsData) ? programsData : [];
+      const trainers = Array.isArray(trainersData) ? trainersData : [];
       
       const totalCapacity = progs.reduce((acc, p) => acc + (p.maxParticipants || 0), 0);
       const totalEnrolled = progs.reduce((acc, p) => acc + (p.currentEnrolled || 0), 0);
@@ -331,10 +333,11 @@ function TrainerManagement({ gymId }) {
 
   const fetchTrainers = () => {
     if (!gymId) return;
-    apiFetch(`/group-programs/gym/${gymId}/trainers`)
+          apiFetch(`/group-programs/gym/${gymId}/trainers`)
       .then(res => res.json())
       .then(data => {
-        setTrainers(data || []);
+        // A failed request returns an error object, not a list. Keep an array.
+        setTrainers(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch(err => {
@@ -676,7 +679,7 @@ function ProgramFormModal({ gymId, initialData, onClose, onRefresh }) {
   useEffect(() => {
     apiFetch(`/group-programs/gym/${gymId}/trainers`)
       .then(res => res.json())
-      .then(data => setTrainers(data || []))
+      .then(data => setTrainers(Array.isArray(data) ? data : []))
       .catch(console.error);
   }, [gymId]);
 

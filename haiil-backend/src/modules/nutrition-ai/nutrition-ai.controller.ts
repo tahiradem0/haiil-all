@@ -1,9 +1,16 @@
-import { Controller, Post, Put, Get, Query, Body, HttpException, HttpStatus, Param, Req, ForbiddenException, Logger } from '@nestjs/common';
+import { Controller, Post, Put, Get, Query, Body, HttpException, HttpStatus, Param, Req, Headers, Logger } from '@nestjs/common';
 import { NutritionAIService } from './nutrition-ai.service';
 import { NutritionSwapService } from './nutrition-swap.service';
 import { PrismaService } from '../../prisma.service';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { assertOwnUserId } from '../../common/utils/ownership.util';
+import { normalizeMealPeriod, type MealPeriod, type MealTarget } from './meal-composer.engine';
+import {
+  composeMealsForUser,
+  composeMealsFromDatabase,
+  resolveUserMealTarget,
+} from './meal-composer.service';
 
 const MEMBER_ROLES = ['member', 'gym_admin', 'superadmin'] as const;
 
@@ -36,10 +43,7 @@ export class NutritionAIController {
   }
 
   private assertMemberUserMatch(req: any, resolvedUserId?: string) {
-    if (req?.user?.role !== 'member') return;
-    if (resolvedUserId && req.user?.id && resolvedUserId !== req.user.id) {
-      throw new ForbiddenException('You can only access your own nutrition plan.');
-    }
+    assertOwnUserId(req?.user, resolvedUserId, 'You can only access your own nutrition plan.');
   }
 
   /**
@@ -48,7 +52,7 @@ export class NutritionAIController {
   @Roles(...MEMBER_ROLES)
   @Post('generate')
   async generateWeeklyPlan(
-    @Body() body: { userId?: string; phone?: string; contact?: string; regenerate?: boolean | string },
+    @Body() body: { userId?: string; phone?: string; contact?: string; regenerate?: boolean | string; seed?: number | string },
     @Req() req: any,
   ) {
     try {
@@ -68,7 +72,10 @@ export class NutritionAIController {
       }
 
       const regenerate = body.regenerate === true || String(body.regenerate) === 'true';
-      await NutritionAIService.generateWeeklyPlan(this.prisma, finalUserId, { regenerate });
+      await NutritionAIService.generateWeeklyPlan(this.prisma, finalUserId, {
+        regenerate,
+        seed: body.seed,
+      });
 
       return {
         success: true,
@@ -120,18 +127,26 @@ export class NutritionAIController {
           userId: finalUserId,
           date: { gte: startOfDay, lt: endOfDay },
         },
-        include: { items: true },
+        include: {
+          items: true,
+          suggestions: { orderBy: { rank: 'asc' } },
+        },
         orderBy: { date: 'asc' },
       });
 
       if (!plan) {
-        await NutritionAIService.generateWeeklyPlan(this.prisma, finalUserId).catch(() => {});
+        await NutritionAIService.generateWeeklyPlan(this.prisma, finalUserId).catch((error: any) => {
+          this.logger.error(`Plan generation for user ${finalUserId} failed: ${error?.message || error}`);
+        });
         plan = await this.prisma.mealPlan.findFirst({
           where: {
             userId: finalUserId,
             date: { gte: startOfDay, lt: endOfDay },
           },
-          include: { items: true },
+          include: {
+            items: true,
+            suggestions: { orderBy: { rank: 'asc' } },
+          },
           orderBy: { date: 'asc' },
         });
       }
@@ -151,7 +166,7 @@ export class NutritionAIController {
           ? this.prisma.$queryRawUnsafe<any[]>(
               `SELECT f.food_id, f.name,
                       COALESCE(NULLIF(to_jsonb(f)->>'name_am', ''), f.name) AS name_am,
-                      COALESCE((to_jsonb(f)->>'price_per_portion_etb')::float, 65) AS price_per_portion_etb,
+                      (to_jsonb(f)->>'price_per_portion_etb')::float AS price_per_portion_etb,
                       COALESCE(NULLIF(to_jsonb(f)->>'spice_level', ''), 'mild') AS spice_level,
                       COALESCE(NULLIF(to_jsonb(f)->>'vehicle_type', ''), 'none') AS vehicle_type,
                       to_jsonb(f)->>'image_url' AS image_url,
@@ -177,6 +192,8 @@ export class NutritionAIController {
         }),
         this.prisma.$queryRawUnsafe<any[]>(
           `SELECT up.daily_budget, up.restrictions, up.disliked_foods,
+                  (to_jsonb(up)->>'daily_budget_etb')::float AS daily_budget_etb,
+                  (to_jsonb(up)->>'meal_budget_etb')::float AS meal_budget_etb,
                   COALESCE((to_jsonb(up)->>'food_preferences')::jsonb, '{}'::jsonb) AS food_preferences
              FROM user_profiles up WHERE up.user_id = $1::uuid LIMIT 1`,
           finalUserId,
@@ -195,6 +212,12 @@ export class NutritionAIController {
         if (fb.reaction === 'like') likedFoodIds.push(fb.item_id);
       }
 
+      const isEnginePlan = Boolean(
+        (plan as any).budgetStatus ||
+          (plan as any).nutritionCompleteness ||
+          (plan as any).estimatedCostMinEtb !== null ||
+          (plan as any).estimatedCostMaxEtb !== null,
+      );
       const hydratedItems = (plan.items || []).map((it: any) => {
         const meta = metaById.get(String(it.foodId));
         const hasInjeraEn = /\(Served with Injera\)/i.test(String(it.foodName || ''));
@@ -210,6 +233,14 @@ export class NutritionAIController {
         if (hasInjeraEn && !it.portionNameAm) resolvedPortionAm = '1 ሳህን (ከ2 የጤፍ እንጀራ ጋር)';
         if (hasDaboEn && !it.portionNameAm) resolvedPortionAm = '1 ሳህን (ከ2 ዳቦ ጋር)';
         const fbAction = reactionById.get(String(it.foodId));
+        const storedPrice =
+          it.priceEtb !== null && it.priceEtb !== undefined && Number.isFinite(Number(it.priceEtb))
+            ? Number(it.priceEtb)
+            : null;
+        const fallbackPrice =
+          meta?.price_per_portion_etb !== null && meta?.price_per_portion_etb !== undefined
+            ? Number(meta.price_per_portion_etb)
+            : null;
         return {
           ...it,
           foodName: meta?.name && !hasInjeraEn && !hasDaboEn && /Updated/i.test(String(it.foodName || ''))
@@ -217,8 +248,9 @@ export class NutritionAIController {
             : it.foodName,
           foodNameAm: resolvedAm,
           portionNameAm: resolvedPortionAm,
-          priceEtb: Number(it.priceEtb) > 0 ? Number(it.priceEtb) : Number(meta?.price_per_portion_etb || 0),
+          priceEtb: storedPrice !== null ? storedPrice : isEnginePlan ? null : fallbackPrice,
           imageUrl: it.imageUrl || meta?.image_url || null,
+          vehicleType: it.vehicleType || meta?.vehicle_type || 'none',
           spiceLevel: meta?.spice_level || 'mild',
           liked: fbAction === 'like' ? true : fbAction === 'dislike' ? false : null,
         };
@@ -233,6 +265,8 @@ export class NutritionAIController {
         },
         preferences: {
           dailyBudget: prof.daily_budget || 'medium',
+          dailyBudgetEtb: prof.daily_budget_etb ?? null,
+          mealBudgetEtb: prof.meal_budget_etb ?? null,
           restrictions: prof.restrictions || [],
           dislikedFoods: prof.disliked_foods || [],
           foodPreferences: prof.food_preferences || {},
@@ -242,6 +276,228 @@ export class NutritionAIController {
     } catch (error: any) {
       console.error('[NutritionAIController] Error fetching plan:', error);
       throw new HttpException(error.message || 'Internal Server Error', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  private assertAdminEngineKey(key?: string) {
+    const expected = process.env.NUTRITION_ADMIN_API_KEY;
+    if (expected && String(key || '') !== expected) {
+      throw new HttpException('Invalid admin engine key', HttpStatus.FORBIDDEN);
+    }
+  }
+
+  /**
+   * Canonical database-backed meal suggestions for the signed-in member.
+   * Returns 1-3 ranked suggestions with portions, nutrition, cost range and
+   * explicit budget/missing-data status.
+   */
+  @Roles(...MEMBER_ROLES)
+  @Post('suggestions')
+  async getMealSuggestions(@Body() body: any, @Req() req: any) {
+    try {
+      let finalUserId =
+        body?.userId ||
+        (req?.user?.role === 'member' && req?.user?.id ? req.user.id : undefined);
+      const contactStr = body?.contact || body?.phone;
+      if (!finalUserId && contactStr) {
+        const user = await this.resolveUserByContact(contactStr);
+        if (user) finalUserId = user.user_id;
+      }
+      this.assertMemberUserMatch(req, finalUserId);
+      if (!finalUserId) {
+        throw new HttpException('User ID or contact is required', HttpStatus.BAD_REQUEST);
+      }
+
+      const mealPeriod: MealPeriod = normalizeMealPeriod(body?.mealPeriod || 'lunch');
+      const rawTarget = body?.target || {};
+      const hasExplicitTarget =
+        Number(rawTarget.calories) > 0 && Number(rawTarget.protein) > 0;
+      const resolved = hasExplicitTarget
+        ? null
+        : await resolveUserMealTarget(this.prisma, finalUserId, mealPeriod);
+      const target: MealTarget = hasExplicitTarget
+        ? {
+            calories: Number(rawTarget.calories),
+            protein: Number(rawTarget.protein),
+            carbs:
+              rawTarget.carbs === undefined || rawTarget.carbs === null
+                ? null
+                : Number(rawTarget.carbs),
+            fat:
+              rawTarget.fat === undefined || rawTarget.fat === null
+                ? null
+                : Number(rawTarget.fat),
+            fiber:
+              rawTarget.fiber === undefined || rawTarget.fiber === null
+                ? null
+                : Number(rawTarget.fiber),
+          }
+        : resolved!.target;
+
+      const result = await composeMealsForUser(this.prisma, finalUserId, {
+        mealPeriod,
+        target,
+        date: body?.date ?? null,
+        maxSuggestions: body?.maxSuggestions ?? 3,
+        maxAddons: body?.maxAddons ?? 2,
+        optimizePortions: body?.optimizePortions !== false,
+        mealBudgetEtb: body?.mealBudgetEtb ?? null,
+        dailyBudgetShare:
+          body?.dailyBudgetShare ?? resolved?.dailyBudgetShare ?? null,
+        excludeMainIds: Array.isArray(body?.excludeMainIds) ? body.excludeMainIds : [],
+        region: body?.region ?? null,
+      });
+      return { success: true, ...result };
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      console.error('[NutritionAIController] Error composing suggestions:', error);
+      throw new HttpException(
+        error.message || 'Internal Server Error',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /**
+   * Admin simulator endpoint: same authoritative composer as production, with
+   * an arbitrary simulated profile. Protected by NUTRITION_ADMIN_API_KEY when
+   * that variable is configured.
+   */
+  @Public()
+  @Post('engine/simulate')
+  async simulateEngine(@Body() body: any, @Headers('x-admin-key') adminKey?: string) {
+    try {
+      this.assertAdminEngineKey(adminKey);
+      const mealPeriod: MealPeriod = normalizeMealPeriod(body?.mealPeriod || 'lunch');
+      const rawTarget = body?.target || {};
+      if (!(Number(rawTarget.calories) > 0) || !(Number(rawTarget.protein) > 0)) {
+        throw new HttpException(
+          'target.calories and target.protein must be positive numbers',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      const profileInput = body?.profile || {};
+      const result = await composeMealsFromDatabase(this.prisma, {
+        mealPeriod,
+        target: {
+          calories: Number(rawTarget.calories),
+          protein: Number(rawTarget.protein),
+          carbs:
+            rawTarget.carbs === undefined || rawTarget.carbs === null
+              ? null
+              : Number(rawTarget.carbs),
+          fat:
+            rawTarget.fat === undefined || rawTarget.fat === null
+              ? null
+              : Number(rawTarget.fat),
+          fiber:
+            rawTarget.fiber === undefined || rawTarget.fiber === null
+              ? null
+              : Number(rawTarget.fiber),
+        },
+        region: body?.region ?? null,
+        mealBudgetEtb: body?.mealBudgetEtb ?? body?.mealBudget ?? null,
+        tier: body?.tier ?? profileInput?.dailyBudgetTier ?? null,
+        profile: {
+          allergies: Array.isArray(profileInput.allergies) ? profileInput.allergies : [],
+          restrictions: Array.isArray(profileInput.restrictions) ? profileInput.restrictions : [],
+          disliked_foods: Array.isArray(profileInput.disliked_foods)
+            ? profileInput.disliked_foods
+            : [],
+          prep_limitations: Array.isArray(profileInput.prep_limitations)
+            ? profileInput.prep_limitations
+            : [],
+          dislikedFoodIds: Array.isArray(profileInput.dislikedFoodIds)
+            ? profileInput.dislikedFoodIds
+            : [],
+          avoidFoodIds: Array.isArray(profileInput.avoidFoodIds) ? profileInput.avoidFoodIds : [],
+          preferredFoodIds: Array.isArray(profileInput.preferredFoodIds)
+            ? profileInput.preferredFoodIds
+            : [],
+          likedFoodIds: Array.isArray(profileInput.likedFoodIds) ? profileInput.likedFoodIds : [],
+          dailyBudgetTier: profileInput.dailyBudgetTier ?? null,
+        },
+        date: body?.date ?? null,
+        maxSuggestions: body?.maxSuggestions ?? 3,
+        maxAddons: body?.maxAddons ?? 2,
+        optimizePortions: body?.optimizePortions !== false,
+        excludeMainIds: Array.isArray(body?.excludeMainIds) ? body.excludeMainIds : [],
+      });
+      return { success: true, ...result };
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      console.error('[NutritionAIController] Error simulating engine:', error);
+      throw new HttpException(
+        error.message || 'Internal Server Error',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /** Admin swap alternatives: same authoritative engine, protected by admin key. */
+  @Public()
+  @Get('engine/swap-options')
+  async adminSwapOptions(@Query() query: any, @Headers('x-admin-key') adminKey?: string) {
+    try {
+      this.assertAdminEngineKey(adminKey);
+      return await this.swapService.getSwapAlternatives(query, undefined);
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      throw new HttpException(
+        error.message || 'Internal Server Error',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /** Admin swap: persists through the same authoritative engine, protected by admin key. */
+  @Public()
+  @Put('engine/swap')
+  async adminSwap(
+    @Body() body: any,
+    @Headers('x-admin-key') adminKey?: string,
+  ) {
+    try {
+      this.assertAdminEngineKey(adminKey);
+      return await this.swapService.swapMeal(body, undefined);
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      throw new HttpException(
+        error.message || 'Internal Server Error',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  /** Admin assignment endpoint: regenerate a user's plan with the same backend engine. */
+  @Public()
+  @Post('engine/generate-plan')
+  async adminGeneratePlan(
+    @Body() body: any,
+    @Headers('x-admin-key') adminKey?: string,
+  ) {
+    try {
+      this.assertAdminEngineKey(adminKey);
+      const userId = body?.userId;
+      if (!userId) {
+        throw new HttpException('userId is required', HttpStatus.BAD_REQUEST);
+      }
+      await NutritionAIService.generateWeeklyPlan(this.prisma, String(userId), {
+        regenerate: true,
+        seed: body?.seed,
+        startDate: body?.startDate ?? body?.date ?? null,
+      });
+      return {
+        success: true,
+        message: 'Plan generated with the authoritative nutrition engine.',
+      };
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      console.error('[NutritionAIController] Error in admin generate plan:', error);
+      throw new HttpException(
+        error.message || 'Internal Server Error',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -278,8 +534,31 @@ export class NutritionAIController {
       const quality = await this.prisma.$queryRaw<any[]>`SELECT * FROM food_quality_metrics WHERE food_id = ${foodId}::uuid`.catch(() => []);
       food.quality = quality.length > 0 ? quality[0] : null;
 
+      // Named nutrient sources (USDA / Ethiopian Food Composition Table / user data)
+      food.nutrient_sources = await this.prisma.$queryRaw<any[]>`
+        SELECT nutrient_group, source_name, source_ref, source_date
+        FROM food_nutrient_sources
+        WHERE food_id = ${foodId}::uuid
+      `.catch(() => []);
+
+      // Allergens and tags (with verification state)
+      food.allergens = await this.prisma.$queryRaw<any[]>`
+        SELECT a.name
+        FROM food_allergens fa
+        JOIN allergens a ON fa.allergen_id = a.allergen_id
+        WHERE fa.food_id = ${foodId}::uuid
+        ORDER BY a.name
+      `.catch(() => []);
+      food.tags = await this.prisma.$queryRaw<any[]>`
+        SELECT t.name, ftm.is_verified, ftm.verified_source, ftm.verified_at
+        FROM food_tag_map ftm
+        JOIN food_tags t ON ftm.tag_id = t.tag_id
+        WHERE ftm.food_id = ${foodId}::uuid
+        ORDER BY t.name
+      `.catch(() => []);
+
       // Fetch portions
-      const portions = await this.prisma.$queryRaw<any[]>`SELECT * FROM food_portions WHERE food_id = ${foodId}::uuid`;
+      const portions = await this.prisma.$queryRaw<any[]>`SELECT * FROM food_portions WHERE food_id = ${foodId}::uuid ORDER BY is_default DESC, portion_name`;
       food.portions = portions;
 
       // If it's a recipe, fetch recipe data

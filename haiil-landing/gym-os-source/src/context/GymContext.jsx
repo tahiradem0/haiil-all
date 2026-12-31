@@ -237,6 +237,26 @@ export function GymProvider({ children }) {
     [fetchRealMembers, fetchAttendanceLogs]
   );
 
+  // Manual check-out closes today's visit. The check-in row stays, so the
+  // member keeps the attendance day and streak in the user app.
+  const checkOutMember = useCallback(
+    async (id) => {
+      try {
+        const res = await fetchWithFailover(`/members/${id}/checkout`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        if (!res.ok) throw new Error(`Check-out failed (${res.status})`);
+        await Promise.all([fetchRealMembers(), fetchAttendanceLogs()]);
+        return true;
+      } catch (err) {
+        console.error('Failed to check out on backend:', err);
+        return false;
+      }
+    },
+    [fetchRealMembers, fetchAttendanceLogs]
+  );
+
   const fetchMembersCheckIn = useCallback(async () => {
     if (fetchRealMembers) await fetchRealMembers();
   }, [fetchRealMembers]);
@@ -828,7 +848,7 @@ export function GymProvider({ children }) {
     setDoorState: setDoorStatePersisted, setDoorCountdown,
     updateMembers, updateEquipment, setTransactions,
     addLiveLog, addTransaction,
-    deleteMember, toggleMemberFreeze, toggleCheckIn, addMember, changeMemberPlan,
+    deleteMember, toggleMemberFreeze, toggleCheckIn, checkOutMember, addMember, changeMemberPlan,
     addEquipment, deleteEquipment, addMaintenanceLog, toggleEquipmentBusy, toggleMaintenanceStatus,
     addPlan, updatePlan, deletePlan,
     updateGymProfile, addEquipmentRequest,

@@ -57,7 +57,8 @@ export const EXERCISE_GIF_IDS: Record<string, string> = {
   'Elliptical Cross-Trainer': '2141',
   'Incline Power Treadmill Walk': '3666',
   'Mountain Climbers': '0630',
-  'Rowing Machine': '0861',
+  // NOTE: ExerciseDB has no rowing-machine animation. `Rowing Machine` is
+  // intentionally unmapped (it must never reuse the Seated Cable Row 0861 gif).
   'Stationary Bike Aerobic Spin': '2138',
   'Treadmill Running': '0684',
 
@@ -84,7 +85,6 @@ export const EXERCISE_GIF_IDS: Record<string, string> = {
   'Band Hip Thrust (Glute Focus)': '3236',
   'Cable Kickback': '0860',
   'Glute Bridge': '1409',
-  'Hip Thrust': '3236',
   'Sumo Deadlift': '0117',
 
   // Legs
@@ -130,8 +130,25 @@ export const EXERCISE_GIF_IDS: Record<string, string> = {
   'Spine Mobility Stretch': '1363',
 };
 
+/**
+ * Canonical aliases whose ExerciseDB animation is shared with another entry.
+ * Kept separate so the GIF manifest contains one asset per ExerciseDB id.
+ */
+export const EXERCISE_GIF_ALIASES: Record<string, string> = {
+  'Hip Thrust': 'Band Hip Thrust (Glute Focus)',
+};
+
+/** Resolve an ExerciseDB GIF id for a canonical exercise name. */
+export const exerciseGifIdForName = (name?: string | null): string | null => {
+  if (!name) return null;
+  const direct = EXERCISE_GIF_IDS[name];
+  if (direct) return direct;
+  const alias = EXERCISE_GIF_ALIASES[name];
+  return alias ? EXERCISE_GIF_IDS[alias] || null : null;
+};
+
 /** Build an ExerciseDB image URL for a known exercise name, if mapped. */
 export const exerciseGifUrlForName = (name?: string | null): string | null => {
-  const id = name ? EXERCISE_GIF_IDS[name] : null;
+  const id = exerciseGifIdForName(name);
   return id ? `https://v2.exercisedb.io/image/${id}` : null;
 };
